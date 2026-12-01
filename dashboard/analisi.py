@@ -221,10 +221,16 @@ def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):
     t = FT.tabella(a.ctx, sid, a.camp)
     if t.empty:
         return
-    section("Il tiro nelle fasi dell'azione", "inizio, metà e fine dei 24 secondi e seconde occasioni, rispetto "
-            "alla media del campionato", key="fasi_tiro")
-    lato = st.radio("Tiri", ["Tirati", "Concessi agli avversari"], horizontal=True, key=f"fasi_tiro_lato_{sid}",
+    section("Il tiro nelle fasi dell'azione", "tre blocchi di 8 secondi sul cronometro dei 24 (24-16, 15-8, 7-0) "
+            "e seconde occasioni, rispetto alla media del campionato", key="fasi_tiro")
+    c1, c2 = st.columns(2)
+    lato = c1.radio("Tiri", ["Tirati", "Concessi agli avversari"], horizontal=True, key=f"fasi_tiro_lato_{sid}",
                     label_visibility="collapsed")
+    vista = c2.radio("Vista", ["Standard · 3 blocchi da 8 secondi", "Secondo per secondo"], horizontal=True,
+                     key=f"fasi_tiro_vista_{sid}", label_visibility="collapsed")
+    if vista == "Secondo per secondo":
+        _fasi_tiro_secondi(a, sid, concessi=lato != "Tirati")
+        return
     pre = "" if lato == "Tirati" else "conc_"
     r = t[t[pre + "quota"].notna()]
     nomi = [f"<b>{n}</b><br><span style='font-size:11px;color:#6f6d66'>{s}</span>" for n, s in zip(r["nome"], r["sotto"])]
@@ -264,6 +270,56 @@ def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):
               "fallo), ricostruiti dalla cronaca: il cronometro dei 24 secondi non è registrato, quindi i valori sono una "
               "stima e il confronto con la media del campionato è la lettura più solida. Barre più chiare: sotto "
               "la media del campionato in punti per tiro (sopra, per i tiri concessi).")
+
+
+def _fasi_tiro_secondi(a: App, sid: int, concessi: bool):
+    """Il tiro secondo per secondo della prima occasione (solo sulla piattaforma, non nei report)."""
+    from plotly.subplots import make_subplots
+
+    from basket import fasi_tiro as FT
+    t = FT.tabella_secondi(a.ctx, sid, a.camp, concessi)
+    if t.empty or not t["fga"].sum():
+        note_html("Dati non sufficienti per la vista secondo per secondo.")
+        return
+    x = t["cronometro"]
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.1, row_heights=[0.5, 0.5],
+                        subplot_titles=("Quota dei tiri per secondo", "Punti per tiro (media su 3 secondi)"))
+    dati = list(zip(t["fga"], t["fgm"], t["fg_pct"].fillna(0), t["punti_tiro"].fillna(0), t["tiri_pg"]))
+    fig.add_bar(x=x, y=t["quota"], marker=dict(color=BLU, cornerradius=3), name="Squadra", row=1, col=1,
+                customdata=dati, hovertemplate="%{x}\" sul cronometro<br>%{y:.1f}% dei tiri · %{customdata[4]:.2f} a "
+                "partita<br>%{customdata[1]}/%{customdata[0]} (%{customdata[2]:.0f}%) · %{customdata[3]:.2f} punti "
+                "per tiro<extra></extra>")
+    fig.add_scatter(x=x, y=t["lega_quota"], mode="lines", line=dict(color=TESTO, width=2, shape="hvh"),
+                    name="Media del campionato", row=1, col=1, hovertemplate="campionato %{y:.1f}%<extra></extra>")
+    fig.add_scatter(x=x, y=t["punti_tiro_3s"], mode="lines+markers", line=dict(color=BLU, width=2),
+                    marker=dict(size=[max(5, min(14, 4 + n / 3)) for n in t["fga"]], color=BLU), showlegend=False,
+                    row=2, col=1, customdata=dati,
+                    hovertemplate="%{x}\" sul cronometro<br>media su 3 secondi %{y:.2f}<br>solo questo secondo "
+                                  "%{customdata[3]:.2f} su %{customdata[0]} tiri<extra></extra>")
+    fig.add_scatter(x=x, y=t["lega_punti_tiro_3s"], mode="lines", line=dict(color=TESTO, width=2, dash="dot"),
+                    showlegend=False, row=2, col=1, hovertemplate="campionato %{y:.2f}<extra></extra>")
+    for confine in (15.5, 7.5):                  # dopo le tracce: i tre blocchi da 8 secondi, 24-16, 15-8, 7-0
+        fig.add_vline(x=confine, line=dict(color=GRIGIO, width=1, dash="dash"), row="all", col=1)
+    fig.update_xaxes(autorange="reversed", dtick=2, title_text="secondi sul cronometro dei 24", row=2, col=1,
+                     showgrid=False)
+    fig.update_xaxes(autorange="reversed", dtick=2, showgrid=False, row=1, col=1)
+    fig.update_yaxes(ticksuffix="%", showgrid=True, gridcolor=SUPERFICIE, row=1, col=1)
+    fig.update_yaxes(showgrid=True, gridcolor=SUPERFICIE, row=2, col=1)
+    plot(fig, 540, bargap=0.25, legend=dict(orientation="h", y=1.12, x=0), hovermode="x unified",
+         margin=dict(l=10, r=10, t=60, b=60))
+    show(pd.DataFrame({"Cronometro": t["cronometro"].astype(str) + "\"", "Tiri": t["fga"], "Canestri": t["fgm"],
+                       "Da 3 (segnati/tentati)": t["fg3m"].astype(str) + "/" + t["fg3a"].astype(str),
+                       "Tiri a partita": t["tiri_pg"], "Quota": t["quota"], "Media quota": t["lega_quota"],
+                       "% dal campo": t["fg_pct"], "Media % dal campo": t["lega_fg_pct"],
+                       "Punti per tiro": t["punti_tiro"].map(lambda v: "–" if pd.isna(v) else f"{v:.2f}".replace(".", ",")),
+                       "Media punti per tiro": t["lega_punti_tiro"].map(
+                           lambda v: "–" if pd.isna(v) else f"{v:.2f}".replace(".", ","))}), voci=[])
+    note_html(("Tiri concessi agli avversari" if concessi else "Tiri della squadra") + " nella prima occasione "
+              "di ogni azione (le seconde occasioni sono nella vista standard), secondo per secondo dall'inizio del "
+              "possesso ricostruito dalla cronaca: il cronometro dei 24 secondi non è registrato, quindi i secondi "
+              "sono una stima. Lo 0 raccoglie anche i tiri oltre i 24 secondi stimati. Con pochi tiri il singolo "
+              "secondo oscilla molto: il grafico in basso usa la media su 3 secondi, la tabella i valori esatti. "
+              "Le linee tratteggiate separano i tre blocchi: 24-16, 15-8 e 7-0.")
 
 
 def badge_txt(pos) -> str:

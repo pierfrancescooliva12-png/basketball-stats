@@ -203,6 +203,44 @@ def scouting_extra(a: App):
     scouting_coda(a)
 
 
+def punto_a_punto(a: App, sq: int):
+    """Le situazioni punto a punto in tutta la partita (scarto entro 5), oltre ai finali."""
+    from basket import punto_a_punto as PP
+    r = PP.squadra(a.ctx, sq, a.camp)
+    if r is None:
+        return
+    section("Punto a punto in tutta la partita", f"scarto entro {PP.MARGINE} punti in qualsiasi momento, non solo "
+            "nei finali: rispetto al resto delle partite e al campionato", key="punto_a_punto")
+    kpis([("Tempo in equilibrio", f"{r['quota_possessi']:.0f}%".replace(".", ","), "dei possessi giocati"),
+          ("Partite", str(r["partite"]), "con almeno un tratto punto a punto"),
+          ("Possessi punto a punto", f"{r['possessi']:.0f}", "stimati dalla cronaca")])
+    for lato, titolo in (("attacco", "In attacco"), ("difesa", "In difesa · cosa concede")):
+        d = r[lato]
+        st.markdown(f"**{titolo}**")
+        show(pd.DataFrame({"Voce": d["Voce"],
+                           "Punto a punto": [PP.testo(v, f) for v, f in zip(d["Punto a punto"], d["fmt"])],
+                           "Resto della partita": [PP.testo(v, f) for v, f in zip(d["Resto della partita"], d["fmt"])],
+                           "Campionato punto a punto": [PP.testo(v, f) for v, f in
+                                                        zip(d["Campionato punto a punto"], d["fmt"])],
+                           "Rispetto al resto": [PP.confronta(k, v, x, al, lato == "difesa") for k, v, x, al in
+                                                 zip(d["chiave"], d["Punto a punto"], d["Resto della partita"],
+                                                     d["alto"])]}),
+             voci=[])
+    g = PP.giocatori(a.ctx, sq, a.camp, a.ctx.nomi_giocatori)
+    if not g.empty:
+        st.markdown("**Chi si prende i tiri quando la partita è in equilibrio**")
+        show(g.head(10).assign(Tiri=lambda d: d["fgm"].astype(int).astype(str) + "/" + d["fga"].astype(int).astype(str),
+                               TL=lambda d: d["ftm"].astype(int).astype(str) + "/" + d["fta"].astype(int).astype(str))[
+            ["giocatore", "punti", "Tiri", "fg_pct", "ts_pct", "TL", "perse", "assist", "quota_tiri", "quota_resto"]]
+            .rename(columns={"giocatore": "Giocatore", "punti": "Punti", "fg_pct": "% campo", "ts_pct": "Tiro reale",
+                             "perse": "Perse", "assist": "Ass", "quota_tiri": "Quota tiri punto a punto",
+                             "quota_resto": "Quota tiri nel resto"}),
+            progress={"Quota tiri punto a punto": (0, 100)}, voci=[])
+    note_html(f"Ogni azione è classificata dallo scarto prima dell'azione (entro {PP.MARGINE} punti = punto a punto), "
+              "in qualsiasi momento della partita. Possessi stimati da tiri, liberi, palle perse e rimbalzi offensivi. "
+              "«Quota tiri»: la parte dei tiri della squadra (liberi compresi) presi dal giocatore in quella situazione.")
+
+
 def _scouting_approfondimenti(a: App, sq: int):
     ctx = a.ctx
     pf = a.profile[a.profile["squadra_id"] == sq].iloc[0]
@@ -226,6 +264,7 @@ def _scouting_approfondimenti(a: App, sq: int):
                 .rename(columns={"giocatore": "Giocatore", "punti": "Punti", "fg_pct": "% campo",
                                  "perse": "Perse", "assist": "Ass", "quota_tiri": "Quota tiri"}),
                 progress={"Quota tiri": (0, 100)})
+    punto_a_punto(a, sq)
 
     analisi.sezione_rotazioni(a, sq, ctx.nomi_giocatori)
     analisi.sezione_taglie(a, sq)
@@ -377,6 +416,36 @@ def avanzate_giocatore(a: App, sid: int, gid: str):
         if cs["pochi_senza"]:
             nota += " Gioca quasi sempre: pochi minuti senza di lui per un confronto affidabile."
         note_html(nota)
+    tiri_con_senza(a, sid, gid)
+
+
+def tiri_con_senza(a: App, sid: int, gid: str):
+    """Come tira la squadra (e cosa concede) con il giocatore in campo e senza di lui."""
+    from basket import tiri_onoff as TO
+    c = TO.confronto(a.ctx, sid, gid)
+    if c is None:
+        return
+    section("I tiri della squadra con lui e senza di lui", "distribuzione nelle fasi dell'azione, tiri da 3 ed "
+            "efficienza, anche per i tiri concessi", key="tiri_con_senza")
+    fasi = [(f, n) for f, n, _ in TO.FASI]
+    fig = go.Figure()
+    for lato, nome, colore in (("con", "Con lui", BLU), ("senza", "Senza di lui", "#9fb6d8")):
+        v = c["attacco"][lato]
+        fig.add_bar(x=[n for _, n in fasi], y=[v.get("fase_" + f) for f, _ in fasi], name=nome,
+                    marker=dict(color=colore, cornerradius=4),
+                    hovertemplate="%{x}: %{y:.0f}% dei tiri<extra>" + nome + "</extra>")
+    fig.update_yaxes(ticksuffix="%", showgrid=True, gridcolor=SUPERFICIE)
+    fig.update_xaxes(showgrid=False)
+    plot(fig, 280, barmode="group", bargap=0.35, margin=dict(l=10, r=40, t=50, b=30),
+         legend=dict(orientation="h", y=1.12, x=0.98, xanchor="right"),
+         title=dict(text="Quota dei tiri della squadra per fase dell'azione", font=dict(size=13), x=0.01, y=0.96))
+    show(pd.DataFrame(TO.righe(c)), voci=[])
+    nota = (f"Con lui in campo prende il {c['quota_sua']:.0f}% dei tiri della squadra. Ogni tiro va al quintetto in "
+            "campo in quell'istante (solo partite con i quintetti verificati); fasi come nella sezione del tiro della "
+            "squadra (24-16, 15-8, 7-0 sul cronometro e seconde occasioni).")
+    if c["pochi_senza"]:
+        nota += f" Solo {c['tiri_senza']} tiri della squadra senza di lui: confronto da prendere con cautela."
+    note_html(nota)
 
 
 def giocatore_extra(a: App):

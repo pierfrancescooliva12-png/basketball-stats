@@ -621,10 +621,12 @@ def align_ids(eventi: list[dict], box: dict, nomi_pbp: dict) -> int:
 # Il possesso parte da rimbalzo difensivo, recupero, palla persa avversaria, rimessa dopo un canestro
 # subito o inizio del periodo. I tiri dopo un rimbalzo offensivo (24" che ripartono da 14) sono una
 # fase a parte: sono quasi sempre tiri immediati e falserebbero le altre fasce.
-FASI_TIRO = [("0-8", "Inizio azione", "0–8 secondi"),
-             ("8-18", "Metà azione", "8–18 secondi"),
-             ("18-24", "Fine azione", "18–24 secondi, gli ultimi 6"),
+# tre blocchi di 8 secondi, come li conta lo staff sul cronometro dei 24 (24-16, 15-8, 7-0)
+FASI_TIRO = [("0-8", "Inizio azione", "24–16 sul cronometro"),
+             ("8-16", "Metà azione", "15–8 sul cronometro"),
+             ("16-24", "Fine azione", "7–0 sul cronometro"),
              ("seconda", "Dopo rimbalzo offensivo", "seconda occasione")]
+SECONDI_AZIONE = 24        # vista secondo per secondo: 0..23 (24 raccoglie i tiri oltre, a cronometro stimato)
 _LIMITE_FASE = 30          # oltre: tempo non attendibile (falli, rimesse laterali): il tiro non si classifica
 
 
@@ -633,12 +635,15 @@ def _inizio_periodo(p: int) -> int:
 
 
 def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
-    """Una riga per tiro dal campo: squadra, avversario, da 3 o no, segnato, secondi dall'inizio
-    dell'azione e fase («0-8», «8-18», «18-24», «seconda»; None se il tempo non è attendibile)."""
+    """Una riga per tiro dal campo: squadra, avversario, tiratore, istante di gioco, da 3 o no, segnato,
+    secondi dall'inizio dell'azione e fase («0-8», «8-16», «16-24», «seconda»; None se il tempo non è
+    attendibile)."""
     righe = []
+    colonne = ["campionato_id", "partita_id", "squadra_id", "avversario_id", "giocatore_id", "secondi", "tre",
+               "segnato", "secondi_azione", "fase"]
     if ev.empty:
-        return pd.DataFrame(columns=["campionato_id", "partita_id", "squadra_id", "avversario_id", "tre",
-                                     "segnato", "secondi_azione", "fase"])
+        return pd.DataFrame(columns=colonne)
+    ha_gioc = "giocatore_id" in ev.columns
     for pid, g in ev.groupby("partita_id", sort=False):
         start, periodo = {}, None
         for e in g.itertuples():
@@ -652,14 +657,14 @@ def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
                     fase = "seconda"
                 elif dt < 8:
                     fase = "0-8"
-                elif dt < 18:
-                    fase = "8-18"
+                elif dt < 16:
+                    fase = "8-16"
                 elif dt <= _LIMITE_FASE:
-                    fase = "18-24"
+                    fase = "16-24"
                 else:
                     fase = None
-                righe.append((e.campionato_id, pid, sid, opp, e.tipo.startswith("tiro3"),
-                              e.tipo.endswith("_fatto"), dt, fase))
+                righe.append((e.campionato_id, pid, sid, opp, e.giocatore_id if ha_gioc else None, t,
+                              e.tipo.startswith("tiro3"), e.tipo.endswith("_fatto"), dt, fase))
             if e.tipo == "rimb_dif":
                 start[sid] = ("rimbalzo", t)
             elif e.tipo == "recupero":
@@ -675,8 +680,7 @@ def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
                     start[opp] = (tipo0, t - 10)
             if e.punti:
                 start[opp] = ("rimessa", t)
-    return pd.DataFrame(righe, columns=["campionato_id", "partita_id", "squadra_id", "avversario_id", "tre",
-                                        "segnato", "secondi_azione", "fase"])
+    return pd.DataFrame(righe, columns=colonne)
 
 
 def tiro_fasi(tiri: pd.DataFrame, chi: str = "squadra_id") -> pd.DataFrame:
@@ -700,3 +704,23 @@ def tiro_fasi_campionato(tiri: pd.DataFrame) -> pd.DataFrame:
     """Le stesse voci per tutto il campionato (riferimento delle squadre)."""
     t = tiri.assign(squadra_id=0)
     return tiro_fasi(t).drop(columns="squadra_id")
+
+
+def tiro_secondi(tiri: pd.DataFrame, chi: str = "squadra_id") -> pd.DataFrame:
+    """Vista secondo per secondo della prima occasione (le seconde occasioni hanno un altro cronometro):
+    per squadra (chi come in tiro_fasi; chi=None: tutto il campionato) e secondo dall'inizio dell'azione
+    (0..24): tiri, canestri, da 3, quota dei tiri, % dal campo e punti per tiro."""
+    t = tiri[tiri["fase"].isin(["0-8", "8-16", "16-24"])]
+    t = t.assign(secondo=t["secondi_azione"].astype(float).clip(0, SECONDI_AZIONE).astype(int),
+                 fgm=t["segnato"].astype(int), fg3a=t["tre"].astype(int), fg3m=(t["tre"] & t["segnato"]).astype(int))
+    if chi is None:
+        t = t.assign(squadra_id=0)
+        chi = "squadra_id"
+    out = t.groupby(["campionato_id", chi, "secondo"]).agg(
+        fga=("fgm", "size"), fgm=("fgm", "sum"), fg3a=("fg3a", "sum"), fg3m=("fg3m", "sum"),
+        partite=("partita_id", "nunique")).reset_index().rename(columns={chi: "squadra_id"})
+    out["quota"] = 100 * out["fga"] / out.groupby(["campionato_id", "squadra_id"])["fga"].transform("sum")
+    out["fg_pct"] = 100 * out["fgm"] / out["fga"]
+    out["punti_tiro"] = (2 * out["fgm"] + out["fg3m"]) / out["fga"]
+    out["quota_3"] = 100 * out["fg3a"] / out["fga"]
+    return out

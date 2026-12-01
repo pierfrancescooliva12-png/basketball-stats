@@ -1,4 +1,4 @@
-"""Tiro per fase dell'azione: inizio (0-8"), metà (8-18"), fine (ultimi 6", 18-24") e dopo un
+"""Tiro per fase dell'azione in tre blocchi di 8 secondi, come sul cronometro dei 24 (24-16, 15-8, 7-0), e dopo un
 rimbalzo offensivo, per una squadra rispetto al campionato (i suoi tiri e quelli concessi).
 
 I secondi si contano dall'inizio del possesso ricostruito dalla cronaca (il cronometro dei 24"
@@ -39,6 +39,40 @@ def tabella(ctx, sid: int, camp: str) -> pd.DataFrame:
         for c in ("fga", "quota", "efg", "punti_tiro", "quota_3"):
             out[pre + c] = out["fase"].map(x[c]) if not x.empty else float("nan")
     out["tiri_pg"] = out["fga"] / partite
+    out["partite"] = partite
+    return out
+
+
+def tabella_secondi(ctx, sid: int, camp: str, concessi: bool = False) -> pd.DataFrame:
+    """Vista secondo per secondo della prima occasione (solo piattaforma): una riga per secondo 0..24 con
+    tiri a partita, quota, canestri, % dal campo, punti per tiro (anche media mobile su 3 secondi, più
+    stabile con pochi tiri) e le stesse voci del campionato. Vuota se mancano i dati."""
+    f = ctx.fasi_tiro
+    chiave = "sec_difesa" if concessi else "sec_attacco"
+    if not f or chiave not in f or f[chiave].empty:
+        return pd.DataFrame()
+    a = f[chiave][(f[chiave]["squadra_id"] == sid) & (f[chiave]["campionato_id"] == camp)]
+    if a.empty:
+        return pd.DataFrame()
+    lg = f["sec_lega"][f["sec_lega"]["campionato_id"] == camp].set_index("secondo")
+    base = f["attacco"] if not concessi else f["difesa"]
+    partite = max(int(base[(base["squadra_id"] == sid) & (base["campionato_id"] == camp)]["partite"].max()), 1)
+    out = pd.DataFrame({"secondo": range(0, 25)})
+    a = a.set_index("secondo")
+    for c in ("fga", "fgm", "fg3a", "fg3m", "quota", "fg_pct", "punti_tiro"):
+        out[c] = out["secondo"].map(a[c])
+    for c in ("fga", "fgm", "fg3a", "fg3m"):
+        out[c] = out[c].fillna(0).astype(int)
+    out["quota"] = out["quota"].fillna(0.0)
+    out["tiri_pg"] = out["fga"] / partite
+    finestra = out[["fga", "fgm", "fg3m"]].rolling(3, center=True, min_periods=1).sum()
+    out["punti_tiro_3s"] = ((2 * finestra["fgm"] + finestra["fg3m"]) / finestra["fga"]).where(finestra["fga"] > 0)
+    for c in ("quota", "fg_pct", "punti_tiro"):
+        out["lega_" + c] = out["secondo"].map(lg[c]) if not lg.empty else float("nan")
+    lf = lg.reindex(range(0, 25))[["fga", "fgm", "fg3m"]].fillna(0).rolling(3, center=True, min_periods=1).sum()
+    out["lega_punti_tiro_3s"] = ((2 * lf["fgm"] + lf["fg3m"]) / lf["fga"]).where(lf["fga"] > 0).values
+    out["cronometro"] = 24 - out["secondo"]
+    out["fase"] = pd.cut(out["secondo"], [-1, 7, 15, 99], labels=["0-8", "8-16", "16-24"]).astype(str)
     out["partite"] = partite
     return out
 

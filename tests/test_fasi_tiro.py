@@ -19,19 +19,19 @@ def test_fasi_dall_inizio_del_possesso():
         (5, 1, "tiro2_fatto", 2),          # inizio periodo → 5": 0-8
         (8, 2, "tiro3_sbagliato"),         # rimessa dopo canestro a 5" → 3": 0-8
         (9, 1, "rimb_dif"),
-        (30, 1, "tiro2_sbagliato"),        # 21" dal rimbalzo: 18-24
+        (30, 1, "tiro2_sbagliato"),        # 21" dal rimbalzo: 16-24
         (31, 1, "rimb_off"),
         (33, 1, "tiro2_fatto", 2),         # dopo rimbalzo offensivo: seconda
         (35, 1, "persa"),                  # (palla persa di 1 → possesso di 2 da 35")
-        (47, 2, "tiro3_fatto", 3),         # 12": 8-18
+        (47, 2, "tiro3_fatto", 3),         # 12": 8-16
         (50, 1, "recupero"),
         (60, 2, "fallo"),                  # fallo della difesa dopo 10": restano 14", nessun cambio
         (64, 2, "fallo"),                  # dopo 14": i 24" ripartono da 14 → l'azione conta da 54"
-        (75, 1, "tiro2_sbagliato"),        # 21" da 54": 18-24 (senza la correzione sarebbero 25")
+        (75, 1, "tiro2_sbagliato"),        # 21" da 54": 16-24 (senza la correzione sarebbero 25")
         (200, 2, "tiro2_sbagliato"),       # ultimo inizio di possesso di 2 a 35": tempo non attendibile
     ])
     t = P.tiri_per_fase(ev)
-    assert list(t["fase"].fillna("–")) == ["0-8", "0-8", "18-24", "seconda", "8-18", "18-24", "–"]
+    assert list(t["fase"].fillna("–")) == ["0-8", "0-8", "16-24", "seconda", "8-16", "16-24", "–"]
     assert list(t["secondi_azione"])[:5] == [5, 3, 21, 2, 12]
 
 
