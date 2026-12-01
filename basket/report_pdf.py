@@ -259,8 +259,10 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         el += [PageBreak()] + dettaglio
 
     # ---- 4. i numeri: le tabelle per approfondire
-    el += [PageBreak()] + cap("I numeri", "Punti di forza e deboli, Four Factors, giocatori, tiro, finali, "
-                              "quintetti, origine dei punti, risultati e profilo completo.")
+    el += [PageBreak()] + cap("I numeri", "Statistiche di base, punti di forza e deboli, Four Factors, giocatori, "
+                              "tiro, finali, quintetti, origine dei punti, risultati e profilo completo.")
+    from . import statistiche_base as SB
+    el += SB.pdf_squadra(ctx, squadra_id, camp, S, W)
 
     def lista(items, colore):
         if not items:
@@ -294,48 +296,9 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
                                 ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
     el.append(blocco)
 
-    # Giocatori
-    pl = ctx.players[ctx.players["squadra_id"] == squadra_id].sort_values(
-        "minuti", ascending=False).head(12)
-    has_pm = "plus_minus" in pl.columns and pl["plus_minus"].notna().any()
-    head = ["Giocatore", "PG", "Min", "Pt", "Rimb", "Ass", "Perse", "3PM-A", "TL%", "TS%",
-            "USG%"] + (["+/-", "On-Off"] if has_pm else [])
-    rows = [head]
-    for p in pl.itertuples():
-        row = [p.giocatore, str(p.partite), _fmt(p.minuti_pg), _fmt(p.punti_pg),
-               _fmt(p.rimb_tot_pg), _fmt(p.assist_pg), _fmt(p.perse_pg),
-               f"{_fmt(p.t3m_pg)}-{_fmt(p.t3a_pg)}", _fmt(p.tl_pct, 0), _fmt(p.ts_pct),
-               _fmt(p.usg_pct)]
-        if has_pm:
-            row += [_fmt(p.plus_minus, 0, signed=True), _fmt(p.on_off, signed=True)]
-        rows.append(row)
-    widths = [38 * mm] + [((W - 38 * mm) / (len(head) - 1))] * (len(head) - 1)
-    el += [Paragraph("Giocatori", S["h2"]), _table(rows, widths)]
-    if has_pm:
-        el.append(Paragraph("+/- e On-Off (Net rating con il giocatore in campo meno fuori) "
-                            "calcolati dalle partite con quintetti verificati.", S["small"]))
-    try:                                    # statistiche avanzate dei giocatori più utilizzati
-        from . import avanzate as AV
-        av = AV.tabella_squadra(ctx, squadra_id, 10)
-    except Exception:  # noqa: BLE001
-        av = pd.DataFrame()
-    if not av.empty:
-        head2 = ["Giocatore", "Min", "Saldo", "Azioni %", "Tiro reale %", "Tiro eff. %", "Assist %", "Perse/100",
-                 "Rimb. %", "Impatto"]
-        rows2 = [head2]
-        for p in av.itertuples():
-            rows2.append([p.giocatore, _fmt(p.minuti_pg), _fmt(p.net_on, signed=True), _fmt(p.usg_pct),
-                          _fmt(p.ts_pct), _fmt(p.efg_pct), _fmt(p.ast_pct), _fmt(p.to_ratio), _fmt(p.trb_pct),
-                          _fmt(p.pie)])
-        w2 = [38 * mm] + [((W - 38 * mm) / (len(head2) - 1))] * (len(head2) - 1)
-        el += [KeepTogether([Paragraph("Giocatori · statistiche avanzate", S["h2"]),
-               Paragraph("Saldo: punti di margine della squadra ogni 100 possessi con il giocatore in campo. Azioni: "
-                         "quota dei tiri, liberi e palle perse della squadra che passa da lui (USG%). Tiro reale: "
-                         "resa di ogni tiro, liberi compresi (TS%); tiro effettivo: dal campo, con più peso ai tiri "
-                         "da tre (eFG%). Assist: quota dei canestri dei compagni che assiste. Perse: palle perse "
-                         "ogni 100 azioni. Rimbalzi: quota di quelli disponibili. Impatto: la sua parte di tutto "
-                         "ciò che accade nelle partite che gioca (PIE).", S["small"]),
-               Spacer(1, 3), _table(rows2, w2)])]
+    # Giocatori: prima il tabellino classico, poi le statistiche avanzate
+    el += SB.pdf_giocatori(ctx, squadra_id, S, W, n=12)
+    el += avanzate_giocatori_pdf(ctx, squadra_id, S, W)
 
     sh = ctx.shots
     if sh is not None and not sh.empty and squadra_id in set(sh["squadra_id"]):
@@ -1044,6 +1007,37 @@ def _approfondimenti(ctx: Contesto, sid: int, prossima, S, W) -> list:
                                 f", trasferta di circa {_fmt(info['km'], 0)} km"))
             el += [Paragraph("Riposo e trasferta per la prossima partita", S["h2"]),
                    Paragraph(" · ".join(righe) + ".", S["body"])]
+    return el
+
+
+def avanzate_giocatori_pdf(ctx, squadra_id: int, S, W, n: int = 10) -> list:
+    """Le statistiche avanzate dei giocatori più utilizzati (dopo il tabellino classico)."""
+    el = []
+    try:                                    # statistiche avanzate dei giocatori più utilizzati
+        from . import avanzate as AV
+        av = AV.tabella_squadra(ctx, squadra_id, n)
+    except Exception:  # noqa: BLE001
+        av = pd.DataFrame()
+    if not av.empty:
+        oo = ctx.on_off.set_index(["squadra_id", "giocatore_id"])["on_off"] if not ctx.on_off.empty else None
+        head2 = ["Giocatore", "Min", "Saldo", "On-Off", "Azioni %", "Tiro reale %", "Tiro eff. %", "Assist %",
+                 "Perse/100", "Rimb. %", "Impatto"]
+        rows2 = [head2]
+        for p in av.itertuples():
+            onoff = oo.get((squadra_id, p.giocatore_id)) if oo is not None else None
+            rows2.append([p.giocatore, _fmt(p.minuti_pg), _fmt(p.net_on, signed=True), _fmt(onoff, signed=True),
+                          _fmt(p.usg_pct), _fmt(p.ts_pct), _fmt(p.efg_pct), _fmt(p.ast_pct), _fmt(p.to_ratio),
+                          _fmt(p.trb_pct), _fmt(p.pie)])
+        w2 = [38 * mm] + [((W - 38 * mm) / (len(head2) - 1))] * (len(head2) - 1)
+        el += [KeepTogether([Paragraph("Giocatori · statistiche avanzate", S["h2"]),
+               Paragraph("Saldo: punti di margine della squadra ogni 100 possessi con il giocatore in campo. Azioni: "
+                         "quota dei tiri, liberi e palle perse della squadra che passa da lui (USG%). Tiro reale: "
+                         "resa di ogni tiro, liberi compresi (TS%); tiro effettivo: dal campo, con più peso ai tiri "
+                         "da tre (eFG%). Assist: quota dei canestri dei compagni che assiste. Perse: palle perse "
+                         "ogni 100 azioni. Rimbalzi: quota di quelli disponibili. Impatto: la sua parte di tutto "
+                         "ciò che accade nelle partite che gioca (PIE).", S["small"]),
+               Spacer(1, 3), _table(rows2, w2)])]
+
     return el
 
 

@@ -413,9 +413,17 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
                          "C" if r.casa else "T", _fmt(r.minuti, 0), str(int(r.punti)),
                          f"{int(r.t2m)}/{int(r.t2a)}", f"{int(r.t3m)}/{int(r.t3a)}", f"{int(r.tlm)}/{int(r.tla)}",
                          str(int(r.rimb_tot)), str(int(r.assist)), str(int(r.perse)), str(int(r.valutazione))])
+        m = log.mean(numeric_only=True)                       # la media della stagione, come la Lega
+        d1 = lambda v: f"{v:.1f}".replace(".", ",")  # noqa: E731
+        rows.append(["", "", Paragraph(f"<b>Media stagione</b> ({len(log)} partite)", S["cell"]), "", d1(m["minuti"]),
+                     d1(m["punti"]), f"{d1(m['t2m'])}/{d1(m['t2a'])}", f"{d1(m['t3m'])}/{d1(m['t3a'])}",
+                     f"{d1(m['tlm'])}/{d1(m['tla'])}", d1(m["rimb_tot"]), d1(m["assist"]), d1(m["perse"]),
+                     d1(m["valutazione"])])
         larg = [8 * mm, 11 * mm, 0, 6 * mm] + [10.5 * mm] * 9
         larg[2] = W - 20 - sum(larg)
-        ult = [tit(f"Le ultime {len(ultime)} partite"), _table(rows, larg, align_right_from=4, align_left=(2,))]
+        t_ult = _table(rows, larg, align_right_from=4, align_left=(2,))
+        t_ult.setStyle(TableStyle([("LINEABOVE", (0, -1), (-1, -1), 0.7, NAVY), ("FONTNAME", (4, -1), (-1, -1), "Sans-Semi")]))
+        ult = [tit(f"Le ultime {len(ultime)} partite e la media della stagione"), t_ult]
         el += [_carta(ult, W - 4, pad=8), Spacer(1, 4)]
     el.append(Paragraph("Rimbalzi, assist, recuperi e falli sono a partita; un'azione è un tiro, una coppia di liberi o "
                         "una palla persa; punti per tiro = punti per ogni tiro tentato, liberi compresi. I numeri si "

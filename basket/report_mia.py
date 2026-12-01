@@ -230,24 +230,14 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
         el += [_titolo("Contro le forti e contro le deboli · divise per Net rating", S),
                _table(rows, [36 * mm] + [(W - 36 * mm) / 8] * 8)]
 
-    # ---- giocatori
+    # ---- giocatori: tabellino classico e statistiche di base della squadra
     gi = pl[pl["squadra_id"] == sid].sort_values("minuti", ascending=False)
     if not gi.empty:
-        has_pm = "on_off" in gi.columns and gi["on_off"].notna().any()
-        head = ["Giocatore", "PG", "Min", "Pt", "Rimb", "Ass", "Perse", "3PM-A", "TL%", "TS%",
-                "USG%", "GmSc"] + (["+/-", "On-Off"] if has_pm else [])
-        rows = [head]
-        for p in gi.itertuples():
-            row = [p.giocatore, str(p.partite), _fmt(p.minuti_pg), _fmt(p.punti_pg),
-                   _fmt(p.rimb_tot_pg), _fmt(p.assist_pg), _fmt(p.perse_pg),
-                   f"{_fmt(p.t3m_pg)}-{_fmt(p.t3a_pg)}", _fmt(p.tl_pct, 0),
-                   _fmt(getattr(p, "ts_pct", None)), _fmt(getattr(p, "usg_pct", None)),
-                   _fmt(p.game_score_pg)]
-            if has_pm:
-                row += [_fmt(p.plus_minus, 0, signed=True), _fmt(p.on_off, signed=True)]
-            rows.append(row)
-        el += [_titolo("Giocatori · medie a partita", S),
-               _table(rows, [40 * mm] + [(W - 40 * mm) / (len(head) - 1)] * (len(head) - 1))]
+        from . import statistiche_base as SB
+        el += SB.pdf_squadra(ctx, sid, camp, S, W, titolo="Le statistiche di base · medie a partita") \
+            + SB.pdf_giocatori(ctx, sid, S, W, titolo="Giocatori · tabellino medio della stagione", n=None)
+        from .report_pdf import avanzate_giocatori_pdf
+        el += avanzate_giocatori_pdf(ctx, sid, S, W, n=12)
         # sviluppo dei singoli giocatori: cosa fanno bene, cosa fanno male, dove migliorare
         from . import sviluppo as SV
         from .report_pdf import sviluppo_flowables

@@ -197,6 +197,10 @@ def _data_it(d) -> str:
 
 # ------------------------------------------------------------------ PDF post-partita
 
+def _intero(v) -> str:
+    return "–" if v is None or pd.isna(v) else str(int(v))
+
+
 def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = None,
                        obiettivi: dict | None = None) -> bytes:
     _fonts()
@@ -248,27 +252,32 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
     el += _verifica_chiavi(ctx, squadra_id, partita_id, S, W)
 
     if r["parziali"]:
+        from .nomi import nome_breve
         rows = [["Periodo"] + [q[0] for q in r["parziali"]],
-                [r["squadra"][:24]] + [str(q[1]) for q in r["parziali"]],
-                [r["avversario"][:24]] + [str(q[2]) for q in r["parziali"]]]
+                [nome_breve(r["squadra"])] + [str(q[1]) for q in r["parziali"]],
+                [nome_breve(r["avversario"])] + [str(q[2]) for q in r["parziali"]]]
         n = len(r["parziali"])
         el += [Paragraph("Quarto per quarto", S["h2"]),
                _table(rows, [60 * mm] + [(W - 60 * mm) / n] * n)]
 
+    from . import statistiche_base as SB
+    el += SB.pdf_partita(ctx, squadra_id, partita_id, S, W)
+
     g = r["giocatori"]
-    rows = [["Giocatore", "Min", "Pt", "Tiri 2", "Tiri 3", "TL", "Rimb", "Ass", "Perse",
+    rows = [["Giocatore", "Min", "Pt", "Tiri 2", "Tiri 3", "TL", "Rimb", "Ass", "Rec", "Perse", "Val",
              "GmSc", "Media", "Diff"]]
     for x in g.itertuples():
         rows.append([x.giocatore, str(int(x.minuti)), str(int(x.punti)),
                      f"{int(x.t2m)}/{int(x.t2a)}", f"{int(x.t3m)}/{int(x.t3a)}",
                      f"{int(x.tlm)}/{int(x.tla)}", str(int(x.rimb_tot)), str(int(x.assist)),
-                     str(int(x.perse)), _fmt(x.game_score), _fmt(x.gs_medio),
+                     _intero(getattr(x, "recuperate", None)), str(int(x.perse)),
+                     _intero(getattr(x, "valutazione", None)), _fmt(x.game_score), _fmt(x.gs_medio),
                      _fmt(x.delta_gs, signed=True)])
-    t = _table(rows, [42 * mm] + [(W - 42 * mm) / 11] * 11)
+    t = _table(rows, [40 * mm] + [(W - 40 * mm) / 13] * 13)
     stile = []
     for i, x in enumerate(g.itertuples(), start=1):
         if pd.notna(x.delta_gs) and abs(x.delta_gs) >= 5:
-            stile.append(("TEXTCOLOR", (11, i), (11, i), BLU if x.delta_gs > 0 else ROSSO))
+            stile.append(("TEXTCOLOR", (13, i), (13, i), BLU if x.delta_gs > 0 else ROSSO))
     t.setStyle(TableStyle(stile))
     el += [Paragraph("Giocatori · Game Score della partita contro la media stagionale", S["h2"]),
            t, Paragraph("Game Score: sintesi del contributo statistico (punti, tiri, rimbalzi, "
