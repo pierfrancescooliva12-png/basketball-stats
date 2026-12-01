@@ -98,11 +98,11 @@ def _utenti_attivi(a: App, da_secrets: dict, da_db: dict):
     section("Utenti", "chi può entrare nella piattaforma · orari in ora italiana")
     stat = _statistiche(a) if a.archivio.permanente else {}
     righe = [{"Utente": u, "Club": d.get("club") or "– (tutte le squadre)", "Ruolo": d.get("ruolo", "staff"),
-              "Dove": "Secrets (riserva)", "Stato": "attivo", "Accessi": 0, "Primo accesso": "–",
+              "Dove": "Secrets (riserva)", "Creato da": "–", "Stato": "attivo", "Accessi": 0, "Primo accesso": "–",
               "Ultimo accesso": "–"}
              for u, d in sorted(da_secrets.items())]
     righe += [{"Utente": u, "Club": d.get("club") or "– (tutte le squadre)", "Ruolo": d.get("ruolo"),
-               "Dove": "database", "Stato": ("da attivare (password provvisoria)" if d["cambio_password"]
+               "Dove": "database", "Creato da": d.get("creato_da") or "–", "Stato": ("da attivare (password provvisoria)" if d["cambio_password"]
                                              else "attivo") if d["attivo"] else "disattivato",
                "Accessi": stat.get(u, {}).get("accessi", 0),
                "Primo accesso": ora_italiana(stat.get(u, {}).get("primo")),
