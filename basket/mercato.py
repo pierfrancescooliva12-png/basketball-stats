@@ -138,7 +138,7 @@ ARCHETIPI = {
     },
     "rimbalzista": {
         "nome": "Rimbalzista",
-        "descrizione": "domina i tabelloni: seconde occasioni in attacco, possesso chiuso in difesa",
+        "descrizione": "quota di rimbalzi alta: seconde occasioni in attacco, possesso chiuso in difesa",
         "bisogno": [("orb_pct", True), ("drb_pct", True)],
         "profilo": [("trb_pct", True, 0.40), ("orb_pct", True, 0.25), ("drb_pct", True, 0.25),
                     ("blk_pct", True, 0.10)],

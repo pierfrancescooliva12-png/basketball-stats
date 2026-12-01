@@ -31,6 +31,12 @@ def _team(df: pd.DataFrame, sid) -> pd.DataFrame:
     return df[df["squadra_id"] == sid]
 
 
+@st.cache_data(show_spinner="Preparo la sintesi…", max_entries=8)
+def _pdf_sintesi(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None) -> bytes:
+    from basket.report_pdf import build_sintesi
+    return build_sintesi(_ctx, sid, mia)
+
+
 @st.cache_data(show_spinner="Preparo il PDF…", max_entries=12)
 def _pdf(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
          giochi_json: str = "[]", note_json: str = "[]", situazioni_json: str = "[]") -> bytes:
@@ -112,6 +118,43 @@ def _notes_box(a: App, tipo: str, riferimento, titolo: str):
 
 # ------------------------------------------------------------------ scouting: cronaca
 
+def confronto_ruolo(a: App, sq: int):
+    """I giocatori di rotazione confrontati con i pari ruolo del campionato: tabella a colori."""
+    from basket import confronto_ruolo as CR
+    righe = CR.tabella(a.ctx, sq)
+    if not righe:
+        return
+    section("I giocatori a confronto con il loro ruolo", "valore e posizione tra esterni, ali e lunghi del "
+            "campionato con almeno 10 minuti a partita", key="confronto_ruolo")
+
+    def sfondo(pct, verso):
+        if pct is None:
+            return ""
+        if verso == 0:
+            return "background:#ece9e0;" if pct >= 75 else ""
+        return ("background:#cfe0f5;" if pct >= 80 else "background:#e6eef9;" if pct >= 65 else
+                "background:#f6d5c8;" if pct < 20 else "background:#fbeae3;" if pct < 35 else "")
+    testa = "".join(f'<th title="{esc(v.nome)}">{esc(v.sigla)}</th>' for v in CR.VOCI)
+    corpo = ""
+    for r in righe:
+        celle = ""
+        for v in CR.VOCI:
+            x = r["voci"][v.colonna]
+            pct = "" if x["pct"] is None else f'<br><span style="color:#6f6d66;font-size:.78em">{int(round(x["pct"]))}</span>'
+            celle += f'<td style="{sfondo(x["pct"], v.verso)}">{esc(CR.testo_valore(v, x))}{pct}</td>'
+        corpo += f'<tr><td class="g">{esc(r["giocatore"])}</td><td class="r">{esc(r["ruolo"])}</td>{celle}</tr>'
+    st.markdown(f'''<div style="overflow-x:auto"><table class="cruolo">
+<style>.cruolo{{border-collapse:collapse;width:100%;font-size:.86rem}}.cruolo th{{font-weight:600;color:#6f6d66;
+font-size:.74rem;padding:6px 4px;border-bottom:1.5px solid #141413;text-align:center}}.cruolo td{{padding:5px 4px;
+text-align:center;border-bottom:1px solid #e3e0d4;line-height:1.15}}.cruolo td.g{{text-align:left;font-weight:600;
+white-space:nowrap}}.cruolo td.r{{text-align:left;color:#6f6d66}}</style>
+<thead><tr><th style="text-align:left">Giocatore</th><th style="text-align:left">Ruolo</th>{testa}</tr></thead>
+<tbody>{corpo}</tbody></table></div>''', unsafe_allow_html=True)
+    note_html("Sotto ogni valore la posizione nel ruolo: la percentuale di pari ruolo che fanno peggio. Blu: tra i "
+              "migliori del ruolo; arancio: tra i più bassi; grigio: valore alto in una voce che descrive lo stile "
+              "(tentativi da 3, azioni concluse). " + "; ".join(f"{v.sigla}: {v.nome.lower()}" for v in CR.VOCI) + ".")
+
+
 def scouting_extra(a: App):
     """Sotto il report: quintetti, On-Off e note dello staff sempre visibili; il resto negli
     approfondimenti, che si aprono con un interruttore (la pagina resta corta e veloce)."""
@@ -119,6 +162,7 @@ def scouting_extra(a: App):
     if sq is None:
         return
     ctx = a.ctx
+    confronto_ruolo(a, sq)
     con_cronaca = _coverage(a)
     if con_cronaca:
         section("Quintetti più usati", "dai quintetti verificati")
@@ -203,6 +247,7 @@ def _scouting_approfondimenti(a: App, sq: int):
         fig.update_yaxes(showgrid=False)
         plot(fig, 340, bargap=0.35)
     analisi.sezione_origini(a, sq)
+    analisi.sezione_fasi_tiro(a, sq)
     analisi.sezione_momenti(a, sq)
     kpis([
         ("Break", f"{_f(pf.get('break_fatti_pg'), 2)} / {_f(pf.get('break_subiti_pg'), 2)}",
@@ -773,6 +818,8 @@ def render_mia_squadra(a: App):
 
     from . import situazioni_ui
     situazioni_ui.render(a, sid)
+
+    analisi.sezione_fasi_tiro(a, sid, propria=True)
 
     section("Obiettivi Four Factors", "impostati dallo staff, salvati per il club",
             key="four_factors")

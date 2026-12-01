@@ -167,6 +167,16 @@ class Contesto:
         return self._ev(P.origins_by_game)
 
     @cached_property
+    def fasi_tiro(self) -> dict:
+        """Tiro per fase dell'azione (0-8", 8-18", ultimi 6", dopo rimbalzo offensivo): i tiri di ogni
+        squadra («attacco»), quelli concessi («difesa») e il campionato («lega»)."""
+        if self.ev.empty:
+            return {}
+        t = P.tiri_per_fase(self.ev)
+        return {"attacco": P.tiro_fasi(t), "difesa": P.tiro_fasi(t, "avversario_id"),
+                "lega": P.tiro_fasi_campionato(t)}
+
+    @cached_property
     def origini_concesse(self) -> pd.DataFrame:
         return X.origini_concesse(self.origini_partita, self.ev) if not self.ev.empty \
             else pd.DataFrame()

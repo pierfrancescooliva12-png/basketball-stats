@@ -23,6 +23,15 @@ def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: 
     return R.build_post_partita(_ctx, sid, pid, dict(obiettivi))
 
 
+@st.cache_data(show_spinner=False, max_entries=20)
+def _pdf_post_sintesi(_ctx, mtime: float, stagione: str, sid: int, pid: str) -> bytes:
+    return R.build_post_sintesi(_ctx, sid, pid)
+
+
+def pdf_post_sintesi(a: App, sid: int, pid: str) -> bytes:
+    return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid)
+
+
 def pdf_post_partita(a: App, sid: int, pid: str) -> bytes:
     return _pdf_post(a.ctx, a.mtime, a.stagione, sid, pid,
                      tuple(sorted(a.archivio.goals(a.club).items())))
@@ -204,6 +213,59 @@ def sezione_origini(a: App, sid: int):
     show(pd.DataFrame(rows), voci=[])
 
 
+def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):
+    """Distribuzione ed efficienza dei tiri nelle fasi dell'azione, rispetto al campionato."""
+    from plotly.subplots import make_subplots
+
+    from basket import fasi_tiro as FT
+    t = FT.tabella(a.ctx, sid, a.camp)
+    if t.empty:
+        return
+    section("Il tiro nelle fasi dell'azione", "inizio, metà e fine dei 24 secondi e seconde occasioni, rispetto "
+            "alla media del campionato", key="fasi_tiro")
+    lato = st.radio("Tiri", ["Tirati", "Concessi agli avversari"], horizontal=True, key=f"fasi_tiro_lato_{sid}",
+                    label_visibility="collapsed")
+    pre = "" if lato == "Tirati" else "conc_"
+    r = t[t[pre + "quota"].notna()]
+    nomi = [f"<b>{n}</b><br><span style='font-size:11px;color:#6f6d66'>{s}</span>" for n, s in zip(r["nome"], r["sotto"])]
+    fig = make_subplots(rows=1, cols=2, shared_yaxes=True, horizontal_spacing=0.08,
+                        subplot_titles=("Quota dei tiri", "Punti per tiro"))
+    for k, (col, fmt) in enumerate(((pre + "quota", lambda v: f"{v:.0f}%".replace(".", ",")),
+                                    (pre + "punti_tiro", lambda v: f"{v:.2f}".replace(".", ","))), start=1):
+        rif = "lega_" + col.removeprefix("conc_")
+        meglio = None if k == 1 else ((r[col] >= r[rif]) if not pre else (r[col] <= r[rif]))
+        colori = [BLU] * len(r) if meglio is None else [BLU if m else "#9fb6d8" for m in meglio]
+        fig.add_bar(y=nomi, x=r[col], orientation="h", marker=dict(color=colori, cornerradius=4),
+                    name="Squadra", showlegend=False, row=1, col=k,
+                    customdata=list(zip([fmt(v) for v in r[rif]], r[pre + "fga"].fillna(0).astype(int))),
+                    hovertemplate="%{x:.2f}<br>media campionato %{customdata[0]}<br>%{customdata[1]} tiri"
+                                  "<extra></extra>")
+        fig.add_scatter(y=nomi, x=r[rif], mode="markers", row=1, col=k, showlegend=(k == 1),
+                        name="Media del campionato",
+                        marker=dict(symbol="line-ns", size=22, line=dict(width=3, color=TESTO)),
+                        hovertemplate="media campionato %{x:.2f}<extra></extra>")
+        # il valore dopo la barra e dopo la tacca della media, per non sovrapporsi
+        fig.add_scatter(y=nomi, x=[max(v, m) for v, m in zip(r[col], r[rif])], mode="text", row=1, col=k,
+                        text=[f"   {fmt(v)}" for v in r[col]], textposition="middle right",
+                        textfont=dict(color=TESTO), showlegend=False, hoverinfo="skip")
+        fig.update_xaxes(showgrid=False, showticklabels=False, zeroline=False, row=1, col=k,
+                         range=[0, max(r[col].max(), r[rif].max()) * 1.3])
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    plot(fig, 300, bargap=0.45, legend=dict(orientation="h", y=-0.08, x=0))
+    voci = FT.frasi(t, a.ctx.nomi_squadre.get(sid, ""), propria)
+    if voci:
+        st.markdown("<br>".join(f"• {esc(v)}." for v in voci), unsafe_allow_html=True)
+    show(pd.DataFrame({"Fase": t["nome"] + " · " + t["sotto"],
+                       "Tiri a partita": t["tiri_pg"], "Quota": t["quota"], "Media quota": t["lega_quota"],
+                       "eFG%": t["efg"], "Punti per tiro": t["punti_tiro"], "Media punti per tiro": t["lega_punti_tiro"],
+                       "Concessi: quota": t["conc_quota"], "Concessi: punti per tiro": t["conc_punti_tiro"]}),
+         voci=[])
+    note_html("Secondi dall'inizio del possesso (rimbalzo difensivo, recupero, rimessa dopo un canestro o dopo un "
+              "fallo), ricostruiti dalla cronaca: il cronometro dei 24 secondi non è registrato, quindi i valori sono una "
+              "stima e il confronto con la media del campionato è la lettura più solida. Barre più chiare: sotto "
+              "la media del campionato in punti per tiro (sopra, per i tiri concessi).")
+
+
 def badge_txt(pos) -> str:
     return f"{pos[0]}° su {pos[1]}" if pos else "–"
 
@@ -245,9 +307,13 @@ def ultima_partita(a: App):
                 "game_score": "Game Score", "gs_medio": "Media stagione",
                 "delta_gs": "Differenza"}), colori={"Differenza": True})
     verifica_chiavi(a, sid, pid)
-    st.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),
+    c1, c2 = st.columns(2)
+    c1.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),
                        file_name=f"post_partita_{slug(r['squadra'])}_{pid}.pdf",
-                       mime="application/pdf", type="primary")
+                       mime="application/pdf", type="primary", width="stretch")
+    c2.download_button("⬇ Post-partita in sintesi (1 pagina)", lambda: pdf_post_sintesi(a, sid, pid),
+                       file_name=f"post_partita_sintesi_{slug(r['squadra'])}_{pid}.pdf",
+                       mime="application/pdf", width="stretch")
 
 
 @st.cache_data(show_spinner="Confronto le chiavi della vigilia con la partita…", max_entries=12)

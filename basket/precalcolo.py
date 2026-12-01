@@ -19,13 +19,14 @@ from .contesto import Contesto
 CARTELLA = config.ROOT / ".cache" / "contesto"
 # analisi che servono appena si entra (Home, Scouting, La mia squadra)
 DA_PREPARARE = ("players", "profile", "lineups", "shots", "clutch_players", "assists", "fouls",
-                "alerts", "_prior", "origini_partita", "rotazioni", "taglie", "momenti", "presenze")
+                "alerts", "_prior", "origini_partita", "rotazioni", "taglie", "momenti", "presenze",
+                "fasi_tiro")
 # analisi pesanti (decine di MB) che servono solo ad alcune pagine: in un file a parte, letto
 # la prima volta che servono, per non occupare memoria finché nessuno le apre
 PIGRE = ("leverage_eventi", "leverage")
 _CODICE = ("analysis.py", "pbp.py", "contesto.py", "db.py", "approfondimenti.py", "previsioni.py",
            "leverage.py", "avvisi.py", "mercato.py", "impatto.py", "verifica_chiavi.py", "chiavi.py", "validazione.py", "precalcolo.py",
-           "avanzate.py")
+           "avanzate.py", "fasi_tiro.py")
 
 
 def _chiave(stagione: str) -> str:
