@@ -1,0 +1,57 @@
+name: Crea utenza
+
+# Crea l'accesso di un club nell'archivio (le stesse regole della pagina Admin), avviato a mano.
+# Riceve solo l'impronta della password, mai la password in chiaro; i dati si leggono dal file
+# dell'evento, così non compaiono nel log. Serve il segreto ARCHIVIO_URL.
+
+run-name: Crea utenza
+
+on:
+  workflow_dispatch:
+    inputs:
+      utente:
+        description: "Nome utente (es. ferrarastaff)"
+        required: true
+      club:
+        description: "Squadra come nell'elenco del campionato; vuoto o «tutte» per l'accesso generico"
+        required: false
+        default: ""
+      ruolo:
+        description: "staff (A2 e B Nazionale) o interregionale"
+        required: false
+        default: "staff"
+      hash:
+        description: "Impronta pbkdf2_sha256 della password (mai la password)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crea-utenza
+  cancel-in-progress: false
+
+jobs:
+  crea:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            basket
+            data/lnp.sqlite
+            requirements-update.txt
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installa dipendenze
+        run: pip install "sqlalchemy>=2.0" "psycopg2-binary>=2.9" "pandas>=2.2"
+
+      - name: Crea l'utenza
+        env:
+          ARCHIVIO_URL: ${{ secrets.ARCHIVIO_URL }}
+        run: python -m basket.crea_utenza
