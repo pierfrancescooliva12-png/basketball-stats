@@ -31,6 +31,12 @@ def _team(df: pd.DataFrame, sid) -> pd.DataFrame:
     return df[df["squadra_id"] == sid]
 
 
+@st.cache_data(show_spinner="Preparo la sintesi…", max_entries=8)
+def _pdf_sintesi(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None) -> bytes:
+    from basket.report_pdf import build_sintesi
+    return build_sintesi(_ctx, sid, mia)
+
+
 @st.cache_data(show_spinner="Preparo il PDF…", max_entries=12)
 def _pdf(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
          giochi_json: str = "[]", note_json: str = "[]", situazioni_json: str = "[]") -> bytes:

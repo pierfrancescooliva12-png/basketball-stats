@@ -1099,3 +1099,43 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ------------------------------------------------------------------ report di sintesi (2 pagine)
+
+def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None) -> bytes:
+    """Lo scouting essenziale in due pagine: la squadra in una pagina (come l'apertura del report
+    completo), poi giocatori da tenere d'occhio con gli obiettivi, statistiche di base e margini."""
+    from . import grafici_pdf as GR
+    from . import impatto as I
+    from . import sintesi as SI
+    from . import statistiche_base as SB
+    _fonts()
+    S = _styles()
+    r = scouting.build_report(ctx.conn, squadra_id, ctx.stagione)
+    camp = ctx.profile.set_index("squadra_id").loc[squadra_id, "campionato_id"]
+    buf = io.BytesIO()
+    W = A4[0] - 24 * mm
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm,
+                            topMargin=12 * mm, bottomMargin=14 * mm,
+                            title=f"Scouting in sintesi {r.squadra}", author=config.BRAND)
+    prossima = ctx.next_game(squadra_id)
+    el = [_header(r, prossima, S, W, config.STAGIONI.get(ctx.stagione, ctx.stagione)), Spacer(1, 6)]
+    libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
+    el.append(KeepInFrame(W, libera, _sintesi(SI.squadra(ctx, squadra_id, mia, r), r, S, W), mode="shrink"))
+    # pagina 2: i giocatori e i numeri essenziali, sempre in una pagina
+    try:
+        obiettivi = I.obiettivi(ctx, squadra_id)
+    except Exception:  # noqa: BLE001
+        obiettivi = []
+    p2 = _obiettivi_singoli(obiettivi, S, W) + SB.pdf_giocatori(ctx, squadra_id, S, W, n=9) \
+        + SB.pdf_squadra(ctx, squadra_id, camp, S, W)
+    bs = ctx.bs[ctx.bs["squadra_id"] == squadra_id].sort_values(["data", "partita_id"]).tail(10)
+    if not bs.empty:
+        marg = [(f"G{int(x.giornata)} {nome_breve(x.avversario)[:9]}", int(x.punti - x.punti_subiti))
+                for x in bs.itertuples()]
+        p2 += [Paragraph(f"Il margine delle ultime {len(marg)} partite", S["h2"]), GR.margini(marg, W, 30 * mm)]
+    el += [PageBreak(), KeepInFrame(W, A4[1] - 30 * mm, p2, mode="shrink")]
+    footer = ST.piede(f"Scouting in sintesi · {r.squadra}")
+    doc.build(el, onFirstPage=footer, onLaterPages=footer)
+    return buf.getvalue()

@@ -23,6 +23,15 @@ def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: 
     return R.build_post_partita(_ctx, sid, pid, dict(obiettivi))
 
 
+@st.cache_data(show_spinner=False, max_entries=20)
+def _pdf_post_sintesi(_ctx, mtime: float, stagione: str, sid: int, pid: str) -> bytes:
+    return R.build_post_sintesi(_ctx, sid, pid)
+
+
+def pdf_post_sintesi(a: App, sid: int, pid: str) -> bytes:
+    return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid)
+
+
 def pdf_post_partita(a: App, sid: int, pid: str) -> bytes:
     return _pdf_post(a.ctx, a.mtime, a.stagione, sid, pid,
                      tuple(sorted(a.archivio.goals(a.club).items())))
@@ -298,9 +307,13 @@ def ultima_partita(a: App):
                 "game_score": "Game Score", "gs_medio": "Media stagione",
                 "delta_gs": "Differenza"}), colori={"Differenza": True})
     verifica_chiavi(a, sid, pid)
-    st.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),
+    c1, c2 = st.columns(2)
+    c1.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),
                        file_name=f"post_partita_{slug(r['squadra'])}_{pid}.pdf",
-                       mime="application/pdf", type="primary")
+                       mime="application/pdf", type="primary", width="stretch")
+    c2.download_button("⬇ Post-partita in sintesi (1 pagina)", lambda: pdf_post_sintesi(a, sid, pid),
+                       file_name=f"post_partita_sintesi_{slug(r['squadra'])}_{pid}.pdf",
+                       mime="application/pdf", width="stretch")
 
 
 @st.cache_data(show_spinner="Confronto le chiavi della vigilia con la partita…", max_entries=12)

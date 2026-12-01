@@ -14,7 +14,7 @@ import pandas as pd
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepInFrame, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from . import analysis as A
 from . import approfondimenti as X
@@ -427,3 +427,52 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def build_post_sintesi(ctx: Contesto, squadra_id: int, partita_id: str | None = None) -> bytes:
+    """Il post-partita in una pagina: numeri chiave, in sintesi, andamento, quarti e tabellino
+    dei giocatori."""
+    from . import grafici_pdf as GR
+    from .nomi import nome_breve
+    _fonts()
+    S = _styles()
+    W = A4[0] - 24 * mm
+    partita_id = partita_id or ultima_partita(ctx, squadra_id)
+    if partita_id is None:
+        raise ValueError("Nessuna partita giocata")
+    r = riepilogo_partita(ctx, squadra_id, partita_id, None)
+    riga, p = r["riga"], r["partita"]
+    dove = "in casa" if int(p["squadra_casa_id"]) == int(squadra_id) else "in trasferta"
+    buf, doc = _documento(f"Post-partita in sintesi {r['squadra']}")
+    el = [_testata(f"Post-partita in sintesi · {p['giornata']}ª giornata · {_data_it(p['data'])}",
+                   f"{r['squadra']} {int(riga['punti'])}–{int(riga['punti_subiti'])} {r['avversario']}",
+                   f"{'Vittoria' if r['vinta'] else 'Sconfitta'} {dove}", S, W), Spacer(1, 4)]
+    if r["affidabile"]:
+        st = r["stagione"]
+        el.append(_kpis([
+            ("Possessi", _fmt(riga["possessi"], 0), f"media {_fmt(st['pace'], 0)} per 40'"),
+            ("Rating offensivo", _fmt(riga["ortg"]), f"media {_fmt(st['ortg'])}"),
+            ("Rating difensivo", _fmt(riga["drtg"]), f"media {_fmt(st['drtg'])}"),
+            ("Tiro dal campo", f"{_fmt(riga['efg_pct'])}%", f"media {_fmt(st['efg_pct'])}%"),
+        ], S, W))
+    el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"][:4]]
+    el += GR.pdf_andamento(ctx, squadra_id, partita_id, S, W, nome_breve(r["squadra"]), nome_breve(r["avversario"]))
+    if r["parziali"]:
+        q = GR.quarti([(x[0], float(x[1]), float(x[2])) for x in r["parziali"]], W * 0.5, 34 * mm,
+                      nome=nome_breve(r["squadra"]), avversario=nome_breve(r["avversario"]))
+        comp = GR.composizione_punti([(nome_breve(r["squadra"]), *GR._punti(riga)),
+                                      (nome_breve(r["avversario"]), *GR._punti(riga, "opp_"))], W * 0.48)
+        t = Table([[[Paragraph("Quarto per quarto", S["h2"]), q], [Paragraph("Da dove arrivano i punti", S["h2"]),
+                                                                   comp]]], colWidths=[W * 0.52, W * 0.48])
+        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+        el.append(t)
+    g = r["giocatori"]
+    rows = [["Giocatore", "Min", "Pt", "Tiri 2", "Tiri 3", "TL", "Rimb", "Ass", "Perse", "Val"]]
+    for x in g.itertuples():
+        rows.append([x.giocatore, str(int(x.minuti)), str(int(x.punti)), f"{int(x.t2m)}/{int(x.t2a)}",
+                     f"{int(x.t3m)}/{int(x.t3a)}", f"{int(x.tlm)}/{int(x.tla)}", str(int(x.rimb_tot)),
+                     str(int(x.assist)), str(int(x.perse)), _intero(getattr(x, "valutazione", None))])
+    el += [Paragraph("Giocatori", S["h2"]), _table(rows, [44 * mm] + [(W - 44 * mm) / 9] * 9)]
+    piede = _piede(f"Post-partita in sintesi · {r['squadra']} – {r['avversario']}")
+    doc.build([KeepInFrame(W, A4[1] - 30 * mm, el, mode="shrink")], onFirstPage=piede, onLaterPages=piede)
+    return buf.getvalue()

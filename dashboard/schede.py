@@ -407,6 +407,10 @@ def render_scouting(a: App):
                   lambda: _pdf(a.ctx, a.mtime, a.stagione, sq, mia, lavagna_ui.giochi_json(a, sq), note_json(a, sq),
                                situazioni_json(a, sq)),
                   f"scouting_{slug(r.squadra)}.pdf", "application/pdf", primario=True)
+        from .nuove import _pdf_sintesi
+        documento(f"scout_sint_{sq}_{mia}", "Prepara la sintesi in 2 pagine (PDF)", "⬇ Scarica la sintesi in 2 pagine",
+                  lambda: _pdf_sintesi(a.ctx, a.mtime, a.stagione, sq, mia),
+                  f"scouting_sintesi_{slug(r.squadra)}.pdf", "application/pdf")
         documento(f"scout_docx_{sq}_{mia}", "Prepara il report in Word, da completare con le note dello staff",
                   "⬇ Scarica il report in Word", lambda: _docx(a.ctx, a.mtime, a.stagione, sq, mia),
                   f"scouting_{slug(r.squadra)}.docx", DOCX)
