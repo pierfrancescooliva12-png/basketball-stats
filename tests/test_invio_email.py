@@ -53,7 +53,7 @@ def test_email_salvata_dall_utente_e_destinatari(tmp_path, monkeypatch):
     a.set_email_report("mario", "Rimini", " Mario@Club.it ", post_partita=True, scouting=False)
     a.set_email_report("anna", "Rimini", "anna@club.it")
     assert a.email_report("mario") == {"email": "mario@club.it", "post_partita": True, "scouting": False,
-                                       "club": "Rimini"}
+                                       "settimanale": True, "club": "Rimini", "inserita_da": None}
     monkeypatch.setenv("ABBONATI", json.dumps([{"email": "anna@club.it", "squadra": "Rimini"},
                                               {"email": "ds@altro.it", "squadra": "Cento"}]))
     d = I.destinatari(a)
@@ -149,3 +149,19 @@ def test_stato_squadra_e_controllo_orario():
     # dopo tre giorni senza dati la partita si considera rinviata: non blocca più
     assert I.stato_squadra(ctx, sid, g["inizio"] + timedelta(days=5))["in_attesa"] is None
     assert not I.serve_aggiornare(ctx, [], g["inizio"] + timedelta(hours=2))
+
+
+def test_colonne_nuove_su_archivio_vecchio(tmp_path):
+    """Un archivio creato prima del riepilogo settimanale riceve le colonne nuove senza perdere dati."""
+    import sqlite3
+    from basket.note import Archivio
+    db = tmp_path / "vecchio.sqlite"
+    with sqlite3.connect(db) as c:
+        c.execute("CREATE TABLE email_report (utente TEXT PRIMARY KEY, club TEXT, email TEXT, post_partita INTEGER "
+                  "NOT NULL DEFAULT 1, scouting INTEGER NOT NULL DEFAULT 1, aggiornato_il TEXT NOT NULL)")
+        c.execute("INSERT INTO email_report VALUES ('mario', 'Rimini', 'mario@club.it', 1, 0, '2026-11-01')")
+    a = Archivio(f"sqlite:///{db}")
+    r = a.email_report("mario")
+    assert r["email"] == "mario@club.it" and r["settimanale"] and r["inserita_da"] is None and not r["scouting"]
+    a.set_email_report("anna", "Rimini", "anna@club.it", settimanale=False, inserita_da="admin")
+    assert a.email_report("anna")["inserita_da"] == "admin" and not a.email_report("anna")["settimanale"]

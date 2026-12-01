@@ -146,6 +146,18 @@ def _attivita(a: App, da_db: dict):
 TUTTE = "Tutte le squadre · accesso generico, senza club"
 
 
+def _email_valida(testo: str):
+    """L'indirizzo ripulito, None se il campo è vuoto, False (con l'errore a video) se non è valido."""
+    from basket.invio_email import valida_email
+    if not (testo or "").strip():
+        return None
+    indirizzo = valida_email(testo)
+    if not indirizzo:
+        st.error("Email: controlla l'indirizzo, non sembra valido.")
+        return False
+    return indirizzo
+
+
 def _nuovo_accesso(a: App, esistenti: dict):
     section("Nuovo accesso per un club", "password provvisoria generata a caso")
     with st.form("nuovo_utente", clear_on_submit=True):
@@ -158,6 +170,9 @@ def _nuovo_accesso(a: App, esistenti: dict):
         ruolo = c3.selectbox("Ruolo", ["staff", "admin"],
                              help="staff: vede la piattaforma con la sua squadra; admin: vede "
                                   "anche questa pagina.")
+        email = st.text_input("Email (facoltativa)", placeholder="nome@club.it",
+                              help="Se la scrivi, l'utente riceve da subito i report e il riepilogo settimanale; "
+                                   "potrà cambiarla o toglierla dal pulsante «Email».")
         crea = st.form_submit_button("Crea l'accesso" if a.archivio.permanente else "Prepara l'accesso",
                                      type="primary")
     if not crea:
@@ -169,12 +184,18 @@ def _nuovo_accesso(a: App, esistenti: dict):
     if errore:
         st.error(f"Utente: {errore}.")
         return
+    indirizzo = _email_valida(email)
+    if indirizzo is False:
+        return
     club = None if squadra == TUTTE else squadra.rsplit(" · ", 1)[0]
     pw = accesso.genera_password()
     u = nome.strip().lower()
     if a.archivio.permanente:
         a.archivio.add_user(u, accesso.hash_password(pw), club, ruolo, a.autore)
-        st.success(f"Accesso creato per «{u}» ({club or 'tutte le squadre'}): può entrare subito.")
+        if indirizzo:
+            a.archivio.set_email_report(u, club, indirizzo, inserita_da=a.autore)
+        st.success(f"Accesso creato per «{u}» ({club or 'tutte le squadre'}): può entrare subito"
+                   + (f"; report e riepilogo settimanale a {indirizzo}." if indirizzo else "."))
         _password_mostrata(u, pw)
     else:
         st.success(f"Accesso preparato per «{u}».")
@@ -303,23 +324,52 @@ def _brand(a: App):
               "squadra) e salva: i colori cambiano per tutti gli utenti del club.")
 
 
-def _email_report(a: App):
-    """Chi ha lasciato la propria email per ricevere i report (li vede solo l'amministratore)."""
-    section("Email dei report", "chi riceve per email il post-partita e lo scouting", key=None)
+def _email_report(a: App, da_db: dict):
+    """Gli indirizzi abbinati alle utenze: chi riceve report e riepilogo settimanale (solo l'amministratore)."""
+    section("Indirizzi email", "abbinati alle utenze: report post-partita, scouting e riepilogo settimanale",
+            key=None)
     try:
-        iscritti = a.archivio.iscritti_email()
+        iscritti = {r["utente"]: r for r in a.archivio.iscritti_email()}
     except Exception:
         note_html("Archivio non raggiungibile.")
         return
-    if not iscritti:
-        note_html("Nessun utente ha ancora lasciato la propria email. La richiesta compare al primo accesso "
-                  "dello staff dei club; in seguito si cambia dal pulsante «Email» in alto.")
+    if iscritti:
+        si = lambda x: "sì" if x else "no"          # noqa: E731
+        show(pd.DataFrame([{"Utente": u, "Club": r["club"] or "– (tutte le squadre)", "Email": r["email"],
+                            "Post-partita": si(r["post_partita"]), "Scouting": si(r["scouting"]),
+                            "Settimanale": si(r["settimanale"]),
+                            "Inserita da": r["inserita_da"] or "l'utente",
+                            "Aggiornata": ora_italiana(r["aggiornato_il"])} for u, r in iscritti.items()]), voci=[])
+        senza = [u for u, d in sorted(da_db.items()) if u not in iscritti and d.get("attivo")
+                 and d.get("ruolo") != "admin"]
+        if senza:
+            note_html("Senza email: " + ", ".join(senza))
+    else:
+        note_html("Nessun indirizzo abbinato. Puoi abbinarlo qui sotto, oppure l'utente lo lascia al primo accesso.")
+    utenti = sorted(u for u, d in da_db.items() if d.get("ruolo") != "admin")
+    if not utenti:
         return
-    show(pd.DataFrame([{"Utente": r["utente"], "Club": r["club"] or "–", "Email": r["email"],
-                        "Post-partita": "sì" if r["post_partita"] else "no",
-                        "Scouting": "sì" if r["scouting"] else "no"} for r in iscritti]), voci=[])
-    note_html("I report partono dal controllo orario di GitHub (Actions › Report per email): servono i segreti "
-              "SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MITTENTE e ARCHIVIO_URL.")
+    with st.form("abbina_email", clear_on_submit=False):
+        c1, c2 = st.columns([1, 2])
+        chi = c1.selectbox("Utente", utenti, index=None, placeholder="Scegli l'utente…")
+        email = c2.text_input("Email", placeholder="nome@club.it", help="Vuota per togliere l'indirizzo.")
+        c3, c4, c5 = st.columns(3)
+        post = c3.checkbox("Post-partita", value=True)
+        scout = c4.checkbox("Scouting avversaria", value=True)
+        sett = c5.checkbox("Riepilogo settimanale", value=True)
+        salva = st.form_submit_button("Salva l'indirizzo", type="primary")
+    if salva:
+        if chi is None:
+            st.error("Scegli l'utente.")
+            return
+        indirizzo = _email_valida(email)
+        if indirizzo is False:
+            return
+        a.archivio.set_email_report(chi, da_db[chi].get("club"), indirizzo, post, scout, sett, inserita_da=a.autore)
+        st.success(f"«{chi}»: " + (f"report a {indirizzo}." if indirizzo else "indirizzo tolto."))
+    note_html("I report partono dal controllo orario di GitHub (Actions › Report per email), il riepilogo il "
+              "lunedì mattina (Actions › Riepilogo settimanale): servono i segreti SMTP_HOST, SMTP_USER, "
+              "SMTP_PASSWORD, MITTENTE e ARCHIVIO_URL.")
 
 
 def render(a: App):
@@ -337,6 +387,6 @@ def render(a: App):
     _attivita(a, da_db)
     _nuovo_accesso(a, {**da_secrets, **da_db})
     _nuovo_interregionale(a, {**da_secrets, **da_db})
-    _email_report(a)
+    _email_report(a, da_db)
     _gestisci(a, da_secrets, da_db)
     _brand(a)

@@ -330,7 +330,8 @@ def cambia_password(utente: dict, arch) -> None:
 
 RICHIESTA_EMAIL = ("Se lasci la tua email ricevi da solo due report: il **post-partita**, appena arrivano i dati "
                    "della vostra partita, e lo **scouting della prossima avversaria**, appena lei ha giocato la "
-                   "sua ultima partita prima di affrontarvi.")
+                   "sua ultima partita prima di affrontarvi. Il lunedì mattina arriva anche un breve **riepilogo della "
+                   "settimana**.")
 PRIVACY_EMAIL = ("L'indirizzo serve solo a mandarti questi report e lo vede solo l'amministratore di ASSIST. "
                  "Puoi cambiarlo o toglierlo quando vuoi dal pulsante «Email» in alto.")
 
@@ -344,12 +345,13 @@ def riceve_report(utente: dict) -> bool:
 def _modulo_email(utente: dict, arch, chiave: str, attuale: dict | None, salta: bool) -> bool:
     """Modulo dell'email dei report. True quando l'utente ha salvato o ha scelto «Non ora»."""
     from basket.invio_email import valida_email
-    attuale = attuale or {"email": "", "post_partita": True, "scouting": True}
+    attuale = attuale or {"email": "", "post_partita": True, "scouting": True, "settimanale": True}
     with st.form(chiave, border=True):
         email = st.text_input("La tua email", value=attuale["email"], placeholder="nome@esempio.it",
                               autocomplete="email")
         post = st.checkbox("Report post-partita, appena arrivano i dati", value=attuale["post_partita"])
         scout = st.checkbox("Scouting della prossima avversaria, appena ha giocato", value=attuale["scouting"])
+        sett = st.checkbox("Riepilogo settimanale, il lunedì mattina", value=attuale.get("settimanale", True))
         c1, c2 = st.columns(2)
         salva = c1.form_submit_button("Salva", type="primary", width="stretch")
         dopo = c2.form_submit_button("Non ora" if salta else "Non ricevere più i report", width="stretch")
@@ -361,10 +363,10 @@ def _modulo_email(utente: dict, arch, chiave: str, attuale: dict | None, salta: 
         if not indirizzo:
             st.error("Controlla l'indirizzo: non sembra un'email valida.")
             return False
-        if not (post or scout):
-            st.error("Scegli almeno uno dei due report, oppure «Non ora».")
+        if not (post or scout or sett):
+            st.error("Scegli almeno una delle email, oppure «Non ora».")
             return False
-        arch.set_email_report(utente["username"], utente.get("club"), indirizzo, post, scout)
+        arch.set_email_report(utente["username"], utente.get("club"), indirizzo, post, scout, sett)
         return True
     return False
 
