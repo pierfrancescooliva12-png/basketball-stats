@@ -203,6 +203,7 @@ def _scouting_approfondimenti(a: App, sq: int):
         fig.update_yaxes(showgrid=False)
         plot(fig, 340, bargap=0.35)
     analisi.sezione_origini(a, sq)
+    analisi.sezione_fasi_tiro(a, sq)
     analisi.sezione_momenti(a, sq)
     kpis([
         ("Break", f"{_f(pf.get('break_fatti_pg'), 2)} / {_f(pf.get('break_subiti_pg'), 2)}",
@@ -773,6 +774,8 @@ def render_mia_squadra(a: App):
 
     from . import situazioni_ui
     situazioni_ui.render(a, sid)
+
+    analisi.sezione_fasi_tiro(a, sid, propria=True)
 
     section("Obiettivi Four Factors", "impostati dallo staff, salvati per il club",
             key="four_factors")

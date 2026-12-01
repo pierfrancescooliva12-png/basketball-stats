@@ -437,6 +437,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
                          _fmt(lega_oc[cc].mean())])
         el += [Paragraph("Origine dei punti fatti e concessi · a partita", S["h2"]),
                _table(rows, [60 * mm] + [(W - 60 * mm) / 4] * 4)]
+    el += fasi_tiro_pdf(ctx, squadra_id, camp, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")))
 
     righe = [["Voce", "Squadra", "Media campionato"]]
 
@@ -1044,6 +1045,31 @@ def _approfondimenti(ctx: Contesto, sid: int, prossima, S, W) -> list:
             el += [Paragraph("Riposo e trasferta per la prossima partita", S["h2"]),
                    Paragraph(" · ".join(righe) + ".", S["body"])]
     return el
+
+
+def fasi_tiro_pdf(ctx, sid: int, camp: str, S, W, nome: str = "", propria: bool = False) -> list:
+    """Il tiro nelle fasi dell'azione: grafico (quota e punti per tiro rispetto al campionato),
+    letture e tabella con i tiri concessi."""
+    from . import fasi_tiro as FT
+    t = FT.tabella(ctx, sid, camp)
+    if t.empty:
+        return []
+    el = [Paragraph("Il tiro nelle fasi dell'azione · rispetto al campionato", S["h2"]),
+          Paragraph("Barre: la squadra. Tacca scura: la media del campionato. A destra, barre più chiare dove "
+                    "i punti per tiro sono sotto la media.", S["small"]), Spacer(1, 3),
+          FT.grafico_pdf(t, W), Spacer(1, 3)]
+    for v in FT.frasi(t, nome or "la squadra", propria):
+        el.append(Paragraph(f"• {v}.", S["body"]))
+    rows = [["Fase", "Tiri a part.", "Quota", "Media", "Punti/tiro", "Media", "Conc. quota", "Conc. punti/tiro"]]
+    for r in t.itertuples():
+        rows.append([f"{r.nome} · {r.sotto.split(',')[0]}", _fmt(r.tiri_pg), _fmt(r.quota, 0) + "%", _fmt(r.lega_quota, 0) + "%",
+                     _fmt(r.punti_tiro, 2), _fmt(r.lega_punti_tiro, 2),
+                     _fmt(r.conc_quota, 0) + "%" if pd.notna(r.conc_quota) else "–",
+                     _fmt(r.conc_punti_tiro, 2) if pd.notna(r.conc_punti_tiro) else "–"])
+    el += [Spacer(1, 3), _table(rows, [48 * mm] + [(W - 48 * mm - 24 * mm) / 6] * 6 + [24 * mm]),
+           Paragraph("Secondi dall'inizio del possesso ricostruiti dalla cronaca (il cronometro dei 24 secondi non è "
+                     "registrato): valori stimati, il confronto con il campionato è la lettura più solida.", S["small"])]
+    return [KeepTogether(el)]
 
 
 def slug(nome: str) -> str:

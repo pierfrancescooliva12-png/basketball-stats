@@ -138,6 +138,8 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
                      "Vittorie in più su 30 partite raggiungendo l'obiettivo: la media del "
                      "campionato per le voci sotto la media, il livello del miglior quarto per "
                      "le altre. Stima contro un avversario medio.", S["small"])]
+    from .report_pdf import fasi_tiro_pdf
+    el += fasi_tiro_pdf(ctx, sid, camp, S, W, propria=True)
 
     if not rg.empty:
         rows = [["Voce", "Voi", "Media", "Posizione"]] + [
