@@ -27,8 +27,8 @@ def test_cosa_fa_meglio_e_peggio():
     assert deboli == []
     forza, deboli = SG.caratteristiche(_p(tl_pct=50.0, tla=10, perse_pg=3.0, tov_pct=20), RIF,
                                        falli={"partite_problemi": 3}, finali={"fga": 5, "quota_tiri": 40})
-    assert "Uomo dei finali (5 tiri negli ultimi 5' punto a punto, 40% di quelli della squadra)" in forza
-    assert deboli[0] == "Debole ai liberi (50% su 10)" and len(deboli) == 3
+    assert "Tira molto nei finali: 5 tiri negli ultimi 5' punto a punto, 40% di quelli della squadra" in forza
+    assert deboli[0] == "Liberi sotto la media (50% su 10)" and len(deboli) == 3
     assert not any("difend" in x.lower() for x in forza + deboli)
 
 

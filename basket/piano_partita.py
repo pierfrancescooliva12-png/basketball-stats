@@ -340,7 +340,7 @@ def consigli(ctx, avv: int, mia: int | None = None, rt: pd.DataFrame | None = No
                    f"({L.pos('opp_ft_rate', False)} per meno liberi concessi): è un confronto "
                    "tra due punti di forza")
     P.duello(A, L.z("opp_tov_pct"), N.z("tov_pct"),
-             f"Difesa aggressiva: forzano {_q(L, 'forzate')} ({L.pos('opp_tov_pct')}): la "
+             f"Forzano {_q(L, 'forzate')} ({L.pos('opp_tov_pct')}): la "
              "gestione della palla sotto pressione è un punto di "
              "attenzione",
              f"Palle perse: la loro difesa ne forza {_q(L, 'forzate')} ({L.pos('opp_tov_pct')}) "

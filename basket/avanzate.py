@@ -33,58 +33,58 @@ GRUPPI: list[tuple[str, str, list[Voce]]] = [
     ("Squadra con lui in campo", "punti ogni 100 possessi mentre è in campo (dalla cronaca)", [
         Voce("ortg_on", "OFFRTG", "Attacco con lui in campo", 1, "", 1,
              "Punti segnati dalla squadra ogni 100 possessi quando è in campo",
-             "con lui in campo la squadra segna molto", "con lui in campo la squadra segna poco"),
+             "con lui in campo la squadra segna più della media", "con lui in campo la squadra segna meno della media"),
         Voce("drtg_on", "DEFRTG", "Difesa con lui in campo", 1, "", -1,
              "Punti subiti dalla squadra ogni 100 possessi quando è in campo",
-             "con lui in campo la squadra subisce poco", "con lui in campo la squadra subisce molto"),
+             "con lui in campo la squadra subisce meno della media", "con lui in campo la squadra subisce più della media"),
         Voce("net_on", "NETRTG", "Saldo con lui in campo", 1, "", 1,
              "Attacco meno difesa: il margine della squadra ogni 100 possessi con lui in campo",
-             "con lui in campo la squadra è nettamente avanti", "con lui in campo la squadra va sotto"),
+             "con lui in campo saldo tra i più alti del campionato", "con lui in campo saldo tra i più bassi del campionato"),
     ]),
     ("Passaggi e gestione", "quanto crea per i compagni e quanto costa in palle perse", [
         Voce("ast_pct", "AST%", "Canestri dei compagni assistiti", 1, "%", 1,
              "Quota dei canestri dei compagni che nascono da un suo assist, mentre è in campo",
-             "crea molto per i compagni", "crea poco per i compagni"),
+             "assiste una quota alta dei canestri dei compagni", "assiste una quota bassa dei canestri dei compagni"),
         Voce("ast_to", "AST/TO", "Assist per palla persa", 2, "", 1,
              "Assist forniti per ogni palla persa",
-             "gestisce la palla con sicurezza", "perde più palloni di quanti ne crea"),
+             "più assist per palla persa della media", "meno assist per palla persa della media"),
         Voce("ast_ratio", "AST RATIO", "Assist ogni 100 azioni", 1, "", 1,
              "Assist ogni 100 azioni che chiude (tiri, liberi, assist, palle perse)",
-             "quando ha la palla spesso la passa per un canestro", "quando ha la palla raramente assiste"),
+             "assist frequenti sulle azioni che chiude", "assist rari sulle azioni che chiude"),
     ]),
     ("Rimbalzi", "quota dei rimbalzi disponibili che prende mentre è in campo", [
         Voce("orb_pct", "OREB%", "Rimbalzi d'attacco", 1, "%", 1,
              "Quota dei rimbalzi offensivi disponibili che cattura",
-             "regala seconde occasioni alla squadra", "va poco a rimbalzo d'attacco"),
+             "quota di rimbalzi d'attacco tra le più alte", "quota di rimbalzi d'attacco tra le più basse"),
         Voce("drb_pct", "DREB%", "Rimbalzi difensivi", 1, "%", 1,
              "Quota dei rimbalzi difensivi disponibili che cattura",
-             "chiude i possessi avversari a rimbalzo", "prende pochi rimbalzi difensivi"),
+             "quota di rimbalzi difensivi tra le più alte", "quota di rimbalzi difensivi tra le più basse"),
         Voce("trb_pct", "REB%", "Rimbalzi totali", 1, "%", 1,
              "Quota di tutti i rimbalzi disponibili che cattura",
-             "domina a rimbalzo", "incide poco a rimbalzo"),
+             "quota di rimbalzi tra le più alte", "quota di rimbalzi tra le più basse"),
     ]),
-    ("Tiro e palle perse", "quanto rende ogni tiro e quanti palloni spreca", [
+    ("Tiro e palle perse", "quanto rende ogni tiro e quante palle perde", [
         Voce("efg_pct", "EFG%", "Tiro dal campo effettivo", 1, "%", 1,
              "Percentuale dal campo che dà più peso ai tiri da tre",
-             "tira dal campo con grande resa", "tira dal campo con poca resa"),
+             "resa dal campo tra le più alte", "resa dal campo tra le più basse"),
         Voce("ts_pct", "TS%", "Tiro reale", 1, "%", 1,
              "Resa complessiva al tiro: da due, da tre e liberi insieme",
-             "ogni suo tiro rende molto", "ogni suo tiro rende poco"),
+             "resa al tiro, liberi compresi, tra le più alte", "resa al tiro, liberi compresi, tra le più basse"),
         Voce("to_ratio", "TO RATIO", "Palle perse ogni 100 azioni", 1, "", -1,
              "Palle perse ogni 100 azioni che chiude",
-             "spreca pochi palloni", "spreca molti palloni"),
+             "poche palle perse per azione", "molte palle perse per azione"),
     ]),
     ("Utilizzo e impatto", "quanto gioco passa da lui e quanto pesa sulla partita", [
         Voce("usg_pct", "USG%", "Azioni della squadra che chiude", 1, "%", 0,
              "Quota delle azioni di squadra (tiri, liberi, palle perse) che chiude mentre è in campo",
-             "l'attacco passa da lui", "tocca pochi palloni in attacco"),
+             "chiude una quota alta delle azioni", "chiude una quota bassa delle azioni"),
         Voce("pie", "PIE", "Impatto sulla partita", 1, "%", 1,
              "Quota di tutto ciò che accade nelle sue partite (punti, rimbalzi, assist, recuperi, "
              "errori) che porta la sua firma",
-             "pesa moltissimo sulle partite", "pesa poco sulle partite"),
+             "impatto sulle partite tra i più alti", "impatto sulle partite tra i più bassi"),
         Voce("pace", "PACE", "Ritmo della squadra", 1, "", 0,
              "Possessi della sua squadra ogni 40 minuti",
-             "gioca in una squadra che corre", "gioca in una squadra dal ritmo basso"),
+             "squadra dal ritmo alto", "squadra dal ritmo basso"),
     ]),
 ]
 VOCI = [v for _, _, voci in GRUPPI for v in voci]
@@ -301,9 +301,9 @@ def scheda(ctx, sid: int, gid: str) -> dict | None:
     con_senza = _con_senza(ctx, sid, gid, me["campionato_id"])
     if con_senza and con_senza["pct_net"] is not None:
         if con_senza["pct_net"] >= 85:
-            forti.append((con_senza["pct_net"], "con lui in campo la sua squadra rende molto meglio che senza"))
+            forti.append((con_senza["pct_net"], "con lui in campo il saldo della squadra migliora più che per quasi tutti i giocatori del campionato"))
         elif con_senza["pct_net"] < 15:
-            deboli.append((con_senza["pct_net"], "con lui in campo la sua squadra rende meno che senza"))
+            deboli.append((con_senza["pct_net"], "con lui in campo il saldo della squadra peggiora rispetto a quando è in panchina"))
     sintesi = [x for _, x in sorted(forti, reverse=True)[:3]] + [x for _, x in sorted(deboli)[:2]]
     pochi = bool(me["partite"] < MIN_PARTITE or me["minuti_pg"] < MIN_MINUTI_PG)
     return {"gruppi": gruppi, "confronto": int(len(rif)), "pochi_dati": pochi, "sintesi": sintesi,

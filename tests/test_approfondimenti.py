@@ -95,8 +95,8 @@ def test_fattori_categoria_e_proiezione():
 def test_frase_squadra_e_posizione():
     prof = pd.DataFrame({"squadra_id": range(10), "ortg": range(100, 110),
                          "drtg": [100] * 10, "pace": [70] * 10})
-    assert "attacco tra i più efficienti" in X.frase_squadra(prof, 9)
-    assert "attacco poco efficiente" in X.frase_squadra(prof, 0)
+    assert "segna più punti per possesso della media" in X.frase_squadra(prof, 9)
+    assert "segna meno punti per possesso della media" in X.frase_squadra(prof, 0)
     s = prof.set_index("squadra_id")["ortg"]
     assert X.posizione(s, 9) == (1, 10)
     assert X.posizione(s, 9, piu_alto_meglio=False) == (10, 10)

@@ -380,20 +380,20 @@ def proiezione_a2(lines: pd.DataFrame, fattori: pd.DataFrame) -> pd.DataFrame:
 
 # metrica -> (descrizione se alta, descrizione se bassa, True se alto è meglio)
 FRASI_SQUADRA = {
-    "ortg": ("attacco tra i più efficienti", "attacco poco efficiente", True),
-    "drtg": ("difesa che concede molto", "difesa tra le più solide", False),
+    "ortg": ("segna più punti per possesso della media", "segna meno punti per possesso della media", True),
+    "drtg": ("concede più punti per possesso della media", "concede meno punti per possesso della media", False),
     "pace": ("gioca a ritmo alto", "gioca a ritmo basso, a metà campo", None),
     "quota_punti_3": ("si affida molto al tiro da 3", "tira poco da 3", None),
-    "t3_pct": ("tira bene da 3", "tira male da 3", True),
-    "orb_pct": ("domina il rimbalzo offensivo", "va poco a rimbalzo offensivo", True),
-    "drb_pct": ("protegge bene il rimbalzo difensivo", "concede molti rimbalzi offensivi", True),
+    "t3_pct": ("tira da 3 sopra la media", "tira da 3 sotto la media", True),
+    "orb_pct": ("prende molti rimbalzi offensivi", "prende pochi rimbalzi offensivi", True),
+    "drb_pct": ("concede pochi rimbalzi offensivi", "concede molti rimbalzi offensivi", True),
     "tov_pct": ("perde molti palloni", "perde pochi palloni", False),
     "opp_tov_pct": ("forza molte palle perse", "forza poche palle perse", True),
     "ft_rate": ("va spesso in lunetta", "va poco in lunetta", True),
-    "quota_punti_panchina": ("ha una panchina che segna molto", "dipende dai titolari", None),
+    "quota_punti_panchina": ("prende molti punti dalla panchina", "prende pochi punti dalla panchina", None),
     "quota_top2": ("dipende dai due migliori realizzatori", "ha punti ben distribuiti", None),
     "punti_contropiede_pg": ("segna molto in contropiede", "segna poco in contropiede", None),
-    "diff_q4": ("chiude forte nell'ultimo quarto", "cala nell'ultimo quarto", True),
+    "diff_q4": ("ha il saldo migliore nell'ultimo quarto", "ha il saldo peggiore nell'ultimo quarto", True),
 }
 
 
