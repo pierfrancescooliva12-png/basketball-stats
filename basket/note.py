@@ -67,7 +67,8 @@ SCHEMA = [
     # indirizzo vuol dire "già chiesto, non ora": al primo accesso non si chiede due volte
     """CREATE TABLE IF NOT EXISTS email_report (
         utente TEXT PRIMARY KEY, club TEXT, email TEXT, post_partita INTEGER NOT NULL DEFAULT 1,
-        scouting INTEGER NOT NULL DEFAULT 1, aggiornato_il TEXT NOT NULL)""",
+        scouting INTEGER NOT NULL DEFAULT 1, aggiornato_il TEXT NOT NULL,
+        settimanale INTEGER NOT NULL DEFAULT 1, inserita_da TEXT)""",
     # report già inviati: solo impronte (hash di indirizzo, tipo di report e partita)
     """CREATE TABLE IF NOT EXISTS invii_email (chiave TEXT PRIMARY KEY, inviato_il TEXT NOT NULL)""",
     # attività degli utenti dei club per l'Amministrazione: ogni accesso (tipo "accesso") e ogni
@@ -107,6 +108,20 @@ class Archivio:
                 if self.permanente and "AUTOINCREMENT" in stmt:   # PostgreSQL
                     stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
                 c.execute(text(stmt))
+        self._aggiungi_colonne()
+
+    # colonne arrivate dopo la prima versione delle tabelle (le tabelle esistenti non si ricreano)
+    COLONNE_NUOVE = {"email_report": {"settimanale": "INTEGER NOT NULL DEFAULT 1", "inserita_da": "TEXT"}}
+
+    def _aggiungi_colonne(self):
+        from sqlalchemy import inspect
+        ispeziona = inspect(self.engine)
+        for tabella, colonne in self.COLONNE_NUOVE.items():
+            presenti = {c["name"] for c in ispeziona.get_columns(tabella)}
+            for nome, tipo in colonne.items():
+                if nome not in presenti:
+                    with self.engine.begin() as c:
+                        c.execute(text(f"ALTER TABLE {tabella} ADD COLUMN {nome} {tipo}"))
 
     # ------------------------------------------------------------ note
     def add_note(self, club: str, tipo: str, riferimento: str, testo: str, autore: str):
@@ -332,31 +347,39 @@ class Archivio:
 
     # ------------------------------------------------------------ email dei report
     def email_report(self, utente: str) -> dict | None:
-        """{email, post_partita, scouting, club} dell'utente; None se non gli è mai stato chiesto."""
+        """{email, post_partita, scouting, settimanale, club, inserita_da} dell'utente; None se non gli è
+        mai stato chiesto."""
         with self.engine.connect() as c:
             r = c.execute(text("SELECT * FROM email_report WHERE utente = :u"), {"u": utente}).mappings().first()
         if r is None:
             return None
         return {"email": r["email"] or "", "post_partita": bool(r["post_partita"]),
-                "scouting": bool(r["scouting"]), "club": r["club"]}
+                "scouting": bool(r["scouting"]), "settimanale": bool(r["settimanale"]), "club": r["club"],
+                "inserita_da": r["inserita_da"]}
 
     def set_email_report(self, utente: str, club: str | None, email: str | None,
-                         post_partita: bool = True, scouting: bool = True):
-        """Salva (o toglie, con email vuota) l'indirizzo a cui l'utente riceve i report."""
+                         post_partita: bool = True, scouting: bool = True, settimanale: bool = True,
+                         inserita_da: str | None = None):
+        """Salva (o toglie, con email vuota) l'indirizzo a cui l'utente riceve i report. inserita_da:
+        chi l'ha abbinato (l'amministratore o il comando automatico); vuoto se l'ha scritto l'utente."""
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM email_report WHERE utente = :u"), {"u": utente})
-            c.execute(text("INSERT INTO email_report (utente, club, email, post_partita, scouting, "
-                           "aggiornato_il) VALUES (:u, :c, :e, :p, :s, :d)"),
+            c.execute(text("INSERT INTO email_report (utente, club, email, post_partita, scouting, settimanale, "
+                           "inserita_da, aggiornato_il) VALUES (:u, :c, :e, :p, :s, :w, :i, :d)"),
                       {"u": utente, "c": club, "e": (email or "").strip().lower() or None,
-                       "p": int(post_partita), "s": int(scouting), "d": _now()})
+                       "p": int(post_partita), "s": int(scouting), "w": int(settimanale), "i": inserita_da,
+                       "d": _now()})
 
     def iscritti_email(self) -> list[dict]:
-        """Chi ha lasciato un indirizzo: [{utente, club, email, post_partita, scouting}]."""
+        """Gli indirizzi abbinati alle utenze: [{utente, club, email, post_partita, scouting, settimanale,
+        inserita_da, aggiornato_il}]."""
         with self.engine.connect() as c:
-            rows = c.execute(text("SELECT * FROM email_report WHERE email IS NOT NULL AND email <> ''"
-                                  )).mappings().all()
+            rows = c.execute(text("SELECT * FROM email_report WHERE email IS NOT NULL AND email <> '' "
+                                  "ORDER BY utente")).mappings().all()
         return [{"utente": r["utente"], "club": r["club"], "email": r["email"],
-                 "post_partita": bool(r["post_partita"]), "scouting": bool(r["scouting"])} for r in rows]
+                 "post_partita": bool(r["post_partita"]), "scouting": bool(r["scouting"]),
+                 "settimanale": bool(r["settimanale"]), "inserita_da": r["inserita_da"],
+                 "aggiornato_il": r["aggiornato_il"]} for r in rows]
 
     def invii_fatti(self) -> set:
         with self.engine.connect() as c:

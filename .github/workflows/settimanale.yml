@@ -1,0 +1,45 @@
+name: Riepilogo settimanale
+
+# Il lunedì mattina: a ogni indirizzo abbinato a un'utenza (con il riepilogo attivo) l'ultima
+# partita, la prossima avversaria e due funzioni di ASSIST da provare. Una volta per settimana e
+# indirizzo (registro nell'archivio). Servono i segreti SMTP_* , MITTENTE e ARCHIVIO_URL.
+
+on:
+  schedule:
+    # lunedì alle 9:13 ora solare italiana (minuti non tondi: meno ritardi di GitHub)
+    - cron: "13 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: riepilogo-settimanale
+  cancel-in-progress: false
+
+jobs:
+  riepilogo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      MITTENTE: ${{ secrets.MITTENTE }}
+      ARCHIVIO_URL: ${{ secrets.ARCHIVIO_URL }}
+      APP_URL: https://app.assistscouting.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-update.txt
+
+      - name: Installa dipendenze
+        run: pip install -r requirements-update.txt
+
+      - name: Invia il riepilogo
+        run: python -m basket.settimanale

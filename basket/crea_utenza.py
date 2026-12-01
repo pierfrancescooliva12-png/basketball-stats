@@ -75,12 +75,14 @@ def _dati() -> dict:
             inputs = (json.load(f) or {}).get("inputs") or {}
         if inputs:
             return {"utente": inputs.get("utente", ""), "club": inputs.get("club", ""),
-                    "ruolo": inputs.get("ruolo") or "staff", "hash": inputs.get("hash", "")}
+                    "ruolo": inputs.get("ruolo") or "staff", "hash": inputs.get("hash", ""),
+                    "email": inputs.get("email", "")}
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--utente", required=True)
     p.add_argument("--club", default="")
     p.add_argument("--ruolo", default="staff", choices=RUOLI)
     p.add_argument("--hash", required=True)
+    p.add_argument("--email", default="", help="indirizzo per report e riepilogo settimanale (facoltativo)")
     return vars(p.parse_args())
 
 
@@ -89,22 +91,28 @@ def main() -> int:
     if not url:
         print("Manca ARCHIVIO_URL: l'utenza non è stata creata.")
         return 1
-    from .note import Archivio
+    from .invio_email import nascondi, valida_email
+    from .note import Archivio, normalizza_url
     d = _dati()
-    archivio = Archivio(url)
+    archivio = Archivio(normalizza_url(url))
+    email = valida_email(d.get("email") or "")
     try:
+        if (d.get("email") or "").strip() and not email:
+            raise ValueError("l'email non sembra un indirizzo valido")
         utente, club, ruolo = prepara(d["utente"], d["club"], d["ruolo"], d["hash"],
                                       archivio.users(anche_disattivi=True), squadre())
     except ValueError as e:
         print(f"Utenza non creata: {e}")
         return 1
     archivio.add_user(utente, d["hash"].strip(), club, ruolo, AUTORE)
+    if email:
+        archivio.set_email_report(utente, club, email, inserita_da=AUTORE)
     creato = archivio.users(anche_disattivi=True).get(utente)
     if not creato or not accesso.dati_utente({utente: creato}, utente):
         print(f"Utenza «{utente}» non trovata dopo la creazione: controllare la pagina Admin.")
         return 1
     print(f"Utenza «{utente}» creata · club: {club or 'tutte le squadre'} · ruolo: {ruolo} · "
-          "cambio password al primo accesso")
+          "cambio password al primo accesso" + (f" · email {nascondi(email)}" if email else ""))
     return 0
 
 

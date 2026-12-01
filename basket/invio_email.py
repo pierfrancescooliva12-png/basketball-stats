@@ -240,8 +240,8 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
     mia_id, mia = teams[0]
     adesso = adesso or datetime.now(ROMA).replace(tzinfo=None)
     firma = f"{config.BRAND} · {config.BRAND_TAGLINE}"
-    cambia = ("Ricevi questa email perché hai lasciato il tuo indirizzo in ASSIST: puoi cambiarlo o "
-              "toglierlo dal pulsante «Email» in alto nella piattaforma.")
+    cambia = ("Ricevi questa email perché il tuo indirizzo è abbinato alla tua utenza ASSIST: puoi cambiarlo o "
+              "toglierlo dal pulsante «Email» in alto nella piattaforma, oppure rispondere «stop».")
     out = []
     mie = ctx.bs[ctx.bs["squadra_id"] == mia_id].sort_values(["data", "partita_id"])
     if sub.get("post_partita", True) and not mie.empty:
@@ -285,8 +285,15 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
     return out
 
 
-def send(msgs: list[tuple[str, str, str, list[tuple[bytes, str]]]], inviati: list | None = None):
-    """Invia i messaggi; in `inviati` gli indici di quelli partiti (anche se poi uno fallisce)."""
+def nascondi(email: str) -> str:
+    """L'indirizzo per i log (pubblici su GitHub): solo l'iniziale e il dominio."""
+    nome, _, dominio = (email or "").partition("@")
+    return f"{nome[:1]}***@{dominio}" if dominio else "***"
+
+
+def send(msgs: list[tuple], inviati: list | None = None):
+    """Invia i messaggi (destinatario, oggetto, testo, allegati[, html]); in `inviati` gli indici di
+    quelli partiti (anche se poi uno fallisce)."""
     host = os.environ["SMTP_HOST"]
     port = int(os.environ.get("SMTP_PORT", "587"))
     user, pwd = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASSWORD")
@@ -295,17 +302,19 @@ def send(msgs: list[tuple[str, str, str, list[tuple[bytes, str]]]], inviati: lis
         smtp.starttls()
         if user:
             smtp.login(user, pwd)
-        for to, oggetto, testo, allegati in msgs:
+        for to, oggetto, testo, allegati, *resto in msgs:
             m = EmailMessage()
             m["From"], m["To"], m["Subject"] = mittente, to, oggetto
             m["Reply-To"] = os.environ.get("RISPONDI_A", config.CONTATTO)   # le risposte arrivano a info@
             m.set_content(testo)
+            if resto and resto[0]:
+                m.add_alternative(resto[0], subtype="html")
             for pdf, nome in allegati:
                 m.add_attachment(pdf, maintype="application", subtype="pdf", filename=nome)
             smtp.send_message(m)
             if inviati is not None:
                 inviati.append(len(inviati))
-            log.info("Inviato a %s: %s", to, oggetto)
+            log.info("Inviato a %s: %s", nascondi(to), oggetto)
 
 
 def main(argv=None) -> int:

@@ -23,13 +23,13 @@ on:
       hash:
         description: "Impronta pbkdf2_sha256 della password (mai la password)"
         required: true
+      email:
+        description: "Email per report e riepilogo settimanale (facoltativa)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
-
-concurrency:
-  group: crea-utenza
-  cancel-in-progress: false
 
 jobs:
   crea:
