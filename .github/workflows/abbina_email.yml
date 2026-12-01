@@ -1,0 +1,37 @@
+name: Abbina email
+
+# Abbina un indirizzo email a utenze già esistenti (report e riepilogo settimanale). L'elenco si legge
+# dal file dell'evento, così gli indirizzi non compaiono nel log. Serve il segreto ARCHIVIO_URL.
+
+run-name: Abbina email
+
+on:
+  workflow_dispatch:
+    inputs:
+      elenco:
+        description: "Una coppia per riga (o separate da virgola): utente email"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  abbina:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-update.txt
+
+      - name: Installa dipendenze
+        run: pip install -r requirements-update.txt
+
+      - name: Abbina le email
+        env:
+          ARCHIVIO_URL: ${{ secrets.ARCHIVIO_URL }}
+        run: python -m basket.abbina_email
