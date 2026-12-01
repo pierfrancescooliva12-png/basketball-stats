@@ -301,6 +301,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     # Giocatori: prima il tabellino classico, poi le statistiche avanzate
     el += SB.pdf_giocatori(ctx, squadra_id, S, W, n=12)
     el += avanzate_giocatori_pdf(ctx, squadra_id, S, W)
+    from . import confronto_ruolo as CR
+    el += CR.pdf(ctx, squadra_id, S, W)
 
     sh = ctx.shots
     if sh is not None and not sh.empty and squadra_id in set(sh["squadra_id"]):
