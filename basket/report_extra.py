@@ -233,6 +233,9 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
         el.append(Paragraph("Box score ufficiale incompleto: le metriche avanzate di questa "
                             "partita non sono affidabili.", S["small"]))
     el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"]]
+    from . import grafici_pdf as GR
+    from .nomi import nome_breve as _nb
+    el += GR.pdf_andamento(ctx, squadra_id, partita_id, S, W, _nb(r["squadra"]), _nb(r["avversario"]))
 
     if r["affidabile"]:
         rows = [["Fattore", "Partita", "Media stagione", "Obiettivo", ""]]
@@ -257,8 +260,14 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
                 [nome_breve(r["squadra"])] + [str(q[1]) for q in r["parziali"]],
                 [nome_breve(r["avversario"])] + [str(q[2]) for q in r["parziali"]]]
         n = len(r["parziali"])
-        el += [Paragraph("Quarto per quarto", S["h2"]),
-               _table(rows, [60 * mm] + [(W - 60 * mm) / n] * n)]
+        q = GR.quarti([(x[0], float(x[1]), float(x[2])) for x in r["parziali"]], W * 0.55,
+                      nome=nome_breve(r["squadra"]), avversario=nome_breve(r["avversario"]))
+        tq = Table([[q, _table(rows, [30 * mm] + [(W * 0.42 - 30 * mm) / n] * n)]], colWidths=[W * 0.57, W * 0.43])
+        tq.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+        el += [KeepTogether([Paragraph("Quarto per quarto", S["h2"]), tq]),
+               KeepTogether([Paragraph("Da dove arrivano i punti", S["h2"]),
+                             GR.composizione_punti([(nome_breve(r["squadra"]), *GR._punti(riga)),
+                                                    (nome_breve(r["avversario"]), *GR._punti(riga, "opp_"))], W)])]
 
     from . import statistiche_base as SB
     el += SB.pdf_partita(ctx, squadra_id, partita_id, S, W)

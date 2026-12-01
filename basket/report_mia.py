@@ -234,6 +234,14 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
     gi = pl[pl["squadra_id"] == sid].sort_values("minuti", ascending=False)
     if not gi.empty:
         from . import statistiche_base as SB
+        from . import grafici_pdf as GR
+        from . import scouting as SC
+        from .nomi import nome_breve
+        try:
+            periodi = SC._periods(ctx.conn, sid, ctx.stagione)
+        except Exception:  # noqa: BLE001
+            periodi = None
+        el += GR.pdf_squadra(ctx, sid, camp, S, W, nome_breve(nome), periodi)
         el += SB.pdf_squadra(ctx, sid, camp, S, W, titolo="Le statistiche di base · medie a partita") \
             + SB.pdf_giocatori(ctx, sid, S, W, titolo="Giocatori · tabellino medio della stagione", n=None)
         from .report_pdf import avanzate_giocatori_pdf
