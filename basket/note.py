@@ -88,6 +88,7 @@ def normalizza_url(url: str) -> str:
     u = str(url).strip().strip("'\"")
     if u.startswith("psql "):
         u = u[5:].strip().strip("'\"")
+    u = "".join(u.split())                  # a capo o spazi entrati copiando una riga spezzata
     for prefisso in ("postgresql://", "postgres://"):
         if u.startswith(prefisso):
             return "postgresql+psycopg2://" + u[len(prefisso):]
