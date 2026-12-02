@@ -168,13 +168,16 @@ class Contesto:
 
     @cached_property
     def fasi_tiro(self) -> dict:
-        """Tiro per fase dell'azione (0-8", 8-18", ultimi 6", dopo rimbalzo offensivo): i tiri di ogni
-        squadra («attacco»), quelli concessi («difesa») e il campionato («lega»)."""
+        """Tiro per fase dell'azione (tre blocchi di 8 secondi e seconde occasioni): i tiri di ogni squadra
+        («attacco»), quelli concessi («difesa») e il campionato («lega»); le stesse viste secondo per
+        secondo («sec_*», solo per la piattaforma) e i singoli tiri («tiri», per l'on/off dei giocatori)."""
         if self.ev.empty:
             return {}
         t = P.tiri_per_fase(self.ev)
         return {"attacco": P.tiro_fasi(t), "difesa": P.tiro_fasi(t, "avversario_id"),
-                "lega": P.tiro_fasi_campionato(t)}
+                "lega": P.tiro_fasi_campionato(t), "sec_attacco": P.tiro_secondi(t),
+                "sec_difesa": P.tiro_secondi(t, "avversario_id"), "sec_lega": P.tiro_secondi(t, None),
+                "tiri": t}
 
     @cached_property
     def origini_concesse(self) -> pd.DataFrame:
