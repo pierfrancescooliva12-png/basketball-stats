@@ -44,20 +44,15 @@ def render(a: App, sid: int, nome: str | None = None):
     attacco = "noi" if chi == scelte[0] else "loro"
     per = VISTE[vista]
     tab = SI.riepilogo(sit, per, attacco)
-    me = a.profile.set_index("squadra_id").loc[sid]
-    media = me["ortg"] if attacco == "noi" else me["drtg"]          # punti ogni 100 possessi
     contate = sit[sit["attacco"] == attacco]
     senza_tempo = int((~sit["con_tempo"] & sit["esito"].isna()).sum())
     senza_esito = int((sit["con_tempo"] & sit["esito"].isna()).sum())
     soggetto = (nome if attacco == "noi" else f"gli avversari di {nome}") if nome else \
         ("voi" if attacco == "noi" else "gli avversari")
-    attacco_di = (f"dell'attacco di {nome}" if attacco == "noi" else f"concessa dalla difesa di {nome}") if nome else \
-        ("del vostro attacco" if attacco == "noi" else "concessa dalla vostra difesa")
     note_html(f"{len(contate)} situazioni con {soggetto} in attacco, in "
               f"{contate['partita_id'].nunique()} partite. Si contano i punti segnati in quel possesso (canestro, "
-              "liberi, anche dopo un rimbalzo offensivo) ogni 100 situazioni, la stessa scala del rating: la media "
-              f"{attacco_di} è {_f(media, 0)} punti "
-              "ogni 100 possessi. Con meno di 5 situazioni il dato è solo indicativo.")
+              "liberi, anche dopo un rimbalzo offensivo) ogni 100 situazioni. Con meno di 5 situazioni il dato è "
+              "solo indicativo.")
     if tab.empty:
         note_html("Nessuna situazione con questo raggruppamento: per «Azione e schema insieme» servono situazioni con "
                   "entrambi i tasti; zona, cronometro dei 24 e giocatore si scrivono nei «Dettagli» della Lavagna sul video.")
@@ -65,17 +60,16 @@ def render(a: App, sid: int, nome: str | None = None):
         out = pd.DataFrame({NOMI[k]: tab[k] for k in per})
         out["Situazioni"] = tab["situazioni"].astype(int)
         out["Punti"] = tab["punti"].astype(int)
+        out.insert(1, "Quota", (100 * tab["situazioni"] / tab["situazioni"].sum()).round(0).astype(int).astype(str) + "%")
         out["Punti ogni 100"] = (100 * tab["punti_per_situazione"]).round(0).astype(int)
-        out["Rispetto alla media"] = (100 * tab["punti_per_situazione"] - media).round(0).astype(int)
-        out["Canestri / tiri"] = [f"{int(c)}/{int(t)}" + (f" ({_f(p)}%)" if pd.notna(p) else "")
-                                  for c, t, p in zip(tab["canestri"], tab["tiri"], tab["perc_tiro"])]
+        out["% al tiro"] = [f"{_f(p, 0)}%" if pd.notna(p) else "–" for p in tab["perc_tiro"]]
+        out["Canestri / tiri"] = [f"{int(c)}/{int(t)}" for c, t in zip(tab["canestri"], tab["tiri"])]
         out["Palle perse"] = tab["perse"].astype(int)
         out["Finite ai liberi"] = tab["liberi"].astype(int)
         out["Partite"] = tab["partite"].astype(int)
-        # verde = buono per noi: in La mia squadra il nostro attacco che rende; nello Scouting la loro difesa
-        # che concede poco o il loro attacco che rende poco
-        meglio_alto = (attacco == "noi") if not nome else (attacco == "loro")
-        show(out.reset_index(drop=True), colori={"Rispetto alla media": meglio_alto}, voci=[])
+        if len(per) == 1:
+            _grafici(tab, per[0], attacco == "noi")
+        show(out.reset_index(drop=True), progress={"Situazioni": (0, None)}, voci=[])
     if senza_tempo or senza_esito:
         note_html("Non contate: " + ", ".join(
             x for x in [f"{senza_tempo} segnalazioni senza tempo di gioco (video non sincronizzato)" if senza_tempo else "",
@@ -84,6 +78,40 @@ def render(a: App, sid: int, nome: str | None = None):
     if (sit["fonte"] == "staff").any():
         note_html(f"{int((sit['fonte'] == 'staff').sum())} situazioni con l'esito scritto dallo staff (senza la cronaca).")
     _esporta(a, sit, sid, nome)
+
+
+def _grafici(tab: pd.DataFrame, per: str, attacco: bool):
+    """Le più usate (quota sul totale) e uso ed efficacia (situazioni e punti ogni 100), numerate allo stesso modo."""
+    import plotly.graph_objects as go
+
+    from .ui import BLU, SUPERFICIE, TESTO, plot
+    t = tab.sort_values(["situazioni", per], ascending=[False, True]).head(12).reset_index(drop=True)
+    t["n"] = range(1, len(t) + 1)
+    t["quota"] = 100 * t["situazioni"] / tab["situazioni"].sum()
+    t["p100"] = 100 * t["punti_per_situazione"]
+    etich = [f"{i}. {x}" for i, x in zip(t["n"], t[per])]
+    c1, c2 = st.columns(2)
+    with c1:
+        fig = go.Figure(go.Bar(y=etich[::-1], x=t["quota"][::-1], orientation="h", marker=dict(color=BLU, cornerradius=4),
+                               text=[f"{q:.0f}% · {n}" for q, n in zip(t["quota"][::-1], t["situazioni"][::-1])],
+                               textposition="outside", textfont=dict(color=TESTO),
+                               hovertemplate="%{y}: %{x:.0f}% delle situazioni<extra></extra>"))
+        fig.update_xaxes(showgrid=False, showticklabels=False, range=[0, t["quota"].max() * 1.35])
+        fig.update_yaxes(showgrid=False)
+        plot(fig, 60 + 28 * len(t), title=dict(text="Le più usate · quota sul totale", font=dict(size=13), x=0),
+             margin=dict(l=10, r=10, t=40, b=10))
+    with c2:
+        fig = go.Figure(go.Scatter(x=t["situazioni"], y=t["p100"], mode="markers+text", text=t["n"].astype(str),
+                                   textfont=dict(color="white", size=11), marker=dict(size=24, color=BLU),
+                                   customdata=list(zip(t[per], t["punti"], t["situazioni"])),
+                                   hovertemplate="%{customdata[0]}<br>%{customdata[2]} situazioni · %{customdata[1]} punti"
+                                                 "<br>%{y:.0f} punti ogni 100<extra></extra>"))
+        fig.update_xaxes(title_text="situazioni (più a destra = usata di più)", showgrid=False, rangemode="tozero")
+        fig.update_yaxes(title_text="punti ogni 100" + ("" if attacco else " concessi"), gridcolor=SUPERFICIE,
+                         rangemode="tozero")
+        plot(fig, max(280, 80 + 28 * len(t)), title=dict(text="Uso ed efficacia · il numero è quello delle barre",
+                                                           font=dict(size=13), x=0),
+             margin=dict(l=10, r=10, t=40, b=50))
 
 
 def _esporta(a: App, sit: pd.DataFrame, sid: int, nome: str | None):

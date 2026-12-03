@@ -190,7 +190,7 @@ def _header(r, prossima, S, width, stagione_label=config.STAGIONE_LABEL):
 
 def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
               giochi: list[dict] | None = None, note: list[dict] | None = None,
-              foto: bool = True, situazioni: list[list[str]] | None = None) -> bytes:
+              foto: bool = True, situazioni: dict | list | None = None) -> bytes:
     """Report prepartita su squadra_id. Si apre con la visione di squadra (una pagina da
     spogliatoio) e lo scouting breve dei giocatori di rotazione (con le foto del sito se foto è
     True), poi il piano partita: con mia (la squadra dello staff) probabilità, chiavi per
@@ -456,7 +456,10 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
             for x in mine.itertuples():
                 chi = f"<b>{x.giocatore}</b>: " if isinstance(x.giocatore, str) else ""
                 el.append(Paragraph(f"• {chi}{x.testo}", S["body"]))
-    if situazioni:
+    if isinstance(situazioni, dict) and situazioni:
+        from . import situazioni_pdf as SP
+        el += SP.flowables(situazioni, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")), nostri=False)
+    elif situazioni:            # formato di prima (righe già pronte): resta valido per i PDF in cache
         media = pf.get("ortg")
         el += [Paragraph("Situazioni segnalate sul video", S["h2"]),
                Paragraph("Il loro attacco nelle situazioni segnate dallo staff nella lavagna sul video: come è finito "

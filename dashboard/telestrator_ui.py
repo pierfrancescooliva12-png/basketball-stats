@@ -157,9 +157,20 @@ def render(a: App):
               "Puoi fermare il video e disegnare sul fotogramma. Il video non viene caricato su ASSIST: con la "
               "partita si salvano solo le segnalazioni e la sincronizzazione.")
     sid = a.mia_squadra
-    pid, nome, partita = None, "", None
+    pid, nome, partita, chi = None, "", None, sid
     if sid:
-        pg = _partite(a, sid)
+        # anche le partite delle altre squadre (per esempio la prossima avversaria): le loro situazioni entrano
+        # nello Scouting e nei report di quella squadra
+        pr = a.profile
+        if "campionato_id" in pr:
+            pr = pr[pr["campionato_id"] == a.camp]
+        nomi = a.ctx.nomi_squadre
+        altre = sorted((int(x) for x in pr["squadra_id"] if int(x) != sid), key=lambda x: nomi.get(x, ""))
+        chi = st.selectbox("Partite di", [sid] + altre, key="telestrator_squadra",
+                           format_func=lambda x: f"{nomi.get(x, x)} (la vostra squadra)" if x == sid else nomi.get(x, str(x)),
+                           help="Scegliete un'altra squadra per taggare le sue partite: le situazioni entrano nello "
+                                "Scouting e nel report di quella squadra.")
+        pg = _partite(a, chi)
         if not pg.empty:
             scelte = [None] + list(pg["partita_id"])
             etichette = {r["partita_id"]: _etichetta(r) for _, r in pg.iterrows()}
@@ -177,7 +188,7 @@ def render(a: App):
     _ricevi(a, valore, pid, sid)
     _consiglio()
     if pid:
-        _esporta_e_importa(a, pid, sid, nome)
+        _esporta_e_importa(a, pid, chi, nome)
     from . import offline_ui
     offline_ui.sezione(a)
     come_si_usa()

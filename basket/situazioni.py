@@ -140,3 +140,24 @@ def righe_report(sit: pd.DataFrame, attacco: str = "noi") -> list[list[str]]:
             righe.append([livello, str(getattr(r, per[0])), str(int(r.situazioni)),
                           f"{100 * r.punti_per_situazione:.0f}", f"{int(r.canestri)}/{int(r.tiri)}", str(int(r.perse))])
     return righe
+
+
+def per_report(archivio, club: str, ctx, sid: int, nostri: bool) -> dict:
+    """Dati delle situazioni per i PDF (situazioni_pdf.dati), con i rating della squadra come riferimento."""
+    from . import situazioni_pdf as SP
+    sit = situazioni(memorie_club(archivio, club), ctx.ev, sid)
+    if sit.empty:
+        return {}
+    pf = ctx.profile[ctx.profile["squadra_id"] == sid]
+    att, dif = (float(pf["ortg"].iloc[0]), float(pf["drtg"].iloc[0])) if not pf.empty else (None, None)
+    return SP.dati(sit, att, dif, nostri)
+
+
+def per_partita(archivio, club: str, ctx, sid: int, pid: str) -> dict:
+    """Le situazioni segnalate in una partita, viste dalla squadra sid (per il report post-partita)."""
+    from . import situazioni_pdf as SP
+    m = archivio.video_dati(club, f"partita:{pid}")
+    if not m:
+        return {}
+    sit = situazioni({pid: m}, ctx.ev, sid, tutte=True)
+    return SP.dati(sit, nostri=True) if not sit.empty else {}

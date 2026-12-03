@@ -56,19 +56,32 @@ def giochi_avversaria(sub: dict, avv_id: int) -> list[dict]:
         return []
 
 
-def situazioni_avversaria(sub: dict, ctx, avv_id: int) -> list[list[str]]:
+def situazioni_partita(sub: dict, ctx, sid: int, pid: str) -> dict:
+    """Le situazioni segnalate sul video in quella partita, se lo staff l'ha già taggata."""
+    url = os.environ.get("ARCHIVIO_URL", "").strip()
+    if not url or not sub.get("club"):
+        return {}
+    try:
+        from . import situazioni as SI
+        from .note import Archivio, normalizza_url
+        return SI.per_partita(Archivio(normalizza_url(url)), sub["club"], ctx, sid, pid)
+    except Exception as e:                       # l'email parte comunque, senza le situazioni
+        log.warning("Situazioni della partita non disponibili per %s: %s", sub.get("club"), e)
+        return {}
+
+
+def situazioni_avversaria(sub: dict, ctx, avv_id: int) -> dict:
     """Situazioni del loro attacco segnalate dallo staff sul video, se l'archivio è raggiungibile."""
     url = os.environ.get("ARCHIVIO_URL", "").strip()
     if not url or not sub.get("club"):
-        return []
+        return {}
     try:
         from . import situazioni as SI
-        from .note import Archivio
-        sit = SI.situazioni(SI.memorie_club(Archivio(url), sub["club"]), ctx.ev, avv_id)
-        return SI.righe_report(sit, "noi") if not sit.empty else []
+        from .note import Archivio, normalizza_url
+        return SI.per_report(Archivio(normalizza_url(url)), sub["club"], ctx, avv_id, nostri=False)
     except Exception as e:                       # l'email parte comunque, senza le situazioni
         log.warning("Situazioni non disponibili per %s: %s", sub.get("club"), e)
-        return []
+        return {}
 
 
 def abbonati() -> list[dict]:
@@ -252,7 +265,8 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
             recente = False
         if recente:
             try:
-                pdf = build_post_partita(ctx, mia_id, u["partita_id"])
+                pdf = build_post_partita(ctx, mia_id, u["partita_id"],
+                                         situazioni=situazioni_partita(sub, ctx, mia_id, u["partita_id"]))
                 esito = "vittoria" if bool(u["vinta"]) else "sconfitta"
                 out.append((f"Post-partita {mia} · {u['avversario']} ({int(u['punti'])}-{int(u['punti_subiti'])})",
                             f"Buongiorno,\n\nin allegato il report post-partita di {mia} contro {u['avversario']} "
