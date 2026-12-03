@@ -225,6 +225,42 @@ def tour(a: App, chiave: str):
 
 # ------------------------------------------------------------------ pagina Guida
 # Istruzioni delle parti meno intuitive, area per area: a cosa serve e come si usa, passo per passo.
+TAGGING = ("Tagging, esportazione e ASSIST offline",
+           "I dettagli di ogni azione, le clip per i programmi di videoanalisi e il tagging senza rete.",
+           ["Dettagli di un'azione: dopo aver toccato un tasto «Azione» o «Schema», sotto i tasti compare «Dettagli». "
+            "Valgono per l'ultima segnalazione o per quella scelta nell'elenco: lato (attacco o difesa), giocatore, "
+            "difensore e assist (i nomi arrivano dalla cronaca), esito, cronometro dei 24 (24-16, 15-8, 7-0), zona del "
+            "tiro toccando la metà campo e una nota. Tutto è facoltativo: segnate solo quello che vi serve.",
+            "Esito con la tastiera: Q canestro da 2, W canestro da 3, E tiro sbagliato, R palla persa, T fallo con "
+            "liberi, Y altro. Con il video sincronizzato l'esito arriva da solo dalla cronaca: quello scritto a mano "
+            "conta quando la cronaca non c'è.",
+            "Statistiche: in La mia squadra (e nello Scouting per l'avversaria) «Situazioni segnalate sul video» somma "
+            "tutte le partite taggate: punti ogni 100 situazioni rispetto alla vostra media, canestri e tiri, palle "
+            "perse, per tipo di azione, schema, zona del tiro, cronometro dei 24 o giocatore. «Tutte le situazioni per "
+            "Excel» scarica la tabella completa.",
+            "Clip per Sportscode, Nacsport o LongoMatch: sotto la lavagna apri «Esporta le clip o importa i tag fatti "
+            "offline» e scarica «Clip per Sportscode / Nacsport (XML)». Nel programma importate il file XML insieme "
+            "allo stesso video su cui avete taggato: ogni segnalazione diventa una clip con tutti i dettagli. «Tabella "
+            "per Excel (CSV)» dà una riga per azione.",
+            "ASSIST offline, per taggare senza rete (palestra, pullman, trasferta): sotto la lavagna apri «ASSIST "
+            "offline» e tocca «Apri ASSIST offline». La pagina si apre già attivata con la vostra utenza; installatela "
+            "dal browser («Installa» su computer, «Aggiungi a schermata Home» su tablet e telefono) e da allora si "
+            "apre anche senza rete.",
+            "In ASSIST offline: caricate il video, scegliete il quarto (F1–F5), toccate il tipo di gioco (1–0), il "
+            "numero del giocatore e l'esito (Q W E R T Y). Zona, difensore, assist, cronometro dei 24 e tempo di "
+            "gioco si aggiungono nella scheda dell'azione. Se scrivete quarto e tempo di gioco, la cronaca completerà "
+            "da sola l'esito quando caricate i tag nella piattaforma.",
+            "Partita finita: in ASSIST offline, scheda «Esporta», scaricate il «Pacchetto per ASSIST» (e, se vi serve, "
+            "l'XML per Sportscode). «Nuova partita» salva quella fatta nella scheda «Partite»; con «Tutte le partite "
+            "salvate» matrice, mappa e giocatori sommano le partite anche offline.",
+            "Tornati in rete: nella Lavagna sul video scegliete la stessa partita, aprite «Esporta le clip o importa i "
+            "tag fatti offline» e caricate il pacchetto. I tag diventano segnalazioni della partita ed entrano nelle "
+            "statistiche; per rivederli sul video aprite lo stesso file.",
+            "Attivazione: ASSIST offline resta attivo 30 giorni e si rinnova da solo ogni volta che aprite la "
+            "piattaforma da quel dispositivo. Se l'utenza non è più attiva, alla scadenza lo strumento si blocca; i "
+            "tag già fatti restano salvati sul dispositivo."])
+
+
 GUIDA: list[tuple[str, str, list[str]]] = [
     ("Primi passi",
      "Come è fatta la piattaforma e gli strumenti che valgono ovunque.",
@@ -336,6 +372,7 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "tutto pronto.",
       "Ferma il video e disegna sul fotogramma (tagli, passaggi, blocchi, riflettore). In «Crea un gioco» tocchi "
       "campo e giocatori e il gioco si apre nella lavagna."]),
+    TAGGING,
     ("Partite",
      "Ogni partita giocata, oltre il box score.",
      ["«Andamento della partita»: il punteggio minuto per minuto, con i break.",

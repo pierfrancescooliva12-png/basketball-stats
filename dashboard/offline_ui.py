@@ -52,7 +52,8 @@ def sezione(a: App):
         note_html("ASSIST offline si apre nel browser e funziona anche senza rete (in palestra, in trasferta): stesse "
                   "categorie, tasti rapidi, zona del tiro ed esportazione per Sportscode, Nacsport ed Excel. A fine "
                   "lavoro il «Pacchetto per ASSIST» si carica qui sopra e i tag entrano nelle statistiche delle "
-                  "situazioni. Si può installare come app: nel browser, «Installa» o «Aggiungi a schermata Home».")
+                  "situazioni. Si può installare come app: nel browser, «Installa» o «Aggiungi a schermata Home». "
+                  "Tutti i passi sono in «📘 Come si usa», qui sotto, e nella pagina Guida.")
         if not c:
             note_html("Attivazione non ancora disponibile per questa utenza.")
             return

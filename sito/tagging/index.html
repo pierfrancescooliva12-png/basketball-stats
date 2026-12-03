@@ -200,6 +200,19 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
     </div>
 
     <details>
+      <summary style="cursor:pointer;font-weight:600">Come si usa</summary>
+      <ol class="nota" style="padding-left:18px;margin:10px 0 0;display:grid;gap:6px;max-width:none">
+        <li>Installa la pagina (nel browser «Installa» o «Aggiungi a schermata Home»): da allora si apre anche senza rete.</li>
+        <li>Carica il video della partita (resta sul dispositivo) e scrivi il nome della partita.</li>
+        <li>Scegli il quarto (F1–F5) e il lato (A attacco, D difesa).</li>
+        <li>Durante il video: tipo di gioco (1–0), numero del giocatore, poi l'esito (Q W E R T Y), che chiude l'azione. Zona, difensore, assist, cronometro dei 24, tempo di gioco e nota si aggiungono nella scheda dell'azione prima dell'esito.</li>
+        <li>Se scrivi quarto e tempo di gioco, la cronaca completerà l'esito quando carichi i tag nella piattaforma.</li>
+        <li>Fine partita: scheda «Esporta» › «Pacchetto per ASSIST» (e, se serve, XML per Sportscode o CSV per Excel). «Nuova partita» la salva nella scheda «Partite».</li>
+        <li>In rete: nella piattaforma, Lavagna sul video › scegli la partita › «Esporta le clip o importa i tag fatti offline» › carica il pacchetto.</li>
+      </ol>
+    </details>
+
+    <details>
       <summary style="cursor:pointer;font-weight:600">Categorie e giocatori dello staff</summary>
       <div style="display:grid;gap:10px;margin-top:10px">
         <label>Categorie (una per riga, il tasto è la posizione 1–9, poi 0)<textarea id="catEdit" style="min-height:120px"></textarea></label>
@@ -297,7 +310,7 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
 
 <script>
 // ---- attivazione: codice firmato dalla piattaforma (Ed25519), verificato qui anche senza rete
-const CHIAVE_PUBBLICA = "";            // si scrive dopo il comando «Chiave ASSIST offline»; vuota = nessun blocco
+const CHIAVE_PUBBLICA = "t3QkYmevPmmj-mLOdPmnNt9YyWUyMH0HDlmxad3KkEQ";   // dal comando «Chiave ASSIST offline» (vuota = nessun blocco)
 const KCOD = "assist-offline-codice";
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 function leggiCodice() { try { return localStorage.getItem(KCOD) || "" } catch { return "" } }

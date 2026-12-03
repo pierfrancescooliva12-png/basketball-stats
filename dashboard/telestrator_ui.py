@@ -180,6 +180,16 @@ def render(a: App):
         _esporta_e_importa(a, pid, sid, nome)
     from . import offline_ui
     offline_ui.sezione(a)
+    come_si_usa()
+
+
+def come_si_usa():
+    """La spiegazione di tagging, esportazione e ASSIST offline, anche nella pagina Guida."""
+    from .guida import TAGGING
+    titolo, sotto, passi = TAGGING
+    with st.expander(f"📘 Come si usa: {titolo.lower()}", expanded=False):
+        st.caption(sotto)
+        st.markdown("\n".join(f"{i}. {p}" for i, p in enumerate(passi, 1)))
 
 
 def _esporta_e_importa(a: App, pid: str, sid, nome: str):
