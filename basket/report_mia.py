@@ -66,7 +66,7 @@ def _quintetti(df: pd.DataFrame, S, W) -> list:
 
 
 def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
-                      giochi: list[dict] | None = None, foto: bool = True) -> bytes:
+                      giochi: list[dict] | None = None, foto: bool = True, situazioni: dict | None = None) -> bytes:
     """Tutte le voci della propria squadra: sintesi, aree da migliorare, quintetti, obiettivi,
     andamento, giocatori con lo sviluppo di ognuno (foto se foto è True), rotazioni e momenti,
     avvisi; con giochi aggiunge il playbook."""
@@ -255,7 +255,10 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
                                   "del campionato dello stesso ruolo: cosa fa bene, cosa fa male, dove crescere.") \
             + sviluppo_flowables(SV.squadra(ctx, sid, foto=foto), S, W, prestazioni=_prestazioni(ctx, sid))
     el += [PageBreak()] + cap("Come gioca", "Finali punto a punto, rotazioni, quintetti, momenti della partita "
-                              "e avvisi.")
+                              "e avvisi" + (", situazioni segnalate sul video." if situazioni else "."))
+    if situazioni:
+        from . import situazioni_pdf as SP
+        el += SP.flowables(situazioni, S, W, nome, nostri=True)
 
     ct = ctx.clutch_teams
     if ct is not None and not ct.empty and sid in set(ct["squadra_id"]):

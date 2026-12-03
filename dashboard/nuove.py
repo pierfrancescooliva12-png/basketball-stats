@@ -50,10 +50,9 @@ def situazioni_json(a: App, sid) -> str:
     import json
     from basket import situazioni as SI
     try:
-        sit = SI.situazioni(SI.memorie_club(a.archivio, a.club), a.ctx.ev, sid)
-        return json.dumps(SI.righe_report(sit, "noi") if not sit.empty else [])
+        return json.dumps(SI.per_report(a.archivio, a.club, a.ctx, sid, nostri=False))
     except Exception:
-        return "[]"
+        return "{}"
 
 
 @st.cache_data(show_spinner="Preparo il file Word…", max_entries=8)
@@ -77,10 +76,21 @@ def note_json(a: App, sid) -> str:
 
 @st.cache_data(show_spinner="Preparo il PDF della squadra…", max_entries=8)
 def _pdf_mia(_ctx, mtime: float, stagione: str, sid: int, obiettivi_json: str,
-             giochi_json: str) -> bytes:
+             giochi_json: str, situazioni_json: str = "{}") -> bytes:
     import json
     from basket.report_mia import build_mia_squadra
-    return build_mia_squadra(_ctx, sid, json.loads(obiettivi_json), json.loads(giochi_json))
+    return build_mia_squadra(_ctx, sid, json.loads(obiettivi_json), json.loads(giochi_json),
+                             situazioni=json.loads(situazioni_json))
+
+
+def situazioni_mia_json(a: App, sid) -> str:
+    """Le nostre situazioni segnalate sul video (attacco e difesa), per il PDF della squadra."""
+    import json
+    from basket import situazioni as SI
+    try:
+        return json.dumps(SI.per_report(a.archivio, a.club, a.ctx, sid, nostri=True))
+    except Exception:
+        return "{}"
 
 
 def _coverage(a: App):
@@ -877,11 +887,11 @@ def render_mia_squadra(a: App):
     extra = f" (con {len(giochi)} giochi)" if giochi else ""
     documento(f"pdf_mia_{sid}", "Prepara il PDF completo della squadra" + extra, "⬇ Scarica il PDF completo della squadra",
               lambda: _pdf_mia(a.ctx, a.mtime, a.stagione, sid, json.dumps(a.archivio.goals(a.club), sort_keys=True),
-                               json.dumps(giochi)),
+                               json.dumps(giochi), situazioni_mia_json(a, sid)),
               f"mia_squadra_{slug(me['squadra'])}.pdf", "application/pdf", primario=True,
               aiuto="Tutte le voci di questa pagina in un documento: sintesi, aree da migliorare, "
                     "quintetti migliori e peggiori, obiettivi, andamento, giocatori, rotazioni, "
-                    "avvisi e i giochi della lavagna.")
+                    "avvisi, le situazioni segnalate sul video e i giochi della lavagna.")
 
     from . import ultime_ui
     ultime_ui.squadra(a, sid, propria=True)

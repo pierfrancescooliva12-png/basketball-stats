@@ -56,19 +56,18 @@ def giochi_avversaria(sub: dict, avv_id: int) -> list[dict]:
         return []
 
 
-def situazioni_avversaria(sub: dict, ctx, avv_id: int) -> list[list[str]]:
+def situazioni_avversaria(sub: dict, ctx, avv_id: int) -> dict:
     """Situazioni del loro attacco segnalate dallo staff sul video, se l'archivio è raggiungibile."""
     url = os.environ.get("ARCHIVIO_URL", "").strip()
     if not url or not sub.get("club"):
-        return []
+        return {}
     try:
         from . import situazioni as SI
-        from .note import Archivio
-        sit = SI.situazioni(SI.memorie_club(Archivio(url), sub["club"]), ctx.ev, avv_id)
-        return SI.righe_report(sit, "noi") if not sit.empty else []
+        from .note import Archivio, normalizza_url
+        return SI.per_report(Archivio(normalizza_url(url)), sub["club"], ctx, avv_id, nostri=False)
     except Exception as e:                       # l'email parte comunque, senza le situazioni
         log.warning("Situazioni non disponibili per %s: %s", sub.get("club"), e)
-        return []
+        return {}
 
 
 def abbonati() -> list[dict]:
