@@ -34,7 +34,7 @@ def test_lettura_della_grafica_sul_dispositivo():
         assert (cartella / f).exists(), f
     assert 'new URL("ocr/", location.href)' in s
     esterni = set(re.findall(r"https?://([\w.-]+)", s))
-    assert esterni <= {"fonts.googleapis.com"}, esterni
+    assert not esterni, esterni                     # neanche i caratteri: sono in static/fonts
 
 
 def test_strumenti_disponibili():

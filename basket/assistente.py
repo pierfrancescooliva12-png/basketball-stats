@@ -23,6 +23,8 @@ from datetime import date
 
 import pandas as pd
 
+from . import limiti as L
+
 MODELLO = os.environ.get("ASSISTENTE_MODELLO", "claude-opus-5-5").strip() or "claude-opus-5-5"
 EFFORT = os.environ.get("ASSISTENTE_EFFORT", "medium").strip() or "medium"
 MAX_PASSI = 8                   # chiamate al modello per una domanda
@@ -31,10 +33,7 @@ MAX_DOMANDE_CONVERSAZIONE = 20
 
 
 def limite_giornaliero() -> int:
-    try:
-        return max(1, int(os.environ.get("ASSISTENTE_LIMITE", "40")))
-    except ValueError:
-        return 40
+    return L.tetto("ASSISTENTE_LIMITE", 40)
 
 
 def attivo() -> bool:
@@ -535,18 +534,12 @@ ETICHETTE = {"cerca": "Cerco squadre e giocatori…", "statistiche_squadre": "Le
 # ------------------------------------------------------------------ limite di domande
 
 def chiave_uso(giorno: date | None = None) -> str:
-    return f"assistente:uso:{(giorno or date.today()).isoformat()}"
+    return L.chiave("assistente", giorno)
 
 
 def domande_oggi(archivio, club: str) -> int:
-    try:
-        return int((archivio.video_dati(club, chiave_uso()) or {}).get("domande", 0))
-    except Exception:
-        return 0
+    return L.usate(archivio, club, "assistente")
 
 
 def conta_domanda(archivio, club: str):
-    try:
-        archivio.set_video_dati(club, chiave_uso(), {"domande": domande_oggi(archivio, club) + 1})
-    except Exception:
-        pass
+    L.conta(archivio, club, "assistente")

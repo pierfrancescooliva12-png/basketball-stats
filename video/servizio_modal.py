@@ -8,7 +8,10 @@ Il sito lo pubblica da solo alla prima analisi (pubblica()), con il token nei Se
 import modal
 
 NOME = "assist-video"
-VERSIONE = "1"                    # cambiarla quando cambia l'analisi: il sito ripubblica
+VERSIONE = "2"                    # cambiarla quando cambia l'analisi: il sito ripubblica
+# tetti ai costi: al massimo 2 GPU accese insieme e 2 macchine per gli altri passaggi, mai nuovi
+# tentativi automatici (una funzione bloccata si ferma al timeout invece di ripartire)
+MAX_GPU, MAX_CPU = 2, 2
 MODELLO = "/modelli/yolox_m.onnx"
 
 immagine = (
@@ -57,7 +60,7 @@ def _riferimenti(club):
     return out
 
 
-@app.function(gpu="T4", timeout=900, volumes={DATI: volume}, scaledown_window=60)
+@app.function(gpu="T4", timeout=600, volumes={DATI: volume}, scaledown_window=60, max_containers=MAX_GPU)
 def rileva(lavoro: str, club: str, video: bytes, estensione: str = ".mp4", inizio: float = 0.0, durata: float = 20.0):
     """Passaggio 1. Restituisce il fotogramma per i tocchi e, se il palazzetto è noto,
     direttamente i momenti chiave."""
@@ -77,7 +80,7 @@ def rileva(lavoro: str, club: str, video: bytes, estensione: str = ".mp4", inizi
     return out
 
 
-@app.function(cpu=2, memory=4096, timeout=300, volumes={DATI: volume})
+@app.function(cpu=2, memory=4096, timeout=300, volumes={DATI: volume}, max_containers=MAX_CPU)
 def calibra(lavoro: str, club: str, punti: list, palazzetto: str = ""):
     """Passaggio 2 (solo la prima volta in un palazzetto): i 4 tocchi sull'area."""
     from video import analisi as A
@@ -90,7 +93,7 @@ def calibra(lavoro: str, club: str, punti: list, palazzetto: str = ""):
     return {"controllo": controllo, "momenti": momenti, "lato": stato["lato"]}
 
 
-@app.function(cpu=2, memory=4096, timeout=300, volumes={DATI: volume})
+@app.function(cpu=2, memory=4096, timeout=300, volumes={DATI: volume}, max_containers=MAX_CPU)
 def costruisci(lavoro: str, marcature: dict, nome: str, clip: str, tipo: str):
     """Passaggio 3: la bozza del gioco per la lavagna."""
     from video import analisi as A
@@ -101,7 +104,7 @@ def costruisci(lavoro: str, marcature: dict, nome: str, clip: str, tipo: str):
     return out
 
 
-@app.function(volumes={DATI: volume})
+@app.function(volumes={DATI: volume}, max_containers=1)
 def versione():
     return VERSIONE
 

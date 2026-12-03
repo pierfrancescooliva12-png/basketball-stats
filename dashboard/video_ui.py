@@ -14,6 +14,8 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
+from basket import limiti as LIM
+
 from .stato import App
 from .ui import note_html
 
@@ -95,7 +97,11 @@ def _passo(a: App, S: dict, chiave: str, riferimento, contesto: str, nome_squadr
         inizio = c2.number_input("Da secondo", min_value=0.0, value=0.0, step=0.5, key=f"{chiave}_inizio")
         durata = c3.number_input("Durata (s)", min_value=3.0, max_value=float(DURATA_MAX), value=15.0, step=1.0,
                                  key=f"{chiave}_durata")
-        if f is not None and st.button("Analizza la clip", type="primary", key=f"{chiave}_via"):
+        limite = LIM.tetto("VIDEO_LIMITE", 20)
+        if LIM.usate(a.archivio, a.club, "video") >= limite:
+            st.info(f"Il club ha analizzato le {limite} clip di oggi: si riparte domani.")
+        elif f is not None and st.button("Analizza la clip", type="primary", key=f"{chiave}_via"):
+            LIM.conta(a.archivio, a.club, "video")
             with st.spinner("Preparo il servizio di analisi (solo la prima volta, qualche minuto)…"):
                 srv = _servizio()
             lavoro = uuid.uuid4().hex

@@ -15,7 +15,7 @@ from .ui import esc
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400&display=swap');
+@import url('/app/static/fonts/fonts.css');
 .intro {position: fixed; inset: 0; z-index: 1000000; background: #faf9f5; overflow: hidden; color: #141413;
   font-family: 'Instrument Sans', sans-serif; animation: intro-via .7s cubic-bezier(.6,0,.2,1) var(--fine) forwards;}
 @keyframes intro-via {to {opacity: 0; transform: scale(1.03); visibility: hidden;}}

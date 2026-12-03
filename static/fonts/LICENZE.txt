@@ -1,0 +1,10 @@
+Caratteri ospitati da ASSIST, presi da Google Fonts senza modifiche.
+
+Tutti sono distribuiti con la SIL Open Font License, versione 1.1:
+https://openfontlicense.org/open-font-license-official-text/
+
+- Instrument Sans: Copyright 2022 The Instrument Sans Project Authors
+- Newsreader: Copyright 2020 The Newsreader Project Authors
+- Barlow e Barlow Condensed: Copyright 2017 The Barlow Project Authors
+- Inter: Copyright 2020 The Inter Project Authors
+- JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors

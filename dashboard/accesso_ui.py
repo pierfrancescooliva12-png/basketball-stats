@@ -11,7 +11,7 @@ from .ui import esc
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap');
+@import url('/app/static/fonts/fonts.css');
 :root {--crema: #faf9f5; --carta: #f3f1ea; --pill: #f0eee6; --linea: #e3e0d4; --ink: #141413; --ink-2: #3d3d3a;
   --grigio: #6f6d66; --acc: #e8631c; --sans: 'Instrument Sans', system-ui, sans-serif; --serif: 'Newsreader', Georgia, serif;}
 header[data-testid="stHeader"] {display: none;}
