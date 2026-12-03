@@ -1,7 +1,7 @@
 // ASSIST offline: la pagina del tagging e i suoi file restano nel dispositivo e si aprono anche senza rete.
 // Pagina e manifest: prima la rete (per avere l'ultima versione), poi la copia salvata. Caratteri e icone: la copia
 // salvata, aggiornata in background.
-const CACHE = "assist-tagging-v2";
+const CACHE = "assist-tagging-v3";
 const FILE = ["./", "./index.html", "./manifest.webmanifest", "../icona-512.png", "../favicon-32.png"];
 
 self.addEventListener("install", (e) => {
