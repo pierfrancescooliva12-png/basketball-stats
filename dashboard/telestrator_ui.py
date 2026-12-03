@@ -176,6 +176,59 @@ def render(a: App):
                             esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
     _ricevi(a, valore, pid, sid)
     _consiglio()
+    if pid:
+        _esporta_e_importa(a, pid, sid, nome)
+    from . import offline_ui
+    offline_ui.sezione(a)
+
+
+def _esporta_e_importa(a: App, pid: str, sid, nome: str):
+    """Sotto la lavagna: le clip della partita per Sportscode/Nacsport e Excel, e i tag fatti con ASSIST offline."""
+    from basket import esporta_tag as ET
+    from basket import situazioni as SI
+    from basket.report_pdf import slug
+    memoria = a.archivio.video_dati(a.club, f"partita:{pid}") or {}
+    with st.expander("Esporta le clip o importa i tag fatti offline", expanded=False):
+        sit = SI.situazioni({pid: memoria}, a.ctx.ev, int(sid) if str(sid).isdigit() else -1, tutte=True)
+        base = etichette_club(a).get("clip") or {"prima": 8, "dopo": 12}
+        noi = a.ctx.nomi_squadre.get(sid, "Noi") if str(sid).isdigit() else "Noi"
+        if sit.empty:
+            note_html("Ancora nessuna segnalazione in questa partita.")
+        else:
+            c1, c2 = st.columns(2)
+            c1.download_button("⬇ Clip per Sportscode / Nacsport (XML)", ET.sportscode_xml(sit, base, noi=noi),
+                               file_name=f"clip_{slug(nome or pid)}.xml", mime="application/xml", width="stretch",
+                               help="Il formato standard delle clip: si importa in Hudl Sportscode, Nacsport, LongoMatch "
+                                    "insieme allo stesso file video. Una clip per segnalazione, con tutti i dettagli.")
+            c2.download_button("⬇ Tabella per Excel (CSV)", ET.csv(sit, {pid: nome}, base, noi=noi),
+                               file_name=f"segnalazioni_{slug(nome or pid)}.csv", mime="text/csv", width="stretch")
+            note_html(f"{len(sit)} segnalazioni. I tempi delle clip sono quelli del video su cui le avete fatte.")
+        st.markdown("**Tag fatti con ASSIST offline**")
+        note_html("Se avete taggato la partita senza rete con ASSIST offline (assistscouting.com/tagging), caricate qui "
+                  "il «Pacchetto per ASSIST»: i tag diventano segnalazioni di questa partita, con lo stesso video.")
+        f = st.file_uploader("Pacchetto per ASSIST (.json)", type=["json"], key=f"tag_offline_{pid}",
+                             label_visibility="collapsed")
+        if f is not None and st.session_state.get(f"tag_offline_fatto_{pid}") != f.file_id:
+            try:
+                nuove, categorie = ET.da_offline(json.loads(f.getvalue().decode("utf-8")))
+            except (ValueError, UnicodeDecodeError) as e:
+                st.error(f"File non valido: {e}")
+                return
+            vecchie = [s for s in memoria.get("segnalazioni", []) if isinstance(s, dict)]
+            ids = {s.get("id") for s in vecchie}
+            aggiunte = [s for s in nuove if s["id"] not in ids]
+            memoria = {**memoria, "segnalazioni": vecchie + aggiunte}
+            if not salva_memoria(a, pid, memoria):
+                st.error("Troppi dati per una partita: dividete il pacchetto.")
+                return
+            et = etichette_club(a)
+            mancanti = [c for c in categorie if c not in et["azioni"]]
+            if mancanti:
+                a.archivio.set_video_dati(a.club, "etichette", pulisci_etichette({**et, "azioni": et["azioni"] + mancanti}))
+            st.session_state[f"tag_offline_fatto_{pid}"] = f.file_id
+            st.success(f"Importate {len(aggiunte)} azioni" + (f" ({len(nuove) - len(aggiunte)} c'erano già)"
+                                                              if len(nuove) > len(aggiunte) else "") + ".")
+            st.rerun()
 
 
 def render_libero(a, avversarie: list[dict]):
@@ -219,4 +272,5 @@ def _ricevi(a, valore, pid, sid):
 
 def _consiglio():
     st.caption("Consiglio: sul telefono gira lo schermo in orizzontale; su computer usa lo schermo intero e la "
-               "tastiera (spazio, frecce, Z, numeri 1–9 per le segnalazioni).")
+               "tastiera (spazio, frecce, Z, numeri 1–9 per le segnalazioni; Q W E R T Y per l'esito dell'ultima). Senza "
+               "rete si tagga con ASSIST offline: assistscouting.com/tagging.")

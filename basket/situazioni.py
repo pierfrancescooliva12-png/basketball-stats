@@ -12,6 +12,16 @@ import pandas as pd
 from .tiri import durata_periodo, inizio_periodo
 
 CANESTRI = {"tiro2_fatto": 2, "tiro3_fatto": 3}
+# esiti scritti dallo staff nella lavagna sul video (valgono quando la cronaca non dice come è finita l'azione)
+ESITI_STAFF = {"2": ("canestro", 2, 1, 1), "3": ("canestro", 3, 1, 1), "x": ("tiro sbagliato", 0, 1, 0),
+               "p": ("palla persa", 0, 0, 0), "f": ("liberi", 1, 0, 0), "o": ("altro", 0, 0, 0)}
+NOMI_ESITO = {"2": "Canestro da 2", "3": "Canestro da 3", "x": "Tiro sbagliato", "p": "Palla persa",
+              "f": "Fallo con liberi", "o": "Altro"}
+ZONE = ["Vicino al canestro", "Pitturato", "Media sinistra", "Media centrale", "Media destra",
+        "Angolo sinistro da 3", "45° sinistro da 3", "Frontale da 3", "45° destro da 3", "Angolo destro da 3"]
+COLONNE = ["partita_id", "id", "azione", "schema", "con_tempo", "attacco", "esito", "punti", "tiri", "canestri",
+           "fonte", "periodo", "gs", "t", "prima", "dopo", "video", "giocatore", "difensore", "assist", "cron24",
+           "zona", "x", "y", "nota"]
 SBAGLIATI = {"tiro2_sbagliato", "tiro3_sbagliato"}
 PRIMA, FINESTRA = 3, 24        # secondi di gioco: la segnalazione arriva durante l'azione, il tiro entro 24"
 
@@ -58,32 +68,50 @@ def esito(ev: pd.DataFrame, periodo: int, gs: float) -> dict | None:
     return None
 
 
-def situazioni(memorie: dict, ev: pd.DataFrame, mia: int) -> pd.DataFrame:
-    """Una riga per segnalazione con tempo di gioco, nelle partite della squadra mia.
-    memorie: {partita_id: dati salvati dalla lavagna sul video}."""
+def _testo(v) -> str | None:
+    v = str(v).strip()[:40] if v not in (None, "") else ""
+    return v or None
+
+
+def situazioni(memorie: dict, ev: pd.DataFrame, mia: int, tutte: bool = False) -> pd.DataFrame:
+    """Una riga per segnalazione, nelle partite della squadra mia (tutte=True: anche quelle senza cronaca).
+    memorie: {partita_id: dati salvati dalla lavagna sul video}. L'esito viene dalla cronaca; se la cronaca non
+    lo dice, da quello scritto dallo staff (colonna fonte: "cronaca", "staff" o None)."""
     righe = []
     for pid, m in memorie.items():
         e = ev[ev["partita_id"] == pid]
-        if e.empty or mia not in (int(e["squadra_casa_id"].iloc[0]), int(e["squadra_ospite_id"].iloc[0])):
+        nostra = not e.empty and mia in (int(e["squadra_casa_id"].iloc[0]), int(e["squadra_ospite_id"].iloc[0]))
+        if not nostra and not tutte:
             continue
         for s in (m or {}).get("segnalazioni", []) or []:
             azione, schema = s.get("azione") or s.get("et"), s.get("schema")
             if not (azione or schema):
                 continue
             p, gs = s.get("p"), s.get("gs")
-            x = esito(e, int(p), float(gs)) if p is not None and gs is not None else None
-            righe.append({"partita_id": pid, "azione": azione, "schema": schema, "con_tempo": p is not None,
-                          "attacco": None if x is None else ("noi" if x["squadra"] == mia else "loro"),
-                          "esito": None if x is None else x["esito"], "punti": 0 if x is None else x["punti"],
-                          "tiri": 0 if x is None else x["tiri"], "canestri": 0 if x is None else x["canestri"]})
-    return pd.DataFrame(righe, columns=["partita_id", "azione", "schema", "con_tempo", "attacco", "esito", "punti",
-                                        "tiri", "canestri"])
+            x = esito(e, int(p), float(gs)) if nostra and p is not None and gs is not None else None
+            lato = s.get("lato") if s.get("lato") in ("A", "D") else None
+            r = {"partita_id": pid, "id": s.get("id"), "azione": azione, "schema": schema, "con_tempo": p is not None,
+                 "attacco": None, "esito": None, "punti": 0, "tiri": 0, "canestri": 0, "fonte": None,
+                 "periodo": p, "gs": gs, "t": s.get("t"), "prima": s.get("prima"), "dopo": s.get("dopo"),
+                 "video": s.get("fp"), "giocatore": _testo(s.get("gioc")), "difensore": _testo(s.get("dif")),
+                 "assist": _testo(s.get("ass")), "cron24": s.get("cron") if s.get("cron") in ("24-16", "15-8", "7-0") else None,
+                 "zona": ZONE[s["zona"]] if isinstance(s.get("zona"), int) and 0 <= s["zona"] < len(ZONE) else None,
+                 "x": s.get("x"), "y": s.get("y"), "nota": _testo(s.get("nota"))}
+            if x is not None:
+                r.update(attacco="noi" if x["squadra"] == mia else "loro", esito=x["esito"], punti=x["punti"],
+                         tiri=x["tiri"], canestri=x["canestri"], fonte="cronaca")
+            elif s.get("esito") in ESITI_STAFF:
+                es, pt, tiri, can = ESITI_STAFF[s["esito"]]
+                r.update(attacco={"A": "noi", "D": "loro"}.get(lato), esito=es, punti=pt, tiri=tiri, canestri=can,
+                         fonte="staff")
+            righe.append(r)
+    return pd.DataFrame(righe, columns=COLONNE)
 
 
 def riepilogo(sit: pd.DataFrame, per: list[str], attacco: str) -> pd.DataFrame:
     """Efficienza per tipo di azione, per schema o per entrambi (per = ["azione"], ["schema"] o tutti e due),
     solo per le situazioni con un esito e chi attaccava ("noi" o "loro")."""
-    d = sit[(sit["attacco"] == attacco)].dropna(subset=per)
+    d = sit[(sit["attacco"] == attacco) & (sit["esito"] != "altro")].dropna(subset=per)
     cols = per + ["situazioni", "punti", "punti_per_situazione", "canestri", "tiri", "perc_tiro", "perse", "liberi",
                   "partite"]
     if d.empty:

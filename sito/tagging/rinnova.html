@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ASSIST offline · rinnovo</title>
+<script>
+// Aperta di nascosto dalla piattaforma a ogni accesso: salva il codice di attivazione nuovo per ASSIST offline su
+// questo dispositivo (la firma la controlla la pagina del tagging). Non mostra nulla e non manda nulla.
+(function () {
+  try {
+    var c = (location.hash || "").slice(1);
+    var p = c.split(".");
+    if (p.length !== 3 || p[0] !== "A1") return;
+    var dati = function (x) {
+      try { var q = x.split("."); return JSON.parse(atob(q[1].replace(/-/g, "+").replace(/_/g, "/") + "===".slice((q[1].length + 3) % 4))); }
+      catch (e) { return null; }
+    };
+    var nuovo = dati(c), vecchio = dati(localStorage.getItem("assist-offline-codice") || "");
+    if (nuovo && (!vecchio || nuovo.s >= vecchio.s)) localStorage.setItem("assist-offline-codice", c);
+  } catch (e) { /* nessun salvataggio possibile: resta il codice di prima */ }
+})();
+</script>

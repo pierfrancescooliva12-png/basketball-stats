@@ -1,0 +1,37 @@
+name: Chiave ASSIST offline
+
+# Crea (una volta sola) la chiave che firma i codici di attivazione di ASSIST offline e la salva
+# nell'archivio. Nel log compare solo la chiave pubblica, da scrivere in sito/tagging/index.html.
+# Con «nuova» si cambia la chiave: i codici già rilasciati smettono di valere.
+
+run-name: Chiave ASSIST offline
+
+on:
+  workflow_dispatch:
+    inputs:
+      nuova:
+        description: "Crea una chiave nuova (i codici già dati non valgono più)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  chiave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-update.txt
+      - name: Installa dipendenze
+        run: pip install -r requirements-update.txt
+      - name: Chiave
+        env:
+          ARCHIVIO_URL: ${{ secrets.ARCHIVIO_URL }}
+          NUOVA: ${{ inputs.nuova }}
+        run: python -m basket.attivazione $([ "$NUOVA" = "true" ] && echo --nuova)
