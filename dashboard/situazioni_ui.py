@@ -10,8 +10,10 @@ from basket import situazioni as SI
 from .stato import App
 from .ui import note_html, section, show
 
-VISTE = {"Tipo di azione": ["azione"], "Schema": ["schema"], "Azione e schema insieme": ["azione", "schema"]}
-NOMI = {"azione": "Tipo di azione", "schema": "Schema"}
+VISTE = {"Tipo di azione": ["azione"], "Schema": ["schema"], "Azione e schema insieme": ["azione", "schema"],
+         "Zona del tiro": ["zona"], "Cronometro dei 24": ["cron24"], "Giocatore": ["giocatore"]}
+NOMI = {"azione": "Tipo di azione", "schema": "Schema", "zona": "Zona del tiro", "cron24": "Cronometro dei 24",
+        "giocatore": "Giocatore"}
 
 
 def _f(x, d=1):
@@ -45,7 +47,8 @@ def render(a: App, sid: int, nome: str | None = None):
     me = a.profile.set_index("squadra_id").loc[sid]
     media = me["ortg"] if attacco == "noi" else me["drtg"]          # punti ogni 100 possessi
     contate = sit[sit["attacco"] == attacco]
-    senza_tempo, senza_esito = int((~sit["con_tempo"]).sum()), int((sit["con_tempo"] & sit["esito"].isna()).sum())
+    senza_tempo = int((~sit["con_tempo"] & sit["esito"].isna()).sum())
+    senza_esito = int((sit["con_tempo"] & sit["esito"].isna()).sum())
     soggetto = (nome if attacco == "noi" else f"gli avversari di {nome}") if nome else \
         ("voi" if attacco == "noi" else "gli avversari")
     attacco_di = (f"dell'attacco di {nome}" if attacco == "noi" else f"concessa dalla difesa di {nome}") if nome else \
@@ -57,7 +60,7 @@ def render(a: App, sid: int, nome: str | None = None):
               "ogni 100 possessi. Con meno di 5 situazioni il dato è solo indicativo.")
     if tab.empty:
         note_html("Nessuna situazione con questo raggruppamento: per «Azione e schema insieme» servono situazioni con "
-                  "entrambi i tasti.")
+                  "entrambi i tasti; zona, cronometro dei 24 e giocatore si scrivono nei «Dettagli» della Lavagna sul video.")
     else:
         out = pd.DataFrame({NOMI[k]: tab[k] for k in per})
         out["Situazioni"] = tab["situazioni"].astype(int)
@@ -77,4 +80,31 @@ def render(a: App, sid: int, nome: str | None = None):
         note_html("Non contate: " + ", ".join(
             x for x in [f"{senza_tempo} segnalazioni senza tempo di gioco (video non sincronizzato)" if senza_tempo else "",
                         f"{senza_esito} senza una fine del possesso nella cronaca entro 24 secondi" if senza_esito else ""]
-            if x) + ".")
+            if x) + ". L'esito si può scrivere a mano nei «Dettagli» della Lavagna sul video.")
+    if (sit["fonte"] == "staff").any():
+        note_html(f"{int((sit['fonte'] == 'staff').sum())} situazioni con l'esito scritto dallo staff (senza la cronaca).")
+    _esporta(a, sit, sid, nome)
+
+
+def _esporta(a: App, sit: pd.DataFrame, sid: int, nome: str | None):
+    from basket import esporta_tag as ET
+    from basket.report_pdf import slug
+    from .telestrator_ui import etichette_club
+    nomi = _nomi_partite(a, sit["partita_id"].unique())
+    base = etichette_club(a).get("clip") or {"prima": 8, "dopo": 12}
+    squadra = nome or a.ctx.nomi_squadre.get(sid, "noi")
+    st.download_button("⬇ Tutte le situazioni per Excel (CSV)", ET.csv(sit, nomi, base, noi=squadra, loro="Avversari"),
+                       file_name=f"situazioni_{slug(squadra)}.csv", mime="text/csv", key=f"sit_csv_{sid}_{bool(nome)}",
+                       help="Una riga per segnalazione con tutti i campi. Le clip per Sportscode e Nacsport si esportano "
+                            "partita per partita dalla Lavagna sul video.")
+
+
+def _nomi_partite(a: App, pids) -> dict:
+    bs = a.ctx.bs
+    out = {}
+    for pid in pids:
+        r = bs[bs["partita_id"] == pid]
+        if not r.empty:
+            x = r.iloc[0]
+            out[pid] = f"{x['squadra']} – {x['avversario']} ({int(x['giornata'])}ª, {str(x['data'])[:10]})"
+    return out

@@ -147,6 +147,22 @@ body.grande .schede, body.grande .pannello { display: none !important; }
 .palco .attesa { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center;
   background: rgba(20,20,19,.72); color: #faf9f5; font-weight: 600; z-index: 2; }
 body.grande .segna { color: #c9c6bb; }
+/* dettagli dell'azione segnalata: lato, giocatori, esito, cronometro dei 24, zona, nota */
+.dettagli { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 200px); gap: 10px 14px; align-items: start;
+  border: 1px solid var(--bordo); border-radius: 14px; padding: 10px 12px; background: var(--pannello); }
+.dettagli .testa { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.dettagli .testa b { color: #b34a06; }
+.dettagli .campi { display: grid; gap: 8px; min-width: 0; }
+.dettagli .riga2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dettagli .et { font-weight: 600; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); min-width: 74px; }
+.dettagli input[type=text] { min-height: 36px; border: 1px solid var(--bordo); border-radius: 10px; padding: 0 10px;
+  background: var(--pannello); min-width: 0; flex: 1 1 120px; -webkit-user-select: text; user-select: text; }
+.dettagli .btn.piccolo { min-height: 34px; padding: 0 10px; }
+.dettagli kbd { font: 600 .7rem ui-monospace, monospace; opacity: .7; }
+.dettagli svg.campo { width: 100%; height: auto; display: block; cursor: crosshair; border-radius: 8px; touch-action: manipulation; }
+.dettagli .zona { font-size: .82rem; color: var(--tenue); margin-top: 4px; }
+@media (max-width: 620px) { .dettagli { grid-template-columns: minmax(0, 1fr); } .dettagli svg.campo { max-width: 260px; } }
+body.grande .dettagli { display: none !important; }
 @media (max-height: 560px) {
   body.grande .segna { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   body.grande .segna .tit, body.grande #nuovo-tag, body.grande #nuovo-schema, body.grande #modifica-tag,
@@ -210,6 +226,25 @@ body.grande .segna { color: #c9c6bb; }
     <button class="btn piccolo" id="togli-azione" title="Togli la segnalazione scelta nell'elenco o l'ultima fatta (tasto Canc)">🗑 Togli</button>
     <label class="nota">Di base: <select id="c-prima" title="Secondi del video prima del tocco"></select> prima,
       <select id="c-dopo" title="Secondi del video dopo il tocco"></select> dopo</label>
+  </div>
+
+  <div class="dettagli" id="dettagli" hidden>
+    <div class="testa"><span class="et">Dettagli</span><b id="d-nome"></b><span class="nota" id="d-info"></span></div>
+    <div class="campi">
+      <div class="riga2"><span class="et">Lato</span>
+        <button class="btn piccolo" data-lato="A" aria-pressed="false">Attacco</button>
+        <button class="btn piccolo" data-lato="D" aria-pressed="false">Difesa</button>
+        <span class="nota" id="d-lato-auto"></span></div>
+      <div class="riga2"><span class="et">Giocatore</span><input type="text" id="d-gioc" list="d-nomi" maxlength="40" placeholder="nome o numero">
+        <span class="et">Difensore</span><input type="text" id="d-dif" list="d-nomi" maxlength="40" placeholder="nome o numero"></div>
+      <div class="riga2"><span class="et">Assist</span><input type="text" id="d-ass" list="d-nomi" maxlength="40" placeholder="nome o numero">
+        <span class="et">Cron. 24</span><span id="d-cron"></span></div>
+      <div class="riga2"><span class="et">Esito</span><span id="d-esiti"></span><span class="nota" id="d-esito-auto"></span></div>
+      <div class="riga2"><span class="et">Nota</span><input type="text" id="d-nota" maxlength="120" placeholder="es. lettura sul cambio"></div>
+    </div>
+    <div><svg class="campo" id="d-campo" viewBox="0 0 300 230" role="img" aria-label="Metà campo: tocca il punto del tiro"></svg>
+      <div class="zona" id="d-zona">Zona del tiro: tocca il campo</div></div>
+    <datalist id="d-nomi"></datalist>
   </div>
 
   <div class="strumenti" id="strumenti" hidden>
@@ -989,6 +1024,81 @@ function nuovaEtichetta(livello) {
 $("nuovo-tag").addEventListener("click", () => nuovaEtichetta("azione"));
 $("nuovo-schema").addEventListener("click", () => nuovaEtichetta("schema"));
 $("modifica-tag").addEventListener("click", () => { modifica = !modifica; aggiornaTag(); });
+// ------------------------------------------------------------------ dettagli della segnalazione
+// Per la segnalazione scelta nell'elenco (o l'ultima fatta): lato, giocatore, difensore, assist, esito, cronometro
+// dei 24, zona del tiro e nota. Con la cronaca sincronizzata, esito e lato arrivano da soli in La mia squadra; quelli
+// scritti qui valgono quando la cronaca non c'è (o per correggerla). Tasti: Q canestro da 2, W da 3, E sbagliato,
+// R persa, T fallo con liberi, Y altro.
+const ESITI_T = [["2", "Canestro da 2", "q"], ["3", "Canestro da 3", "w"], ["x", "Tiro sbagliato", "e"],
+                 ["p", "Palla persa", "r"], ["f", "Fallo con liberi", "t"], ["o", "Altro", "y"]];
+const CRON24 = ["24-16", "15-8", "7-0"];
+const ZONE_T = ["Vicino al canestro", "Pitturato", "Media sinistra", "Media centrale", "Media destra",
+  "Angolo sinistro da 3", "45° sinistro da 3", "Frontale da 3", "45° destro da 3", "Angolo destro da 3"];
+const CBX = 150, CBY = 32, CR3 = 135;
+function zonaDi(x, y) {
+  const d = Math.hypot(x - CBX, y - CBY);
+  if (d < 25) return 0;
+  if (x > 101 && x < 199 && y < 116) return 1;
+  if ((y < 60 && x > 18 && x < 282) || (y >= 60 && d < CR3)) return x < 118 ? 2 : x > 182 ? 4 : 3;
+  if (y < 60) return x < 150 ? 5 : 9;
+  return x < 105 ? 6 : x > 195 ? 8 : 7;
+}
+(function campo() {
+  const a = Math.asin((60 - CBY) / CR3), x1 = CBX - CR3 * Math.cos(a), x2 = CBX + CR3 * Math.cos(a);
+  $("d-campo").innerHTML = `<rect width="300" height="230" fill="#efe3cc"/><g fill="none" stroke="#8a7656" stroke-width="2">
+    <rect x="1" y="1" width="298" height="228"/><rect x="101" y="1" width="98" height="115"/><circle cx="150" cy="116" r="36"/>
+    <path d="M 18 1 L 18 60 M 282 1 L 282 60 M ${x1.toFixed(1)} 60 A ${CR3} ${CR3} 0 0 0 ${x2.toFixed(1)} 60"/>
+    <path d="M 125 32 A 25 25 0 0 0 175 32"/><line x1="132" y1="22" x2="168" y2="22"/><circle cx="150" cy="32" r="4.5"/></g>
+    <g id="d-punto"></g>`;
+})();
+$("d-esiti").innerHTML = ESITI_T.map(([v, n, k]) => `<button class="btn piccolo" data-esito="${v}" aria-pressed="false">${n} <kbd>${k.toUpperCase()}</kbd></button>`).join(" ");
+$("d-cron").innerHTML = CRON24.map((c) => `<button class="btn piccolo" data-cron="${c}" aria-pressed="false">${c}</button>`).join(" ");
+function bersaglioDett() {
+  return sceltaS && segnalazioni.includes(sceltaS) ? sceltaS : ultima && segnalazioni.includes(ultima) ? ultima : null;
+}
+function aggiornaDettagli() {
+  const s = bersaglioDett();
+  $("dettagli").hidden = !s || $("segna").hidden;
+  if (!s) return;
+  $("d-nome").textContent = "★ " + nomeSegn(s);
+  $("d-info").textContent = s.p != null ? `${breveQuarto(s.p)} ${cronometro(s.p, s.gs)}` : `video ${orario(s.t, false)}`;
+  document.querySelectorAll("#dettagli [data-lato]").forEach((b) => b.setAttribute("aria-pressed", s.lato === b.dataset.lato ? "true" : "false"));
+  document.querySelectorAll("#dettagli [data-esito]").forEach((b) => b.setAttribute("aria-pressed", s.esito === b.dataset.esito ? "true" : "false"));
+  document.querySelectorAll("#dettagli [data-cron]").forEach((b) => b.setAttribute("aria-pressed", s.cron === b.dataset.cron ? "true" : "false"));
+  for (const [id, k] of [["d-gioc", "gioc"], ["d-dif", "dif"], ["d-ass", "ass"], ["d-nota", "nota"]])
+    if (document.activeElement !== $(id)) $(id).value = s[k] || "";
+  $("d-esito-auto").textContent = cronaca.eventi.length && s.p != null && !s.esito ? "dalla cronaca, se non lo scegli" : "";
+  $("d-lato-auto").textContent = cronaca.eventi.length && s.p != null && !s.lato ? "dalla cronaca, se non lo scegli" : "";
+  $("d-punto").innerHTML = s.x == null ? "" : `<circle cx="${s.x}" cy="${s.y}" r="7" fill="#e8631c" stroke="#fff" stroke-width="2"/>`;
+  $("d-zona").textContent = s.zona == null ? "Zona del tiro: tocca il campo" : "Zona del tiro: " + ZONE_T[s.zona];
+  const nomi = [...new Set(cronaca.eventi.filter((e) => e.g).map((e) => e.g))].sort();
+  if ($("d-nomi").childElementCount !== nomi.length) $("d-nomi").innerHTML = nomi.map((n) => `<option value="${esc(n)}">`).join("");
+}
+function cambiaDett(k, v) {
+  const s = bersaglioDett(); if (!s) return;
+  if (v === "" || v == null || s[k] === v) delete s[k]; else s[k] = v;
+  aggiornaDettagli(); aggiornaLista(); salvaPresto();
+}
+document.querySelectorAll("#dettagli [data-lato]").forEach((b) => b.addEventListener("click", () => cambiaDett("lato", b.dataset.lato)));
+document.querySelectorAll("#dettagli [data-esito]").forEach((b) => b.addEventListener("click", () => cambiaDett("esito", b.dataset.esito)));
+document.querySelectorAll("#dettagli [data-cron]").forEach((b) => b.addEventListener("click", () => cambiaDett("cron", b.dataset.cron)));
+for (const [id, k] of [["d-gioc", "gioc"], ["d-dif", "dif"], ["d-ass", "ass"], ["d-nota", "nota"]]) {
+  $(id).addEventListener("change", () => { const s = bersaglioDett(); if (!s) return; const v = $(id).value.trim();
+    if (v) s[k] = v; else delete s[k]; aggiornaLista(); salvaPresto(); });
+  $(id).addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") $(id).blur(); });
+}
+$("d-campo").addEventListener("click", (e) => {
+  const s = bersaglioDett(); if (!s) return;
+  const sv = $("d-campo"), p = sv.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(sv.getScreenCTM().inverse());
+  s.x = Math.round(q.x * 10) / 10; s.y = Math.round(q.y * 10) / 10; s.zona = zonaDi(q.x, q.y);
+  aggiornaDettagli(); aggiornaLista(); salvaPresto();
+});
+function esitoDaTasto(k) {
+  const x = ESITI_T.find((e) => e[2] === k); if (!x || !bersaglioDett()) return false;
+  cambiaDett("esito", x[0]); avviso(`${x[1]} · ★ ${nomeSegn(bersaglioDett())}`); return true;
+}
+
 // salvataggio: segnalazioni e sincronizzazione di questo video, insieme alla partita
 let timerSalva = null;
 function statoVideo() {
@@ -1289,7 +1399,9 @@ function aggiornaLista() {
       r.className = "voce segn" + (t == null ? " spenta" : "");
       r.setAttribute("aria-current", sceltaS === s ? "true" : "false");
       r.innerHTML = `<span class="quando">${s.p != null ? `${breveQuarto(s.p)} ${cronometro(s.p, s.gs)}` : "★"}</span>` +
-        `<span><b>★ ${esc(s.azione || "")}</b>${s.azione && s.schema ? " · " : ""}${s.schema ? `<b class="sch">${esc(s.schema)}</b>` : ""}</span>` +
+        `<span><b>★ ${esc(s.azione || "")}</b>${s.azione && s.schema ? " · " : ""}${s.schema ? `<b class="sch">${esc(s.schema)}</b>` : ""}` +
+        `${[s.lato === "D" ? "difesa" : "", s.gioc, s.esito ? (ESITI_T.find((x) => x[0] === s.esito) || [])[1] : "", s.zona != null ? ZONE_T[s.zona] : ""]
+            .filter(Boolean).map((x) => ` · ${esc(x)}`).join("")}</span>` +
         `<span class="quando">${t == null ? "—" : orario(t, false)}${s.prima != null || s.dopo != null ? " ✂" : ""}</span>`;
       const del = document.createElement("button"); del.className = "x"; del.textContent = "×"; del.title = "Togli la segnalazione";
       del.addEventListener("click", (ev) => { ev.stopPropagation(); togliSegn(s); });
@@ -1304,6 +1416,7 @@ function aggiornaLista() {
   }
   $("qui").hidden = !scelto;
   if (sceltaS && !segnalazioni.includes(sceltaS)) sceltaS = null;
+  aggiornaDettagli();
   altezza();
 }
 const nota = (t) => { $("nota-cronaca").textContent = t; };
@@ -1964,6 +2077,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft") { e.preventDefault(); vai(e.shiftKey ? -5 : -FOTOGRAMMA); }
   else if (e.key === "ArrowRight") { e.preventDefault(); vai(e.shiftKey ? 5 : FOTOGRAMMA); }
   else if (e.key.toLowerCase() === "z") { e.preventDefault(); annulla(); }
+  else if ("qwerty".includes(e.key.toLowerCase()) && e.key.length === 1 && esitoDaTasto(e.key.toLowerCase())) { e.preventDefault(); }
   else if (e.key.toLowerCase() === "i") { e.preventDefault(); $("inizio-azione").click(); }
   else if (e.key.toLowerCase() === "f") { e.preventDefault(); $("fine-azione").click(); }
   else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); togliScelta(); }

@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a78d6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../icona-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ASSIST offline · Tagging video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: banco di lavoro a due colonne (video, tasti, scheda dell'azione | elenco, matrice, mappa, esporta) */
+:root {
+  --bg: #f3f2ee; --panel: #ffffff; --ink: #17181b; --muted: #676a72; --line: #dedcd5;
+  --accent: #2a78d6; --accent-ink: #ffffff; --att: #2a78d6; --dif: #d95926;
+  --ok: #1f8a5b; --bad: #c23b32; --chip: #eceae3; --video: #101114;
+  --parquet: #efe3cc; --righe: #8a7656;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Inter", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111215; --panel: #1a1c20; --ink: #ecebe6; --muted: #9a9ca3; --line: #2c2f35;
+  --accent: #5b9cf0; --accent-ink: #0d1016; --att: #5b9cf0; --dif: #f07a45;
+  --ok: #43b883; --bad: #ef6a5f; --chip: #24272d; --video: #050506;
+  --parquet: #2a2520; --righe: #a8957a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111215; --panel: #1a1c20; --ink: #ecebe6; --muted: #9a9ca3; --line: #2c2f35;
+  --accent: #5b9cf0; --accent-ink: #0d1016; --att: #5b9cf0; --dif: #f07a45;
+  --ok: #43b883; --bad: #ef6a5f; --chip: #24272d; --video: #050506;
+  --parquet: #2a2520; --righe: #a8957a; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 40px }
+h1, h2 { font-family: var(--f-display); letter-spacing: .02em; margin: 0; text-wrap: balance }
+h1 { font-size: 28px; font-weight: 700 }
+h2 { font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums }
+.muted { color: var(--muted) }
+header.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; margin-bottom: 14px }
+.stato { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted) }
+.puntino { width: 9px; height: 9px; border-radius: 50%; background: var(--ok) }
+.puntino.off { background: var(--dif) }
+.griglia { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start }
+@media (max-width: 960px) { .griglia { grid-template-columns: minmax(0, 1fr) } }
+.pannello { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; min-width: 0 }
+.pannello > * { min-width: 0 }
+.video { position: relative; background: var(--video); border-radius: 8px; aspect-ratio: 16 / 9; max-width: 100%; overflow: hidden; display: grid; place-items: center }
+.video video { width: 100%; height: 100%; object-fit: contain; display: block }
+.vuoto { color: #c9cbd1; text-align: center; padding: 16px; display: grid; gap: 10px; justify-items: center }
+.vuoto b { font-family: var(--f-display); font-size: 20px; letter-spacing: .03em }
+.tc { position: absolute; left: 10px; top: 8px; background: rgba(0,0,0,.6); color: #fff; padding: 3px 8px; border-radius: 5px; font-size: 13px }
+.flash { position: absolute; right: 10px; top: 8px; background: var(--accent); color: var(--accent-ink); padding: 4px 10px; border-radius: 5px; font-weight: 600; opacity: 0; transition: opacity .2s }
+.flash.on { opacity: 1 }
+.barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+button, .btn { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 7px; padding: 7px 11px; cursor: pointer }
+button:hover { border-color: var(--muted) }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+button.primario { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600 }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 7px 12px; font-weight: 600 }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel) }
+.seg button.a[aria-pressed="true"] { background: var(--att); color: #fff }
+.seg button.d[aria-pressed="true"] { background: var(--dif); color: #fff }
+.tasti { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px }
+.tasto { text-align: left; display: grid; gap: 2px; padding: 9px 10px; position: relative }
+.tasto kbd { position: absolute; right: 8px; top: 7px }
+.tasto .n { font-weight: 600; padding-right: 26px }
+.tasto .s { font-size: 11.5px; color: var(--muted) }
+kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel); color: var(--ink) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chips button { padding: 5px 9px; font-size: 13px }
+.chips.num button { min-width: 40px; font-family: var(--f-mono) }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink) }
+.attesa { border: 1.5px solid var(--accent); border-radius: 10px; padding: 12px; display: grid; gap: 10px }
+.campi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px); gap: 12px; align-items: start }
+@media (max-width: 560px) { .campi { grid-template-columns: minmax(0, 1fr) } }
+.campo { display: grid; gap: 5px }
+.etich { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600 }
+.riga2 { display: flex; flex-wrap: wrap; gap: 10px }
+.campetto { width: 100%; max-width: 260px; height: auto; display: block; cursor: crosshair; border-radius: 6px; touch-action: manipulation }
+.esiti { display: flex; flex-wrap: wrap; gap: 6px }
+.esiti button { padding: 7px 10px; font-weight: 600 }
+.tab { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto }
+.tab button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 8px 10px; font-weight: 600; color: var(--muted); white-space: nowrap }
+.tab button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent) }
+.scorri { overflow-x: auto; max-width: 100% }
+.lista { max-height: 520px; overflow-y: auto }
+.lista thead th { position: sticky; top: 0; background: var(--panel) }
+table { border-collapse: collapse; width: 100%; font-size: 13px }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600 }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums }
+tr.riga:hover td { background: var(--chip); cursor: pointer }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; color: #fff }
+.pill.a { background: var(--att) } .pill.d { background: var(--dif) }
+.es-ok { color: var(--ok); font-weight: 600 } .es-ko { color: var(--bad); font-weight: 600 }
+.barretta { height: 6px; border-radius: 3px; background: var(--chip); position: relative; min-width: 60px }
+.barretta i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent) }
+.nota { font-size: 12.5px; color: var(--muted); line-height: 1.5; max-width: 70ch; margin: 0 }
+.filtri { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+select, input[type="text"] { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 7px; padding: 6px 8px; min-width: 0 }
+textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 7px; padding: 8px }
+.legenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 16px; font-size: 12.5px }
+.formati { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px }
+.formato { text-align: left; display: grid; gap: 3px; padding: 10px }
+.formato b { font-size: 14px } .formato span { font-size: 12px; color: var(--muted) }
+.formato[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.mappa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: center }
+.mappa > .scorri { width: 100% }
+@media (prefers-reduced-motion: reduce) { .flash { transition: none } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>ASSIST offline · Tagging video</h1>
+    <div class="muted">Funziona anche senza rete. Il video resta sul dispositivo; a fine lavoro il «Pacchetto per ASSIST» porta i tag nella piattaforma.</div>
+  </div>
+  <div class="stato"><span class="puntino" id="puntino"></span><span id="statoTesto">Salvato sul dispositivo</span></div>
+</header>
+
+<div class="griglia">
+  <section class="pannello" aria-label="Video e tasti">
+    <div class="video" id="area">
+      <video id="video" hidden playsinline></video>
+      <div class="vuoto" id="vuoto">
+        <b>Carica il video della partita</b>
+        <span>Il file non viene caricato da nessuna parte: si apre nel browser di chi tagga.</span>
+        <label class="btn" for="file">Scegli il video…</label>
+        <input id="file" type="file" accept="video/*" hidden>
+        <button id="simula" type="button">Prova senza video (cronometro simulato)</button>
+      </div>
+      <div class="vuoto" id="simulaInfo" hidden style="position:absolute"><b>Cronometro simulato</b><span>Premi Spazio e prova i tasti: i tag si salvano come con un video vero.</span></div>
+      <span class="tc mono" id="tc">00:00.0</span>
+      <span class="flash" id="flash"></span>
+    </div>
+
+    <div class="barra">
+      <button id="play" type="button"><span id="playTxt">▶︎ Play</span> <kbd>Spazio</kbd></button>
+      <button id="indietro" type="button">−5 s <kbd>←</kbd></button>
+      <button id="avanti" type="button">+5 s <kbd>→</kbd></button>
+      <select id="velocita" aria-label="Velocità"><option value="1">1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="0.5">0,5×</option></select>
+      <div class="seg" role="group" aria-label="Lato">
+        <button type="button" class="a" id="latoA" aria-pressed="true">Attacco <kbd>A</kbd></button>
+        <button type="button" class="d" id="latoD" aria-pressed="false">Difesa <kbd>D</kbd></button>
+      </div>
+      <div class="seg" role="group" aria-label="Quarto" id="quarti"></div>
+    </div>
+    <input id="partita" type="text" value="Treviglio – Omegna · 12ª giornata" aria-label="Partita">
+
+    <div>
+      <h2 style="margin-bottom:8px">Tipo di gioco</h2>
+      <div class="tasti" id="tasti"></div>
+    </div>
+
+    <div class="attesa" id="attesa" hidden>
+      <div class="barra" style="justify-content:space-between">
+        <div><b id="attesaTitolo"></b> <span class="muted" id="attesaInfo"></span></div>
+        <button type="button" id="annulla">Annulla <kbd>Esc</kbd></button>
+      </div>
+      <div class="campi">
+        <div style="display:grid;gap:10px">
+          <div class="campo"><span class="etich" id="etGioc">Giocatore (numero da tastiera)</span><div class="chips num" id="cGioc"></div></div>
+          <div class="campo" id="boxAssist"><span class="etich">Assist di</span><div class="chips num" id="cAssist"></div></div>
+          <div class="campo"><span class="etich" id="etDif">Difensore</span><div class="chips num" id="cDif"></div></div>
+          <div class="riga2">
+            <div class="campo"><span class="etich">Cronometro dei 24</span><div class="seg" id="cCron"></div></div>
+            <div class="campo"><label class="etich" for="cTempo">Tempo di gioco</label><input id="cTempo" type="text" class="mono" placeholder="es. 7:42" style="width:90px"></div>
+          </div>
+          <div class="campo"><label class="etich" for="cNota">Nota</label><input id="cNota" type="text" placeholder="es. ottima lettura sul cambio" maxlength="120"></div>
+        </div>
+        <div class="campo">
+          <span class="etich">Zona del tiro <span id="zonaNome" class="mono" style="text-transform:none;letter-spacing:0;color:var(--ink)"></span></span>
+          <svg class="campetto" id="campetto" viewBox="0 0 300 230" role="img" aria-label="Metà campo: tocca il punto del tiro"></svg>
+        </div>
+      </div>
+      <div class="campo"><span class="etich">Esito: chiude l'azione</span><div class="esiti" id="esiti"></div></div>
+    </div>
+
+    <details>
+      <summary style="cursor:pointer;font-weight:600">Categorie e giocatori dello staff</summary>
+      <div style="display:grid;gap:10px;margin-top:10px">
+        <label>Categorie (una per riga, il tasto è la posizione 1–9, poi 0)<textarea id="catEdit" style="min-height:120px"></textarea></label>
+        <label>Numeri di maglia della nostra squadra (separati da spazio)<input id="rosEdit" type="text" style="width:100%"></label>
+        <label>Numeri di maglia degli avversari<input id="avvEdit" type="text" style="width:100%"></label>
+        <div class="barra"><button id="salvaCat" type="button" class="primario">Salva categorie e giocatori</button><span class="muted" id="salvaCatEsito"></span></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="pannello" aria-label="Azioni, matrice, mappa ed esportazione">
+    <div class="tab" role="tablist">
+      <button role="tab" id="tAzioni" aria-selected="true" type="button">Azioni</button>
+      <button role="tab" id="tMatrice" aria-selected="false" type="button">Matrice</button>
+      <button role="tab" id="tMappa" aria-selected="false" type="button">Mappa tiri</button>
+      <button role="tab" id="tGioc" aria-selected="false" type="button">Giocatori</button>
+      <button role="tab" id="tEsporta" aria-selected="false" type="button">Esporta</button>
+    </div>
+
+    <div id="pAzioni">
+      <div class="filtri" style="margin-bottom:8px">
+        <select id="fLato" aria-label="Filtra lato"><option value="">Attacco e difesa</option><option value="A">Solo attacco</option><option value="D">Solo difesa</option></select>
+        <select id="fCat" aria-label="Filtra categoria"></select>
+        <select id="fQ" aria-label="Filtra quarto"></select>
+        <span class="muted" id="conta"></span>
+      </div>
+      <div class="scorri lista"><table id="tabAzioni"><thead><tr><th>Video</th><th>Q</th><th>Lato</th><th>Gioco</th><th>Gioc.</th><th>Zona</th><th>Esito</th><th class="n">Pt</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="nota">Clic su una riga per rivedere la clip (da 8 secondi prima del tag a 2 dopo). «Modifica» riapre la scheda dell'azione.</p>
+    </div>
+
+    <div id="pMatrice" hidden>
+      <div class="filtri" style="margin-bottom:8px">
+        <select id="mLato" aria-label="Lato della matrice"><option value="A">Attacco</option><option value="D">Difesa · cosa concediamo</option></select>
+        <select id="mPer" aria-label="Righe della matrice"><option value="cat">Per tipo di gioco</option><option value="zona">Per zona del tiro</option><option value="cron">Per cronometro dei 24</option><option value="q">Per quarto</option></select>
+      </div>
+      <div class="scorri"><table id="tabMatrice"><thead><tr><th id="mTesta">Tipo di gioco</th><th class="n">Azioni</th><th>Frequenza</th><th class="n">Punti</th><th class="n">Punti per azione</th><th class="n">% al tiro</th><th class="n">Perse</th><th class="n">Liberi</th></tr></thead><tbody></tbody></table></div>
+      <p class="nota">Come le matrici di Synergy, ma dai tag dello staff: ogni azione è un possesso concluso (tiro, palla persa o fallo con liberi). In verde i valori migliori della media del lato, in rosso i peggiori.</p>
+    </div>
+
+    <div id="pMappa" hidden>
+      <div class="filtri" style="margin-bottom:8px">
+        <select id="pLato" aria-label="Lato della mappa"><option value="A">Tiri nostri</option><option value="D">Tiri concessi</option></select>
+        <select id="pGioc" aria-label="Giocatore della mappa"></select>
+      </div>
+      <div class="mappa">
+        <svg class="campetto" id="campoMappa" viewBox="0 0 300 230" style="max-width:380px;cursor:default" role="img" aria-label="Mappa dei tiri"></svg>
+        <div class="scorri"><table id="tabZone"><thead><tr><th>Zona</th><th class="n">Tiri</th><th class="n">Segnati</th><th class="n">%</th><th class="n">Punti per tiro</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <p class="nota">Pallino pieno: canestro; vuoto: errore. Destra e sinistra sono viste da chi attacca il canestro.</p>
+    </div>
+
+    <div id="pGioc" hidden>
+      <div class="scorri"><table id="tabGioc"><thead><tr><th>Giocatore</th><th class="n">Azioni</th><th class="n">Punti</th><th class="n">Punti per azione</th><th class="n">Assist</th><th>Gioco più usato</th><th>Zona più usata</th></tr></thead><tbody></tbody></table></div>
+      <p class="nota">Attacco: azioni concluse dal giocatore e assist dati. Le azioni in difesa si leggono dalla colonna «Difensore» nell'elenco e nell'esportazione.</p>
+    </div>
+
+    <div id="pEsporta" hidden style="display:grid;gap:10px">
+      <div class="formati" role="group" aria-label="Formato">
+        <button type="button" class="formato" id="fmtXml" aria-pressed="true"><b>Sportscode XML</b><span>Il formato standard delle clip: si importa in Hudl Sportscode, Nacsport, LongoMatch e nei principali programmi di videoanalisi.</span></button>
+        <button type="button" class="formato" id="fmtCsv" aria-pressed="false"><b>CSV per Excel</b><span>Una riga per azione con tutti i campi; separatore «;» e lettere accentate corrette per l'Excel italiano.</span></button>
+        <button type="button" class="formato" id="fmtJson" aria-pressed="false"><b>Pacchetto per ASSIST</b><span>Da caricare nella piattaforma (Lavagna sul video › Esporta o importa): i tag diventano segnalazioni della partita.</span></button>
+      </div>
+      <div class="barra"><button id="scarica" type="button" class="primario">Scarica il file</button><button id="copia" type="button">Copia il testo</button><span class="muted" id="copiaEsito"></span></div>
+      <textarea id="testoEsporta" readonly aria-label="Testo da esportare"></textarea>
+      <p class="nota">Il file XML si importa in Sportscode, Nacsport o LongoMatch insieme allo stesso video. Il pacchetto per ASSIST si carica nella piattaforma quando torna la rete.</p>
+      <div class="barra"><button id="nuova" type="button">Nuova partita</button><span class="muted" id="nuovaEsito"></span></div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:6px">Tasti rapidi</h2>
+      <div class="legenda">
+        <span><kbd>1</kbd>…<kbd>0</kbd> tipo di gioco</span>
+        <span><kbd>A</kbd> / <kbd>D</kbd> attacco o difesa</span>
+        <span><kbd>F1</kbd>…<kbd>F5</kbd> quarto (5 = supplementare)</span>
+        <span>Nella scheda: numeri = giocatore</span>
+        <span><kbd>Q</kbd> canestro da 2 · <kbd>W</kbd> da 3</span>
+        <span><kbd>E</kbd> tiro sbagliato · <kbd>R</kbd> persa</span>
+        <span><kbd>T</kbd> fallo con liberi · <kbd>Y</kbd> altro</span>
+        <span><kbd>Spazio</kbd> play/pausa · <kbd>←</kbd><kbd>→</kbd> 5 s</span>
+        <span><kbd>Canc</kbd> elimina l'ultima azione</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const CAT_BASE = ["Pick and roll · palleggiatore", "Pick and roll · bloccante", "Isolamento", "Post basso",
+    "Transizione", "Tiro piazzato (spot-up)", "Consegnato (hand-off)", "Uscita dai blocchi", "Taglio", "Rimbalzo offensivo"];
+  const ROS_BASE = "0 3 5 7 9 11 13 21 24 33", AVV_BASE = "1 2 4 6 8 10 12 14 15 22";
+  const ESITI = [
+    { k: "Q", id: "2", nome: "Canestro da 2", pt: 2, ok: true },
+    { k: "W", id: "3", nome: "Canestro da 3", pt: 3, ok: true },
+    { k: "E", id: "x", nome: "Tiro sbagliato", pt: 0 },
+    { k: "R", id: "p", nome: "Palla persa", pt: 0 },
+    { k: "T", id: "f", nome: "Fallo con liberi", pt: 0 },
+    { k: "Y", id: "o", nome: "Altro", pt: 0 },
+  ];
+  const QUARTI = ["1", "2", "3", "4", "S"];
+  const CRON = ["24-16", "15-8", "7-0"];
+  const ZONE = ["Vicino al canestro", "Pitturato", "Media sinistra", "Media centrale", "Media destra",
+    "Angolo sinistro da 3", "45° sinistro da 3", "Frontale da 3", "45° destro da 3", "Angolo destro da 3"];
+  const CHIAVE = "assist-offline-v1";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(CHIAVE) || "null") } catch { return null } },
+    set(v) { try { localStorage.setItem(CHIAVE, JSON.stringify(v)); return true } catch { return false } },
+  };
+
+  // ---- campo: canestro in (150, 32), metri × 20; area 4,9 × 5,8 m; arco da 3 a 6,75 m, angoli a 0,9 m dalle linee
+  const BX = 150, BY = 32, R3 = 135;
+  function zona(x, y) {
+    const d = Math.hypot(x - BX, y - BY);
+    if (d < 25) return 0;
+    if (x > 101 && x < 199 && y < 116) return 1;
+    const dentro = (y < 60 && x > 18 && x < 282) || (y >= 60 && d < R3);
+    if (dentro) return x < 118 ? 2 : x > 182 ? 4 : 3;
+    if (y < 60) return x < 150 ? 5 : 9;
+    return x < 105 ? 6 : x > 195 ? 8 : 7;
+  }
+  function disegnaCampo(svg) {
+    const a = Math.asin((60 - BY) / R3), x1 = BX - R3 * Math.cos(a), x2 = BX + R3 * Math.cos(a);
+    svg.innerHTML = `<rect x="0" y="0" width="300" height="230" fill="var(--parquet)"/>
+      <g fill="none" stroke="var(--righe)" stroke-width="2">
+        <rect x="1" y="1" width="298" height="228"/>
+        <rect x="101" y="1" width="98" height="115"/>
+        <circle cx="150" cy="116" r="36"/>
+        <path d="M 18 1 L 18 60 M 282 1 L 282 60 M ${x1.toFixed(1)} 60 A ${R3} ${R3} 0 0 0 ${x2.toFixed(1)} 60"/>
+        <path d="M 125 32 A 25 25 0 0 0 175 32"/>
+        <line x1="132" y1="22" x2="168" y2="22"/><circle cx="150" cy="32" r="4.5"/>
+        <path d="M 114 229 A 36 36 0 0 1 186 229"/>
+      </g><g id="${svg.id}-punti"></g>`;
+  }
+
+  // ---- dati di esempio (una partita) se non c'è nulla di salvato
+  function esempio() {
+    const r = [], gio = ROS_BASE.split(" "), avv = AVV_BASE.split(" ");
+    let t = 32, seme = 11;
+    const rnd = () => (seme = (seme * 9301 + 49297) % 233280) / 233280;
+    const pesi = [0.22, 0.06, 0.1, 0.08, 0.16, 0.14, 0.06, 0.07, 0.05, 0.06];
+    for (let i = 0; i < 110; i++) {
+      let x = rnd(), c = 0; while (c < pesi.length - 1 && (x -= pesi[c]) > 0) c++;
+      const lato = i % 2 ? "D" : "A", q = QUARTI[Math.min(3, Math.floor(i / 28))];
+      const tre = rnd() < .38;
+      const ang = rnd() * Math.PI, dist = tre ? 140 + rnd() * 25 : (c === 3 || c === 9 || c === 8 ? rnd() * 45 : 20 + rnd() * 100);
+      const px = Math.max(6, Math.min(294, BX + Math.cos(ang) * dist)), py = Math.max(6, Math.min(224, BY + Math.sin(ang) * dist));
+      const y = rnd(), es = y < .12 ? "p" : y < .2 ? "f" : (rnd() < (tre ? .35 : .52)) ? (tre ? "3" : "2") : "x";
+      const tiro = ["2", "3", "x"].includes(es);
+      const gioc = gio[Math.floor(rnd() * gio.length)], dif = avv[Math.floor(rnd() * avv.length)];
+      const min = 9 - Math.floor((i % 28) / 3.2), sec = Math.floor(rnd() * 60);
+      r.push({ t: +t.toFixed(1), q, lato, cat: c,
+        gioc: lato === "A" ? gioc : dif, dif: lato === "A" ? dif : gioc,
+        ass: es === "2" || es === "3" ? (rnd() < .55 ? gio[Math.floor(rnd() * gio.length)] : "") : "",
+        cron: CRON[rnd() < .2 ? 0 : rnd() < .55 ? 1 : 2], tempo: `${Math.max(0, min)}:${String(sec).padStart(2, "0")}`,
+        x: tiro ? +px.toFixed(1) : null, y: tiro ? +py.toFixed(1) : null, zona: tiro ? zona(px, py) : null,
+        esito: es, liberi: es === "f" ? 2 : 0, nota: "", esempio: true });
+      t += 14 + rnd() * 18;
+    }
+    return r;
+  }
+  let S = store.get();
+  if (!S) S = { categorie: CAT_BASE, roster: ROS_BASE.split(" "), avversari: AVV_BASE.split(" "), tag: esempio() };
+  S.avversari = S.avversari || AVV_BASE.split(" ");
+  let lato = "A", quarto = S.quarto || "1", bozza = null, modifica = -1, simulato = null, clipFine = null, numero = "", formato = "xml";
+
+  const video = $("video");
+  const salva = () => aggiornaStato(store.set(S));
+  function aggiornaStato(ok = true) {
+    const online = navigator.onLine !== false;
+    $("puntino").classList.toggle("off", !online);
+    $("statoTesto").textContent = (ok ? "Salvato sul dispositivo" : "Salvataggio non disponibile in questa finestra") +
+      (online ? " · in rete" : " · senza rete: continua a funzionare");
+  }
+  addEventListener("online", () => aggiornaStato()); addEventListener("offline", () => aggiornaStato());
+
+  // ---- tempo: video vero o cronometro simulato
+  const ora = () => simulato ? simulato.t : (video.currentTime || 0);
+  const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${String(m).padStart(2, "0")}:${(s - 60 * m).toFixed(1).padStart(4, "0")}` };
+  const inPlay = () => simulato ? simulato.on : !video.paused;
+  function vai(t) { t = Math.max(0, t); if (simulato) simulato.t = t; else video.currentTime = t }
+  function playPausa() {
+    if (simulato) { simulato.on = !simulato.on; simulato.ult = performance.now() }
+    else if (!video.hidden) { video.paused ? video.play() : video.pause() }
+    setTimeout(() => $("playTxt").textContent = inPlay() ? "❚❚ Pausa" : "▶︎ Play", 0);
+  }
+  (function giro(now) {
+    if (simulato && simulato.on) { simulato.t += (now - simulato.ult) / 1000 * +$("velocita").value; simulato.ult = now }
+    $("tc").textContent = fmt(ora());
+    if (clipFine !== null && ora() >= clipFine) { clipFine = null; if (inPlay()) playPausa() }
+    requestAnimationFrame(giro);
+  })(performance.now());
+
+  $("file").addEventListener("change", e => {
+    const f = e.target.files[0]; if (!f) return;
+    simulato = null; $("simulaInfo").hidden = true; video.src = URL.createObjectURL(f); video.hidden = false; $("vuoto").hidden = true;
+    if (S.tag.length && S.tag[0].esempio) S.tag = [];
+    $("partita").value = f.name.replace(/\.[^.]+$/, ""); S.partita = $("partita").value; S.file = f.name; S.dimensione = f.size; salva(); disegna();
+  });
+  $("simula").addEventListener("click", () => { simulato = { t: 0, on: false, ult: performance.now() }; $("vuoto").hidden = true; $("simulaInfo").hidden = false });
+  $("velocita").addEventListener("change", () => { video.playbackRate = +$("velocita").value });
+  $("play").addEventListener("click", playPausa);
+  $("indietro").addEventListener("click", () => vai(ora() - 5));
+  $("avanti").addEventListener("click", () => vai(ora() + 5));
+  $("partita").addEventListener("change", () => { S.partita = $("partita").value; salva() });
+  function setLato(l) { lato = l; $("latoA").setAttribute("aria-pressed", l === "A"); $("latoD").setAttribute("aria-pressed", l === "D") }
+  $("latoA").addEventListener("click", () => setLato("A")); $("latoD").addEventListener("click", () => setLato("D"));
+  function setQuarto(q) { quarto = q; S.quarto = q; salva(); $("quarti").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.q === q)) }
+  $("quarti").innerHTML = QUARTI.map(q => `<button type="button" data-q="${q}" aria-pressed="false" title="F${q === "S" ? 5 : q}">${q === "S" ? "Supp." : q + "°"}</button>`).join("");
+  $("quarti").querySelectorAll("button").forEach(b => b.addEventListener("click", () => setQuarto(b.dataset.q)));
+
+  // ---- scheda dell'azione
+  disegnaCampo($("campetto")); disegnaCampo($("campoMappa"));
+  function chips(el, valori, scelto, onClick, vuota = "nessuno") {
+    el.innerHTML = [`<button type="button" data-v="" aria-pressed="${!scelto}">${vuota}</button>`]
+      .concat(valori.map(v => `<button type="button" data-v="${esc(v)}" aria-pressed="${scelto === v}">#${esc(v)}</button>`)).join("");
+    el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => onClick(b.dataset.v)));
+  }
+  function aggiornaScheda() {
+    const att = bozza.lato === "A";
+    const nostri = S.roster, loro = S.avversari;
+    $("etGioc").textContent = att ? "Giocatore che conclude (numero da tastiera)" : "Avversario che conclude (numero da tastiera)";
+    $("etDif").textContent = att ? "Difensore avversario" : "Nostro difensore";
+    chips($("cGioc"), att ? nostri : loro, bozza.gioc, v => { bozza.gioc = v; aggiornaScheda() });
+    chips($("cDif"), att ? loro : nostri, bozza.dif, v => { bozza.dif = v; aggiornaScheda() });
+    $("boxAssist").hidden = !att;
+    chips($("cAssist"), nostri, bozza.ass, v => { bozza.ass = v; aggiornaScheda() });
+    $("cCron").innerHTML = CRON.map(c => `<button type="button" data-c="${c}" aria-pressed="${bozza.cron === c}">${c}</button>`).join("");
+    $("cCron").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { bozza.cron = bozza.cron === b.dataset.c ? "" : b.dataset.c; aggiornaScheda() }));
+    $("zonaNome").textContent = bozza.zona === null || bozza.zona === undefined ? "· tocca il campo" : "· " + ZONE[bozza.zona];
+    $("campetto-punti").innerHTML = bozza.x == null ? "" : `<circle cx="${bozza.x}" cy="${bozza.y}" r="7" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>`;
+  }
+  $("campetto").addEventListener("click", e => {
+    if (!bozza) return;
+    const p = $("campetto").createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const q = p.matrixTransform($("campetto").getScreenCTM().inverse());
+    bozza.x = +q.x.toFixed(1); bozza.y = +q.y.toFixed(1); bozza.zona = zona(q.x, q.y); aggiornaScheda();
+  });
+  $("esiti").innerHTML = ESITI.map(e => `<button type="button" data-e="${e.id}">${e.nome} <kbd>${e.k}</kbd></button>`).join("");
+  $("esiti").querySelectorAll("button").forEach(b => b.addEventListener("click", () => chiudi(b.dataset.e)));
+  $("annulla").addEventListener("click", annulla);
+
+  function apri(dati, indice = -1) {
+    bozza = { gioc: "", dif: "", ass: "", cron: "", tempo: "", nota: "", x: null, y: null, zona: null, ...dati };
+    modifica = indice; numero = "";
+    $("attesa").hidden = false;
+    $("attesaTitolo").textContent = (indice >= 0 ? "Modifica · " : "") + S.categorie[bozza.cat];
+    $("attesaInfo").textContent = `${bozza.lato === "A" ? "attacco" : "difesa"} · ${bozza.q === "S" ? "supplementare" : bozza.q + "° quarto"} · video ${fmt(bozza.t)}`;
+    $("cTempo").value = bozza.tempo || ""; $("cNota").value = bozza.nota || "";
+    aggiornaScheda(); lampo(S.categorie[bozza.cat]);
+  }
+  const avvia = cat => apri({ t: +ora().toFixed(1), lato, q: quarto, cat });
+  function chiudi(esito) {
+    if (!bozza) return;
+    const e = ESITI.find(x => x.id === esito);
+    const tiro = ["2", "3", "x"].includes(esito);
+    const tag = { id: bozza.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...bozza, esito, liberi: esito === "f" ? 2 : 0, tempo: $("cTempo").value.trim().slice(0, 8), nota: $("cNota").value.trim().slice(0, 120) };
+    if (!tiro && esito !== "f") { tag.x = tag.y = tag.zona = null }
+    if (esito !== "2" && esito !== "3") tag.ass = "";
+    delete tag.esempio;
+    if (modifica >= 0) S.tag[modifica] = tag; else S.tag.push(tag);
+    S.tag.sort((a, b) => a.t - b.t);
+    annulla(); salva(); disegna(); lampo(e.nome);
+  }
+  function annulla() { bozza = null; modifica = -1; numero = ""; $("attesa").hidden = true }
+  function lampo(t) { const f = $("flash"); f.textContent = t; f.classList.add("on"); clearTimeout(lampo.h); lampo.h = setTimeout(() => f.classList.remove("on"), 900) }
+
+  addEventListener("keydown", e => {
+    if (e.target.closest("input, textarea, select")) { if (e.key === "Escape") e.target.blur(); return }
+    const k = e.key.toUpperCase();
+    if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); setQuarto(QUARTI[+e.key[1] - 1]); lampo(e.key === "F5" ? "Supplementare" : e.key[1] + "° quarto"); return }
+    if (e.key === " ") { e.preventDefault(); playPausa(); return }
+    if (e.key === "ArrowLeft") { vai(ora() - 5); return }
+    if (e.key === "ArrowRight") { vai(ora() + 5); return }
+    if (e.key === "Escape") { annulla(); return }
+    if (bozza) {
+      if (/^[0-9]$/.test(e.key)) {
+        const lista = bozza.lato === "A" ? S.roster : S.avversari;
+        numero = (numero + e.key).slice(-2);
+        if (lista.includes(numero)) bozza.gioc = numero; else if (lista.includes(e.key)) { bozza.gioc = e.key; numero = e.key }
+        aggiornaScheda(); return;
+      }
+      const es = ESITI.find(x => x.k === k); if (es) chiudi(es.id);
+      return;
+    }
+    if (k === "A" || k === "D") { setLato(k); return }
+    if (e.key === "Delete" || e.key === "Backspace") { const u = S.tag.filter(t => !t.esempio).at(-1) || S.tag.at(-1); if (u) { S.tag.splice(S.tag.indexOf(u), 1); salva(); disegna(); lampo("Azione eliminata") } return }
+    if (/^[0-9]$/.test(e.key)) { const i = e.key === "0" ? 9 : +e.key - 1; if (i < S.categorie.length) avvia(i) }
+  });
+
+  // ---- calcoli
+  const ES = id => ESITI.find(x => x.id === id);
+  const pt = t => ES(t.esito).pt + (t.esito === "f" ? Math.round((t.liberi || 0) * 0.72) : 0);
+  const eTiro = t => ["2", "3", "x"].includes(t.esito);
+  function aggrega(tags) {
+    const tiri = tags.filter(eTiro), segn = tiri.filter(t => t.esito !== "x");
+    const punti = tags.reduce((s, t) => s + pt(t), 0);
+    return { n: tags.length, punti, ppa: tags.length ? punti / tags.length : 0,
+      tiro: tiri.length ? segn.length / tiri.length : null,
+      perse: tags.length ? tags.filter(t => t.esito === "p").length / tags.length : 0,
+      liberi: tags.length ? tags.filter(t => t.esito === "f").length / tags.length : 0 };
+  }
+  const n2 = v => v.toFixed(2).replace(".", ","), pc = v => v === null ? "–" : Math.round(v * 100) + "%";
+  const qNome = q => q === "S" ? "Supp." : q + "°";
+
+  function disegna() {
+    // tasti dei giochi e filtri
+    $("tasti").innerHTML = S.categorie.map((c, i) => `<button type="button" class="tasto" data-i="${i}">
+      <span class="n">${esc(c)}</span><span class="s">${S.tag.filter(t => t.cat === i).length} azioni</span>${i < 10 ? `<kbd>${i === 9 ? 0 : i + 1}</kbd>` : ""}</button>`).join("");
+    $("tasti").querySelectorAll(".tasto").forEach(b => b.addEventListener("click", () => avvia(+b.dataset.i)));
+    const fc = $("fCat").value, fq = $("fQ").value;
+    $("fCat").innerHTML = '<option value="">Tutti i giochi</option>' + S.categorie.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join(""); $("fCat").value = fc;
+    $("fQ").innerHTML = '<option value="">Tutti i quarti</option>' + QUARTI.map(q => `<option value="${q}">${q === "S" ? "Supplementare" : q + "° quarto"}</option>`).join(""); $("fQ").value = fq;
+    const fl = $("fLato").value;
+    const righe = S.tag.filter(t => (!fl || t.lato === fl) && (fc === "" || t.cat === +fc) && (!fq || t.q === fq));
+    $("conta").textContent = `${righe.length} azioni` + (S.tag.some(t => t.esempio) ? " · partita di esempio" : "");
+    $("tabAzioni").tBodies[0].innerHTML = righe.slice().reverse().slice(0, 250).map(t => {
+      const e = ES(t.esito), i = S.tag.indexOf(t);
+      return `<tr class="riga" data-t="${t.t}"><td class="mono">${fmt(t.t)}</td><td>${qNome(t.q)}</td>
+        <td><span class="pill ${t.lato === "A" ? "a" : "d"}">${t.lato === "A" ? "Att" : "Dif"}</span></td>
+        <td>${esc(S.categorie[t.cat] || "?")}</td><td class="mono">${t.gioc ? "#" + esc(t.gioc) : "–"}</td>
+        <td>${t.zona != null ? esc(ZONE[t.zona]) : "–"}</td>
+        <td class="${e.ok ? "es-ok" : (t.esito === "x" || t.esito === "p") ? "es-ko" : ""}">${e.nome}${t.ass ? ` <span class="muted">(ass. #${esc(t.ass)})</span>` : ""}</td><td class="n">${pt(t)}</td>
+        <td><button type="button" data-mod="${i}">Modifica</button> <button type="button" data-del="${i}" aria-label="Elimina">✕</button></td></tr>`;
+    }).join("") || `<tr><td colspan="9" class="muted">Nessuna azione: premi un tasto da 1 a 0 durante il video.</td></tr>`;
+    $("tabAzioni").querySelectorAll("tr.riga").forEach(r => r.addEventListener("click", ev => {
+      const d = ev.target.dataset;
+      if (d.del) { S.tag.splice(+d.del, 1); salva(); disegna(); return }
+      if (d.mod) { const t = S.tag[+d.mod]; apri({ ...t }, +d.mod); return }
+      const t = +r.dataset.t; vai(t - 8); clipFine = t + 2; if (!inPlay()) playPausa();
+    }));
+    matrice(); mappa(); giocatori(); esporta();
+    $("catEdit").value = S.categorie.join("\n"); $("rosEdit").value = S.roster.join(" "); $("avvEdit").value = S.avversari.join(" ");
+  }
+
+  function matrice() {
+    const ml = $("mLato").value, per = $("mPer").value, lt = S.tag.filter(t => t.lato === ml), tot = aggrega(lt);
+    const gruppi = per === "cat" ? S.categorie.map((c, i) => [c, lt.filter(t => t.cat === i)])
+      : per === "zona" ? ZONE.map((z, i) => [z, lt.filter(t => t.zona === i)]).concat([["Senza tiro (perse, falli)", lt.filter(t => t.zona == null)]])
+      : per === "cron" ? CRON.map(c => [c + " sul cronometro", lt.filter(t => t.cron === c)]).concat([["Non indicato", lt.filter(t => !t.cron)]])
+      : QUARTI.map(q => [q === "S" ? "Supplementare" : q + "° quarto", lt.filter(t => t.q === q)]);
+    $("mTesta").textContent = { cat: "Tipo di gioco", zona: "Zona", cron: "Cronometro dei 24", q: "Quarto" }[per];
+    const rig = gruppi.map(([c, ts]) => ({ c, a: aggrega(ts) })).filter(x => x.a.n);
+    if (per === "cat") rig.sort((x, y) => y.a.n - x.a.n);
+    const max = Math.max(1, ...rig.map(x => x.a.n));
+    $("tabMatrice").tBodies[0].innerHTML = rig.map(({ c, a }) => {
+      const meglio = ml === "A" ? a.ppa > tot.ppa + .05 : a.ppa < tot.ppa - .05, peggio = ml === "A" ? a.ppa < tot.ppa - .05 : a.ppa > tot.ppa + .05;
+      return `<tr><td>${esc(c)}</td><td class="n">${a.n}</td>
+      <td><div style="display:flex;gap:8px;align-items:center"><div class="barretta" style="flex:1"><i style="width:${100 * a.n / max}%"></i></div><span class="mono">${pc(a.n / lt.length)}</span></div></td>
+      <td class="n">${a.punti}</td><td class="n ${meglio ? "es-ok" : peggio ? "es-ko" : ""}">${n2(a.ppa)}</td><td class="n">${pc(a.tiro)}</td><td class="n">${pc(a.perse)}</td><td class="n">${pc(a.liberi)}</td></tr>`;
+    }).join("") + (lt.length ? `<tr><td><b>Totale</b></td><td class="n"><b>${tot.n}</b></td><td></td><td class="n"><b>${tot.punti}</b></td><td class="n"><b>${n2(tot.ppa)}</b></td><td class="n">${pc(tot.tiro)}</td><td class="n">${pc(tot.perse)}</td><td class="n">${pc(tot.liberi)}</td></tr>` : `<tr><td colspan="8" class="muted">Nessuna azione per questo lato.</td></tr>`);
+  }
+
+  function mappa() {
+    const pl = $("pLato").value, pg = $("pGioc").value;
+    const gioc = [...new Set(S.tag.filter(t => t.lato === pl && t.gioc).map(t => t.gioc))].sort((a, b) => a - b);
+    $("pGioc").innerHTML = '<option value="">Tutti i giocatori</option>' + gioc.map(g => `<option value="${esc(g)}">#${esc(g)}</option>`).join("");
+    $("pGioc").value = gioc.includes(pg) ? pg : "";
+    const tiri = S.tag.filter(t => t.lato === pl && eTiro(t) && t.x != null && (!$("pGioc").value || t.gioc === $("pGioc").value));
+    $("campoMappa-punti").innerHTML = tiri.map(t => t.esito === "x"
+      ? `<circle cx="${t.x}" cy="${t.y}" r="4.5" fill="none" stroke="var(--bad)" stroke-width="1.6"/>`
+      : `<circle cx="${t.x}" cy="${t.y}" r="4.5" fill="var(--ok)" stroke="var(--panel)" stroke-width="1"/>`).join("");
+    $("tabZone").tBodies[0].innerHTML = ZONE.map((z, i) => {
+      const ts = tiri.filter(t => t.zona === i); if (!ts.length) return "";
+      const s = ts.filter(t => t.esito !== "x"), p = ts.reduce((a, t) => a + pt(t), 0);
+      return `<tr><td>${esc(z)}</td><td class="n">${ts.length}</td><td class="n">${s.length}</td><td class="n">${pc(s.length / ts.length)}</td><td class="n">${n2(p / ts.length)}</td></tr>`;
+    }).join("") || `<tr><td colspan="5" class="muted">Nessun tiro con la zona indicata.</td></tr>`;
+  }
+
+  function giocatori() {
+    const att = S.tag.filter(t => t.lato === "A");
+    const gi = [...new Set(att.flatMap(t => [t.gioc, t.ass]).filter(Boolean))];
+    $("tabGioc").tBodies[0].innerHTML = gi.map(g => {
+      const ts = att.filter(t => t.gioc === g), a = aggrega(ts), ass = att.filter(t => t.ass === g).length;
+      const top = (arr, nomi) => { const c = {}; arr.forEach(v => { if (v != null) c[v] = (c[v] || 0) + 1 }); const m = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; return m ? `${nomi[m[0]]} (${m[1]})` : "–" };
+      return { g, a, ass, gioco: top(ts.map(t => t.cat), S.categorie), zona: top(ts.map(t => t.zona), ZONE) };
+    }).sort((x, y) => y.a.n - x.a.n).map(r => `<tr><td class="mono">#${esc(r.g)}</td><td class="n">${r.a.n}</td><td class="n">${r.a.punti}</td><td class="n">${r.a.n ? n2(r.a.ppa) : "–"}</td><td class="n">${r.ass}</td><td>${esc(r.gioco)}</td><td>${esc(r.zona)}</td></tr>`).join("")
+      || `<tr><td colspan="7" class="muted">Nessun giocatore indicato nei tag d'attacco.</td></tr>`;
+  }
+
+  // ---- esportazione
+  const CAMPI = ["Partita", "Quarto", "Tempo di gioco", "Video (s)", "Video", "Inizio clip (s)", "Fine clip (s)", "Lato", "Tipo di gioco",
+    "Giocatore", "Difensore", "Assist", "Cronometro 24", "Zona", "X campo (m)", "Y campo (m)", "Esito", "Punti", "Liberi tentati", "Nota"];
+  const riga = t => [S.partita || $("partita").value, t.q === "S" ? "Supplementare" : t.q, t.tempo || "", t.t, fmt(t.t),
+    Math.max(0, t.t - 8).toFixed(1), (t.t + 2).toFixed(1), t.lato === "A" ? "Attacco" : "Difesa", S.categorie[t.cat] || "",
+    t.gioc || "", t.dif || "", t.ass || "", t.cron || "", t.zona != null ? ZONE[t.zona] : "",
+    t.x != null ? (t.x / 20).toFixed(2) : "", t.y != null ? (t.y / 20).toFixed(2) : "", ES(t.esito).nome, pt(t), t.liberi || 0, t.nota || ""];
+  function csv() {
+    // numeri con la virgola, come li legge l'Excel italiano
+    const cella = v => { let s = String(v); if (/^-?\d+\.\d+$/.test(s)) s = s.replace(".", ","); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s };
+    return "﻿" + [CAMPI].concat(S.tag.map(riga)).map(r => r.map(cella).join(";")).join("\r\n");
+  }
+  function xml() {
+    const x = esc;
+    const lab = (g, t) => t === "" || t == null ? "" : `      <label>\n        <group>${x(g)}</group>\n        <text>${x(t)}</text>\n      </label>\n`;
+    const colori = ["#2A78D6", "#D95926", "#1F8A5B", "#8E44AD", "#C0392B", "#16A085", "#D4A017", "#2C3E50", "#E67E22", "#7F8C8D"];
+    const codici = S.categorie.map((c, i) => [c, colori[i % colori.length]]);
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) * 257);
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<file>\n  <SESSION_INFO>\n    <start_time>${new Date().toISOString()}</start_time>\n  </SESSION_INFO>\n  <ALL_INSTANCES>\n` +
+      S.tag.map((t, i) => `    <instance>\n      <ID>${i + 1}</ID>\n      <start>${Math.max(0, t.t - 8).toFixed(2)}</start>\n      <end>${(t.t + 2).toFixed(2)}</end>\n      <code>${x(S.categorie[t.cat])}</code>\n` +
+        lab("Lato", t.lato === "A" ? "Attacco" : "Difesa") + lab("Esito", ES(t.esito).nome) + lab("Punti", pt(t)) +
+        lab("Quarto", t.q === "S" ? "Supplementare" : t.q + "° quarto") + lab("Tempo di gioco", t.tempo) +
+        lab("Giocatore", t.gioc ? "#" + t.gioc : "") + lab("Difensore", t.dif ? "#" + t.dif : "") + lab("Assist", t.ass ? "#" + t.ass : "") +
+        lab("Cronometro 24", t.cron) + lab("Zona", t.zona != null ? ZONE[t.zona] : "") + lab("Nota", t.nota) +
+        (t.x != null ? `      <pos_x>${(t.x / 20).toFixed(2)}</pos_x>\n      <pos_y>${(t.y / 20).toFixed(2)}</pos_y>\n` : "") +
+        `    </instance>`).join("\n") +
+      `\n  </ALL_INSTANCES>\n  <ROWS>\n` + codici.map(([c, h]) => { const [r, g, b] = rgb(h); return `    <row>\n      <code>${x(c)}</code>\n      <R>${r}</R>\n      <G>${g}</G>\n      <B>${b}</B>\n    </row>` }).join("\n") +
+      `\n  </ROWS>\n</file>\n`;
+  }
+  function pacchetto() {
+    return JSON.stringify({ formato: "assist-tagging", versione: 1, creato: new Date().toISOString(),
+      partita: S.partita || $("partita").value, file: S.file || null, dimensione: S.dimensione || null,
+      categorie: S.categorie, roster: S.roster, avversari: S.avversari,
+      tag: S.tag.filter(t => !t.esempio).map((t, i) => ({ id: t.id || "t" + i, ...t })) }, null, 1);
+  }
+  function esporta() { $("testoEsporta").value = formato === "xml" ? xml() : formato === "csv" ? csv() : pacchetto() }
+  function setFormato(f) { formato = f; ["xml", "csv", "json"].forEach(k => $("fmt" + k[0].toUpperCase() + k.slice(1)).setAttribute("aria-pressed", f === k)); esporta(); $("copiaEsito").textContent = "" }
+  $("fmtXml").addEventListener("click", () => setFormato("xml")); $("fmtCsv").addEventListener("click", () => setFormato("csv")); $("fmtJson").addEventListener("click", () => setFormato("json"));
+  $("scarica").addEventListener("click", () => {
+    const nome = (S.partita || $("partita").value || "partita").replace(/[^\w\-àèéìòù ]+/gi, "").trim().replace(/\s+/g, "_").slice(0, 60) || "partita";
+    const [ext, mime] = { xml: ["xml", "application/xml"], csv: ["csv", "text/csv"], json: ["assist.json", "application/json"] }[formato];
+    const b = new Blob([$("testoEsporta").value], { type: mime + ";charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${nome}.${ext}`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
+    $("copiaEsito").textContent = `Scaricato ${nome}.${ext}`;
+  });
+  let confermaNuova = 0;
+  $("nuova").addEventListener("click", () => {
+    if (Date.now() - confermaNuova > 4000) { confermaNuova = Date.now(); $("nuovaEsito").textContent = "Tocca di nuovo per cancellare i tag di questa partita (scarica prima il pacchetto)."; return }
+    S.tag = []; S.partita = ""; S.file = null; S.dimensione = null; $("partita").value = ""; salva(); disegna(); $("nuovaEsito").textContent = "Pronto per una nuova partita: categorie e giocatori restano.";
+  });
+  $("copia").addEventListener("click", () => {
+    const t = $("testoEsporta").value;
+    navigator.clipboard.writeText(t).then(() => $("copiaEsito").textContent = `Copiato: ${S.tag.length} azioni in ${formato === "xml" ? "Sportscode XML" : "CSV"}.`)
+      .catch(() => { $("testoEsporta").select(); $("copiaEsito").textContent = "Testo selezionato: copialo con Ctrl+C." });
+  });
+
+  ["fLato", "fCat", "fQ", "mLato", "mPer", "pLato", "pGioc"].forEach(id => $(id).addEventListener("change", disegna));
+  const schede = { tAzioni: "pAzioni", tMatrice: "pMatrice", tMappa: "pMappa", tGioc: "pGioc", tEsporta: "pEsporta" };
+  Object.entries(schede).forEach(([t, p]) => $(t).addEventListener("click", () => {
+    Object.entries(schede).forEach(([t2, p2]) => { $(t2).setAttribute("aria-selected", t2 === t); $(p2).hidden = t2 !== t });
+    try { localStorage.setItem(CHIAVE + "-scheda", t) } catch {}
+  }));
+  $("salvaCat").addEventListener("click", () => {
+    const lista = id => $(id).value.split(/\s+/).map(s => s.trim()).filter(Boolean).slice(0, 20);
+    const cat = $("catEdit").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 20);
+    if (!cat.length) { $("salvaCatEsito").textContent = "Serve almeno una categoria."; return }
+    S.categorie = cat; S.roster = lista("rosEdit"); S.avversari = lista("avvEdit"); salva(); disegna(); $("salvaCatEsito").textContent = "Salvati.";
+  });
+
+  if (S.partita) $("partita").value = S.partita;
+  setQuarto(quarto);
+  try { const t = localStorage.getItem(CHIAVE + "-scheda"); if (t && schede[t]) $(t).click() } catch {}
+  aggiornaStato(); disegna();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
