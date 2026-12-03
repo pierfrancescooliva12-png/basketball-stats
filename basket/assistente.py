@@ -15,6 +15,7 @@ Configurazione (variabili d'ambiente):
     ASSISTENTE_LIMITE       domande al giorno per club, predefinito 40
 """
 
+import itertools
 import json
 import math
 import os
@@ -27,6 +28,12 @@ from . import limiti as L
 
 MODELLO = os.environ.get("ASSISTENTE_MODELLO", "claude-opus-5-5").strip() or "claude-opus-5-5"
 EFFORT = os.environ.get("ASSISTENTE_EFFORT", "medium").strip() or "medium"
+# Se il modello principale non arriva a una risposta (rifiuto, troppi passaggi, errore dell'API),
+# la stessa domanda viene ripetuta una volta con questo modello. Vuoto = nessuna riserva.
+RISERVA = os.environ.get("ASSISTENTE_RISERVA", "").strip()
+STRETTO = os.environ.get("ASSISTENTE_STRETTO", "1").strip() != "0"   # argomenti sempre conformi allo schema
+# Modelli che accettano il «fallback» lato server in caso di rifiuto (gli altri no: 400).
+CON_FALLBACK = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-")
 MAX_PASSI = 8                   # chiamate al modello per una domanda
 MAX_RIGHE = 60                  # righe di una tabella restituita al modello
 MAX_DOMANDE_CONVERSAZIONE = 20
@@ -102,6 +109,16 @@ VOCI_PARTITA = {
     "falli_commessi": "falli", "valutazione": "valutazione", "pace_partita": "possessi della partita",
 }
 
+VOCI_INSIEME = {
+    "combinazione": "chi è in campo", "minuti": "minuti", "partite": "partite", "possessi": "possessi",
+    "punti_fatti": "punti fatti", "punti_subiti": "punti subiti", "plus_minus": "più/meno",
+    "ortg": "punti fatti su 100 possessi", "drtg": "punti subiti su 100 possessi",
+    "net_rtg": "saldo su 100 possessi", "efg_pct": "% effettiva dal campo", "efg_avversari_pct":
+    "% effettiva dal campo degli avversari", "perse_pct": "palle perse ogni 100 azioni",
+    "rimb_off_pct": "% rimbalzi d'attacco", "rimb_dif_pct": "% rimbalzi difensivi",
+    "pochi_possessi": "meno di 40 possessi"}
+MIN_POSS_INSIEME = 40           # sotto questa soglia il dato è segnalato come «pochi possessi»
+
 TIPI_GRAFICO = ["barre", "barre_orizzontali", "linee", "dispersione"]
 
 # le pagine che l'assistente può aprire: chiave → (titolo, a cosa serve)
@@ -140,7 +157,11 @@ def _arr(enum: list[str], descr: str) -> dict:
 
 
 def strumenti() -> list[dict]:
-    """Le funzioni che il modello può chiamare (schema JSON)."""
+    """Le funzioni che il modello può chiamare (schema JSON), con strict se STRETTO."""
+    return [{**t, "strict": True} for t in _strumenti()] if STRETTO else _strumenti()
+
+
+def _strumenti() -> list[dict]:
     return [
         {"name": "cerca",
          "description": "Trova squadre e giocatori per nome (anche parziale) e restituisce gli id da usare nelle "
@@ -194,6 +215,19 @@ def strumenti() -> list[dict]:
              "ordina_per": {"type": "string", "enum": ["minuti", "net_rtg", "plus_minus", "ortg", "drtg"]},
              "min_minuti": {"type": "number"}, "n": {"type": "integer"}},
              "required": ["squadra_id"], "additionalProperties": False}},
+        {"name": "insieme",
+         "description": "Rendimento della squadra con 1, 2 o 3 giocatori in campo o in panchina, calcolato "
+                        "dalla cronaca: una riga per ogni combinazione (es. A e B in campo, C fuori; A in "
+                        "campo, B e C fuori…) con minuti, partite, possessi, punti fatti e subiti, più/meno, "
+                        "punti fatti e subiti su 100 possessi, saldo su 100, % effettiva dal campo propria e "
+                        "degli avversari, palle perse ogni 100 azioni, % rimbalzi d'attacco e difensivi. "
+                        "Per «A con B» rispetto ad «A con C» passa i tre giocatori. pochi_possessi=true sotto "
+                        "i 40 possessi.",
+         "input_schema": {"type": "object", "properties": {
+             "squadra_id": {"type": "integer"},
+             "giocatori_ids": {"type": "array", "items": {"type": "string"},
+                               "description": "Da 1 a 3 giocatori (id da cerca)"}},
+             "required": ["squadra_id", "giocatori_ids"], "additionalProperties": False}},
         {"name": "situazioni_video",
          "description": "Le situazioni di gioco taggate dallo staff del club sul video (tipo di azione, schema o "
                         "zona) con situazioni, punti, punti per situazione, canestri/tiri e palle perse. lato "
@@ -297,6 +331,8 @@ Come si usano (dalla guida della piattaforma):
 Cosa fai, oltre alle statistiche:
 - Se l'utente vuole fare qualcosa che si fa in una pagina, chiama «apri_pagina» (pulsante nella risposta) e \
 spiega in 2-4 passi brevi come si fa lì, usando la guida. Non scrivere indirizzi o link a mano.
+- Per il rendimento con due o tre giocatori in campo insieme (o uno in campo e l'altro fuori), usa \
+«insieme» e mostra le combinazioni in una tabella; segnala quelle con pochi possessi.
 - Se chiede un report (scouting, sintesi della prossima avversaria o di una squadra), chiama «report_pdf».
 - Se chiede una seduta o un allenamento, chiama «cerca_esercizi» per trovare gli esercizi nominati, poi \
 «crea_seduta» con i blocchi nell'ordine e con i minuti chiesti. Se un esercizio non è in libreria, usa il nome \
@@ -336,6 +372,10 @@ def _num(v):
 
 def _righe(df: pd.DataFrame) -> list[dict]:
     return [{k: _num(v) if not isinstance(v, str) else v for k, v in r.items()} for r in df.to_dict("records")]
+
+
+def _elenco(nomi: list[str]) -> str:
+    return nomi[0] if len(nomi) == 1 else ", ".join(nomi[:-1]) + " e " + nomi[-1]
 
 
 def _voci(voci, ammesse: dict) -> list[str]:
@@ -506,6 +546,49 @@ class Dati:
         out = d[["giocatori", "minuti", "partite", "plus_minus", "ortg", "drtg", "net_rtg"]].head(int(n) if n else 15)
         return {"righe": _righe(out)}, out
 
+    def insieme(self, squadra_id, giocatori_ids):
+        """Ogni combinazione in campo / fuori dei giocatori dati, dagli stint della cronaca."""
+        from . import avanzate as AV
+        sid, _ = self._squadra(squadra_id)
+        ids = list(dict.fromkeys(str(g) for g in giocatori_ids))[:3]
+        nomi = self.ctx.players[self.ctx.players["squadra_id"] == sid].set_index("giocatore_id")["giocatore"]
+        fuori_rosa = [g for g in ids if g not in nomi.index]
+        if not ids or fuori_rosa:
+            raise ValueError(f"Giocatori non della squadra {sid}: {', '.join(fuori_rosa) or 'nessuno'}. Usa «cerca».")
+        stints = getattr(self.ctx, "stints", None)
+        st = stints[stints["squadra_id"] == sid] if stints is not None and not stints.empty else pd.DataFrame()
+        if st.empty:
+            raise ValueError("Minuti in campo non disponibili per questa squadra (serve la cronaca).")
+        ev = self.ctx.ev
+        st = AV.stint_eventi(ev[ev["partita_id"].isin(st["partita_id"])], st).rename(columns={
+            "punti_fatti": "pf", "punti_subiti": "ps", "poss_fatti": "poss_f", "poss_subiti": "poss_s"})
+        quint = st["quintetto"].astype(str).str.split(",")
+        dentro = pd.DataFrame({g: quint.map(lambda q, g=g: g in q) for g in ids})
+        cognome = {g: str(nomi[g]).split()[-1] for g in ids}
+        somme = ["pf", "ps", "poss_f", "poss_s"] + [c for c in st.columns if c[:2] in ("f_", "s_")]
+        righe = []
+        for stato in itertools.product([True, False], repeat=len(ids)):
+            m = (dentro == list(stato)).all(axis=1)
+            sel = st[m]
+            on = [cognome[g] for g, x in zip(ids, stato) if x]
+            off = [cognome[g] for g, x in zip(ids, stato) if not x]
+            testo = "; ".join(x for x in (_elenco(on) + " in campo" if on else "",
+                                          _elenco(off) + " fuori" if off else "") if x)
+            tot = sel[somme].sum().to_frame().T
+            f = AV._fattori(tot).iloc[0]
+            poss = float((tot["poss_f"].iloc[0] + tot["poss_s"].iloc[0]) / 2)
+            righe.append({"combinazione": testo, "minuti": float(sel["secondi"].sum() / 60),
+                          "partite": int(sel["partita_id"].nunique()), "possessi": poss,
+                          "punti_fatti": float(tot["pf"].iloc[0]), "punti_subiti": float(tot["ps"].iloc[0]),
+                          "plus_minus": float(tot["pf"].iloc[0] - tot["ps"].iloc[0]),
+                          "ortg": f["ortg"], "drtg": f["drtg"], "net_rtg": f["net"], "efg_pct": f["efg"],
+                          "efg_avversari_pct": f["opp_efg"], "perse_pct": f["tov"], "rimb_off_pct": f["orb"],
+                          "rimb_dif_pct": f["drb"], "pochi_possessi": poss < MIN_POSS_INSIEME})
+        out = pd.DataFrame(righe)
+        return {"chi": ", ".join(str(nomi[g]) for g in ids), "squadra_id": sid,
+                "partite_con_cronaca": int(st["partita_id"].nunique()),
+                "voci": VOCI_INSIEME, "righe": _righe(out)}, out
+
     def situazioni_video(self, squadra_id, per="azione", lato="attacco"):
         if self.archivio is None or not self.club:
             raise ValueError("Situazioni sul video non disponibili.")
@@ -673,6 +756,7 @@ class Dati:
             return json.dumps(risultato, ensure_ascii=False, default=str)
         fn = {"statistiche_squadre": self.statistiche_squadre, "statistiche_giocatori": self.statistiche_giocatori,
               "partite": self.partite, "tiri_per_zona": self.tiri_per_zona, "quintetti": self.quintetti,
+              "insieme": self.insieme,
               "situazioni_video": self.situazioni_video}.get(nome)
         if fn is None:
             raise ValueError(f"Funzione sconosciuta: {nome}")
@@ -684,6 +768,7 @@ class Dati:
 def _titolo_dati(nome: str, risultato: dict) -> str:
     base = {"statistiche_squadre": "Statistiche delle squadre", "statistiche_giocatori": "Statistiche dei giocatori",
             "partite": "Partita per partita", "tiri_per_zona": "Tiri per zona", "quintetti": "Quintetti",
+            "insieme": "In campo insieme",
             "situazioni_video": "Situazioni sul video"}[nome]
     return f"{base} · {risultato['chi']}" if risultato.get("chi") else base
 
@@ -723,8 +808,33 @@ class Risposta:
     errore: str = ""
 
 
+def parametri(modello: str, effort: str) -> dict:
+    """Le opzioni della richiesta che dipendono dal modello."""
+    p = {"model": modello, "output_config": {"effort": effort}}
+    if modello.startswith(CON_FALLBACK):
+        p.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    return p
+
+
+def rispondi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avanzamento=None,
+             guida: str = "") -> Risposta:
+    """Come chiedi, con il modello di riserva se il principale non arriva a una risposta."""
+    try:
+        r = chiedi(client, messaggi, domanda, dati, contesto, avanzamento, guida)
+    except Exception as e:                  # errori dell'API sul modello principale (non chiave o limiti)
+        if not RISERVA or RISERVA == MODELLO or type(e).__name__ in (
+                "AuthenticationError", "PermissionDeniedError", "RateLimitError"):
+            raise
+        r = None
+    if r is not None and (not r.errore or not RISERVA or RISERVA == MODELLO):
+        return r
+    if avanzamento:
+        avanzamento("Ricontrollo con un modello più accurato…")
+    return chiedi(client, messaggi, domanda, dati, contesto, avanzamento, guida, modello=RISERVA)
+
+
 def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avanzamento=None,
-           guida: str = "") -> Risposta:
+           guida: str = "", modello: str | None = None, effort: str | None = None) -> Risposta:
     """Una domanda: ciclo modello → funzioni → modello finché il modello risponde.
 
     messaggi: la conversazione finora (formato API); non viene modificata. La risposta riporta i
@@ -735,10 +845,9 @@ def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avan
     testo, errore = "", ""
     for _ in range(MAX_PASSI):
         r = client.beta.messages.create(
-            model=MODELLO, max_tokens=16000,
-            system=sistema(contesto, guida), tools=strumenti(), messages=messaggi + nuovi,
-            output_config={"effort": EFFORT}, cache_control={"type": "ephemeral"},
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+            max_tokens=16000, system=sistema(contesto, guida), tools=strumenti(),
+            messages=messaggi + nuovi, cache_control={"type": "ephemeral"},
+            **parametri(modello or MODELLO, effort or EFFORT))
         nuovi.append({"role": "assistant", "content": r.content})
         testo = "\n\n".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip()
         if r.stop_reason == "refusal":
@@ -769,6 +878,7 @@ def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avan
 ETICHETTE = {"cerca": "Cerco squadre e giocatori…", "statistiche_squadre": "Leggo le statistiche delle squadre…",
              "statistiche_giocatori": "Leggo le statistiche dei giocatori…", "partite": "Leggo le partite…",
              "tiri_per_zona": "Leggo i tiri per zona…", "quintetti": "Leggo i quintetti…",
+             "insieme": "Calcolo chi è in campo insieme…",
              "situazioni_video": "Leggo le situazioni taggate sul video…", "grafico": "Preparo il grafico…",
              "apri_pagina": "Trovo la pagina…", "report_pdf": "Preparo il report…",
              "cerca_esercizi": "Cerco gli esercizi…", "crea_seduta": "Preparo la seduta…"}

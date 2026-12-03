@@ -53,7 +53,7 @@ NASCOSTE = {"squadra_id", "giocatore_id", "campionato_id"}
 def leggibile(df):
     """La tabella dei dati usati con i nomi in italiano e un decimale."""
     import pandas as pd
-    voci = {**AS.VOCI_GIOCATORE, **AS.VOCI_SQUADRA, **AS.VOCI_PARTITA, **FISSE}
+    voci = {**AS.VOCI_GIOCATORE, **AS.VOCI_SQUADRA, **AS.VOCI_PARTITA, **AS.VOCI_INSIEME, **FISSE}
 
     def nome(c: str) -> str:
         if c.endswith("_posizione"):
@@ -293,9 +293,9 @@ def pagina(a: App):
             def avanzamento(t):
                 stato.update(label=t)
             try:
-                r = AS.chiedi(anthropic.Anthropic(max_retries=3), messaggi, domanda,
-                              AS.Dati(a.ctx, a.camp, a.archivio, a.club, a.mia_squadra), _contesto(a),
-                              avanzamento, guida=guida_testo())
+                r = AS.rispondi(anthropic.Anthropic(max_retries=3), messaggi, domanda,
+                                AS.Dati(a.ctx, a.camp, a.archivio, a.club, a.mia_squadra), _contesto(a),
+                                avanzamento, guida=guida_testo())
             except anthropic.RateLimitError:
                 r, err = None, "Troppe richieste in questo momento: riprova tra un minuto."
             except anthropic.AuthenticationError:

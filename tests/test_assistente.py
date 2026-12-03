@@ -27,7 +27,7 @@ def test_grafico_valido_controlla_le_serie():
 def test_strumenti_e_sistema():
     nomi = [t["name"] for t in AS.strumenti()]
     assert nomi == ["cerca", "statistiche_squadre", "statistiche_giocatori", "partite", "tiri_per_zona",
-                    "quintetti", "situazioni_video", "grafico", "apri_pagina", "report_pdf", "cerca_esercizi",
+                    "quintetti", "insieme", "situazioni_video", "grafico", "apri_pagina", "report_pdf", "cerca_esercizi",
                     "crea_seduta"]
     s = AS.sistema("Stagione: 2025-26.", "## Scouting: come si usa")
     assert "Stagione: 2025-26." in s and "niente giudizi qualitativi" in s and "## Scouting" in s
@@ -191,3 +191,49 @@ def test_pagine_report_e_sedute(dati):
     assert r["somma_minuti_blocchi"] == 90 and all(b["dalla_libreria"] for b in r["blocchi"])
     with pytest.raises(ValueError):
         AS.Dati(ctx, dati.camp).esegui("crea_seduta", {"dai_numeri": True}, esito)     # senza squadra
+
+
+def test_insieme(dati):
+    ctx = dati.ctx
+    if getattr(ctx, "stints", None) is None or ctx.stints.empty:
+        pytest.skip("cronaca non disponibile")
+    sid = int(ctx.stints["squadra_id"].value_counts().index[0])
+    ids = ctx.players[ctx.players["squadra_id"] == sid].sort_values("minuti_pg")["giocatore_id"].tail(3).tolist()
+    esito = AS.Esito()
+    r = json.loads(dati.esegui("insieme", {"squadra_id": sid, "giocatori_ids": ids}, esito))
+    df = esito.dati[-1][1]
+    assert len(r["righe"]) == 8 and esito.dati[-1][0].startswith("In campo insieme")
+    assert " e " in r["righe"][0]["combinazione"] and "fuori" in r["righe"][-1]["combinazione"]
+    # le combinazioni coprono tutti i minuti della squadra con la cronaca
+    st = ctx.stints[ctx.stints["squadra_id"] == sid]
+    assert abs(df["minuti"].sum() - st["secondi"].sum() / 60) < 0.01
+    assert abs(df["plus_minus"].sum() - (st["punti_fatti"].sum() - st["punti_subiti"].sum())) < 0.01
+    with pytest.raises(ValueError):
+        dati.esegui("insieme", {"squadra_id": sid, "giocatori_ids": ["inventato"]}, esito)
+
+
+def test_parametri_per_modello():
+    p = AS.parametri("claude-haiku-5-5", "low")
+    assert p == {"model": "claude-haiku-5-5", "output_config": {"effort": "low"}}     # niente fallback su Haiku
+    p = AS.parametri("claude-sonnet-5-5", "medium")
+    assert p["fallbacks"] == "default" and p["betas"] == ["server-side-fallback-2026-07-01"]
+    # schemi rigidi: niente vincoli che la modalità strict non accetta
+    testo = json.dumps(AS.strumenti())
+    assert all(t.get("strict") for t in AS.strumenti()) and "minItems" not in testo and "maxItems" not in testo
+
+
+def test_riserva(monkeypatch):
+    class Doppio(_Client):
+        def _create(self, **k):
+            self.chiamate.append(k)
+            if k["model"] == "economico":
+                return NS(stop_reason="refusal", content=[])
+            return NS(stop_reason="end_turn", content=[_blocco("text", text="Risposta.")])
+    monkeypatch.setattr(AS, "MODELLO", "economico")
+    monkeypatch.setattr(AS, "RISERVA", "accurato")
+    c, passi = Doppio(), []
+    r = AS.rispondi(c, [], "?", _Dati(), "", avanzamento=passi.append)
+    assert r.testo == "Risposta." and not r.errore
+    assert [k["model"] for k in c.chiamate] == ["economico", "accurato"] and "accurato" in passi[-1]
+    monkeypatch.setattr(AS, "RISERVA", "")
+    assert AS.rispondi(Doppio(), [], "?", _Dati(), "").errore                  # senza riserva resta l'errore
