@@ -38,6 +38,33 @@ def _contesto(a: App) -> str:
     return "\n".join(righe)
 
 
+def _decimali(valori) -> str:
+    """Numeri interi senza «,0»."""
+    return "0" if all(v is None or float(v).is_integer() for v in valori) else "1"
+
+
+FISSE = {"giornata": "Giornata", "data": "Data", "avversario": "Avversario", "dove": "Dove", "risultato": "Risultato",
+         "squadra": "Squadra", "giocatore": "Giocatore", "giocatori": "Giocatori", "squadre_nel_campionato": "Squadre"}
+NASCOSTE = {"squadra_id", "giocatore_id", "campionato_id"}
+
+
+def leggibile(df):
+    """La tabella dei dati usati con i nomi in italiano e un decimale."""
+    import pandas as pd
+    voci = {**AS.VOCI_GIOCATORE, **AS.VOCI_SQUADRA, **AS.VOCI_PARTITA, **FISSE}
+
+    def nome(c: str) -> str:
+        if c.endswith("_posizione"):
+            return f"{voci.get(c[:-10], c[:-10])} · posizione"
+        return voci.get(c, c.replace("_", " "))
+    out = df.drop(columns=[c for c in df.columns if c in NASCOSTE])
+    for c in out.columns:
+        if pd.api.types.is_float_dtype(out[c]):
+            v = out[c].dropna()
+            out[c] = out[c].round(0).astype("Int64") if len(v) and (v == v.round()).all() else out[c].round(1)
+    return out.rename(columns={c: nome(c)[:1].upper() + nome(c)[1:] for c in out.columns})
+
+
 def grafico(spec: dict, key: str | None = None):
     """Disegna un grafico descritto dal modello (già controllato da AS.grafico_valido)."""
     fig = go.Figure()
@@ -49,12 +76,12 @@ def grafico(spec: dict, key: str | None = None):
         if tipo == "barre":
             fig.add_bar(x=cat, y=s["valori"], name=nome, marker_color=col,
                         text=s["valori"] if etichette else None, textposition="outside",
-                        texttemplate="%{y:,.1f}", textfont=dict(color=TESTO_2, size=12), cliponaxis=False,
+                        texttemplate="%{y:,." + _decimali(s["valori"]) + "f}", textfont=dict(color=TESTO_2, size=12), cliponaxis=False,
                         hovertemplate="%{x}: <b>%{y}</b><extra>" + (s["nome"] or "") + "</extra>")
         elif tipo == "barre_orizzontali":
             fig.add_bar(y=cat, x=s["valori"], name=nome, marker_color=col, orientation="h",
                         text=s["valori"] if etichette else None, textposition="outside",
-                        texttemplate="%{x:,.1f}", textfont=dict(color=TESTO_2, size=12), cliponaxis=False,
+                        texttemplate="%{x:,." + _decimali(s["valori"]) + "f}", textfont=dict(color=TESTO_2, size=12), cliponaxis=False,
                         hovertemplate="%{y}: <b>%{x}</b><extra>" + (s["nome"] or "") + "</extra>")
         elif tipo == "linee":
             fig.add_scatter(x=cat, y=s["valori"], name=nome, mode="lines+markers",
@@ -104,7 +131,7 @@ def _mostra(v: dict, n: int = 0):
             with st.expander(f"Dati usati ({len(dati)})"):
                 for titolo, df in dati:
                     st.markdown(f"**{titolo}**")
-                    st.dataframe(df, hide_index=True, width="stretch", height=min(36 * (len(df) + 1) + 4, 400))
+                    st.dataframe(leggibile(df), hide_index=True, width="stretch", height=min(36 * (len(df) + 1) + 4, 400))
 
 
 def pagina(a: App):
