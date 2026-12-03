@@ -262,6 +262,8 @@ if (utente.get("fonte") == "database" and not utente.get("demo") and utente.get(
             pass
 
 nav.run()
+from dashboard import offline_ui                     # noqa: E402
+offline_ui.rinnova(a)
 
 # memoria: dopo ogni pagina si restituisce al sistema quella liberata (al massimo ogni 20 secondi).
 # Sul server da 512 MB evita che la memoria cresca fino al riavvio del servizio (errore 502).

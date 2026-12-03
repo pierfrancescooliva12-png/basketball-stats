@@ -61,7 +61,7 @@ header.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baselin
 button, .btn { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 7px; padding: 7px 11px; cursor: pointer }
 button:hover { border-color: var(--muted) }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
-button.primario { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600 }
+.primario { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600 }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
 .seg button { border: 0; border-radius: 0; background: transparent; padding: 7px 12px; font-weight: 600 }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel) }
@@ -113,6 +113,12 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
 .formato[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
 .mappa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: center }
 .mappa > .scorri { width: 100% }
+.blocco { position: fixed; inset: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 94%, transparent);
+  display: grid; place-items: center; padding: max(16px, env(safe-area-inset-left, 0px)) }
+.blocco > div { max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: grid; gap: 12px; text-align: center }
+.blocco h2 { font-size: 22px }
+.attivo { font-size: 12.5px; color: var(--muted) }
+.vista { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between }
 @media (prefers-reduced-motion: reduce) { .flash { transition: none } }
 </style>
 </head>
@@ -123,8 +129,17 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
     <h1>ASSIST offline · Tagging video</h1>
     <div class="muted">Funziona anche senza rete. Il video resta sul dispositivo; a fine lavoro il «Pacchetto per ASSIST» porta i tag nella piattaforma.</div>
   </div>
-  <div class="stato"><span class="puntino" id="puntino"></span><span id="statoTesto">Salvato sul dispositivo</span></div>
+  <div style="display:grid;gap:4px;justify-items:end;margin-left:auto">
+    <div class="stato"><span class="puntino" id="puntino"></span><span id="statoTesto">Salvato sul dispositivo</span></div>
+    <div class="attivo" id="attivo"></div>
+  </div>
 </header>
+<div class="blocco" id="blocco" hidden><div>
+  <h2>Attiva ASSIST offline</h2>
+  <p class="nota" id="bloccoTesto" style="margin:0 auto">ASSIST offline si attiva dalla piattaforma, con la vostra utenza: apritela, andate in «Lavagna sul video» e toccate «Apri ASSIST offline». L'attivazione dura 30 giorni e si rinnova da sola ogni volta che aprite la piattaforma.</p>
+  <a class="btn primario" href="https://app.assistscouting.com/video" style="text-decoration:none">Apri la piattaforma</a>
+  <p class="nota" style="margin:0 auto">I tag già fatti restano salvati su questo dispositivo.</p>
+</div></div>
 
 <div class="griglia">
   <section class="pannello" aria-label="Video e tasti">
@@ -196,12 +211,17 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
   </section>
 
   <section class="pannello" aria-label="Azioni, matrice, mappa ed esportazione">
+    <div class="vista">
+      <select id="vista" aria-label="Partite da contare"><option value="ora">Questa partita</option><option value="tutte">Tutte le partite salvate</option></select>
+      <span class="muted" id="vistaInfo"></span>
+    </div>
     <div class="tab" role="tablist">
       <button role="tab" id="tAzioni" aria-selected="true" type="button">Azioni</button>
       <button role="tab" id="tMatrice" aria-selected="false" type="button">Matrice</button>
       <button role="tab" id="tMappa" aria-selected="false" type="button">Mappa tiri</button>
       <button role="tab" id="tGioc" aria-selected="false" type="button">Giocatori</button>
       <button role="tab" id="tEsporta" aria-selected="false" type="button">Esporta</button>
+      <button role="tab" id="tPartite" aria-selected="false" type="button">Partite</button>
     </div>
 
     <div id="pAzioni">
@@ -250,7 +270,12 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
       <div class="barra"><button id="scarica" type="button" class="primario">Scarica il file</button><button id="copia" type="button">Copia il testo</button><span class="muted" id="copiaEsito"></span></div>
       <textarea id="testoEsporta" readonly aria-label="Testo da esportare"></textarea>
       <p class="nota">Il file XML si importa in Sportscode, Nacsport o LongoMatch insieme allo stesso video. Il pacchetto per ASSIST si carica nella piattaforma quando torna la rete.</p>
-      <div class="barra"><button id="nuova" type="button">Nuova partita</button><span class="muted" id="nuovaEsito"></span></div>
+      <div class="barra"><button id="nuova" type="button">Nuova partita</button><span class="muted" id="nuovaEsito">La partita in corso si salva nella scheda «Partite».</span></div>
+    </div>
+
+    <div id="pPartite" hidden>
+      <div class="scorri"><table id="tabPartite"><thead><tr><th>Partita</th><th class="n">Azioni</th><th>Salvata</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="nota">Con «Nuova partita» quella in corso si salva qui. «Tutte le partite salvate», sopra, somma le partite in matrice, mappa e giocatori. Ogni partita ha il suo pacchetto da caricare nella piattaforma.</p>
     </div>
 
     <div>
@@ -271,6 +296,36 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
 </div>
 
 <script>
+// ---- attivazione: codice firmato dalla piattaforma (Ed25519), verificato qui anche senza rete
+const CHIAVE_PUBBLICA = "";            // si scrive dopo il comando «Chiave ASSIST offline»; vuota = nessun blocco
+const KCOD = "assist-offline-codice";
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+function leggiCodice() { try { return localStorage.getItem(KCOD) || "" } catch { return "" } }
+function datiCodice(c) { try { const p = c.split("."); return p.length === 3 && p[0] === "A1" ? JSON.parse(new TextDecoder().decode(b64u(p[1]))) : null } catch { return null } }
+async function firmaValida(c) {
+  const p = c.split(".");
+  const k = await crypto.subtle.importKey("raw", b64u(CHIAVE_PUBBLICA), { name: "Ed25519" }, false, ["verify"]);
+  return crypto.subtle.verify({ name: "Ed25519" }, k, b64u(p[2]), new TextEncoder().encode(p[0] + "." + p[1]));
+}
+async function attivazione() {
+  const m = location.hash.match(/attiva=([\w.\-]+)/);
+  if (m) {
+    const nuovo = datiCodice(m[1]), vecchio = datiCodice(leggiCodice());
+    if (nuovo && (!vecchio || nuovo.s >= vecchio.s)) { try { localStorage.setItem(KCOD, m[1]) } catch {} }
+    history.replaceState(null, "", location.pathname);
+  }
+  const c = leggiCodice(), d = datiCodice(c), oggi = new Date().toISOString().slice(0, 10);
+  const blocca = testo => { if (testo) document.getElementById("bloccoTesto").textContent = testo; document.getElementById("blocco").hidden = false };
+  const scrivi = t => { document.getElementById("attivo").textContent = t };
+  if (!CHIAVE_PUBBLICA) { scrivi(d ? `Utenza ${d.u}` : ""); return }
+  if (!d) return blocca();
+  let valida = true;
+  try { valida = await firmaValida(c) } catch { valida = null }   // browser senza Ed25519: vale la sola scadenza
+  if (valida === false) return blocca("Il codice di attivazione non è valido. Riapri ASSIST offline dalla piattaforma, in «Lavagna sul video».");
+  if (d.s < oggi) return blocca(`L'attivazione di ${d.u} è scaduta il ${d.s.split("-").reverse().join("/")}. Apri la piattaforma con la tua utenza: si rinnova da sola.`);
+  scrivi(`Attivo per ${d.u} fino al ${d.s.split("-").reverse().join("/")} · si rinnova quando apri la piattaforma`);
+}
+
 (() => {
   const CAT_BASE = ["Pick and roll · palleggiatore", "Pick and roll · bloccante", "Isolamento", "Post basso",
     "Transizione", "Tiro piazzato (spot-up)", "Consegnato (hand-off)", "Uscita dai blocchi", "Taglio", "Rimbalzo offensivo"];
@@ -453,6 +508,7 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
   function lampo(t) { const f = $("flash"); f.textContent = t; f.classList.add("on"); clearTimeout(lampo.h); lampo.h = setTimeout(() => f.classList.remove("on"), 900) }
 
   addEventListener("keydown", e => {
+    if (!document.getElementById("blocco").hidden) return;
     if (e.target.closest("input, textarea, select")) { if (e.key === "Escape") e.target.blur(); return }
     const k = e.key.toUpperCase();
     if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); setQuarto(QUARTI[+e.key[1] - 1]); lampo(e.key === "F5" ? "Supplementare" : e.key[1] + "° quarto"); return }
@@ -516,13 +572,30 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
       if (d.mod) { const t = S.tag[+d.mod]; apri({ ...t }, +d.mod); return }
       const t = +r.dataset.t; vai(t - 8); clipFine = t + 2; if (!inPlay()) playPausa();
     }));
-    matrice(); mappa(); giocatori(); esporta();
+    matrice(); mappa(); giocatori(); esporta(); disegnaPartite();
     $("catEdit").value = S.categorie.join("\n"); $("rosEdit").value = S.roster.join(" "); $("avvEdit").value = S.avversari.join(" ");
   }
 
+  // partite salvate: i tag si riportano alle categorie di adesso per nome (una categoria tolta resta col suo nome)
+  S.archivio = S.archivio || [];
+  let catVista = S.categorie;
+  function vistaTag() {
+    catVista = S.categorie.slice();
+    const ora = S.tag.filter(t => !t.esempio || $("vista").value === "ora");
+    if ($("vista").value !== "tutte") { $("vistaInfo").textContent = ""; return ora }
+    const out = ora.slice();
+    for (const g of S.archivio) for (const t of g.tag) {
+      const nome = (g.categorie || [])[t.cat] || "?";
+      let i = catVista.indexOf(nome); if (i < 0) { catVista.push(nome); i = catVista.length - 1 }
+      out.push({ ...t, cat: i });
+    }
+    $("vistaInfo").textContent = `${S.archivio.length + (ora.length ? 1 : 0)} partite · ${out.length} azioni`;
+    return out;
+  }
   function matrice() {
-    const ml = $("mLato").value, per = $("mPer").value, lt = S.tag.filter(t => t.lato === ml), tot = aggrega(lt);
-    const gruppi = per === "cat" ? S.categorie.map((c, i) => [c, lt.filter(t => t.cat === i)])
+    const tags = vistaTag();
+    const ml = $("mLato").value, per = $("mPer").value, lt = tags.filter(t => t.lato === ml), tot = aggrega(lt);
+    const gruppi = per === "cat" ? catVista.map((c, i) => [c, lt.filter(t => t.cat === i)])
       : per === "zona" ? ZONE.map((z, i) => [z, lt.filter(t => t.zona === i)]).concat([["Senza tiro (perse, falli)", lt.filter(t => t.zona == null)]])
       : per === "cron" ? CRON.map(c => [c + " sul cronometro", lt.filter(t => t.cron === c)]).concat([["Non indicato", lt.filter(t => !t.cron)]])
       : QUARTI.map(q => [q === "S" ? "Supplementare" : q + "° quarto", lt.filter(t => t.q === q)]);
@@ -539,11 +612,12 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
   }
 
   function mappa() {
+    const tags = vistaTag();
     const pl = $("pLato").value, pg = $("pGioc").value;
-    const gioc = [...new Set(S.tag.filter(t => t.lato === pl && t.gioc).map(t => t.gioc))].sort((a, b) => a - b);
+    const gioc = [...new Set(tags.filter(t => t.lato === pl && t.gioc).map(t => t.gioc))].sort((a, b) => a - b);
     $("pGioc").innerHTML = '<option value="">Tutti i giocatori</option>' + gioc.map(g => `<option value="${esc(g)}">#${esc(g)}</option>`).join("");
     $("pGioc").value = gioc.includes(pg) ? pg : "";
-    const tiri = S.tag.filter(t => t.lato === pl && eTiro(t) && t.x != null && (!$("pGioc").value || t.gioc === $("pGioc").value));
+    const tiri = tags.filter(t => t.lato === pl && eTiro(t) && t.x != null && (!$("pGioc").value || t.gioc === $("pGioc").value));
     $("campoMappa-punti").innerHTML = tiri.map(t => t.esito === "x"
       ? `<circle cx="${t.x}" cy="${t.y}" r="4.5" fill="none" stroke="var(--bad)" stroke-width="1.6"/>`
       : `<circle cx="${t.x}" cy="${t.y}" r="4.5" fill="var(--ok)" stroke="var(--panel)" stroke-width="1"/>`).join("");
@@ -555,12 +629,12 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
   }
 
   function giocatori() {
-    const att = S.tag.filter(t => t.lato === "A");
+    const att = vistaTag().filter(t => t.lato === "A");
     const gi = [...new Set(att.flatMap(t => [t.gioc, t.ass]).filter(Boolean))];
     $("tabGioc").tBodies[0].innerHTML = gi.map(g => {
       const ts = att.filter(t => t.gioc === g), a = aggrega(ts), ass = att.filter(t => t.ass === g).length;
       const top = (arr, nomi) => { const c = {}; arr.forEach(v => { if (v != null) c[v] = (c[v] || 0) + 1 }); const m = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; return m ? `${nomi[m[0]]} (${m[1]})` : "–" };
-      return { g, a, ass, gioco: top(ts.map(t => t.cat), S.categorie), zona: top(ts.map(t => t.zona), ZONE) };
+      return { g, a, ass, gioco: top(ts.map(t => t.cat), catVista), zona: top(ts.map(t => t.zona), ZONE) };
     }).sort((x, y) => y.a.n - x.a.n).map(r => `<tr><td class="mono">#${esc(r.g)}</td><td class="n">${r.a.n}</td><td class="n">${r.a.punti}</td><td class="n">${r.a.n ? n2(r.a.ppa) : "–"}</td><td class="n">${r.ass}</td><td>${esc(r.gioco)}</td><td>${esc(r.zona)}</td></tr>`).join("")
       || `<tr><td colspan="7" class="muted">Nessun giocatore indicato nei tag d'attacco.</td></tr>`;
   }
@@ -594,27 +668,61 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
       `\n  </ALL_INSTANCES>\n  <ROWS>\n` + codici.map(([c, h]) => { const [r, g, b] = rgb(h); return `    <row>\n      <code>${x(c)}</code>\n      <R>${r}</R>\n      <G>${g}</G>\n      <B>${b}</B>\n    </row>` }).join("\n") +
       `\n  </ROWS>\n</file>\n`;
   }
-  function pacchetto() {
+  function pacchetto(g) {
+    g = g || { partita: S.partita || $("partita").value, file: S.file, dimensione: S.dimensione, categorie: S.categorie, tag: S.tag };
     return JSON.stringify({ formato: "assist-tagging", versione: 1, creato: new Date().toISOString(),
-      partita: S.partita || $("partita").value, file: S.file || null, dimensione: S.dimensione || null,
-      categorie: S.categorie, roster: S.roster, avversari: S.avversari,
-      tag: S.tag.filter(t => !t.esempio).map((t, i) => ({ id: t.id || "t" + i, ...t })) }, null, 1);
+      partita: g.partita, file: g.file || null, dimensione: g.dimensione || null,
+      categorie: g.categorie, roster: S.roster, avversari: S.avversari,
+      tag: g.tag.filter(t => !t.esempio).map((t, i) => ({ id: t.id || "t" + i, ...t })) }, null, 1);
+  }
+  function scaricaTesto(testo, nome, mime) {
+    const b = new Blob([testo], { type: mime + ";charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nome;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
+  }
+  const nomeFile = s => (s || "partita").replace(/[^\w\-àèéìòù ]+/gi, "").trim().replace(/\s+/g, "_").slice(0, 60) || "partita";
+  function disegnaPartite() {
+    $("tabPartite").tBodies[0].innerHTML = S.archivio.map((g, i) => `<tr><td>${esc(g.partita || "Partita")}</td><td class="n">${g.tag.length}</td>
+      <td class="mono">${esc((g.salvata || "").slice(0, 10))}</td><td style="white-space:nowrap"><button type="button" data-ri="${i}">Riapri</button>
+      <button type="button" data-sc="${i}">Pacchetto</button> <button type="button" data-el="${i}">Elimina</button></td></tr>`).join("")
+      || `<tr><td colspan="4" class="muted">Nessuna partita salvata: con «Nuova partita» (scheda Esporta) quella in corso si salva qui.</td></tr>`;
+    $("tabPartite").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      const d = b.dataset;
+      if (d.sc) { const g = S.archivio[+d.sc]; scaricaTesto(pacchetto(g), nomeFile(g.partita) + ".assist.json", "application/json"); return }
+      if (d.el) {
+        if (b.dataset.conferma !== "1") { b.dataset.conferma = "1"; b.textContent = "Tocca per eliminare"; return }
+        S.archivio.splice(+d.el, 1); salva(); disegna(); return;
+      }
+      if (d.ri) {
+        const g = S.archivio.splice(+d.ri, 1)[0];
+        archiviaCorrente();
+        S.tag = g.tag; S.partita = g.partita; S.file = g.file; S.dimensione = g.dimensione;
+        if (g.categorie && g.categorie.join("|") !== S.categorie.join("|")) {
+          // si riapre con le categorie di quella partita, aggiungendo quelle nuove
+          S.categorie = g.categorie.concat(S.categorie.filter(c => !g.categorie.includes(c)));
+        }
+        $("partita").value = S.partita || ""; salva(); disegna(); lampo("Partita riaperta");
+      }
+    }));
+  }
+  function archiviaCorrente() {
+    const veri = S.tag.filter(t => !t.esempio);
+    if (veri.length) S.archivio.unshift({ partita: S.partita || $("partita").value || "Partita", file: S.file || null,
+      dimensione: S.dimensione || null, categorie: S.categorie.slice(), tag: veri, salvata: new Date().toISOString() });
   }
   function esporta() { $("testoEsporta").value = formato === "xml" ? xml() : formato === "csv" ? csv() : pacchetto() }
   function setFormato(f) { formato = f; ["xml", "csv", "json"].forEach(k => $("fmt" + k[0].toUpperCase() + k.slice(1)).setAttribute("aria-pressed", f === k)); esporta(); $("copiaEsito").textContent = "" }
   $("fmtXml").addEventListener("click", () => setFormato("xml")); $("fmtCsv").addEventListener("click", () => setFormato("csv")); $("fmtJson").addEventListener("click", () => setFormato("json"));
   $("scarica").addEventListener("click", () => {
-    const nome = (S.partita || $("partita").value || "partita").replace(/[^\w\-àèéìòù ]+/gi, "").trim().replace(/\s+/g, "_").slice(0, 60) || "partita";
+    const nome = nomeFile(S.partita || $("partita").value);
     const [ext, mime] = { xml: ["xml", "application/xml"], csv: ["csv", "text/csv"], json: ["assist.json", "application/json"] }[formato];
-    const b = new Blob([$("testoEsporta").value], { type: mime + ";charset=utf-8" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${nome}.${ext}`;
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
+    scaricaTesto($("testoEsporta").value, `${nome}.${ext}`, mime);
     $("copiaEsito").textContent = `Scaricato ${nome}.${ext}`;
   });
-  let confermaNuova = 0;
   $("nuova").addEventListener("click", () => {
-    if (Date.now() - confermaNuova > 4000) { confermaNuova = Date.now(); $("nuovaEsito").textContent = "Tocca di nuovo per cancellare i tag di questa partita (scarica prima il pacchetto)."; return }
-    S.tag = []; S.partita = ""; S.file = null; S.dimensione = null; $("partita").value = ""; salva(); disegna(); $("nuovaEsito").textContent = "Pronto per una nuova partita: categorie e giocatori restano.";
+    archiviaCorrente();
+    S.tag = []; S.partita = ""; S.file = null; S.dimensione = null; $("partita").value = ""; salva(); disegna();
+    $("nuovaEsito").textContent = "Partita salvata nella scheda «Partite»: pronto per la prossima.";
   });
   $("copia").addEventListener("click", () => {
     const t = $("testoEsporta").value;
@@ -622,8 +730,8 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
       .catch(() => { $("testoEsporta").select(); $("copiaEsito").textContent = "Testo selezionato: copialo con Ctrl+C." });
   });
 
-  ["fLato", "fCat", "fQ", "mLato", "mPer", "pLato", "pGioc"].forEach(id => $(id).addEventListener("change", disegna));
-  const schede = { tAzioni: "pAzioni", tMatrice: "pMatrice", tMappa: "pMappa", tGioc: "pGioc", tEsporta: "pEsporta" };
+  ["fLato", "fCat", "fQ", "mLato", "mPer", "pLato", "pGioc", "vista"].forEach(id => $(id).addEventListener("change", disegna));
+  const schede = { tAzioni: "pAzioni", tMatrice: "pMatrice", tMappa: "pMappa", tGioc: "pGioc", tEsporta: "pEsporta", tPartite: "pPartite" };
   Object.entries(schede).forEach(([t, p]) => $(t).addEventListener("click", () => {
     Object.entries(schede).forEach(([t2, p2]) => { $(t2).setAttribute("aria-selected", t2 === t); $(p2).hidden = t2 !== t });
     try { localStorage.setItem(CHIAVE + "-scheda", t) } catch {}
@@ -640,6 +748,7 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
   try { const t = localStorage.getItem(CHIAVE + "-scheda"); if (t && schede[t]) $(t).click() } catch {}
   aggiornaStato(); disegna();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  attivazione();
 })();
 </script>
 </body>

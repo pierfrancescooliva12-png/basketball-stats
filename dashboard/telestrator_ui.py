@@ -178,6 +178,8 @@ def render(a: App):
     _consiglio()
     if pid:
         _esporta_e_importa(a, pid, sid, nome)
+    from . import offline_ui
+    offline_ui.sezione(a)
 
 
 def _esporta_e_importa(a: App, pid: str, sid, nome: str):
