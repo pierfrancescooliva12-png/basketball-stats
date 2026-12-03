@@ -17,3 +17,4 @@ openpyxl>=3.1       # template Excel dello scouting di B Interregionale
 fonttools>=4.50      # logo ΛSSIST disegnato nei PDF
 cryptography>=42
 pypdfium2>=4.30       # anteprima dei report PDF personalizzati (pagine come immagini)
+anthropic>=2.17        # «Chiedi ad ASSIST» (attivo solo con ANTHROPIC_API_KEY)

@@ -185,7 +185,7 @@ TOUR["video_ir"] = [
      "Il video resta sul dispositivo. Mentre guardi, tocca i tasti «Azione» e «Schema» nel momento della situazione; "
      "ferma il video per disegnare."),
 ]
-NOMI = {"scouting_ir": "Scouting avversarie", "video_ir": "Lavagna sul video", "home": "Home", "scouting": "Scouting", "lavagna_avv": "Lavagna dell'avversaria", "anteprima": "Anteprima",
+NOMI = {"assistente": "Chiedi ad ASSIST", "scouting_ir": "Scouting avversarie", "video_ir": "Lavagna sul video", "home": "Home", "scouting": "Scouting", "lavagna_avv": "Lavagna dell'avversaria", "anteprima": "Anteprima",
         "proiezione": "Proiezione della classifica", "mercato": "Mercato", "mia": "La mia squadra",
         "sviluppo": "Sviluppo dei giocatori", "allenamento": "Programmi di allenamento", "live": "Live",
         "lavagna": "Lavagna dei giochi", "video": "Lavagna sul video", "partite": "Partite"}

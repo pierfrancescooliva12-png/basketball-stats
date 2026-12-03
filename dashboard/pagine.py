@@ -397,6 +397,11 @@ def p_guida():
     guida.pagina(APP)
 
 
+def p_assistente():
+    from . import assistente_ui
+    assistente_ui.pagina(APP)
+
+
 def _con_guida(fn, chiave):
     """La pagina e, in coda, la sua demo guidata (che illumina le parti quando sono disegnate)."""
     def pagina():
@@ -414,6 +419,7 @@ def mappa(admin: bool = False, club: bool = False) -> dict:
         return pg
     pagine = {
         "": [P(home, "Home", "home", "home", default=True, icona=":material/home:"),
+             P(p_assistente, "Chiedi ad ASSIST", "chiedi", "assistente", icona=":material/chat:"),
              P(p_guida, "Guida", "guida", "guida", icona=":material/help:")],
         "Avversaria": [P(p_scouting, "Scouting", "scouting", "scouting"),
                        P(p_lavagna_avv, "Lavagna dell'avversaria", "lavagna-avversaria",

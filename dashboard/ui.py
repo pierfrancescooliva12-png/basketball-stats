@@ -727,10 +727,10 @@ def show(df: pd.DataFrame, height: int | None = None, progress: dict | None = No
                  height=height or min(36 * (len(df) + 1) + 4, 640))
 
 
-def plot(fig, height=380, **layout):
+def plot(fig, height=380, key=None, **layout):
     fig.update_layout(height=height, paper_bgcolor="rgba(0,0,0,0)",
                       plot_bgcolor="rgba(0,0,0,0)", separators=",.", **layout)
-    st.plotly_chart(fig, width="stretch", theme=None,
+    st.plotly_chart(fig, width="stretch", theme=None, key=key,
                     config={"displayModeBar": False})
 
 
