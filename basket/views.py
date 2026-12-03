@@ -17,12 +17,10 @@ TEAM_MEDIE = TEAM_BASE | {
     "rimb_tot_pg": "RT", "assist_pg": "Ass", "perse_pg": "Perse", "recuperate_pg": "Rec",
     "stoppate_pg": "Stop", "falli_commessi_pg": "Falli", "valutazione_pg": "Val",
 }
-TEAM_P40 = TEAM_BASE | {
-    "punti_p40": "Punti/40", "rimb_off_p40": "RO/40", "rimb_dif_p40": "RD/40",
-    "rimb_tot_p40": "RT/40", "assist_p40": "Ass/40", "perse_p40": "Perse/40",
-    "recuperate_p40": "Rec/40", "stoppate_p40": "Stop/40", "t3a_p40": "3PA/40",
-    "tla_p40": "TLA/40", "valutazione_p40": "Val/40",
-}
+_P40_SQUADRE = [("punti", "Punti"), ("rimb_off", "RO"), ("rimb_dif", "RD"), ("rimb_tot", "RT"),
+                ("assist", "Ass"), ("perse", "Perse"), ("recuperate", "Rec"), ("stoppate", "Stop"),
+                ("t3a", "3PA"), ("tla", "TLA"), ("valutazione", "Val")]
+TEAM_P40 = TEAM_BASE | {k: v for c, lab in _P40_SQUADRE for k, v in ((f"{c}_pg", lab), (f"{c}_p40", f"{lab}/40"))}
 TEAM_AVANZATE = TEAM_BASE | {
     "pace": "Pace", "ortg": "ORtg", "drtg": "DRtg", "net_rtg": "Net Rtg",
     "efg_pct": "eFG%", "ts_pct": "TS%", "tov_pct": "TOV%", "orb_pct": "OREB%",
@@ -44,22 +42,22 @@ PLAYER_TOTALI = PLAYER_BASE | {
     "rimb_tot": "RT", "assist": "Ass", "perse": "Perse", "recuperate": "Rec",
     "stoppate": "Stop", "falli_commessi": "Falli", "valutazione": "Val",
 }
-PLAYER_P40 = PLAYER_BASE | {
-    "punti_p40": "Punti/40", "rimb_off_p40": "RO/40", "rimb_dif_p40": "RD/40",
-    "rimb_tot_p40": "RT/40", "assist_p40": "Ass/40", "perse_p40": "Perse/40",
-    "recuperate_p40": "Rec/40", "stoppate_p40": "Stop/40", "fga_p40": "FGA/40",
-    "t3a_p40": "3PA/40", "tla_p40": "TLA/40", "valutazione_p40": "Val/40",
-}
+# a partita (il dato reale) e accanto la proiezione su 40 minuti
+_P40_GIOCATORI = [("punti", "Punti"), ("rimb_off", "RO"), ("rimb_dif", "RD"), ("rimb_tot", "RT"),
+                  ("assist", "Ass"), ("perse", "Perse"), ("recuperate", "Rec"), ("stoppate", "Stop"),
+                  ("fga", "FGA"), ("t3a", "3PA"), ("tla", "TLA"), ("valutazione", "Val")]
+PLAYER_P40 = PLAYER_BASE | {"minuti_pg": "Min"} | {
+    k: v for c, lab in _P40_GIOCATORI for k, v in ((f"{c}_pg", lab), (f"{c}_p40", f"{lab}/40"))}
 PLAYER_AVANZATE = PLAYER_BASE | {
     "fg_pct": "FG%", "efg_pct": "eFG%", "ts_pct": "TS%", "t3_pct": "3P%", "tl_pct": "TL%",
     "usg_pct": "USG%", "ast_ratio": "AST ratio", "ast_to": "Ass/Perse",
-    "game_score_pg": "Game Score", "punti_p40": "Punti/40",
+    "game_score_pg": "Game Score", "punti_pg": "Punti", "punti_p40": "Punti/40",
 }
 PLAYER_RUOLO = PLAYER_BASE | {
     "ast_pct": "AST%", "tov_pct": "TOV%", "orb_pct": "OREB%", "drb_pct": "DREB%",
     "trb_pct": "REB%", "stl_pct": "STL%", "blk_pct": "BLK%", "t3a_rate": "% tiri da 3",
     "ft_rate": "FTA/FGA", "falli_subiti_p40": "F. sub./40", "doppie_doppie": "Doppie doppie",
-    "max_punti": "Max punti", "punti_cv": "Variabilità punti",
+    "punti_basso": "Punti: partite basse", "punti_alto": "Punti: partite alte", "punti_cv": "Variabilità punti",
 }
 TEAM_PROFILO = TEAM_BASE | {
     "pyth_pct": "V% attesa", "vinte_attese": "V attese", "fortuna": "Fortuna",

@@ -726,14 +726,14 @@ def render_mercato(a: App):
             "nazionalita": "Naz.", "altezza_cm": "Alt.", "ruolo": "Ruolo", "partite": "PG",
             "minuti_pg": "Min", "punti_pg": "Punti", "rimb_tot_pg": "RT", "assist_pg": "Ass",
             "ts_pct": "TS%", "usg_pct": "USG%", "ast_pct": "AST%", "trb_pct": "REB%",
-            "game_score_p40": "Game Score", "presenze_pct": "Presenze %"}
+            "game_score_pg": "Game Score", "game_score_p40": "Game Score/40", "presenze_pct": "Presenze %"}
     cols |= {k: v for k, v in filtri_ui.colonne(filtri_m).items() if k not in cols}
     cols = {k: v for k, v in cols.items() if k in d.columns}
     d = d.assign(dati=(d["partite"] < 3).map({True: "⚠ pochi dati", False: ""}))
     cols = {"giocatore": "Giocatore", "dati": "Dati", **cols}
     show(d.sort_values("game_score_p40", ascending=False)[list(cols)].rename(columns=cols),
          height=520, progress={"USG%": (0, 40), "TS%": (0, 80)},
-         colori={"Game Score": True, "Punti": True})
+         colori={"Game Score/40": True, "Punti": True})
 
     from . import confronto_ui
     confronto_ui.render(a, hist)
@@ -745,8 +745,9 @@ def render_mercato(a: App):
     if tal.empty:
         note_html("Nessun giocatore con i criteri (età ≤ 25, 15' di media).")
     else:
-        show(tal.head(15)[["giocatore", "squadra", "eta", "ruolo", "minuti_pg", "punti_pg",
-                           "ts_pct", "usg_pct", "game_score_p40", "indice"]].rename(columns={
+        show(tal.head(15)[[c for c in ["giocatore", "squadra", "eta", "ruolo", "minuti_pg", "punti_pg",
+                                       "ts_pct", "usg_pct", "game_score_pg", "game_score_p40", "indice"]
+                           if c in tal.columns]].rename(columns={
                                **cols, "indice": "Indice"}), progress={"Indice": (0, 100)})
 
     prev = [s for s in stag if s < stagione]
@@ -760,9 +761,9 @@ def render_mercato(a: App):
                               "giocatore": "Giocatore", "squadra": "Squadra ora",
                               "categoria": "Cat. ora", "squadra_prima": "Squadra prima",
                               "categoria_prima": "Cat. prima", "minuti_pg_prima": "Min prima",
-                              "minuti_pg": "Min ora", "game_score_p40_prima": "Game Score prima",
-                              "game_score_p40": "Game Score ora",
-                              "delta_game_score_p40": "Δ Game Score"}))
+                              "minuti_pg": "Min ora", "game_score_p40_prima": "Game Score/40 prima",
+                              "game_score_p40": "Game Score/40 ora",
+                              "delta_game_score_p40": "Δ Game Score/40"}))
 
     section("Giocatori simili", "scegli un giocatore dalla ricerca")
     opts = d.sort_values("giocatore")
@@ -1015,8 +1016,11 @@ def fabbisogni(a: App, hist: pd.DataFrame):
                                                     config.STAGIONI.get(a.stagione, "")))
         cols = {"giocatore": "Giocatore", "squadra_vista": "Squadra",
                 "adattamento": "Adattamento"}
-        cols.update({m: "FTA/FGA" if m == "ft_rate" else mercato.ETICHETTE.get(m, m)
-                     for m in s["mostra"]})
+        for m in s["mostra"]:                       # il dato a partita prima della proiezione su 40'
+            pg = m.removesuffix("_p40") + "_pg"
+            if m.endswith("_p40") and pg in c.columns:
+                cols[pg] = mercato.ETICHETTE.get(m, m).replace("/40", " a partita")
+            cols[m] = "FTA/FGA" if m == "ft_rate" else mercato.ETICHETTE.get(m, m)
         cols.update({"minuti_pg": "Min", "partite": "PG", "categoria": "Cat.", "eta": "Età",
                      "nazionalita": "Naz.", "ruolo": "Ruolo"})
         show(c[list(cols)].rename(columns=cols), progress={"Adattamento": (0, 100)})
