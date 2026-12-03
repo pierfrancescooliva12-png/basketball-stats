@@ -1,5 +1,6 @@
-"""Chiavi per vincere: su quali fattori lo staff può lavorare per alzare la probabilità di
-vittoria contro una squadra precisa.
+"""Chiavi della partita: i fattori che spostano di più la probabilità di vittoria contro una
+squadra precisa, espressi come dato atteso, soglia e probabilità (nessuna indicazione su come
+raggiungerli: la lettura la fa lo staff).
 
 Quattro analisi, tutte espresse nella stessa unità (probabilità di vittoria della propria
 squadra secondo il modello di previsione):
@@ -333,41 +334,42 @@ def _f(chiave: str, v: float) -> str:
     return (f"{v:.2f}" if chiave == "ftr" else f"{v:.1f}").replace(".", ",")
 
 
-# come si dice, per ogni fattore e lato, che cosa fare (valore atteso → obiettivo)
+# per ogni fattore e lato: il dato atteso e la soglia della chiave, senza indicazioni su come
+# arrivarci (come farlo lo decide lo staff)
 AZIONI = {
-    ("efg", "In attacco"): "Tiro: alzare la vostra percentuale al tiro (triple pesate) da {a}% a {o}%",
-    ("tov", "In attacco"): "Palle perse: non più di {on} a partita (attese {an}; {o}% delle "
+    ("efg", "In attacco"): "Vostro tiro dal campo (triple pesate): atteso {a}%, soglia {o}%",
+    ("tov", "In attacco"): "Vostre palle perse: attese {an} a partita, soglia {on} ({o}% delle "
                            "azioni)",
-    ("orb", "In attacco"): "Rimbalzi offensivi: almeno {on} a partita (attesi {an}; il {o}% dei "
+    ("orb", "In attacco"): "Vostri rimbalzi offensivi: attesi {an} a partita, soglia {on} ({o}% dei "
                            "vostri tiri sbagliati)",
-    ("ftr", "In attacco"): "Tiri liberi: almeno {on} liberi segnati a partita (attesi {an})",
-    ("efg", "In difesa"): "Tiro concesso: tenere {avv} al {o}% di eFG invece del {a}% atteso",
-    ("tov", "In difesa"): "Palle perse forzate: costringere {avv} ad almeno {on} palle perse "
-                          "(attese {an}; {o}% delle loro azioni)",
-    ("orb", "In difesa"): "Rimbalzi concessi: non più di {on} rimbalzi offensivi a {avv} "
-                          "(attesi {an}; {o}% dei loro tiri sbagliati)",
-    ("ftr", "In difesa"): "Liberi concessi: non più di {on} liberi segnati da {avv} (attesi {an})",
+    ("ftr", "In attacco"): "Vostri tiri liberi segnati: attesi {an} a partita, soglia {on}",
+    ("efg", "In difesa"): "Tiro dal campo di {avv} (triple pesate): atteso {a}%, soglia {o}%",
+    ("tov", "In difesa"): "Palle perse di {avv}: attese {an} a partita, soglia {on} "
+                          "({o}% delle loro azioni)",
+    ("orb", "In difesa"): "Rimbalzi offensivi di {avv}: attesi {an} a partita, soglia {on} "
+                          "({o}% dei loro tiri sbagliati)",
+    ("ftr", "In difesa"): "Tiri liberi segnati da {avv}: attesi {an} a partita, soglia {on}",
 }
 
 
 def frase_leva(r, avv: str) -> str:
-    """Una riga leggibile per una leva: cosa fare, l'obiettivo e la probabilità."""
+    """Una riga leggibile per una chiave: dato atteso, soglia e probabilità con la soglia."""
     an, on = r.get("atteso_n", float("nan")), r.get("obiettivo_n", float("nan"))
     testo = AZIONI[(r["chiave"], r["lato"])].format(
         a=_f(r["chiave"], r["atteso"]), o=_f(r["chiave"], r["obiettivo"]), avv=avv,
         an=numero(an, on) if pd.notna(an) else "–", on=numero(on, an) if pd.notna(on) else "–")
-    rif = "media del campionato" if r["situazione"] == "a vostro sfavore" else \
-        "già a vostro favore: allungare il vantaggio"
-    return f"{testo} ({rif}) → probabilità dal {r['prob_ora']:.0f}% al " \
+    rif = "soglia = media del campionato" if r["situazione"] == "a vostro sfavore" else \
+        "dato già a vostro favore"
+    return f"{testo} · {rif} → con la soglia probabilità dal {r['prob_ora']:.0f}% al " \
            f"{r['prob_obiettivo']:.0f}%"
 
 
 def frase_giocatore(r, avversario: bool) -> str:
     soglia = f"{r['soglia']:.0f} {r['statistica']}"
     if avversario:
-        testo = f"Tenere {r['giocatore']} sotto {soglia}"
+        testo = f"{r['giocatore']} sotto {soglia}"
     else:
-        testo = f"Portare {r['giocatore']} ad almeno {soglia}"
+        testo = f"{r['giocatore']} con almeno {soglia}"
     if "prob_scenario" in r and pd.notna(r.get("prob_scenario")):
         testo += f" → probabilità dal {r['prob_ora']:.0f}% al {r['prob_scenario']:.0f}%"
     return testo + f" ({int(r['partite_sotto'])} partite sotto, {int(r['partite_sopra'])} sopra)"
@@ -401,7 +403,7 @@ def combinata(lv: pd.DataFrame, gc_avv: pd.DataFrame, n: int = 3) -> dict:
 def frase_combinata(c: dict) -> str:
     if not c:
         return ""
-    return (f"Rispettando tutte e {c['chiavi']} le chiavi insieme (scenario migliore): "
+    return (f"Con tutte e {c['chiavi']} le soglie insieme (scenario migliore): "
             f"probabilità dal {c['prob_ora']:.0f}% al {c['prob_tutte']:.0f}%, circa "
             f"{c['punti']:+.1f} punti di margine").replace(".", ",")
 

@@ -387,17 +387,17 @@ def _obiettivi(_ctx, mtime: float, stagione: str, sid: int, avversaria: bool = T
 
 
 def obiettivi_singoli(a: App, sid: int, avversaria: bool = True):
-    """Obiettivi sui giocatori (avversaria) o prestazioni che spostano il risultato (propria squadra)."""
+    """Le statistiche dei singoli che spostano il risultato (avversaria o propria squadra), solo dati."""
     from basket import impatto as I
     ob = _obiettivi(a.ctx, a.mtime, a.stagione, sid, avversaria)
     section("Obiettivi sui singoli" if avversaria else "Le prestazioni che spostano il risultato",
-            "per limitarne l'impatto sulla partita" if avversaria else
+            "le statistiche che spostano il risultato della loro squadra" if avversaria else
             "le soglie oltre le quali la squadra rende meglio del previsto", key=None)
     if not ob:
         note_html("Nessun giocatore con dati sufficienti per un obiettivo.")
         return
-    show(pd.DataFrame([{"Giocatore": o["giocatore"], "Obiettivo": o["obiettivo"], "Vale": I.testo_vale(o),
-                        "Perché": o["perche"]} for o in ob]), voci=[])
+    show(pd.DataFrame([{"Giocatore": o["giocatore"], "Statistica e soglia": o["obiettivo"], "Vale": I.testo_vale(o),
+                        "I dati": o["perche"]} for o in ob]), voci=[])
     note_html("Margine: punti di differenza nel risultato. Dai dati delle sue partite (questa stagione e la precedente, "
               "anche con un'altra squadra) rispetto a quanto la sua squadra rende di solito; quando le partite non "
               "bastano si usa la stima generale del campionato (quanto vale in media un punto, una tripla, un assist, "

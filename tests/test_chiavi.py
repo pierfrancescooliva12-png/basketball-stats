@@ -90,7 +90,8 @@ def test_giocatori_chiave_scarto_e_restringimento():
     pr = C.prob_giocatori(gc, 0.0, avversario=True)
     ra = pr[(pr["giocatore_id"] == "a") & (pr["colonna"] == "punti")].iloc[0]
     assert ra["prob_scenario"] > 50                        # tenerlo sotto aiuta l'avversaria
-    assert "Tenere Rossi sotto 14 punti" in C.frase_giocatore(ra, True)
+    assert "Rossi sotto 14 punti" in C.frase_giocatore(ra, True)
+    assert "Tenere" not in C.frase_giocatore(ra, True)
 
 
 def test_giocatori_chiave_pochi_dati():
@@ -115,9 +116,13 @@ def test_chiavi_tutte_insieme_e_frasi():
     c = C.combinata(lv, pd.DataFrame())
     assert c["chiavi"] == 3 and c["prob_tutte"] >= lv.head(3)["prob_obiettivo"].max()
     assert c["punti"] == pytest.approx(lv.head(3)["d_margine"].sum())
-    assert "tutte e 3 le chiavi" in C.frase_combinata(c)
+    assert "tutte e 3 le soglie" in C.frase_combinata(c)
     r = lv[(lv["chiave"] == "tov") & (lv["lato"] == "In difesa")].iloc[0]
-    assert "costringere Avv ad almeno" in C.frase_leva(r, "Avv")
+    assert "Palle perse di Avv: attese" in C.frase_leva(r, "Avv")
+    # solo dati: nessuna indicazione su come arrivare alla soglia
+    for _, x in lv.iterrows():
+        f = C.frase_leva(x, "Avv").lower()
+        assert not any(v in f for v in ("alzare", "tenere", "costringere", "non più di", "almeno", "allungare"))
 
 
 def test_verifica_chiavi_della_vigilia(tmp_path, monkeypatch):

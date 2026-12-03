@@ -159,10 +159,10 @@ def build_docx(ctx, squadra_id: int, mia: int | None = None, foto: bool = True) 
         except Exception:
             obiettivi = []
         if obiettivi:
-            _titolo(doc, "Obiettivi sui singoli · per limitarne l'impatto", 2)
+            _titolo(doc, "Obiettivi sui singoli · le statistiche che spostano il risultato", 2)
             tab = doc.add_table(rows=1, cols=4)
             tab.style = "Light Grid Accent 1"
-            for c, h in zip(tab.rows[0].cells, ("Giocatore", "Obiettivo", "Vale", "Perché")):
+            for c, h in zip(tab.rows[0].cells, ("Giocatore", "Statistica e soglia", "Vale", "I dati")):
                 c.text = h
             for o in obiettivi:
                 for c, v in zip(tab.add_row().cells, (o["giocatore"], o["obiettivo"], I.testo_vale(o), o["perche"])):
@@ -243,6 +243,6 @@ def _giocatore(doc, g: dict):
             _testo(q, v, size=9.5)
     if g.get("obiettivo"):
         q = dx.add_paragraph()
-        _testo(q, "OBIETTIVO · ", bold=True, size=9, colore=NAVY)
+        _testo(q, "SPOSTA IL RISULTATO · ", bold=True, size=9, colore=NAVY)
         _testo(q, g["obiettivo"]["obiettivo"], size=9.5)
     _spazio_note(doc, 2)

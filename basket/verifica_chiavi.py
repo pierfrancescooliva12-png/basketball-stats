@@ -153,10 +153,10 @@ def _giocatori(ctx, sid: int, avv: int, pid: str, data) -> list[dict]:
             fatto = float(x[r.colonna].iloc[0]) if not x.empty and x["minuti"].iloc[0] else None
             if avversario:
                 rispettato = fatto is not None and fatto < r.soglia
-                obiettivo = f"tenerlo sotto {r.soglia:.0f} {r.statistica}"
+                obiettivo = f"sotto {r.soglia:.0f} {r.statistica}"
             else:
                 rispettato = fatto is not None and fatto >= r.soglia
-                obiettivo = f"portarlo ad almeno {r.soglia:.0f} {r.statistica}"
+                obiettivo = f"almeno {r.soglia:.0f} {r.statistica}"
             out.append({"giocatore": r.giocatore, "avversario": avversario, "statistica": r.statistica,
                         "soglia": r.soglia, "fatto": fatto, "obiettivo": obiettivo,
                         "rispettato": rispettato, "effetto": r.effetto})

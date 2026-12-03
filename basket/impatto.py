@@ -1,5 +1,6 @@
-"""Quali prestazioni dei singoli spostano il risultato della squadra, e gli obiettivi sui
-giocatori avversari per limitarne l'impatto.
+"""Quali prestazioni dei singoli spostano il risultato della squadra: per ogni giocatore la
+statistica, la soglia e come è andata la squadra sopra e sotto (solo dati, nessun consiglio su
+come difenderlo).
 
 Per ogni giocatore si guardano le sue partite (stagione in corso e precedente, anche in un'altra
 squadra) e lo scarto della sua squadra rispetto al margine previsto prima della partita
@@ -99,9 +100,8 @@ def giocatore(st: pd.DataFrame, gid: str, stagione: str) -> list[dict]:
 
 
 def obiettivi(ctx, sid: int, n: int = 5, st: pd.DataFrame | None = None, avversaria: bool = True) -> list[dict]:
-    """Obiettivi sui giocatori più importanti di sid. Per l'avversaria: limitarne l'impatto
-    (tenerlo sotto la soglia, o fargli perdere palloni); per la propria squadra: le prestazioni
-    che spostano di più il risultato."""
+    """Le statistiche dei giocatori più importanti di sid che spostano di più il risultato
+    della squadra: statistica, soglia, media e come è andata la squadra sopra e sotto."""
     st = storico(ctx) if st is None else st
     pl = ctx.players[(ctx.players["squadra_id"] == sid) & (ctx.players["minuti_pg"] >= MINUTI_MIN)]
     pl = pl.sort_values("minuti", ascending=False).head(n)
@@ -128,12 +128,8 @@ def obiettivi(ctx, sid: int, n: int = 5, st: pd.DataFrame | None = None, avversa
             prova = False
         col, soglia = v["colonna"], v["soglia"]
         nome = NOMI[col]
-        if col == "perse":
-            obiettivo = (f"fargli perdere almeno {soglia:.0f} palloni" if avversaria
-                         else f"meno di {soglia:.0f} palle perse")
-        else:
-            obiettivo = (f"tenerlo sotto {soglia:.0f} {nome}" if avversaria
-                         else f"almeno {soglia:.0f} {nome}")
+        # solo la statistica e la soglia: nessuna indicazione su come difenderlo
+        obiettivo = f"{nome}: soglia {soglia:.0f} (media {_it(v['media'])})"
         if prova:
             perche = (f"con almeno {soglia:.0f} {nome} la sua squadra è andata {_seg(v['scarto_sopra'])} punti "
                       f"rispetto al previsto ({v['partite_sopra']} partite), sotto i {soglia:.0f} "
@@ -143,8 +139,8 @@ def obiettivi(ctx, sid: int, n: int = 5, st: pd.DataFrame | None = None, avversa
             passo = v["media"] - soglia
             vale = abs(VALORE_UNITA[col]) * passo
             perche = (f"media {_it(v['media'])} {nome}; le sue partite non bastano ancora per misurarne l'effetto: "
-                      f"in media nel campionato ogni {SINGOLARE[col]} in meno vale {_it(abs(VALORE_UNITA[col]), 2)} "
-                      f"punti di margine")
+                      f"in media nel campionato ogni {SINGOLARE[col]} in più rispetto alla propria media vale "
+                      f"{_it(abs(VALORE_UNITA[col]), 2)} punti di margine")
         out.append({"giocatore_id": p.giocatore_id, "giocatore": p.giocatore, "colonna": col, "statistica": nome,
                     "soglia": soglia, "media": v["media"], "obiettivo": obiettivo, "perche": perche,
                     "effetto": v.get("effetto"), "vale": vale, "provato": prova, "partite": v.get("partite"),
@@ -154,5 +150,5 @@ def obiettivi(ctx, sid: int, n: int = 5, st: pd.DataFrame | None = None, avversa
 
 
 def testo_vale(o: dict) -> str:
-    """Quanto vale l'obiettivo, in punti di margine per la propria squadra."""
+    """Quanto vale la soglia, in punti di margine."""
     return f"circa {_it(o['vale'])} punti di margine" + ("" if o["provato"] else " (stima generale)")

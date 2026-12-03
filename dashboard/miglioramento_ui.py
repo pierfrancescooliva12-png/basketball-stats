@@ -147,9 +147,9 @@ def render_quintetti(ctx, sid: int, noi: bool = False):
                              "Net Rtg": [num(v, 1, signed=True) for v in df["net_rtg"]]})
     for df, titolo, vuoto in (
             (migliori, "✅ " + ("Quelli che funzionano: da usare di più" if noi else
-                                "Migliori: quelli da limitare"), "Nessuno con saldo positivo."),
+                                "Migliori per saldo"), "Nessuno con saldo positivo."),
             (peggiori, "⚠ " + ("Quelli da rivedere" if noi else
-                               "Peggiori: quelli da cercare in partita"),
+                               "Peggiori per saldo"),
              "Nessuno con saldo negativo.")):
         st.markdown(f"**{titolo}**")
         if df.empty:

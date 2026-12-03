@@ -192,8 +192,7 @@ G = {
         "% punti dei primi 2 realizzatori",
         "Quanto l'attacco dipende dalle sue due stelle.",
         "Punti dei 2 migliori realizzatori della squadra / punti totali.",
-        "Sopra 45% attacco molto concentrato: limitare quei due giocatori è la chiave "
-        "difensiva. Sotto 35% attacco distribuito."),
+        "Sopra 45% attacco molto concentrato sui due; sotto 35% attacco distribuito."),
     "assistiti": Voce(
         "% canestri assistiti",
         "Quanto gioco di squadra c'è nei canestri: quanti nascono da un passaggio.",
@@ -337,8 +336,8 @@ G = {
         "Si considerano i quintetti con almeno il 2% dei minuti della squadra (tra 5 e 25 "
         "minuti). L'ordine usa il Net rating pesato sui minuti: Net rating × minuti / "
         "(minuti + 30), così pochi minuti fortunati non superano molti minuti solidi.",
-        "Per la propria squadra: i migliori da usare di più, i peggiori da rivedere. Per "
-        "l'avversaria: i migliori da limitare con i cambi, i peggiori da cercare in partita."),
+        "I migliori e i peggiori per Net rating pesato sui minuti, per la propria squadra e per "
+        "l'avversaria."),
     "clutch": Voce(
         "Finali punto a punto (clutch)",
         "Chi decide le partite equilibrate e come.",
@@ -418,10 +417,10 @@ G = {
     "leve": Voce(
         "Leve della partita",
         "I Four Factors della partita: dove l'incrocio tra il vostro attacco e la loro difesa "
-        "(e viceversa) vi è favorevole o sfavorevole, e quanto vale lavorarci.",
+        "(e viceversa) vi è favorevole o sfavorevole, e quanto vale in probabilità di vittoria.",
         "Valore atteso = media del campionato + scostamento dell'attacco + scostamento della "
-        "difesa che lo affronta. Obiettivo: se il fattore è a sfavore, riportarlo alla media "
-        "del campionato; se è a favore, migliorarlo di mezza deviazione tra squadre. Il "
+        "difesa che lo affronta. Soglia: se il fattore è a sfavore, la media del campionato; "
+        "se è a favore, mezza deviazione tra squadre oltre l'atteso. Il "
         "guadagno usa il peso di ogni fattore sul Net rating, misurato su oltre 4.000 partite "
         "di A2 e B (un punto di eFG% vale 1,5 punti ogni 100 possessi, uno di palle perse 1,4, "
         "uno di rimbalzi offensivi 0,5).",
