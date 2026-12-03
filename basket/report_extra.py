@@ -337,10 +337,8 @@ def build_giocatore(ctx: Contesto, giocatore_id: str, squadra_id: int,
     ], S, W))
     frasi = X.frase_giocatore(pl[pl["campionato_id"] == me["campionato_id"]], giocatore_id,
                               squadra_id)
-    if frasi:
-        el += [Paragraph("In una frase", S["h2"]),
-               Paragraph(frasi[0][0].upper() + frasi[0][1:] + (
-                   ", " + ", ".join(frasi[1:]) if len(frasi) > 1 else "") + ".", S["body"])]
+    if False and frasi:          # «In una frase» tolto: nei report solo statistiche, senza giudizi
+        pass
 
     pc = A.percentiles(pl, giocatore_id, squadra_id)
     if not pc.empty:

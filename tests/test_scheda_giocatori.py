@@ -21,21 +21,25 @@ def _p(**k):
     return NS(**base)
 
 
-def test_cosa_fa_meglio_e_peggio():
+GIUDIZI = ("sopra la media", "sotto la media", "tiratore", "crea per", "perde molti", "problemi", "attacca il",
+           "prima opzione", "rimbalzista", "va spesso", "quasi mai", "pochi rimbalzi", "migliori", "tira molto")
+
+
+def test_statistiche_senza_giudizi():
     forza, deboli = SG.caratteristiche(_p(t3a_pg=5.0, t3m_pg=2.2, t3_pct=44.0, usg_pct=30), RIF)
-    assert forza[0].startswith("Prima opzione") and "Tiratore da 3 (2,2/5 a partita, 44%)" in forza
+    assert forza[0].startswith("Azioni concluse:") and "Tiro da 3: 2,2/5 a partita, 44%" in forza
     assert deboli == []
     forza, deboli = SG.caratteristiche(_p(tl_pct=50.0, tla=10, perse_pg=3.0, tov_pct=20), RIF,
                                        falli={"partite_problemi": 3}, finali={"fga": 5, "quota_tiri": 40})
-    assert "Tira molto nei finali: 5 tiri negli ultimi 5' punto a punto, 40% di quelli della squadra" in forza
-    assert deboli[0] == "Liberi sotto la media (50% su 10)" and len(deboli) == 3
-    assert not any("difend" in x.lower() for x in forza + deboli)
+    assert "Tiri nei finali punto a punto: 5 negli ultimi 5', 40% di quelli della squadra" in forza
+    assert "Tiri liberi: 50% su 10" in deboli and len(deboli) == 3
+    assert not any(g in x.lower() for x in forza + deboli for g in GIUDIZI)
 
 
 def test_sempre_almeno_due_informazioni_chiave():
     rif = RIF.assign(punti_pg=[4, 6, 8, 10, 12], rimb_tot_pg=[2, 3, 4, 5, 6])
     forza, _ = SG.caratteristiche(_p(punti_pg=11.0, rimb_tot_pg=2.5), rif)
-    assert len(forza) == 2 and forza[0].startswith("11 punti a partita (meglio del")
+    assert len(forza) == 2 and forza[0].startswith("11 punti a partita (più del")
 
 
 def test_foto_in_cache_e_iniziali(tmp_path, monkeypatch):

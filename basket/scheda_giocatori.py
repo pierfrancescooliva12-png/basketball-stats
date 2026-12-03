@@ -175,54 +175,53 @@ SINGOLARE = {"punti": "punto", "rimbalzi": "rimbalzo", "triple": "tripla", "pall
 def _meglio(pct: float) -> str:
     n = int(round(pct / 5) * 5)
     art = "dell'" if str(n).startswith("8") or n == 11 else "del "
-    return f"meglio {art}{n}% dei giocatori di rotazione"
+    return f"più {art}{n}% dei giocatori di rotazione"
 
 
 def caratteristiche(p, rif: pd.DataFrame, tiro=None, falli=None, finali=None,
                     altezza=None) -> tuple[list, list]:
-    """(cosa fa meglio, cosa fa peggio): frasi brevi, ognuna con il suo dato. Le cose che fa
-    meglio sono sempre almeno due; quelle che fa peggio compaiono solo se evidenti."""
+    """Le statistiche a cui prestare attenzione, in due gruppi (sopra / sotto il riferimento dei giocatori di
+    rotazione): voce e dato, senza giudizi. Il primo gruppo ha sempre almeno due voci."""
     forza, deboli = [], []    # (priorità, testo)
     t3a, t3p = p.t3a_pg or 0, p.t3_pct
     usg = _pct(rif["usg_pct"], p.usg_pct)
     if pd.notna(p.usg_pct) and usg >= 85:
         azioni = (p.fga_pg or 0) + 0.44 * (p.tla_pg or 0) + (p.perse_pg or 0)
-        forza.append((1, f"Prima opzione dell'attacco ({_it(azioni)} azioni concluse a partita)"))
+        forza.append((1, f"Azioni concluse: {_it(azioni)} a partita ({_it(p.usg_pct, 0)}% dei possessi con lui in campo)"))
     if t3a >= 3 and pd.notna(t3p) and t3p >= 36:
-        forza.append((2, f"Tiratore da 3 ({_it(p.t3m_pg)}/{_it(t3a)} a partita, {_it(t3p, 0)}%)"))
+        forza.append((2, f"Tiro da 3: {_it(p.t3m_pg)}/{_it(t3a)} a partita, {_it(t3p, 0)}%"))
     elif t3a >= 2.5 and pd.notna(t3p) and t3p < 30:
-        deboli.append((2, f"Da 3 sotto la media ({_it(t3p, 0)}% su {_it(t3a)} tentativi a partita)"))
+        deboli.append((2, f"Tiro da 3: {_it(t3p, 0)}% su {_it(t3a)} tentativi a partita"))
     elif t3a < 0.7 and (p.minuti_pg or 0) >= 15:
-        deboli.append((4, f"Quasi mai al tiro da 3 ({_it(t3a)} tentativi a partita)"))
+        deboli.append((4, f"Tiri da 3: {_it(t3a)} tentativi a partita"))
     if tiro is not None and (tiro.get("tiri") or 0) >= 10 and pd.notna(tiro.get("quota_area")):
         if tiro["quota_area"] >= 55:
             g_ = max(1, getattr(p, "partite", 1) or 1)
-            forza.append((3, f"Attacca il ferro ({_it(tiro['area_t'] / g_)} tiri in area a partita, "
-                             f"{int(tiro.get('area_r') or 0)}/{int(tiro['area_t'])} segnati)"))
+            forza.append((3, f"Tiri in area: {_it(tiro['area_t'] / g_)} a partita, "
+                             f"{int(tiro.get('area_r') or 0)}/{int(tiro['area_t'])} segnati"))
         if (tiro.get("area_t") or 0) >= 10 and pd.notna(tiro.get("area_pct")) and tiro["area_pct"] < 45:
-            deboli.append((3, f"In area sotto la media ({int(tiro.get('area_r') or 0)} segnati su "
-                              f"{int(tiro['area_t'])} tiri)"))
+            deboli.append((3, f"Tiri in area: {int(tiro.get('area_r') or 0)} segnati su {int(tiro['area_t'])}"))
     if (p.tla_pg or 0) >= 3 and _pct(rif["ft_rate"], p.ft_rate) >= 80:
-        forza.append((4, f"Va spesso in lunetta ({_it(p.tla_pg)} liberi a partita)"))
+        forza.append((4, f"Tiri liberi tentati: {_it(p.tla_pg)} a partita"))
     if pd.notna(p.tl_pct) and (p.tla or 0) >= 6:
         if p.tl_pct < 62:
-            deboli.append((2, f"Liberi sotto la media ({_it(p.tl_pct, 0)}% su {int(p.tla)})"))
+            deboli.append((2, f"Tiri liberi: {_it(p.tl_pct, 0)}% su {int(p.tla)}"))
         elif p.tl_pct >= 85 and (p.tla or 0) >= 10:
-            forza.append((5, f"Liberi sopra la media ({_it(p.tl_pct, 0)}%)"))
+            forza.append((5, f"Tiri liberi: {_it(p.tl_pct, 0)}% su {int(p.tla)}"))
     if (p.assist_pg or 0) >= 3 and _pct(rif["ast_pct"], p.ast_pct) >= 80:
-        forza.append((2, f"Crea per i compagni ({_it(p.assist_pg)} assist a partita)"))
+        forza.append((2, f"Assist: {_it(p.assist_pg)} a partita"))
     if (p.perse_pg or 0) >= 2 and _pct(rif["tov_pct"], p.tov_pct) >= 85:
-        deboli.append((2, f"Perde molti palloni ({_it(p.perse_pg)} a partita)"))
+        deboli.append((2, f"Palle perse: {_it(p.perse_pg)} a partita"))
     if _pct(rif["orb_pct"], p.orb_pct) >= 85 and (p.rimb_off_pg or 0) >= 1.5:
-        forza.append((3, f"Rimbalzista offensivo ({_it(p.rimb_off_pg)} a partita)"))
+        forza.append((3, f"Rimbalzi offensivi: {_it(p.rimb_off_pg)} a partita"))
     if pd.notna(p.ts_pct) and usg >= 50:
         if p.ts_pct >= 60:
-            forza.append((3, f"Punti per tiro sopra la media ({_it(2 * p.ts_pct / 100, 2)} punti per tiro)"))
+            forza.append((3, f"Punti per tiro: {_it(2 * p.ts_pct / 100, 2)} (liberi compresi)"))
         elif p.ts_pct < 47:
-            deboli.append((3, f"Punti per tiro sotto la media, con molti tiri ({_it(2 * p.ts_pct / 100, 2)} punti per tiro)"))
+            deboli.append((3, f"Punti per tiro: {_it(2 * p.ts_pct / 100, 2)} (liberi compresi), su {_it(p.fga_pg or 0)} tiri a partita"))
     if altezza and altezza >= 203 and "trb_pct" in rif and \
             _pct(rif["trb_pct"], getattr(p, "trb_pct", None)) <= 25:
-        deboli.append((4, f"Pochi rimbalzi per la sua taglia ({_it(p.rimb_tot_pg)} a partita, {altezza} cm)"))
+        deboli.append((4, f"Rimbalzi: {_it(p.rimb_tot_pg)} a partita ({altezza} cm)"))
     if pd.notna(getattr(p, "on_off", None)) and (p.minuti_pg or 0) >= 15:
         if p.on_off >= 10:
             forza.append((3, f"Con lui in campo la squadra fa +{_it(p.on_off, 0)} punti ogni "
@@ -231,10 +230,10 @@ def caratteristiche(p, rif: pd.DataFrame, tiro=None, falli=None, finali=None,
             deboli.append((4, f"Con lui in campo la squadra fa {_it(p.on_off, 0)} punti ogni 100 "
                               f"possessi rispetto a quando è fuori"))
     if falli is not None and (falli.get("partite_problemi") or 0) >= 2:
-        deboli.append((3, f"Problemi di falli ({int(falli['partite_problemi'])} partite con 2 falli nel "
-                          f"1° quarto o 3 all'intervallo)"))
+        deboli.append((3, f"Falli: {int(falli['partite_problemi'])} partite con 2 falli nel 1° quarto o 3 "
+                          f"all'intervallo"))
     if finali is not None and (finali.get("fga") or 0) >= 3 and (finali.get("quota_tiri") or 0) >= 30:
-        forza.append((2, f"Tira molto nei finali: {int(finali['fga'])} tiri negli ultimi 5' punto a punto, "
+        forza.append((2, f"Tiri nei finali punto a punto: {int(finali['fga'])} negli ultimi 5', "
                          f"{_it(finali['quota_tiri'], 0)}% di quelli della squadra"))
     forza = [t for _, t in sorted(forza)][:4]
     if len(forza) < 2:                 # sempre almeno due informazioni chiave

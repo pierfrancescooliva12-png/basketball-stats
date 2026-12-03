@@ -71,17 +71,17 @@ def test_indici_e_giudizi():
     assert "B Nazionale" in fonte
     forza, debole, tab = SX.giudizio_squadra(ind, rif)
     assert any("Tiro effettivo" in x for x in forza) and any("Palle perse" in x for x in forza) and not debole
-    assert set(tab["Giudizio"]) == {"punto di forza"}
+    assert set(tab["Giudizio"]) <= {"sopra il riferimento", "sotto il riferimento", "uguale"}
+    assert not any(x in " ".join(tab["Giudizio"]) for x in ("forza", "debol"))
 
 
 def test_giocatori():
     d = SX.leggi(_compila())
     g = SX.giocatori(d).set_index("nome")
-    assert "tiratore da 3 (42% su 6,5 a partita)" in g.loc["Mario Rossi", "forza"]
-    assert "passatore affidabile" in g.loc["Mario Rossi", "forza"]
-    assert "crea molto" not in g.loc["Mario Rossi", "forza"]
-    assert "rimbalzista" in g.loc["Paolo Verdi", "forza"] and "tiro libero debole (44%)" in g.loc["Paolo Verdi", "debolezze"]
-    assert "tiro da 3 poco preciso" in g.loc["Andrea Neri", "debolezze"]
+    assert "tiro da 3: 42% su 6,5 tentativi a partita" in g.loc["Mario Rossi", "forza"]
+    assert "assist:" in g.loc["Mario Rossi", "forza"] and "palle perse" in g.loc["Mario Rossi", "forza"]
+    assert "rimbalzi:" in g.loc["Paolo Verdi", "forza"] and "tiri liberi: 44%" in g.loc["Paolo Verdi", "debolezze"]
+    assert "tiro da 3:" in g.loc["Andrea Neri", "debolezze"]
     assert SX.chiave(SX.giocatori(d))["nome"].tolist() == ["Mario Rossi", "Paolo Verdi", "Andrea Neri"]
 
 

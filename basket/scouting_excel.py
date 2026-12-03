@@ -281,7 +281,7 @@ def giudizio_squadra(ind: dict, rif: dict) -> tuple[list[str], list[str], pd.Dat
         elif cattivo:
             debolezza.append(testo)
         righe.append({"Lato": lato.capitalize(), "Voce": lab, "Valore": round(ind[k], 1), "Riferimento": round(rif[k], 1),
-                      "Differenza": round(diff, 1), "Giudizio": "punto di forza" if buono else "punto debole" if cattivo else "nella media"})
+                      "Differenza": round(diff, 1), "Giudizio": "sopra il riferimento" if diff > 0 else "sotto il riferimento" if diff < 0 else "uguale"})
     return forza, debolezza, pd.DataFrame(righe)
 
 
@@ -291,11 +291,11 @@ def stile(ind: dict, rif: dict) -> list[str]:
     if "ritmo" in ind and rif.get("ritmo"):
         d = ind["ritmo"] - rif["ritmo"]
         if abs(d) >= 2.5:
-            out.append(f"Ritmo {'alto' if d > 0 else 'basso'}: {ind['ritmo']:.0f} possessi a partita (riferimento {rif['ritmo']:.0f})")
+            out.append(f"Ritmo: {ind['ritmo']:.0f} possessi a partita (riferimento {rif['ritmo']:.0f})")
     if "tre_quota" in ind and rif.get("tre_quota"):
         d = ind["tre_quota"] - rif["tre_quota"]
         if abs(d) >= 5:
-            out.append(f"{'Tira molto' if d > 0 else 'Tira poco'} da 3: {ind['tre_quota']:.0f} tiri su 100 (riferimento {rif['tre_quota']:.0f})")
+            out.append(f"Tiri da 3: {ind['tre_quota']:.0f} su 100 tiri (riferimento {rif['tre_quota']:.0f})")
     return [x.replace(".", ",") for x in out]
 
 
@@ -318,39 +318,39 @@ def giocatori(d: dict) -> pd.DataFrame:
         forza, debole = [], []
         if mi >= 8:
             if p3 is not None and g("t3a") >= 2 and p3 >= 37:
-                forza.append(f"tiratore da 3 ({p3:.0f}% su {g('t3a'):.1f} a partita)")
+                forza.append(f"tiro da 3: {p3:.0f}% su {g('t3a'):.1f} tentativi a partita")
             if p3 is not None and g("t3a") >= 2 and p3 <= 28:
-                debole.append(f"tiro da 3 poco preciso ({p3:.0f}% su {g('t3a'):.1f})")
+                debole.append(f"tiro da 3: {p3:.0f}% su {g('t3a'):.1f} tentativi a partita")
             if ts is not None and uso and uso >= 18 and ts >= 58:
-                forza.append(f"molto efficiente con tanti tiri ({ts:.0f}% di tiro reale)")
+                forza.append(f"tiro reale: {ts:.0f}%, con il {uso:.0f}% dei possessi")
             if ts is not None and uso and uso >= 18 and ts <= 46:
-                debole.append(f"poco efficiente con tanti tiri ({ts:.0f}% di tiro reale)")
+                debole.append(f"tiro reale: {ts:.0f}%, con il {uso:.0f}% dei possessi")
             if p2 is not None and g("t2a") >= 4 and p2 >= 55:
-                forza.append(f"solido vicino al canestro ({p2:.0f}% da 2)")
+                forza.append(f"tiro da 2: {p2:.0f}% su {g('t2a'):.1f} tentativi a partita")
             if p2 is not None and g("t2a") >= 4 and p2 <= 40:
-                debole.append(f"fatica da 2 ({p2:.0f}%)")
+                debole.append(f"tiro da 2: {p2:.0f}% su {g('t2a'):.1f} tentativi a partita")
             if g("tla") >= 3 and fga and g("tla") / fga >= 0.45:
-                forza.append(f"conquista molti liberi ({g('tla'):.1f} a partita)")
+                forza.append(f"tiri liberi tentati: {g('tla'):.1f} a partita")
             if pl is not None and g("tla") >= 2 and pl < 62:
-                debole.append(f"tiro libero debole ({pl:.0f}%)")
+                debole.append(f"tiri liberi: {pl:.0f}%")
             rimb = per40(g("ro") + g("rd"))
             if rimb is not None and rimb >= 11:
-                forza.append(f"rimbalzista ({rimb:.1f} ogni 40 minuti)")
+                forza.append(f"rimbalzi: {rimb:.1f} ogni 40 minuti")
             if per40(g("ro")) is not None and per40(g("ro")) >= 4:
-                forza.append("forte a rimbalzo offensivo")
+                forza.append(f"rimbalzi offensivi: {per40(g('ro')):.1f} ogni 40 minuti")
             ast, to = per40(g("ast")), per40(g("to"))
             if ast is not None and ast >= 6 and g("ast") >= 2 * max(g("to"), 0.1):
-                forza.append(f"passatore affidabile ({g('ast'):.1f} assist, {g('to'):.1f} perse)")
+                forza.append(f"assist: {g('ast'):.1f} a partita, {g('to'):.1f} palle perse")
             elif g("ast") >= 4.5:
-                forza.append(f"crea molto per i compagni ({g('ast'):.1f} assist a partita)")
+                forza.append(f"assist: {g('ast'):.1f} a partita")
             if to is not None and (to >= 4.5 or (g("ast") >= 2 and g("ast") < g("to"))):
-                debole.append(f"perde molti palloni ({g('to'):.1f} a partita)")
+                debole.append(f"palle perse: {g('to'):.1f} a partita")
             if per40(g("st")) is not None and per40(g("st")) >= 2.5:
-                forza.append("mani rapide in difesa (recuperi)")
+                forza.append(f"recuperi: {per40(g('st')):.1f} ogni 40 minuti")
             if per40(g("blk")) is not None and per40(g("blk")) >= 2:
-                forza.append("protegge il ferro (stoppate)")
+                forza.append(f"stoppate: {per40(g('blk')):.1f} ogni 40 minuti")
             if per40(g("pf")) is not None and per40(g("pf")) >= 5.5:
-                debole.append(f"spesso carico di falli ({g('pf'):.1f} a partita)")
+                debole.append(f"falli: {g('pf'):.1f} a partita")
         righe.append({"numero": p.get("numero", ""), "nome": p.get("nome", ""), "ruolo": p.get("ruolo", ""),
                       "partite": p.get("partite"), "minuti": p.get("minuti"), "punti": p.get("punti"),
                       "ts": ts, "p3": p3, "t3a": p.get("t3a"), "pl": pl, "rimbalzi": (p.get("ro") or 0) + (p.get("rd") or 0),
@@ -416,16 +416,15 @@ def pdf(nome: str, club: str, d: dict, ind: dict, rif: dict, fonte: str, gioc: p
           Paragraph(_esc(f"{club} · {meta} · report del {date.today().strftime('%d/%m/%Y')}"), S["body"]),
           Spacer(1, 6)]
     forza, debole, tab = giudizio_squadra(ind, rif)
-    el.append(Paragraph("Punti di forza", S["h2"]))
-    el += [Paragraph("• " + _esc(x), S["body"]) for x in forza] or [Paragraph("Nessuno marcato.", S["body"])]
-    el.append(Paragraph("Punti deboli", S["h2"]))
-    el += [Paragraph("• " + _esc(x), S["body"]) for x in debole] or [Paragraph("Nessuno marcato.", S["body"])]
+    el.append(Paragraph("Statistiche a cui prestare attenzione", S["h2"]))
+    el += [Paragraph("• " + _esc(x), S["body"]) for x in forza + debole] or \
+        [Paragraph("Nessuna voce lontana dal riferimento.", S["body"])]
     for x in stile(ind, rif):
         el.append(Paragraph("• " + _esc(x), S["body"]))
     if not tab.empty:
         el += [Paragraph("Indici di squadra", S["h2"]),
                Paragraph(_esc(f"Riferimento: {fonte}."), S["body"]),
-               _table([["", "Voce", "Valore", "Riferimento", "Giudizio"]] +
+               _table([["", "Voce", "Valore", "Riferimento", "Rispetto al riferimento"]] +
                       [[r.Lato, r.Voce, f"{r.Valore:.1f}".replace(".", ","), f"{r.Riferimento:.1f}".replace(".", ","),
                         r.Giudizio] for r in tab.itertuples()],
                       [20 * mm, W - 20 * mm - 3 * 28 * mm, 28 * mm, 28 * mm, 28 * mm], align_left=(0, 1, 4))]
@@ -435,10 +434,9 @@ def pdf(nome: str, club: str, d: dict, ind: dict, rif: dict, fonte: str, gioc: p
             testa = f"<b>{_esc(r.numero)} {_esc(r.nome)}</b>" + (f" · {_esc(r.ruolo)}" if r.ruolo else "")
             num = f"{(r.minuti or 0):.0f} minuti, {(r.punti or 0):.1f} punti".replace(".", ",")
             el.append(Paragraph(f"{testa} · {num}", S["body"]))
-            if r.forza:
-                el.append(Paragraph("Punti di forza: " + _esc(r.forza), S["body"]))
-            if r.debolezze:
-                el.append(Paragraph("Punti deboli: " + _esc(r.debolezze), S["body"]))
+            voci = "; ".join(x for x in (r.forza, r.debolezze) if x)
+            if voci:
+                el.append(Paragraph("Statistiche a cui prestare attenzione: " + _esc(voci), S["body"]))
     if note:
         el += [Paragraph("Note dello staff", S["h2"]), Paragraph(_esc(note).replace("\n", "<br/>"), S["body"])]
     doc.build(el)

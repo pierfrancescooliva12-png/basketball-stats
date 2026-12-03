@@ -243,15 +243,11 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
                                                          f"DRtg {_fmt(pf['drtg'])}"),
         ("Ritmo", _fmt(pf["pace"]), "possessi per 40'"),
         ("Punto a punto", str(pf["record_pp"]), "margine fino a 5"),
-        ("Fortuna", _fmt(pf["fortuna"], signed=True), f"vittorie attese {_fmt(pf['vinte_attese'])}"),
+        ("Vittorie rispetto alle attese", _fmt(pf["fortuna"], signed=True), f"vittorie attese {_fmt(pf['vinte_attese'])}"),
         ("Panchina", f"{_fmt(pf['quota_punti_panchina'], 0)}%", "dei punti"),
         ("Top 2", f"{_fmt(pf['quota_top2'], 0)}%", "dei punti"),
     ], S, W))
 
-    frasi = X.frase_squadra(lega, squadra_id)
-    if frasi:
-        testo = frasi[0] if len(frasi) == 1 else ", ".join(frasi[:-1]) + " e " + frasi[-1]
-        el.append(Paragraph(f"<b>In una frase</b> · {testo[0].upper() + testo[1:]}.", S["body"]))
 
     piano, dettaglio = _piano(ctx, squadra_id, mia, S, W)
     el += piano
@@ -259,7 +255,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         el += [PageBreak()] + dettaglio
 
     # ---- 4. i numeri: le tabelle per approfondire
-    el += [PageBreak()] + cap("I numeri", "Statistiche di base, punti di forza e deboli, Four Factors, giocatori, "
+    el += [PageBreak()] + cap("I numeri", "Statistiche di base, statistiche a cui prestare attenzione, Four Factors, giocatori, "
                               "tiro, finali, quintetti, origine dei punti, risultati e profilo completo.")
     from . import statistiche_base as SB
     el += SB.pdf_squadra(ctx, squadra_id, camp, S, W)
@@ -272,8 +268,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         if not items:
             return [Paragraph("Nessuno marcato (servono più partite).", S["small"])]
         return [Paragraph(f'<font color="{colore}"><b>•</b></font>&nbsp;&nbsp;{x}', S["body"]) for x in items]
-    fd = Table([[Paragraph("Punti di forza", S["h2"]), Paragraph("Punti deboli", S["h2"])],
-                [lista(r.punti_forza, "#2a78d6"), lista(r.punti_deboli, "#d95926")]],
+    fd = Table([[Paragraph("Statistiche a cui prestare attenzione", S["h2"]), ""],
+                [lista(r.punti_forza, "#141413"), lista(r.punti_deboli, "#141413")]],
                colWidths=[W / 2, W / 2])
     fd.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                             ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
@@ -330,7 +326,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
             rows = [["Giocatore", "Partite con problemi", "Uscito per 5 falli", "Falli totali"]]
             rows += [[x.giocatore, str(int(x.partite_problemi)), str(int(x.uscite_5_falli)),
                       str(int(x.falli))] for x in mine.itertuples()]
-            el += [Paragraph("Problemi di falli · 2+ nel 1° quarto o 3+ all'intervallo", S["h2"]),
+            el += [Paragraph("Falli · partite con 2+ falli nel 1° quarto o 3+ all'intervallo", S["h2"]),
                    _table(rows, [60 * mm] + [(W - 60 * mm) / 3] * 3)]
 
     # ---- 3. come gioca: finali, quintetti, punti
@@ -522,7 +518,7 @@ def _sintesi(s: dict, r, S, W) -> list:
                          spaceBefore=8, spaceAfter=4)
     grande = ParagraphStyle("grande", parent=S["body"], fontSize=10.5, leading=14)
     voce = ParagraphStyle("voce", parent=S["body"], fontSize=8.6, leading=11.2, spaceAfter=4)
-    el = [_carta([Paragraph("La squadra in 30 secondi", titolo), Paragraph(_esc(s.get("sintesi", "")), grande)],
+    el = [_carta([Paragraph("La squadra in numeri", titolo), Paragraph(_esc(s.get("sintesi", "")), grande)],
                  W - 4, pad=10),
           Paragraph("Come sono posizionati in campionato", sez), _semaforo(r.profilo, S, W, s.get("riga"))]
 
@@ -530,17 +526,20 @@ def _sintesi(s: dict, r, S, W) -> list:
         st_t = ParagraphStyle("ct", parent=S["h3"], fontSize=11, leading=13, textColor=colore,
                               spaceBefore=0, spaceAfter=4)
         corpo = [Paragraph(titolo_c, st_t)]
-        corpo += [Paragraph(_esc(v), voce) for v in voci] or [Paragraph("Nessuna indicazione marcata.", S["small"])]
+        corpo += [Paragraph(_esc(v), voce) for v in voci] or [Paragraph("Nessuna voce tra le prime o le ultime tre "
+                                                                       "del campionato.", S["small"])]
         return _carta(corpo, w, pad=9)
     w3 = W / 3 - 4
-    tre = Table([[colonna("Il loro attacco · punti di attenzione", s.get("in_difesa", []), BLU, w3),
-                  colonna("La loro difesa · punti di attenzione", s.get("in_attacco", []), ARANCIO, w3),
-                  colonna("Ritmo, momenti e finali", s.get("ritmo", []), NAVY, w3)]],
+    tre = Table([[colonna("Il loro attacco · statistiche a cui prestare attenzione", s.get("in_difesa", []), BLU, w3),
+                  colonna("La loro difesa · statistiche a cui prestare attenzione", s.get("in_attacco", []), ARANCIO, w3),
+                  colonna("Ritmo, saldo e finali", s.get("ritmo", []), NAVY, w3)]],
                 colWidths=[W / 3] * 3)
     tre.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
                              ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
-    el += [Spacer(1, 6), tre]
-    if s.get("da_ricordare"):
+    el += [Spacer(1, 6), tre,
+           Paragraph("Le voci in cui sono tra le prime o le ultime tre del campionato, con la media del campionato.",
+                     S["small"])]
+    if False:                   # «Da ricordare» tolto: nei report solo statistiche, senza giudizi
         num = ParagraphStyle("num", parent=S["h1"], fontSize=24, leading=26, textColor=ARANCIO)
         testo = ParagraphStyle("ric", parent=S["body"], fontName="Sans-Semi", fontSize=10,
                                leading=13, textColor=colors.white)
@@ -591,8 +590,7 @@ def _scheda(g: dict, S, w):
                                 ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
     destra = [Paragraph(_esc(g["nome"]), nome), Paragraph(_esc(" · ".join(map(str, meta))) or "&nbsp;", S["small"]),
               Spacer(1, 3), numeri, Paragraph(_esc(g["tiro"]), S["small"]), Spacer(1, 3)]
-    destra += [Paragraph(f'<font color="#2a78d6"><b>+</b></font>&nbsp;&nbsp;{_esc(c)}', voce) for c in g["forza"]]
-    destra += [Paragraph(f'<font color="#d95926"><b>−</b></font>&nbsp;&nbsp;{_esc(c)}', voce) for c in g["deboli"]]
+    destra += [Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(c)}', voce) for c in g["forza"] + g["deboli"]]
     if g.get("obiettivo"):
         destra.append(Paragraph(f'<font color="#141413"><b>Obiettivo</b></font> · {_esc(g["obiettivo"]["obiettivo"])}',
                                 voce))
@@ -621,9 +619,8 @@ def _obiettivi_singoli(obiettivi: list[dict], S, W, titolo="Obiettivi sui singol
 
 
 def _schede(giocatori: list[dict], squadra: str, S, W, obiettivi: list[dict] | None = None) -> list:
-    el = [Paragraph("<font color='#2a78d6'><b>+</b></font> cosa fa meglio, "
-                    "<font color='#d95926'><b>−</b></font> cosa fa peggio in modo evidente, sempre "
-                    "rispetto ai giocatori di rotazione del campionato.", S["small"]), Spacer(1, 5)]
+    el = [Paragraph("Per ogni giocatore le statistiche a cui prestare attenzione: le voci più lontane dalla media dei "
+                    "giocatori di rotazione del campionato, con il dato.", S["small"]), Spacer(1, 5)]
     el += _obiettivi_singoli(obiettivi or [], S, W)
     per_g = {o["giocatore_id"]: o for o in obiettivi or []}
     giocatori = [dict(g, obiettivo=per_g.get(g["giocatore_id"])) for g in giocatori]
@@ -695,14 +692,14 @@ def sviluppo_flowables(giocatori: list[dict], S, W, titolo: bool = False, sfondo
                   align_left=(2, 3)), Spacer(1, 6)]
     el += _obiettivi_singoli(prestazioni or [], S, W, "Le prestazioni che spostano il risultato")
     # le schede scorrono una dopo l'altra (ognuna intera sulla sua pagina), senza pagine mezze vuote
-    el.append(Paragraph("Giocatori · cosa fa bene, cosa fa male, dove crescere", S["h2"]))
+    el.append(Paragraph("Giocatori · statistiche a cui prestare attenzione e obiettivi", S["h2"]))
     for g in giocatori:
         el += [_scheda_sviluppo(g, S, W, sfondo), Spacer(1, 6)]
     return el
 
 
 def _scheda_sviluppo(g: dict, S, W, sfondo=colors.white):
-    """Scheda di sviluppo: foto e numeri, poi cosa fa bene, cosa fa male, aree di miglioramento."""
+    """Scheda di sviluppo: foto e numeri, poi le statistiche a cui prestare attenzione e gli obiettivi."""
     nome = ParagraphStyle("sn", parent=S["h3"], fontSize=13, leading=15, spaceBefore=0, spaceAfter=0, textColor=NAVY)
     voce = ParagraphStyle("sv", parent=S["body"], fontSize=8, leading=10.3, leftIndent=8, firstLineIndent=-8)
     tit = lambda t, c: Paragraph(t, ParagraphStyle("st", parent=S["h3"], fontSize=9.5, leading=11, textColor=c,
@@ -726,12 +723,13 @@ def _scheda_sviluppo(g: dict, S, W, sfondo=colors.white):
     testa = [Paragraph(_esc(g["nome"]), nome), Paragraph(_esc(" · ".join(map(str, meta))), S["small"]), Spacer(1, 3),
              numeri, Paragraph(_esc(g["tiro"]), S["small"])] + ([Paragraph(trend, S["small"])] if trend else [])
     cw = (W - 16) / 3
-    bene = [tit("Cosa fa bene", BLU)] + [Paragraph(f'<font color="#2a78d6"><b>+</b></font>&nbsp;&nbsp;{_esc(x)}', voce)
-                                        for x in g["forza"]]
-    male = [tit("Cosa fa male", ROSSO)] + ([Paragraph(f'<font color="#d95926"><b>−</b></font>&nbsp;&nbsp;{_esc(x)}', voce)
-                                           for x in g["deboli"]] or
-                                          [Paragraph("Nessun difetto evidente rispetto al campionato.", S["small"])])
-    aree = [tit("Aree di miglioramento", NAVY)]
+    bene = [tit("Statistiche a cui prestare attenzione", NAVY)] + [Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(x)}', voce)
+                                                                   for x in g["forza"]]
+    male = [tit("Altre statistiche da seguire", NAVY)] + ([Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(x)}', voce)
+                                                         for x in g["deboli"]] or
+                                                        [Paragraph("Nessun'altra voce lontana dalla media del campionato.",
+                                                                   S["small"])])
+    aree = [tit("Obiettivi · la mediana del ruolo", NAVY)]
     for a in g["aree"]:
         punti = f" · circa {_fmt(a['punti_pg'])} punti a partita" if pd.notna(a["punti_pg"]) and a["punti_pg"] >= 0.3 \
             else ""
@@ -739,7 +737,7 @@ def _scheda_sviluppo(g: dict, S, W, sfondo=colors.white):
                  Paragraph(f"{a['valore']} › obiettivo <b>{a['obiettivo']}</b>{punti}", S["small"]),
                  ST.Obiettivo(cw - 16, a["da"], a["a"], a["alto"]), Spacer(1, 3)]
     if len(aree) == 1:
-        aree.append(Paragraph("Nessuna voce sotto il livello del ruolo.", S["small"]))
+        aree.append(Paragraph("Nessuna voce sotto la mediana del ruolo.", S["small"]))
     tre = Table([[bene, male, aree]], colWidths=[cw] * 3)
     tre.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, -1), 0),
                              ("LEFTPADDING", (1, 0), (-1, -1), 7), ("RIGHTPADDING", (0, 0), (-1, -1), 7),
@@ -797,15 +795,24 @@ def build_giochi(giochi: list[dict], squadra: str) -> bytes:
 
 
 def _consigli(ctx: Contesto, avv: int, mia: int | None, rt, S, W) -> list:
-    """Consigli su come affrontare la partita, in quattro gruppi."""
-    from . import piano_partita as PP
-    gruppi = PP.consigli(ctx, avv, mia, rt)
-    el = []
+    """Le statistiche a cui prestare attenzione dell'avversaria (e, con la propria squadra, anche le vostre):
+    voci tra le prime o le ultime tre del campionato, senza giudizi né indicazioni su come giocare."""
+    from . import attenzione as AT
+    nomi = ctx.nomi_squadre
+    gruppi = {}
+    a = AT.squadra_ctx(ctx, avv)
+    gruppi[f"{nome_breve(nomi.get(avv, ''))} · in attacco"] = a["attacco"]
+    gruppi[f"{nome_breve(nomi.get(avv, ''))} · in difesa"] = a["difesa"]
+    if mia is not None and mia != avv:
+        m = AT.squadra_ctx(ctx, mia)
+        gruppi[f"{nome_breve(nomi.get(mia, ''))} · in attacco"] = m["attacco"]
+        gruppi[f"{nome_breve(nomi.get(mia, ''))} · in difesa"] = m["difesa"]
+    el = [Paragraph("Statistiche a cui prestare attenzione", S["h3"])]
     celle = []
     for g, voci in gruppi.items():
-        corpo = [Paragraph(g, S["h3"])]
-        corpo += [Paragraph(f'<font color="#ff7a1a">•</font> {v}', S["body"]) for v in voci] \
-            or [Paragraph("Nessuna indicazione marcata.", S["small"])]
+        corpo = [Paragraph(f"<b>{_esc(g)}</b>", S["body"])]
+        corpo += [Paragraph(f"• {_esc(v)}", S["body"]) for v in voci] \
+            or [Paragraph("Nessuna voce tra le prime o le ultime tre del campionato.", S["small"])]
         celle.append(corpo)
     for k in range(0, len(celle), 2):
         riga = celle[k:k + 2] + [""] * (2 - len(celle[k:k + 2]))
@@ -829,8 +836,8 @@ def _piano(ctx: Contesto, avv: int, mia: int | None, S, W) -> tuple[list, list]:
     nome_avv = ctx.nomi_squadre.get(avv, str(avv))
     g_avv = int(lega.set_index("squadra_id").loc[avv, "partite"])
     if mia is None or mia == avv or mia not in set(lega["squadra_id"]):
-        el = [Paragraph(f"Su cosa concentrarsi contro {nome_avv}", S["h2"]),
-              Paragraph("Indicazioni ricavate dai dati della squadra rispetto al campionato. "
+        el = [Paragraph(f"{nome_avv} · statistiche a cui prestare attenzione", S["h2"]),
+              Paragraph("Le voci della squadra tra le prime o le ultime tre del campionato. "
                         "Con la propria squadra impostata il report aggiunge le probabilità di "
                         "vittoria e le chiavi della partita.", S["small"])]
         return el + _consigli(ctx, avv, None, None, S, W), []
@@ -880,15 +887,9 @@ def _piano(ctx: Contesto, avv: int, mia: int | None, S, W) -> tuple[list, list]:
                             S["small"]))
     el.append(Spacer(1, 4))
     el += _consigli(ctx, avv, mia, rt, S, W)
-    el.append(Paragraph(f"Indicazioni dal confronto tra i dati di {nome_mia} e di {nome_avv} "
-                        "(voci lontane dalla media del campionato). <b>Sfida chiave</b>: un loro "
-                        "punto forte contro un vostro punto debole. <b>Occasione</b>: un vostro "
-                        "punto forte contro un loro punto debole. <b>Forza contro forza</b>: i "
-                        "due punti forti si incontrano. <b>Neutralizzata</b>: un loro punto "
-                        "forte dove siete forti anche voi. <b>Da curare</b>: un vostro punto "
-                        "debole. Probabilità dal modello di previsione; sono associazioni "
-                        "statistiche, non garanzie. Il report indica su cosa concentrarsi: come "
-                        "giocare lo decide lo staff.", S["small"]))
+    el.append(Paragraph(f"Le statistiche di {nome_mia} e di {nome_avv} tra le prime o le ultime tre del campionato, "
+                        "con la media del campionato. Probabilità dal modello di previsione: sono associazioni "
+                        "statistiche, non garanzie. Come leggerle lo decide lo staff.", S["small"]))
 
     # ---- dettaglio
     det = [Paragraph("Le chiavi in dettaglio · Four Factors della partita", S["h2"])]

@@ -1,7 +1,6 @@
-"""Visione di squadra per la prima pagina del report prepartita: chi sono, i punti di attenzione
-sul loro attacco e sulla loro difesa, ritmo e momenti, tre cose da ricordare. Tutto dalle
-indicazioni già calcolate da ASSIST
-(piano_partita.consigli), senza servizi esterni."""
+"""Visione di squadra per la prima pagina del report prepartita: record e posizione, le statistiche a cui
+prestare attenzione sul loro attacco e sulla loro difesa, ritmo e saldo. Solo dati, posizioni in campionato e
+medie: nessun giudizio e nessuna indicazione su come giocare."""
 
 import re
 
@@ -26,8 +25,6 @@ def azione(consiglio: str) -> str:
 
 def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
     """{sintesi, in_difesa, in_attacco, ritmo, da_ricordare, attenzione}."""
-    from . import approfondimenti as X
-    from . import piano_partita as PP
     from . import scouting
     r = report or scouting.build_report(ctx.conn, sid, ctx.stagione)
     prof = ctx.profile.set_index("squadra_id")
@@ -35,16 +32,18 @@ def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
     lega = ctx.profile[ctx.profile["campionato_id"] == camp]
     if mia is not None and (mia == sid or mia not in set(lega["squadra_id"])):
         mia = None
-    c = PP.consigli(ctx, sid, mia, None)
-    difesa, attacco = _gruppo(c, "Il loro attacco")[:4], _gruppo(c, "La loro difesa")[:4]
-    ritmo = (_gruppo(c, "Ritmo")[:3] + _gruppo(c, "Finali")[:2])[:4]
-    frasi = X.frase_squadra(lega, sid)
-    chi = f"{r.squadra} ({r.record}, {r.posizione}° posto)"
-    if frasi:
-        chi += " " + (", ".join(frasi[:-1]) + " e " + frasi[-1] if len(frasi) > 1 else frasi[0])
+    from . import attenzione as AT
+    voci = AT.squadra(r.profilo)
+    f = prof.loc[sid]
+    chi = f"{r.squadra}: {r.record}, {r.posizione}° posto · " + \
+        f"{f['punti_pg']:.1f} punti fatti e {f['punti_subiti_pg']:.1f} subiti a partita".replace(".", ",")
+    if ctx.clutch_teams is not None and not ctx.clutch_teams.empty and sid in set(ctx.clutch_teams["squadra_id"]):
+        c = ctx.clutch_teams.set_index("squadra_id").loc[sid]
+        voci["ritmo"].append(f"Finali punto a punto (ultimi 5' con scarto entro 5): {c['record_clutch']} in "
+                             f"{int(c['partite_clutch'])} partite")
     partite = int(prof.loc[sid, "partite"])
-    return {"riga": prof.loc[sid].to_dict(), "sintesi": chi + ".", "in_difesa": difesa, "in_attacco": attacco, "ritmo": ritmo,
-            "da_ricordare": [a for a in (azione(x) for x in difesa[:2] + attacco[:1]) if a],
+    return {"riga": prof.loc[sid].to_dict(), "sintesi": chi + ".", "in_difesa": voci["attacco"][:5],
+            "in_attacco": voci["difesa"][:5], "ritmo": voci["ritmo"][:4], "da_ricordare": [],
             "attenzione": "Inizio stagione: valori su poche partite, da confermare." if partite < 6 else ""}
 
 
@@ -67,8 +66,7 @@ A_PARTITA = {"Palle perse % in attacco": lambda f: f.get("perse_pg"),
 
 
 def semaforo(profilo, squadra=None) -> list[dict]:
-    """Otto voci chiave con la posizione in campionato e il giudizio: punto di forza (primo
-    terzo), nella media, punto debole (ultimo terzo); per il ritmo veloce / lento. Con squadra
+    """Otto voci chiave con il valore e la posizione in campionato (senza giudizio). Con squadra
     (riga del profilo) per palle perse e rimbalzi c'è anche il numero a partita."""
     pr = profilo.set_index("Metrica")
     out = []
@@ -80,15 +78,7 @@ def semaforo(profilo, squadra=None) -> list[dict]:
             pos, n = (int(v) for v in str(x["Posizione"]).split("/"))
         except ValueError:
             continue
-        if metrica.startswith("Ritmo"):
-            giudizio = "veloce" if pos <= n / 3 else ("lento" if pos > 2 * n / 3 else "nella media")
-            tipo = "neutro"
-        elif pos <= n / 3:
-            giudizio, tipo = "punto di forza", "forza"
-        elif pos > 2 * n / 3:
-            giudizio, tipo = "punto debole", "debole"
-        else:
-            giudizio, tipo = "nella media", "media"
+        giudizio, tipo = "", "neutro"          # solo la posizione: nessun giudizio
         valore = x["Valore"]
         if squadra is not None and metrica in A_PARTITA and metrica != "eFG% in attacco":
             try:

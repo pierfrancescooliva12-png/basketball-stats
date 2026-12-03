@@ -121,32 +121,25 @@ def build_docx(ctx, squadra_id: int, mia: int | None = None, foto: bool = True) 
             r.squadra, f"{r.record}  ·  {r.posizione}° posto" + (f"  ·  {meta}" if meta else ""))
 
     # visione di squadra
-    _titolo(doc, "La squadra in 30 secondi")
+    _titolo(doc, "La squadra in numeri")
     p = doc.add_paragraph()
     _testo(p, s["sintesi"], size=11)
     _titolo(doc, "Come sono posizionati in campionato", 2)
     voci = SI.semaforo(r.profilo, s.get("riga"))
-    tab = doc.add_table(rows=1, cols=4)
+    tab = doc.add_table(rows=1, cols=3)
     tab.style = "Light Grid Accent 1"
-    for c, h in zip(tab.rows[0].cells, ("Voce", "Valore", "Posizione", "Giudizio")):
+    for c, h in zip(tab.rows[0].cells, ("Voce", "Valore", "Posizione in campionato")):
         c.text = h
     for v in voci:
         c = tab.add_row().cells
         c[0].text = f"{v['etichetta']} ({v['spiega']})"
         c[1].text = _it(v["valore"])
         c[2].text = f"{v['posizione']}° su {v['squadre']}"
-        _testo(c[3].paragraphs[0], v["giudizio"], bold=True, colore=TINTA[v["tipo"]])
-    for titolo, chiave, colore in (("Il loro attacco · punti di attenzione", "in_difesa", BLU),
-                                   ("La loro difesa · punti di attenzione", "in_attacco", ARANCIO),
-                                   ("Ritmo, momenti e finali", "ritmo", GRIGIO)):
+    for titolo, chiave, colore in (("Il loro attacco · statistiche a cui prestare attenzione", "in_difesa", BLU),
+                                   ("La loro difesa · statistiche a cui prestare attenzione", "in_attacco", ARANCIO),
+                                   ("Ritmo, saldo e finali", "ritmo", GRIGIO)):
         _titolo(doc, titolo, 2)
-        _elenco(doc, s[chiave], "›", colore)
-    if s["da_ricordare"]:
-        _titolo(doc, "Da ricordare", 2)
-        for i, x in enumerate(s["da_ricordare"][:3], start=1):
-            p = doc.add_paragraph()
-            _testo(p, f"{i}  ", bold=True, size=14, colore=ARANCIO)
-            _testo(p, x, bold=True, size=11)
+        _elenco(doc, s[chiave] or ["Nessuna voce tra le prime o le ultime tre del campionato."], "•", colore)
     if s["attenzione"]:
         p = doc.add_paragraph()
         _testo(p, f"⚠ {s['attenzione']}", italic=True, size=8, colore=GRIGIO)
@@ -158,8 +151,8 @@ def build_docx(ctx, squadra_id: int, mia: int | None = None, foto: bool = True) 
         _fascia(doc, "SCOUTING DEI GIOCATORI", r.squadra, "")
         p = doc.add_paragraph()
         _testo(p, "Giocatori di rotazione (almeno 10 minuti a partita), in ordine di minuti. "
-                  "+ cosa fa meglio, − cosa fa peggio in modo evidente, rispetto ai giocatori di "
-                  "rotazione del campionato.", size=8, colore=GRIGIO, italic=True)
+                  "Per ognuno le statistiche a cui prestare attenzione: le voci più lontane dalla media dei "
+                  "giocatori di rotazione del campionato.", size=8, colore=GRIGIO, italic=True)
         from . import impatto as I
         try:
             obiettivi = I.obiettivi(ctx, squadra_id)
@@ -242,7 +235,7 @@ def _giocatore(doc, g: dict):
         _testo(dx.add_paragraph(), " · ".join(map(str, meta)), size=8.5, colore=GRIGIO)
     _testo(dx.add_paragraph(), "   ".join(f"{k} {v}" for k, v in g["numeri"]), bold=True, size=10)
     _testo(dx.add_paragraph(), g["tiro"], size=8.5, colore=GRIGIO)
-    for segno, voci, colore in (("+", g["forza"], BLU), ("−", g["deboli"], ROSSO)):
+    for segno, voci, colore in (("•", g["forza"], INK), ("•", g["deboli"], INK)):
         for v in voci:
             q = dx.add_paragraph()
             q.paragraph_format.space_after = Pt(0)
