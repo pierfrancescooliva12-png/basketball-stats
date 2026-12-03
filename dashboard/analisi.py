@@ -20,9 +20,13 @@ from .ui import (ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge_pos, esc
 
 @st.cache_data(show_spinner="Preparo il PDF post-partita…", max_entries=10)
 def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: tuple,
-              situazioni_json: str = "{}") -> bytes:
+              situazioni_json: str = "{}", personalizza_json: str = "{}") -> tuple[bytes, list]:
+    """(PDF, sezioni trovate): il post-partita con le scelte dello staff (personalizza_json)."""
     import json
-    return R.build_post_partita(_ctx, sid, pid, dict(obiettivi), situazioni=json.loads(situazioni_json))
+    opz = json.loads(personalizza_json)
+    pdf = R.build_post_partita(_ctx, sid, pid, dict(obiettivi), situazioni=json.loads(situazioni_json),
+                               personalizza=opz)
+    return pdf, opz.get("_sezioni", [])
 
 
 @st.cache_data(show_spinner=False, max_entries=20)
@@ -45,9 +49,17 @@ def pdf_post_sintesi(a: App, sid: int, pid: str) -> bytes:
     return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid, _situazioni_partita(a, sid, pid))
 
 
-def pdf_post_partita(a: App, sid: int, pid: str) -> bytes:
-    return _pdf_post(a.ctx, a.mtime, a.stagione, sid, pid,
-                     tuple(sorted(a.archivio.goals(a.club).items())), _situazioni_partita(a, sid, pid))
+def pdf_post_partita(a: App, sid: int, pid: str, personalizza_json: str | None = None) -> bytes:
+    return pdf_post_partita_sez(a, sid, pid, personalizza_json)[0]
+
+
+def pdf_post_partita_sez(a: App, sid: int, pid: str, personalizza_json: str | None = None) -> tuple[bytes, list]:
+    """Senza personalizza_json si usano le scelte salvate dallo staff per questa partita."""
+    from . import personalizza_ui as PU
+    if personalizza_json is None:
+        personalizza_json = PU.json_salvate(a, "post", f"{sid}:{pid}")
+    return _pdf_post(a.ctx, a.mtime, a.stagione, sid, pid, tuple(sorted(a.archivio.goals(a.club).items())),
+                     _situazioni_partita(a, sid, pid), personalizza_json)
 
 
 @st.cache_data(show_spinner="Preparo il report del giocatore…", max_entries=20)
@@ -383,6 +395,9 @@ def ultima_partita(a: App):
     c2.download_button("⬇ Post-partita in sintesi (1 pagina)", lambda: pdf_post_sintesi(a, sid, pid),
                        file_name=f"post_partita_sintesi_{slug(r['squadra'])}_{pid}.pdf",
                        mime="application/pdf", width="stretch")
+    from . import personalizza_ui as PU
+    PU.editor(a, "post", f"{sid}:{pid}", lambda pj: pdf_post_partita_sez(a, sid, pid, pj),
+              f"post_partita_{slug(r['squadra'])}_{pid}.pdf", "il report post-partita")
 
 
 @st.cache_data(show_spinner="Confronto le chiavi della vigilia con la partita…", max_entries=12)

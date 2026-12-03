@@ -11,7 +11,7 @@ import streamlit as st
 from basket import approfondimenti as X
 from basket import config
 
-from . import analisi, chiavi_ui, lavagna_ui, nuove, previsioni_ui, schede
+from . import analisi, chiavi_ui, lavagna_ui, nuove, personalizza_ui, previsioni_ui, schede
 from .stato import App
 from .ui import (badge_pos, brand_hero, documento, esc, frase, it, kpis, note_html, num, pills, quadrante, section,
                  short, titolo_pagina)
@@ -204,7 +204,8 @@ def _home():
         with c[2]:
             documento(f"home_pdf_{avv}_{mia}", "Prepara il PDF avversaria", "⬇ PDF avversaria",
                       lambda: nuove._pdf(a.ctx, a.mtime, a.stagione, avv, mia, lavagna_ui.giochi_json(a, avv),
-                                         nuove.note_json(a, avv)),
+                                         nuove.note_json(a, avv), nuove.situazioni_json(a, avv),
+                                         personalizza_ui.json_salvate(a, "prepartita", avv)),
                       f"scouting_{analisi.slug(pr.loc[avv, 'squadra'])}.pdf", "application/pdf", largo=True)
             documento(f"home_docx_{avv}_{mia}", "Prepara il Word avversaria", "⬇ Word avversaria (con spazio per le note)",
                       lambda: nuove._docx(a.ctx, a.mtime, a.stagione, avv, mia),

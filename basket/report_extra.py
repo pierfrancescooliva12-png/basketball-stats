@@ -202,7 +202,8 @@ def _intero(v) -> str:
 
 
 def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = None,
-                       obiettivi: dict | None = None, situazioni: dict | None = None) -> bytes:
+                       obiettivi: dict | None = None, situazioni: dict | None = None,
+                       personalizza: dict | None = None) -> bytes:
     _fonts()
     S = _styles()
     W = A4[0] - 24 * mm
@@ -295,6 +296,8 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
     if situazioni:
         from . import situazioni_pdf as SP
         el += [Spacer(1, 6)] + SP.flowables(situazioni, S, W, r["squadra"], nostri=True, partita=True)
+    from . import personalizza as PZ
+    el = PZ.applica(el, personalizza, S, W)
     doc.build(unisci_titoli(el), onFirstPage=_piede(f"Post-partita · {r['squadra']} – {r['avversario']}"),
               onLaterPages=_piede(f"{r['squadra']} – {r['avversario']}"))
     return buf.getvalue()

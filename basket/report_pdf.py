@@ -190,7 +190,8 @@ def _header(r, prossima, S, width, stagione_label=config.STAGIONE_LABEL):
 
 def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
               giochi: list[dict] | None = None, note: list[dict] | None = None,
-              foto: bool = True, situazioni: dict | list | None = None) -> bytes:
+              foto: bool = True, situazioni: dict | list | None = None,
+              personalizza: dict | None = None) -> bytes:
     """Report prepartita su squadra_id. Si apre con la visione di squadra (una pagina da
     spogliatoio) e lo scouting breve dei giocatori di rotazione (con le foto del sito se foto è
     True), poi il piano partita: con mia (la squadra dello staff) probabilità, chiavi per
@@ -475,7 +476,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
             + L.flowables(giochi, S, W, f"Giochi di {r.squadra} · disegnati dallo staff, fase per fase")[1:]
 
     footer = ST.piede(f"Scouting · {r.squadra}")
-    doc.build(unisci_titoli(el, W), onFirstPage=footer, onLaterPages=footer)
+    from . import personalizza as PZ
+    doc.build(unisci_titoli(PZ.applica(el, personalizza, S, W), W), onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()
 
 
@@ -1112,7 +1114,8 @@ if __name__ == "__main__":
 
 # ------------------------------------------------------------------ report di sintesi (2 pagine)
 
-def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None) -> bytes:
+def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None,
+                  personalizza: dict | None = None) -> bytes:
     """Lo scouting essenziale in due pagine: la squadra in una pagina (come l'apertura del report
     completo), poi giocatori da tenere d'occhio con gli obiettivi, statistiche di base e margini."""
     from . import grafici_pdf as GR
@@ -1146,5 +1149,6 @@ def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None) -> byt
         p2 += [Paragraph(f"Il margine delle ultime {len(marg)} partite", S["h2"]), GR.margini(marg, W, 30 * mm)]
     el += [PageBreak(), KeepInFrame(W, A4[1] - 30 * mm, p2, mode="shrink")]
     footer = ST.piede(f"Scouting in sintesi · {r.squadra}")
-    doc.build(el, onFirstPage=footer, onLaterPages=footer)
+    from . import personalizza as PZ
+    doc.build(PZ.applica(el, personalizza, S, W), onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()
