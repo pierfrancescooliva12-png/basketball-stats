@@ -244,8 +244,8 @@ def _livello(pct: float, verso: int) -> str:
     if verso == 0:
         return "alto" if pct >= 80 else "medio-alto" if pct >= 60 else "nella media" if pct >= 40 \
             else "medio-basso" if pct >= 20 else "basso"
-    return "tra i migliori" if pct >= 80 else "sopra la media" if pct >= 60 else "nella media" if pct >= 40 \
-        else "sotto la media" if pct >= 20 else "tra i più deboli"
+    return "tra i primi del campionato" if pct >= 80 else "sopra la media" if pct >= 60 else "nella media" if pct >= 40 \
+        else "sotto la media" if pct >= 20 else "tra gli ultimi del campionato"
 
 
 def _it(v: float, dec: int) -> str:

@@ -285,7 +285,8 @@ class Tessera(Flowable):
         c.drawString(x, h - 11.4 * mm, self.txt)
         c.setFillColor(TESTO_TINTA[v["tipo"]])
         c.setFont("Sans-Semi", 6.8)
-        c.drawString(x, h - 14.6 * mm, f"{v['giudizio']} · {v['posizione']}° su {v['squadre']}")
+        c.drawString(x, h - 14.6 * mm, (f"{v['giudizio']} · " if v.get("giudizio") else "")
+                     + f"{v['posizione']}° su {v['squadre']} in campionato")
         n = max(v["squadre"], 1)
         seg_w = (w - 2 * x) / n
         for i in range(n):

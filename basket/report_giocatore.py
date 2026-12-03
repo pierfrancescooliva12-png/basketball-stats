@@ -65,8 +65,8 @@ class Barre(Flowable):
 
 
 class Posizione(Flowable):
-    """Barra della posizione nel campionato (0-100, tacca a metà): blu se è un punto di forza,
-    rosso se è un punto debole, grigia per le voci che descrivono senza giudicare."""
+    """Barra della posizione nel campionato (0-100, tacca a metà): blu nel 30% più alto, arancione nel 30% più
+    basso (per le voci in cui conta il verso), grigia per le altre."""
 
     def __init__(self, larghezza, pct, verso: int, altezza=3.2 * mm):
         super().__init__()
@@ -104,26 +104,22 @@ def pagina_avanzate(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stag
     el = [ST.Intestazione(W, 12 * mm, 12 * mm, f"Statistiche avanzate · stagione {stagione}", nome,
                           meta=squadra, marchio=config.BRAND, grande=False), Spacer(1, 4)]
     guida = (f"Ogni barra dice quanti dei {sch['confronto']} giocatori del campionato con minuti sufficienti "
-             "fanno peggio di lui in quella voce (tacca = metà del gruppo). Blu: punto di forza. Rosso: punto "
-             "debole. Grigio: la voce descrive il modo di giocare, non dice se è un bene o un male.")
+             "hanno un valore più basso del suo in quella voce (tacca = metà del gruppo). Blu: nel 30% più alto. "
+             "Arancione: nel 30% più basso. Grigio: in mezzo, o voce che descrive il modo di giocare.")
     if sch["pochi_dati"]:
         guida += " Ha giocato poco: valori da confermare."
     el += [Paragraph(guida, piccolo), Spacer(1, 5)]
     if sch["forti"] or sch["deboli"]:
-        righe = [tit("In sintesi")]
-        if sch["forti"]:
-            righe.append(Paragraph('<font color="#2a78d6"><b>+</b></font>&nbsp;&nbsp;'
-                                   + _esc("; ".join(sch["forti"]).capitalize() + "."), nome_v))
-        if sch["deboli"]:
-            righe.append(Paragraph('<font color="#d95926"><b>›</b></font>&nbsp;&nbsp;'
-                                   + _esc("; ".join(sch["deboli"]).capitalize() + "."), nome_v))
+        righe = [tit("Statistiche a cui prestare attenzione")]
+        for x in sch["forti"] + sch["deboli"]:
+            righe.append(Paragraph('<b>•</b>&nbsp;&nbsp;' + _esc(x[:1].upper() + x[1:]), nome_v))
         el += [_carta(righe, W - 4, pad=8), Spacer(1, 5)]
     cw = [62 * mm, 20 * mm, 38 * mm, 0]
     cw[3] = W - 4 - 16 - sum(cw)
     for g in sch["gruppi"]:
         rows = []
         for r in g["righe"]:
-            pct = "" if r["pct"] is None else f" · meglio del {int(round(r['pct']))}%"
+            pct = "" if r["pct"] is None else f" · davanti al {int(round(r['pct']))}% del campionato"
             if r["verso"] == 0 and r["pct"] is not None:
                 pct = f" · più alto del {int(round(r['pct']))}%"
             lettura = f"<b>{_esc(r['livello'].capitalize())}</b>{pct}" if r["livello"] else "dato non disponibile"
@@ -340,20 +336,20 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     el.append(affianca(chi, _carta(profilo, HW, bordo=NAVY, pad=8)))
 
     # ---------------------------------------------------------------- forza | crescita
-    bene = [tit("I tuoi punti di forza", BLU)] + [
-        Paragraph(f'<font color="#2a78d6"><b>+</b></font>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["forza"][:4]]
+    bene = [tit("Le tue statistiche da tenere d'occhio", NAVY)] + [
+        Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["forza"][:4]]
     if len(bene) == 1:
-        bene.append(Paragraph("Servono ancora qualche partita per individuarli.", piccolo))
-    cresci = [tit("Dove puoi crescere", ROSSO)] + [
-        Paragraph(f'<font color="#d95926"><b>›</b></font>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["deboli"][:4]]
+        bene.append(Paragraph("Servono ancora qualche partita.", piccolo))
+    cresci = [tit("Altre statistiche da seguire", NAVY)] + [
+        Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["deboli"][:4]]
     if len(cresci) == 1:
-        cresci.append(Paragraph("Nessuna voce sotto il livello del campionato.", piccolo))
+        cresci.append(Paragraph("Nessun'altra voce lontana dalla media del campionato.", piccolo))
     el.append(affianca(_carta(bene, HW, pad=8), _carta(cresci, HW, pad=8)))
 
     # ---------------------------------------------------------------- aree di miglioramento (tutta riga)
     cw = (W - 4 - 16) / 2
-    aree = [tit("Aree di miglioramento · obiettivi", ROSSO),
-            Paragraph("Dove sei tra i più bassi del ruolo. Obiettivo = il valore normale del ruolo e, quando si può "
+    aree = [tit("Obiettivi · la mediana del ruolo", NAVY),
+            Paragraph("Le voci in cui sei nel 35% più basso del tuo ruolo. Obiettivo = la mediana del ruolo e, quando si può "
                       "stimare, quanti punti a partita vale raggiungerlo.", piccolo), Spacer(1, 3)]
     if g["aree"]:
         celle = []
@@ -397,9 +393,6 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     for i, a in enumerate(g["aree"][:3], 1):
         piano.append(Paragraph(f"<b>{i}. {_esc(a['voce'])}</b>: da {_esc(a['valore'])} a "
                                f"<b>{_esc(a['obiettivo'])}</b>", voce))
-    if g["forza"]:
-        piano.append(Paragraph(f"<b>Da mantenere</b>: {_esc(tu(g['forza'][0][:1].lower() + g['forza'][0][1:]))}",
-                               voce))
     righe_note = Table([[""]] * 3, colWidths=[HW - 16], rowHeights=[6.5 * mm] * 3)
     righe_note.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, BORDO)]))
     piano += [Spacer(1, 4), Paragraph("<b>Note dello staff</b>", piccolo), righe_note]

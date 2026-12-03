@@ -28,7 +28,7 @@ def test_quindici_voci_in_cinque_famiglie():
     sigle = {v.sigla for v in AV.VOCI}
     assert {"OFFRTG", "DEFRTG", "NETRTG", "AST%", "AST/TO", "AST RATIO", "OREB%", "DREB%", "REB%", "EFG%",
             "TS%", "TO RATIO", "USG%", "PIE", "PACE"} == sigle
-    assert AV._livello(90, 1) == "tra i migliori" and AV._livello(10, 1) == "tra i più deboli"
+    assert AV._livello(90, 1) == "tra i primi del campionato" and AV._livello(10, 1) == "tra gli ultimi del campionato"
     assert AV._livello(90, 0) == "alto"                    # utilizzo e ritmo descrivono, non giudicano
 
 
@@ -44,7 +44,7 @@ def test_scheda_e_pagina_del_report_sui_dati_veri():
     righe = [x for g in s["gruppi"] for x in g["righe"]]
     assert len(righe) == 15 and all(0 <= x["pct"] <= 100 for x in righe if x["pct"] is not None)
     pie = next(x for x in righe if x["sigla"] == "PIE")
-    assert pie["pct"] >= 90 and pie["livello"] == "tra i migliori"
+    assert pie["pct"] >= 90 and pie["livello"] == "tra i primi del campionato"
     # difesa e palle perse: più basso è meglio
     peggiore = t[t["minuti_pg"] >= 15].sort_values("to_ratio", ascending=False).iloc[0]
     s2 = AV.scheda(ctx, int(peggiore.squadra_id), peggiore.giocatore_id)

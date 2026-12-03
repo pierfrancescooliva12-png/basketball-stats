@@ -137,7 +137,10 @@ def aree(p, pari: pd.DataFrame, gia: list[str] = ()) -> tuple[list[dict], list[s
                                  + (f" (circa {_n(punti)} punti a partita)" if pd.notna(punti) and punti >= 0.3
                                     else "")})
         elif pct >= SOPRA and not any(t in " ".join(gia).lower() for t in TEMI.get(col, ())):
-            forza.append(f"{x['voce']}: {x['fmt'](da, p)}{conti}, tra i migliori del ruolo")
+            forza.append(f"{x['voce']}: {x['fmt'](da, p)}{conti}, più dell'{pct:.0f}% del suo gruppo di ruolo"
+                         .replace("dell'1", "del 1").replace("dell'2", "del 2").replace("dell'3", "del 3")
+                         .replace("dell'4", "del 4").replace("dell'5", "del 5").replace("dell'6", "del 6")
+                         .replace("dell'7", "del 7").replace("dell'9", "del 9"))
     out.sort(key=lambda a: (-(a["punti_pg"] if pd.notna(a["punti_pg"]) else 0), a["percentile"]))
     return out, forza
 

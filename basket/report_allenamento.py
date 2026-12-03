@@ -61,7 +61,7 @@ def _obiettivi(ctx, sid, prog, S, W) -> list:
 
 
 def _avversaria(ctx, sid, prog, S, W) -> list:
-    """Le tre cose da ricordare sulla prossima avversaria, dalla visione di squadra dello scouting."""
+    """Le statistiche a cui prestare attenzione della prossima avversaria (senza giudizi)."""
     p = prog["partita"]
     nomi = {v: k for k, v in ctx.nomi_squadre.items()}
     avv_nome = p["ospite"] if nomi.get(p["casa"]) == sid else p["casa"]
@@ -75,7 +75,7 @@ def _avversaria(ctx, sid, prog, S, W) -> list:
         s = SI.squadra(ctx, avv, sid, r)
     except Exception:
         return []
-    voci = (s.get("da_ricordare") or [])[:3] + (s.get("in_difesa") or [])[:1] + (s.get("in_attacco") or [])[:1]
+    voci = (s.get("in_difesa") or [])[:3] + (s.get("in_attacco") or [])[:2]
     if not voci:
         return []
     return [Paragraph(f"Preparazione della partita · {_esc(A.giorno_it(p['data']))} contro {_esc(avv_nome)}", S["h2"])] + \
@@ -179,7 +179,7 @@ def _individuale(g: dict, prog, S, W) -> list:
     else:
         corpo.append(Paragraph("Nessuna area sotto il livello del ruolo: lavoro di mantenimento sul tiro.", S["small"]))
     if g.get("forza"):
-        corpo.append(Paragraph("Punti di forza: " + _esc("; ".join(g["forza"])), S["small"]))
+        corpo.append(Paragraph("Statistiche a cui prestare attenzione: " + _esc("; ".join(g["forza"])), S["small"]))
     cat = E.catalogo(prog.get("esercizi_club"))
     es = [cat[x] for x in g["esercizi"] if x in cat]
     if es:

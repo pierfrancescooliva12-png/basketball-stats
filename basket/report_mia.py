@@ -102,7 +102,7 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
         ("Rating difensivo", _fmt(me["drtg"]), _rank(lega, sid, "drtg", True)),
         ("Ritmo", _fmt(me["pace"]), _rank(lega, sid, "pace")),
         ("Punto a punto", str(me["record_pp"]), "margine fino a 5"),
-        ("Fortuna", _fmt(me["fortuna"], signed=True), "vittorie reali − attese"),
+        ("Vittorie rispetto alle attese", _fmt(me["fortuna"], signed=True), "vittorie reali − attese"),
     ], S, W))
 
     # ---- aree da migliorare
@@ -171,7 +171,7 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
             el += _quintetti(df, S, W) if not df.empty else [
                 Paragraph("Nessuno.", S["small"])]
         el.append(Paragraph("Ordine per Net rating pesato sui minuti (Net × minuti / (minuti + "
-                            "30)): pochi minuti fortunati non superano molti minuti solidi.",
+                            "30)): così pochi minuti non contano quanto molti minuti.",
                             S["small"]))
     lu = ctx.lineups
     if lu is not None and not lu.empty:
@@ -252,7 +252,7 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
         from . import sviluppo as SV
         from .report_pdf import sviluppo_flowables
         el += [PageBreak()] + cap("Lo sviluppo dei giocatori", "Ogni giocatore confrontato con quelli di rotazione "
-                                  "del campionato dello stesso ruolo: cosa fa bene, cosa fa male, dove crescere.") \
+                                  "del campionato dello stesso ruolo: statistiche a cui prestare attenzione e obiettivi.") \
             + sviluppo_flowables(SV.squadra(ctx, sid, foto=foto), S, W, prestazioni=_prestazioni(ctx, sid))
     el += [PageBreak()] + cap("Come gioca", "Finali punto a punto, rotazioni, quintetti, momenti della partita "
                               "e avvisi" + (", situazioni segnalate sul video." if situazioni else "."))
