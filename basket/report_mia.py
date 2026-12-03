@@ -66,7 +66,8 @@ def _quintetti(df: pd.DataFrame, S, W) -> list:
 
 
 def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
-                      giochi: list[dict] | None = None, foto: bool = True, situazioni: dict | None = None) -> bytes:
+                      giochi: list[dict] | None = None, foto: bool = True, situazioni: dict | None = None,
+                      personalizza: dict | None = None) -> bytes:
     """Tutte le voci della propria squadra: sintesi, aree da migliorare, quintetti, obiettivi,
     andamento, giocatori con lo sviluppo di ognuno (foto se foto è True), rotazioni e momenti,
     avvisi; con giochi aggiunge il playbook."""
@@ -284,7 +285,8 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
             + L.flowables(giochi, S, W, f"Giochi di {nome} · disegnati dallo staff, fase per fase")[1:]
 
     piede = _piede(f"La mia squadra · {nome}")
-    doc.build(unisci_titoli(el), onFirstPage=piede, onLaterPages=piede)
+    from . import personalizza as PZ
+    doc.build(unisci_titoli(PZ.applica(el, personalizza, S, W)), onFirstPage=piede, onLaterPages=piede)
     return buf.getvalue()
 
 

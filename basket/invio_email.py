@@ -56,6 +56,20 @@ def giochi_avversaria(sub: dict, avv_id: int) -> list[dict]:
         return []
 
 
+def personalizza(sub: dict, tipo: str, riferimento) -> dict | None:
+    """Le scelte salvate dallo staff per quel report (sezioni, note), se l'archivio è raggiungibile."""
+    url = os.environ.get("ARCHIVIO_URL", "").strip()
+    if not url or not sub.get("club"):
+        return None
+    try:
+        from . import personalizza as PZ
+        from .note import Archivio, normalizza_url
+        return PZ.salvate(Archivio(normalizza_url(url)), sub["club"], tipo, riferimento) or None
+    except Exception as e:                       # l'email parte comunque, con il report standard
+        log.warning("Scelte del report non disponibili per %s: %s", sub.get("club"), e)
+        return None
+
+
 def situazioni_partita(sub: dict, ctx, sid: int, pid: str) -> dict:
     """Le situazioni segnalate sul video in quella partita, se lo staff l'ha già taggata."""
     url = os.environ.get("ARCHIVIO_URL", "").strip()
@@ -266,7 +280,8 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
         if recente:
             try:
                 pdf = build_post_partita(ctx, mia_id, u["partita_id"],
-                                         situazioni=situazioni_partita(sub, ctx, mia_id, u["partita_id"]))
+                                         situazioni=situazioni_partita(sub, ctx, mia_id, u["partita_id"]),
+                                         personalizza=personalizza(sub, "post", f"{mia_id}:{u['partita_id']}"))
                 esito = "vittoria" if bool(u["vinta"]) else "sconfitta"
                 out.append((f"Post-partita {mia} · {u['avversario']} ({int(u['punti'])}-{int(u['punti_subiti'])})",
                             f"Buongiorno,\n\nin allegato il report post-partita di {mia} contro {u['avversario']} "
@@ -287,7 +302,8 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
                       and avv_id in set(ctx.bs["squadra_id"]))
             if pronta:
                 pdf = build_pdf(ctx, avv_id, mia_id, giochi_avversaria(sub, avv_id),
-                                situazioni=situazioni_avversaria(sub, ctx, avv_id))
+                                situazioni=situazioni_avversaria(sub, ctx, avv_id),
+                                personalizza=personalizza(sub, "prepartita", avv_id))
                 dove = "in casa" if g["casa_id"] == mia_id else "in trasferta"
                 out.append((f"Scouting {avv} · {g['giornata']}ª giornata ({g['data']})",
                             f"Buongiorno,\n\nin allegato il report di scouting su {avv}, prossima avversaria di "

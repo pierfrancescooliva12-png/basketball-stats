@@ -387,17 +387,17 @@ def _obiettivi(_ctx, mtime: float, stagione: str, sid: int, avversaria: bool = T
 
 
 def obiettivi_singoli(a: App, sid: int, avversaria: bool = True):
-    """Obiettivi sui giocatori (avversaria) o prestazioni che spostano il risultato (propria squadra)."""
+    """Le statistiche dei singoli che spostano il risultato (avversaria o propria squadra), solo dati."""
     from basket import impatto as I
     ob = _obiettivi(a.ctx, a.mtime, a.stagione, sid, avversaria)
     section("Obiettivi sui singoli" if avversaria else "Le prestazioni che spostano il risultato",
-            "per limitarne l'impatto sulla partita" if avversaria else
+            "le statistiche che spostano il risultato della loro squadra" if avversaria else
             "le soglie oltre le quali la squadra rende meglio del previsto", key=None)
     if not ob:
         note_html("Nessun giocatore con dati sufficienti per un obiettivo.")
         return
-    show(pd.DataFrame([{"Giocatore": o["giocatore"], "Obiettivo": o["obiettivo"], "Vale": I.testo_vale(o),
-                        "Perché": o["perche"]} for o in ob]), voci=[])
+    show(pd.DataFrame([{"Giocatore": o["giocatore"], "Statistica e soglia": o["obiettivo"], "Vale": I.testo_vale(o),
+                        "I dati": o["perche"]} for o in ob]), voci=[])
     note_html("Margine: punti di differenza nel risultato. Dai dati delle sue partite (questa stagione e la precedente, "
               "anche con un'altra squadra) rispetto a quanto la sua squadra rende di solito; quando le partite non "
               "bastano si usa la stima generale del campionato (quanto vale in media un punto, una tripla, un assist, "
@@ -445,15 +445,22 @@ def render_scouting(a: App):
         from .nuove import DOCX, _docx, _pdf, note_json, situazioni_json
         from basket.report_pdf import slug
         mia = a.utente.get("squadra_id") or st.session_state.get(f"ch_mia_{sq}")
+        from . import personalizza_ui as PU
         documento(f"scout_pdf_{sq}_{mia}", "Prepara il report PDF per la riunione tecnica",
                   "⬇ Scarica il report PDF per la riunione tecnica",
                   lambda: _pdf(a.ctx, a.mtime, a.stagione, sq, mia, lavagna_ui.giochi_json(a, sq), note_json(a, sq),
-                               situazioni_json(a, sq)),
+                               situazioni_json(a, sq), PU.json_salvate(a, "prepartita", sq)),
                   f"scouting_{slug(r.squadra)}.pdf", "application/pdf", primario=True)
-        from .nuove import _pdf_sintesi
+        from .nuove import _pdf_sez, _pdf_sintesi, _pdf_sintesi_sez
+        PU.editor(a, "prepartita", sq,
+                  lambda pj: _pdf_sez(a.ctx, a.mtime, a.stagione, sq, mia, lavagna_ui.giochi_json(a, sq),
+                                      note_json(a, sq), situazioni_json(a, sq), pj),
+                  f"scouting_{slug(r.squadra)}.pdf", "il report per la riunione tecnica")
         documento(f"scout_sint_{sq}_{mia}", "Prepara la sintesi in 2 pagine (PDF)", "⬇ Scarica la sintesi in 2 pagine",
-                  lambda: _pdf_sintesi(a.ctx, a.mtime, a.stagione, sq, mia),
+                  lambda: _pdf_sintesi(a.ctx, a.mtime, a.stagione, sq, mia, PU.json_salvate(a, "sintesi", sq)),
                   f"scouting_sintesi_{slug(r.squadra)}.pdf", "application/pdf")
+        PU.editor(a, "sintesi", sq, lambda pj: _pdf_sintesi_sez(a.ctx, a.mtime, a.stagione, sq, mia, pj),
+                  f"scouting_sintesi_{slug(r.squadra)}.pdf", "la sintesi in 2 pagine")
         documento(f"scout_docx_{sq}_{mia}", "Prepara il report in Word, da completare con le note dello staff",
                   "⬇ Scarica il report in Word", lambda: _docx(a.ctx, a.mtime, a.stagione, sq, mia),
                   f"scouting_{slug(r.squadra)}.docx", DOCX)

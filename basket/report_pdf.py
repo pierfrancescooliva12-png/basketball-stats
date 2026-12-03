@@ -190,7 +190,8 @@ def _header(r, prossima, S, width, stagione_label=config.STAGIONE_LABEL):
 
 def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
               giochi: list[dict] | None = None, note: list[dict] | None = None,
-              foto: bool = True, situazioni: dict | list | None = None) -> bytes:
+              foto: bool = True, situazioni: dict | list | None = None,
+              personalizza: dict | None = None) -> bytes:
     """Report prepartita su squadra_id. Si apre con la visione di squadra (una pagina da
     spogliatoio) e lo scouting breve dei giocatori di rotazione (con le foto del sito se foto è
     True), poi il piano partita: con mia (la squadra dello staff) probabilità, chiavi per
@@ -232,7 +233,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         obiettivi = []
     if giocatori:
         el += [PageBreak()] + cap("I giocatori", "Giocatori di rotazione (almeno 10 minuti a partita), in ordine di "
-                                  "minuti, con gli obiettivi per limitarne l'impatto.") \
+                                  "minuti, con le statistiche che spostano il risultato.") \
             + _schede(giocatori, r.squadra, S, W, obiettivi)
     # ---- 3. il piano partita
     el += [PageBreak()] + cap("I punti della partita", "I numeri chiave, i punti di attenzione sul loro attacco e "
@@ -377,8 +378,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     if not migliori.empty or not peggiori.empty:
         el.append(Paragraph(f"Quintetti migliori e peggiori · almeno {_fmt(soglia, 0)} minuti "
                             "insieme", S["h2"]))
-        for df, testo in ((migliori, "Migliori: da limitare con i cambi"),
-                          (peggiori, "Peggiori: da cercare in partita")):
+        for df, testo in ((migliori, "Migliori per saldo"),
+                          (peggiori, "Peggiori per saldo")):
             if df.empty:
                 continue
             rows = [[testo, "Min", "+/-", "ORtg", "DRtg", "Net"]] + [
@@ -475,7 +476,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
             + L.flowables(giochi, S, W, f"Giochi di {r.squadra} · disegnati dallo staff, fase per fase")[1:]
 
     footer = ST.piede(f"Scouting · {r.squadra}")
-    doc.build(unisci_titoli(el, W), onFirstPage=footer, onLaterPages=footer)
+    from . import personalizza as PZ
+    doc.build(unisci_titoli(PZ.applica(el, personalizza, S, W), W), onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()
 
 
@@ -592,7 +594,7 @@ def _scheda(g: dict, S, w):
               Spacer(1, 3), numeri, Paragraph(_esc(g["tiro"]), S["small"]), Spacer(1, 3)]
     destra += [Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(c)}', voce) for c in g["forza"] + g["deboli"]]
     if g.get("obiettivo"):
-        destra.append(Paragraph(f'<font color="#141413"><b>Obiettivo</b></font> · {_esc(g["obiettivo"]["obiettivo"])}',
+        destra.append(Paragraph(f'<font color="#141413"><b>Sposta il risultato</b></font> · {_esc(g["obiettivo"]["obiettivo"])}',
                                 voce))
     interno = Table([[ST.FotoMaglia(g.get("foto"), g["nome"], g.get("maglia")), destra]],
                     colWidths=[27 * mm, wd])
@@ -602,12 +604,13 @@ def _scheda(g: dict, S, w):
     return _carta(interno, w, pad=8)
 
 
-def _obiettivi_singoli(obiettivi: list[dict], S, W, titolo="Obiettivi sui singoli · per limitarne l'impatto") -> list:
-    """Tabella degli obiettivi sui giocatori, con quanto valgono e perché."""
+def _obiettivi_singoli(obiettivi: list[dict], S, W,
+                      titolo="Obiettivi sui singoli · le statistiche che spostano il risultato") -> list:
+    """Tabella delle statistiche dei singoli che spostano il risultato: soglia, quanto vale e i dati."""
     from . import impatto as I
     if not obiettivi:
         return []
-    rows = [["Giocatore", "Obiettivo", "Vale", "Perché"]]
+    rows = [["Giocatore", "Statistica e soglia", "Vale", "I dati"]]
     for o in obiettivi:
         rows.append([Paragraph(f"<b>{_esc(o['giocatore'])}</b>", S["cell"]), Paragraph(_esc(o["obiettivo"]), S["cell"]),
                      Paragraph(_esc(I.testo_vale(o)), S["cell"]), Paragraph(_esc(o["perche"]), S["cell"])])
@@ -871,7 +874,7 @@ def _piano(ctx: Contesto, avv: int, mia: int | None, S, W) -> tuple[list, list]:
                   f"{nome_breve(nome_mia)} {'in casa' if casa_mia else 'in trasferta'}"),
                  ("Con tutte le chiavi", f"{_fmt(comb['prob_tutte'], 0)}%",
                   f"scenario migliore · {_fmt(comb['prob_tutte'] - p0, 0, signed=True)} punti"),
-                 ("Leva principale", top["breve"],
+                 ("Chiave principale", top["breve"],
                   f"da sola fino a {_fmt(top['prob_obiettivo'], 0)}%"),
                  ("Ritmo più favorevole", "lento" if lento_meglio else "veloce",
                   f"{_fmt(rit['prob'], 0)}% con {_fmt(rit['possessi'], 0)} possessi")], S, W),
@@ -1111,7 +1114,8 @@ if __name__ == "__main__":
 
 # ------------------------------------------------------------------ report di sintesi (2 pagine)
 
-def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None) -> bytes:
+def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None,
+                  personalizza: dict | None = None) -> bytes:
     """Lo scouting essenziale in due pagine: la squadra in una pagina (come l'apertura del report
     completo), poi giocatori da tenere d'occhio con gli obiettivi, statistiche di base e margini."""
     from . import grafici_pdf as GR
@@ -1145,5 +1149,6 @@ def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None) -> byt
         p2 += [Paragraph(f"Il margine delle ultime {len(marg)} partite", S["h2"]), GR.margini(marg, W, 30 * mm)]
     el += [PageBreak(), KeepInFrame(W, A4[1] - 30 * mm, p2, mode="shrink")]
     footer = ST.piede(f"Scouting in sintesi · {r.squadra}")
-    doc.build(el, onFirstPage=footer, onLaterPages=footer)
+    from . import personalizza as PZ
+    doc.build(PZ.applica(el, personalizza, S, W), onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()

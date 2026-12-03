@@ -43,8 +43,8 @@ def _avversario(a: App, avv: int) -> tuple[int | None, bool, dict]:
 
 
 def render(a: App, avv: int):
-    section("Chiavi per vincere", "su cosa lavorare in settimana per alzare la probabilità di "
-            "vittoria", key="leve")
+    section("Chiavi della partita", "i dati che spostano di più la probabilità di vittoria, "
+            "con la soglia di ognuno", key="leve")
     mia, casa_mia, nomi = _avversario(a, avv)
     if mia is None:
         note_html("Scegli la vostra squadra per vedere le chiavi della partita.")
@@ -128,8 +128,8 @@ def _grafico_leve(lv: pd.DataFrame):
                      title="punti di probabilità guadagnati raggiungendo l'obiettivo")
     fig.update_yaxes(showgrid=False)
     plot(fig, 70 + 40 * len(d), bargap=0.35)
-    note_html("Arancio: fattore oggi a vostro sfavore (obiettivo: riportarlo alla media del "
-              "campionato). Blu: già a vostro favore (obiettivo: allungare il vantaggio).")
+    note_html("Arancio: fattore oggi a vostro sfavore (soglia: la media del campionato). "
+              "Blu: già a vostro favore (soglia: oltre il valore atteso).")
 
 
 def _quando_perdono(a: App, sid: int, nomi: dict, propria: bool = False):
