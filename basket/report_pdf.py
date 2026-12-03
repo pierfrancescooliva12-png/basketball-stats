@@ -263,6 +263,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
                               "tiro, finali, quintetti, origine dei punti, risultati e profilo completo.")
     from . import statistiche_base as SB
     el += SB.pdf_squadra(ctx, squadra_id, camp, S, W)
+    from . import ultime as UL
+    el += UL.pdf_squadra(ctx.bs, squadra_id, S, W)
     from . import grafici_pdf as GR
     el += GR.pdf_squadra(ctx, squadra_id, camp, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")), r.periodi)
 

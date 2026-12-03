@@ -195,9 +195,9 @@ def render_giocatori(a: App):
     gsel = a.gsel
     pool = players if sq is None else players[players["squadra_id"] == sq]
     c1, c2 = st.columns([4, 1])
-    viste = ["Medie", "Avanzate", "Ruolo", "A partita e per 40'", "Totali", "Trend ult. 5",
-             "Casa/Trasferta"] if a.esperto else ["Medie", "Avanzate", "Trend ult. 5",
-                                                  "Casa/Trasferta"]
+    viste = ["Medie", "Avanzate", "Ruolo", "A partita e per 40'", "Totali", "Ultime 5 vs stagione",
+             "Ultime 3 vs stagione", "Casa/Trasferta"] if a.esperto else ["Medie", "Avanzate", "Ultime 5 vs stagione",
+                                                                          "Ultime 3 vs stagione", "Casa/Trasferta"]
     vista = c1.radio("Vista", viste, horizontal=True, key="vista_gi")
     min_pg = c2.number_input("Min. partite", 0, 40, 1 if sq else 2)
     bg_f = bg_c if sq is None else bg_c[bg_c["squadra_id"] == sq]
@@ -210,10 +210,12 @@ def render_giocatori(a: App):
     if vista == "Casa/Trasferta":
         t = V.casa_trasferta_giocatori(bg_f[bg_f["giocatore_id"].isin(ids)], bs)
         t = t[t["PG"] >= min_pg]
-    elif vista == "Trend ult. 5":
-        tr = A.player_trend(bg_f[bg_f["giocatore_id"].isin(ids)], bs)
+    elif vista.startswith("Ultime"):
+        nn = 5 if "5" in vista else 3
+        tr = A.player_trend(bg_f[bg_f["giocatore_id"].isin(ids)], bs, n=nn)
         tr = tr[tr["partite"] >= min_pg].sort_values("valutazione_pg_delta", ascending=False)
-        t = V.select(tr, V.TREND)
+        t = V.select(tr.rename(columns=lambda c: c.replace(f"_ult{nn}", "_ult5")), V.TREND)
+        t = t.rename(columns=lambda c: c.replace("ult.5", f"ult.{nn}"))
     else:
         if vista == "A partita e per 40'":
             p = p[p["minuti_pg"] >= 10]
@@ -321,6 +323,8 @@ def render_giocatore(a: App):
             ("Game Score", f1_(me["game_score_pg"]), f"valutazione {f1_(me['valutazione_pg'])}"),
         ])
         _curva_giocatore(a, me, log)
+        from . import ultime_ui
+        ultime_ui.giocatore(a, gid, gsq)
         from .nuove import scheda_giocatore
         scheda_giocatore(a)
 
@@ -465,6 +469,8 @@ def render_scouting(a: App):
             ("Punti panchina", f"{pf['quota_punti_panchina']:.0f}%", "sul totale di squadra"),
             ("Top 2 realizzatori", f"{pf['quota_top2']:.0f}%", "dei punti di squadra"),
         ])
+        from . import ultime_ui
+        ultime_ui.squadra(a, sq)
         col_f, col_d = st.columns(2)
         with col_f:
             section("Punti di forza")

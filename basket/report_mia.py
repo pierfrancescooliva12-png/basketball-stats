@@ -241,6 +241,8 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
             periodi = SC._periods(ctx.conn, sid, ctx.stagione)
         except Exception:  # noqa: BLE001
             periodi = None
+        from . import ultime as UL
+        el += UL.pdf_squadra(ctx.bs, sid, S, W)
         el += GR.pdf_squadra(ctx, sid, camp, S, W, nome_breve(nome), periodi)
         el += SB.pdf_squadra(ctx, sid, camp, S, W, titolo="Le statistiche di base · medie a partita") \
             + SB.pdf_giocatori(ctx, sid, S, W, titolo="Giocatori · tabellino medio della stagione", n=None)

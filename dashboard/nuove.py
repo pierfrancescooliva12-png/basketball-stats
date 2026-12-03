@@ -883,6 +883,9 @@ def render_mia_squadra(a: App):
                     "quintetti migliori e peggiori, obiettivi, andamento, giocatori, rotazioni, "
                     "avvisi e i giochi della lavagna.")
 
+    from . import ultime_ui
+    ultime_ui.squadra(a, sid, propria=True)
+
     from . import miglioramento_ui
     miglioramento_ui.render(a, sid)
 
