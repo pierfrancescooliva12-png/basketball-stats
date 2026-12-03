@@ -104,6 +104,34 @@ VOCI_PARTITA = {
 
 TIPI_GRAFICO = ["barre", "barre_orizzontali", "linee", "dispersione"]
 
+# le pagine che l'assistente può aprire: chiave → (titolo, a cosa serve)
+PAGINE = {
+    "home": ("Home", "la settimana dello staff: prossima avversaria, ultima partita, avvisi, report da scaricare"),
+    "scouting": ("Scouting", "il report completo su una squadra (di base la prossima avversaria), PDF e Word per la "
+                             "riunione tecnica, personalizzabili"),
+    "lavagna_avv": ("Lavagna dell'avversaria", "i giochi dell'avversaria disegnati fase per fase"),
+    "anteprima": ("Anteprima e scenari", "probabilità di vittoria della prossima partita, scenari e chiavi"),
+    "proiezione": ("Proiezione della classifica", "classifica finale simulata e pronostici"),
+    "giocatori": ("Elenco giocatori", "tutti i giocatori con filtri e statistiche"),
+    "giocatore": ("Scheda giocatore", "la scheda completa di un giocatore"),
+    "mercato": ("Mercato", "ricerca e confronto di giocatori, osservati"),
+    "mia": ("La mia squadra", "numeri della propria squadra, aree da migliorare, obiettivi, report post-partita"),
+    "sviluppo": ("Sviluppo dei giocatori", "priorità e obiettivi individuali dei propri giocatori"),
+    "allenamento": ("Programmi di allenamento", "sedute ed esercizi, programmi salvati, libreria esercizi, PDF"),
+    "live": ("Live · partita in diretta", "punteggio, falli, bonus e probabilità durante la partita"),
+    "lavagna": ("Lavagna dei giochi", "disegnare i propri giochi fase per fase, anche in 3D"),
+    "video": ("Lavagna sul video", "taggare le azioni sul video della partita (tasti Azione, Schema, Esito), "
+                                   "disegnare sul video, esportare le clip"),
+    "avvisi": ("Avvisi", "cosa è cambiato dopo l'ultima giornata"),
+    "classifica": ("Classifica", "classifica del campionato"),
+    "squadre": ("Squadre a confronto", "confronto tra squadre"),
+    "partite": ("Partite", "ogni partita giocata: andamento, probabilità, box score, report post-partita"),
+    "tagging_offline": ("ASSIST offline", "il tagging del video senza rete, da installare sul dispositivo "
+                                          "(assistscouting.com/tagging)"),
+}
+TAGGING_OFFLINE = "https://assistscouting.com/tagging/"
+REPORT = {"scouting": "report di scouting completo (PDF)", "sintesi": "sintesi di scouting in 2 pagine (PDF)"}
+
 
 # ------------------------------------------------------------------ strumenti (definizioni per l'API)
 
@@ -195,15 +223,86 @@ def strumenti() -> list[dict]:
                              "required": ["valore"], "additionalProperties": False},
              "nota": {"type": "string", "description": "Fonte o spiegazione breve sotto il grafico"}},
              "required": ["tipo", "titolo", "categorie", "serie"], "additionalProperties": False}},
+        {"name": "apri_pagina",
+         "description": "Mette nella risposta un pulsante che apre una pagina della piattaforma, già impostata "
+                        "sulla squadra o sul giocatore indicati. Usala ogni volta che l'utente vuole fare qualcosa "
+                        "che si fa in una pagina (taggare un video, disegnare un gioco, vedere lo scouting…), e "
+                        "spiega in breve i passi da fare lì.",
+         "input_schema": {"type": "object", "properties": {
+             "pagina": {"type": "string", "enum": list(PAGINE)},
+             "squadra_id": {"type": "integer", "description": "Squadra su cui aprire la pagina (da cerca)"},
+             "giocatore_id": {"type": "string", "description": "Per la scheda giocatore (da cerca)"},
+             "etichetta": {"type": "string", "description": "Testo del pulsante, breve"}},
+             "required": ["pagina"], "additionalProperties": False}},
+        {"name": "report_pdf",
+         "description": "Prepara un report PDF della piattaforma con il pulsante per scaricarlo: «scouting» "
+                        "(report completo per la riunione tecnica) o «sintesi» (2 pagine). Senza squadra_id usa "
+                        "la prossima avversaria della squadra dell'utente. Il report usa le scelte di "
+                        "personalizzazione già salvate dallo staff.",
+         "input_schema": {"type": "object", "properties": {
+             "tipo": {"type": "string", "enum": list(REPORT)},
+             "squadra_id": {"type": "integer", "description": "Squadra da analizzare (da cerca); vuoto = prossima avversaria"}},
+             "required": ["tipo"], "additionalProperties": False}},
+        {"name": "cerca_esercizi",
+         "description": "Cerca nella libreria esercizi della piattaforma (e in quelli creati dal club) per nome, "
+                        "fase o area di lavoro. Restituisce id, nome, fase, aree, durata tipica, intensità e "
+                        "descrizione. Usala prima di crea_seduta per trovare gli esercizi chiesti.",
+         "input_schema": {"type": "object", "properties": {
+             "testo": {"type": "string", "description": "Parola nel nome o nella descrizione, es. «tiro», «pick and roll»"},
+             "fase": {"type": "string", "enum": ["riscaldamento", "tecnica", "situazioni", "collettivo", "tiro",
+                                                 "defaticamento"]},
+             "area": {"type": "string", "description": "Area di lavoro, es. tiro, rimbalzo, palle_perse, difesa"}},
+             "additionalProperties": False}},
+        {"name": "crea_seduta",
+         "description": "Crea una seduta di allenamento nel formato della piattaforma (lo stesso della pagina "
+                        "Programmi di allenamento), con orari, PDF da scaricare, pulsante per aprirla e "
+                        "modificarla e per salvarla. blocchi: gli esercizi in ordine, con i minuti; ogni blocco ha "
+                        "l'id di un esercizio della libreria (da cerca_esercizi) oppure un nome scritto dallo staff. "
+                        "Senza blocchi e con dai_numeri=true la piattaforma propone la seduta dalle priorità della "
+                        "squadra (come «Proponi dai numeri»).",
+         "input_schema": {"type": "object", "properties": {
+             "nome": {"type": "string", "description": "Nome del programma, es. «Seduta di giovedì»"},
+             "giorno": {"type": "string", "description": "Data AAAA-MM-GG (predefinito oggi)"},
+             "inizio": {"type": "string", "description": "Ora di inizio HH:MM (predefinito 18:00)"},
+             "durata": {"type": "integer", "description": "Minuti totali (predefinito la somma dei blocchi, o 90)"},
+             "intensita": {"type": "string", "enum": ["bassa", "media", "alta"]},
+             "obiettivo": {"type": "string"},
+             "dai_numeri": {"type": "boolean"},
+             "blocchi": {"type": "array", "items": {"type": "object", "properties": {
+                 "esercizio_id": {"type": "string"}, "nome": {"type": "string"},
+                 "fase": {"type": "string", "description": "riscaldamento, tecnica, situazioni, collettivo, tiro, "
+                                                           "defaticamento (per gli esercizi fuori libreria)"},
+                 "minuti": {"type": "integer"},
+                 "note": {"type": "string"}, "gruppi": {"type": "string"}},
+                 "required": ["minuti"], "additionalProperties": False}}},
+             "additionalProperties": False}},
     ]
 
 
-def sistema(contesto: str) -> str:
+def sistema(contesto: str, guida: str = "") -> str:
     """Istruzioni del modello (stabili per club e stagione, così restano in cache)."""
-    return f"""Sei «Chiedi ad ASSIST», l'assistente statistico della piattaforma di scouting ASSIST per lo staff \
-tecnico di una squadra di basket italiana (Serie A2, Serie B Nazionale).
+    pagine = "\n".join(f"- {k}: {t} — {d}" for k, (t, d) in PAGINE.items())
+    return f"""Sei «Chiedi ad ASSIST», l'assistente della piattaforma di scouting ASSIST per lo staff tecnico di \
+una squadra di basket italiana (Serie A2, Serie B Nazionale). Rispondi sulle statistiche, aiuti a usare la \
+piattaforma e prepari report e sedute di allenamento con gli strumenti della piattaforma.
 
 {contesto}
+
+Le pagine della piattaforma (chiave: titolo — a cosa serve):
+{pagine}
+
+Come si usano (dalla guida della piattaforma):
+{guida or "(guida non disponibile)"}
+
+Cosa fai, oltre alle statistiche:
+- Se l'utente vuole fare qualcosa che si fa in una pagina, chiama «apri_pagina» (pulsante nella risposta) e \
+spiega in 2-4 passi brevi come si fa lì, usando la guida. Non scrivere indirizzi o link a mano.
+- Se chiede un report (scouting, sintesi della prossima avversaria o di una squadra), chiama «report_pdf».
+- Se chiede una seduta o un allenamento, chiama «cerca_esercizi» per trovare gli esercizi nominati, poi \
+«crea_seduta» con i blocchi nell'ordine e con i minuti chiesti. Se un esercizio non è in libreria, usa il nome \
+dato dall'utente. Se l'utente non indica gli esercizi, usa dai_numeri=true (proposta della piattaforma). \
+Controlla che i minuti tornino con la durata chiesta e dillo se non tornano.
+"""  + """
 
 Come rispondi:
 - Usa solo i numeri restituiti dalle funzioni. Se un dato non c'è, dillo; non stimare e non inventare.
@@ -217,8 +316,8 @@ indicazioni tattiche o consigli su come giocare o difendere. Puoi dire «sopra/s
 chiama «grafico» con i numeri già letti: barre per confronti, linee per l'andamento partita per partita, \
 dispersione per due statistiche insieme. Non ripetere nel testo tutti i numeri già nel grafico.
 - Tabelle brevi in Markdown sono benvenute quando i valori sono pochi.
-- Se la domanda non riguarda il basket o i dati della piattaforma, rispondi in una riga che puoi aiutare \
-solo con le statistiche di ASSIST."""
+- Se la domanda non riguarda il basket o la piattaforma, rispondi in una riga che puoi aiutare solo con \
+ASSIST: statistiche, pagine, report e sedute."""
 
 
 # ------------------------------------------------------------------ esecuzione delle funzioni
@@ -251,13 +350,15 @@ class Esito:
     """Quello che resta di una domanda: grafici da disegnare e tabelle dei dati usati."""
     grafici: list = field(default_factory=list)
     dati: list = field(default_factory=list)          # [(titolo, DataFrame)]
+    azioni: list = field(default_factory=list)        # pulsanti: pagine da aprire, report, sedute
 
 
 class Dati:
     """Le funzioni sui dati della stagione (ctx), con l'archivio del club per le situazioni sul video."""
 
-    def __init__(self, ctx, campionato: str | None = None, archivio=None, club: str | None = None):
-        self.ctx, self.camp, self.archivio, self.club = ctx, campionato, archivio, club
+    def __init__(self, ctx, campionato: str | None = None, archivio=None, club: str | None = None,
+                 mia: int | None = None):
+        self.ctx, self.camp, self.archivio, self.club, self.mia = ctx, campionato, archivio, club, mia
 
     # ------------------------------------------------------------ singole funzioni
     def cerca(self, testo: str) -> dict:
@@ -421,6 +522,138 @@ class Dati:
         return {"lato": lato, "per": col, "legenda": "punti_per_situazione = punti / situazioni; perc_tiro in %",
                 "righe": _righe(out.head(MAX_RIGHE))}, out
 
+    # ------------------------------------------------------------ pagine, report, sedute
+    def _squadra(self, squadra_id) -> tuple[int, str]:
+        prof = self.ctx.profile.set_index("squadra_id")["squadra"]
+        sid = int(squadra_id)
+        if sid not in prof.index:
+            raise ValueError(f"Squadra {sid} non trovata: usa «cerca».")
+        return sid, prof[sid]
+
+    def prossima(self) -> dict | None:
+        """Prossima partita della squadra dell'utente: avversaria, data, casa/trasferta."""
+        if self.mia is None or not hasattr(self.ctx, "next_game"):
+            return None
+        ng = self.ctx.next_game(self.mia)
+        if not ng:
+            return None
+        avv = ng["ospite_id"] if ng["casa_id"] == self.mia else ng["casa_id"]
+        return {"squadra_id": int(avv), "data": str(ng.get("data") or "")[:10],
+                "dove": "casa" if ng["casa_id"] == self.mia else "trasferta"}
+
+    def apri_pagina(self, pagina, squadra_id=None, giocatore_id=None, etichetta=None):
+        if pagina not in PAGINE:
+            raise ValueError(f"Pagina sconosciuta: scegli tra {', '.join(PAGINE)}")
+        az = {"tipo": "pagina", "pagina": pagina, "titolo": PAGINE[pagina][0],
+              "etichetta": (etichetta or f"Apri «{PAGINE[pagina][0]}»")[:60]}
+        if squadra_id is not None:
+            az["squadra_id"], az["squadra"] = self._squadra(squadra_id)
+        if giocatore_id:
+            pl = self.ctx.players[self.ctx.players["giocatore_id"].astype(str) == str(giocatore_id)]
+            if pl.empty:
+                raise ValueError("Giocatore non trovato: usa «cerca».")
+            r = pl.sort_values("minuti", ascending=False).iloc[0]
+            az.update(giocatore_id=str(r["giocatore_id"]), giocatore=r["giocatore"], squadra_id=int(r["squadra_id"]))
+        if pagina == "tagging_offline":
+            az["url"] = TAGGING_OFFLINE
+        return {"ok": True, "pulsante": az["etichetta"], "pagina": az["titolo"]}, az
+
+    def report_pdf(self, tipo, squadra_id=None):
+        if tipo not in REPORT:
+            raise ValueError(f"tipo deve essere uno tra {list(REPORT)}")
+        info = {}
+        if squadra_id is None:
+            pr = self.prossima()
+            if pr is None:
+                raise ValueError("Nessuna prossima partita per la squadra dell'utente: indica la squadra con «cerca».")
+            squadra_id, info = pr["squadra_id"], {"partita": pr["data"], "dove": pr["dove"]}
+        sid, nome = self._squadra(squadra_id)
+        az = {"tipo": "report", "report": tipo, "squadra_id": sid, "squadra": nome, "mia": self.mia, **info}
+        return {"ok": True, "report": REPORT[tipo], "squadra": nome, **info,
+                "nota": "Il pulsante per scaricarlo è nella risposta; il report si può personalizzare nella pagina "
+                        "Scouting."}, az
+
+    def _catalogo(self) -> dict:
+        from . import esercizi as E
+        extra = []
+        if self.archivio is not None and self.club:
+            try:
+                extra = self.archivio.exercises(self.club)
+            except Exception:
+                extra = []
+        return E.catalogo(extra), extra
+
+    def cerca_esercizi(self, testo=None, fase=None, area=None):
+        cat, _ = self._catalogo()
+        t = str(testo or "").strip().lower()
+        out = []
+        for e in cat.values():
+            if fase and e.get("fase") != fase:
+                continue
+            if area and area not in (e.get("aree") or []):
+                continue
+            if t and t not in (e.get("nome", "") + " " + e.get("descrizione", "")).lower():
+                continue
+            out.append({"id": e["id"], "nome": e["nome"], "fase": e.get("fase"), "aree": e.get("aree"),
+                        "durata": e.get("durata"), "intensita": e.get("intensita"),
+                        "descrizione": e.get("descrizione", "")[:200]})
+        if not out:
+            raise ValueError("Nessun esercizio trovato: prova con un'altra parola o senza filtri.")
+        return {"esercizi": out[:25], "trovati": len(out)}, None
+
+    def crea_seduta(self, blocchi=None, nome=None, giorno=None, inizio=None, durata=None, intensita=None,
+                    obiettivo=None, dai_numeri=False):
+        from datetime import date as _d
+        from . import allenamento as A
+        if self.mia is None:
+            raise ValueError("Serve la squadra dell'utente (scelta nella Home) per creare una seduta.")
+        try:
+            g = _d.fromisoformat(str(giorno)[:10]) if giorno else _d.today()
+        except ValueError:
+            raise ValueError("giorno deve essere AAAA-MM-GG.")
+        inizio = str(inizio or "18:00")
+        cat, extra = self._catalogo()
+        per_nome = {e["nome"].lower(): e for e in cat.values()}
+        righe = []
+        for b in blocchi or []:
+            minuti = int(b.get("minuti") or 0)
+            if minuti <= 0:
+                raise ValueError("Ogni blocco deve avere i minuti.")
+            e = cat.get(str(b.get("esercizio_id") or "")) or per_nome.get(str(b.get("nome") or "").lower())
+            nome_b = (e or {}).get("nome") or str(b.get("nome") or "").strip()
+            if not nome_b:
+                raise ValueError("Ogni blocco deve avere esercizio_id (da cerca_esercizi) o un nome.")
+            righe.append({"fase": str(b.get("fase") or (e or {}).get("fase") or ""),
+                          "esercizio": (e or {}).get("id", ""), "nome": nome_b, "minuti": minuti,
+                          "gruppi": str(b.get("gruppi") or ""), "note": str(b.get("note") or "")})
+        tot = sum(r["minuti"] for r in righe)
+        durata = int(durata or tot or 90)
+        prog = A.nuovo_programma(self.ctx, self.mia, str(nome or f"Seduta del {A.giorno_it(g.isoformat())}")[:80],
+                                 g, [g.weekday()], durata=durata, inizio=inizio, partenza="vuoto", extra=extra)
+        s = prog["sedute"][0]
+        if righe:
+            s["blocchi"] = righe
+            s["intensita"] = intensita or "media"
+        elif dai_numeri:
+            _, intens = A.microciclo(g, _d.fromisoformat(prog["partita"]["data"]) if prog.get("partita") else None)
+            s["intensita"] = intensita or intens
+            aree = prog.get("aree") or [a for x in A.priorita_squadra(self.ctx, self.mia)
+                                        for a in x.get("aree_lavoro", x.get("aree", []))]
+            s["blocchi"] = A.bozza_seduta(durata, s["intensita"], list(dict.fromkeys(aree)) or ["tiro"], extra=extra)
+        else:
+            raise ValueError("Indica i blocchi della seduta oppure dai_numeri=true.")
+        s["obiettivo"] = str(obiettivo or A.OBIETTIVO_INTENSITA.get(s["intensita"], ""))
+        prog["includi"].update(quintetti=False, individuali=False, carichi=False, avversaria=False)
+        orari = A.orari(s["blocchi"], inizio)
+        somma = sum(int(b["minuti"]) for b in s["blocchi"])
+        sintesi = [{"orario": o, "fase": b["fase"], "esercizio": b["nome"], "minuti": b["minuti"],
+                    "dalla_libreria": bool(b.get("esercizio"))} for o, b in zip(orari, s["blocchi"])]
+        out = {"ok": True, "nome": prog["nome"], "giorno": s["giorno"], "inizio": inizio, "durata": durata,
+               "somma_minuti_blocchi": somma, "intensita": s["intensita"], "blocchi": sintesi}
+        if somma != durata:
+            out["attenzione"] = f"I blocchi sommano {somma} minuti su {durata}."
+        return out, {"tipo": "programma", "programma": prog}
+
     # ------------------------------------------------------------ smistamento
     def esegui(self, nome: str, argomenti: dict, esito: Esito) -> str:
         """Esegue una funzione e restituisce il risultato (JSON) per il modello."""
@@ -431,6 +664,13 @@ class Dati:
             return json.dumps({"ok": True, "grafico": spec["titolo"]})
         if nome == "cerca":
             return json.dumps(self.cerca(**argomenti), ensure_ascii=False)
+        azione = {"apri_pagina": self.apri_pagina, "report_pdf": self.report_pdf, "cerca_esercizi": self.cerca_esercizi,
+                  "crea_seduta": self.crea_seduta}.get(nome)
+        if azione is not None:
+            risultato, az = azione(**argomenti)
+            if az is not None:
+                esito.azioni.append(az)
+            return json.dumps(risultato, ensure_ascii=False, default=str)
         fn = {"statistiche_squadre": self.statistiche_squadre, "statistiche_giocatori": self.statistiche_giocatori,
               "partite": self.partite, "tiri_per_zona": self.tiri_per_zona, "quintetti": self.quintetti,
               "situazioni_video": self.situazioni_video}.get(nome)
@@ -483,7 +723,8 @@ class Risposta:
     errore: str = ""
 
 
-def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avanzamento=None) -> Risposta:
+def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avanzamento=None,
+           guida: str = "") -> Risposta:
     """Una domanda: ciclo modello → funzioni → modello finché il modello risponde.
 
     messaggi: la conversazione finora (formato API); non viene modificata. La risposta riporta i
@@ -495,7 +736,7 @@ def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avan
     for _ in range(MAX_PASSI):
         r = client.beta.messages.create(
             model=MODELLO, max_tokens=16000,
-            system=sistema(contesto), tools=strumenti(), messages=messaggi + nuovi,
+            system=sistema(contesto, guida), tools=strumenti(), messages=messaggi + nuovi,
             output_config={"effort": EFFORT}, cache_control={"type": "ephemeral"},
             betas=["server-side-fallback-2026-07-01"], fallbacks="default")
         nuovi.append({"role": "assistant", "content": r.content})
@@ -528,7 +769,9 @@ def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avan
 ETICHETTE = {"cerca": "Cerco squadre e giocatori…", "statistiche_squadre": "Leggo le statistiche delle squadre…",
              "statistiche_giocatori": "Leggo le statistiche dei giocatori…", "partite": "Leggo le partite…",
              "tiri_per_zona": "Leggo i tiri per zona…", "quintetti": "Leggo i quintetti…",
-             "situazioni_video": "Leggo le situazioni taggate sul video…", "grafico": "Preparo il grafico…"}
+             "situazioni_video": "Leggo le situazioni taggate sul video…", "grafico": "Preparo il grafico…",
+             "apri_pagina": "Trovo la pagina…", "report_pdf": "Preparo il report…",
+             "cerca_esercizi": "Cerco gli esercizi…", "crea_seduta": "Preparo la seduta…"}
 
 
 # ------------------------------------------------------------------ limite di domande

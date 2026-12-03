@@ -105,6 +105,8 @@ def _home():
     brand_hero("La settimana dello staff" if tema or not nome_mia
                else f"{nome_mia} · la settimana dello staff",
                "Prossima avversaria, ultima partita, avvisi e report pronti da scaricare.", tema=tema)
+    from . import assistente_ui
+    assistente_ui.riquadro_home(a)
     if a.utente.get("demo") or not a.utente.get("club"):
         teams = a.profile.sort_values("squadra")
         nomi = dict(zip(teams["squadra_id"], teams["squadra"]))

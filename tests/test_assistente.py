@@ -27,9 +27,20 @@ def test_grafico_valido_controlla_le_serie():
 def test_strumenti_e_sistema():
     nomi = [t["name"] for t in AS.strumenti()]
     assert nomi == ["cerca", "statistiche_squadre", "statistiche_giocatori", "partite", "tiri_per_zona",
-                    "quintetti", "situazioni_video", "grafico"]
-    s = AS.sistema("Stagione: 2025-26.")
-    assert "Stagione: 2025-26." in s and "niente giudizi qualitativi" in s
+                    "quintetti", "situazioni_video", "grafico", "apri_pagina", "report_pdf", "cerca_esercizi",
+                    "crea_seduta"]
+    s = AS.sistema("Stagione: 2025-26.", "## Scouting: come si usa")
+    assert "Stagione: 2025-26." in s and "niente giudizi qualitativi" in s and "## Scouting" in s
+    assert "- video: Lavagna sul video" in s
+
+
+def test_pagine_esistono():
+    pytest.importorskip("streamlit")
+    import re
+    from pathlib import Path
+    from dashboard import pagine
+    chiavi = set(re.findall(r'P\(\w+,\s*[^,]+?,\s*"[\w-]+",\s*"(\w+)"', Path(pagine.__file__).read_text(), flags=re.S))
+    assert set(AS.PAGINE) - {"tagging_offline"} <= chiavi
 
 
 # ------------------------------------------------------------------ ciclo con un modello finto
@@ -143,3 +154,40 @@ def test_funzioni_sui_dati(dati):
     r = json.loads(dati.esegui("partite", {"giocatore_id": str(gid), "voci": ["punti", "minuti"]}, esito))
     assert r["partite"] >= 1
     assert len(esito.dati) == 4 and esito.dati[0][0] == "Statistiche delle squadre"
+
+
+def test_pagine_report_e_sedute(dati):
+    ctx = dati.ctx
+    mia = next(int(s) for s in ctx.profile[ctx.profile["campionato_id"] == dati.camp]["squadra_id"]
+               if ctx.next_game(int(s)))
+    d, esito = AS.Dati(ctx, dati.camp, mia=mia), AS.Esito()
+    # pagina con la squadra già impostata; pagina inesistente → errore per il modello
+    json.loads(d.esegui("apri_pagina", {"pagina": "scouting", "squadra_id": mia}, esito))
+    assert esito.azioni[-1] == {"tipo": "pagina", "pagina": "scouting", "titolo": "Scouting",
+                                "etichetta": "Apri «Scouting»", "squadra_id": mia,
+                                "squadra": ctx.profile.set_index("squadra_id").loc[mia, "squadra"]}
+    with pytest.raises(ValueError):
+        d.esegui("apri_pagina", {"pagina": "inventata"}, esito)
+    d.esegui("apri_pagina", {"pagina": "tagging_offline"}, esito)
+    assert esito.azioni[-1]["url"].startswith("https://assistscouting.com/")
+    # report: senza squadra la prossima avversaria
+    r = json.loads(d.esegui("report_pdf", {"tipo": "scouting"}, esito))
+    assert esito.azioni[-1]["squadra_id"] == d.prossima()["squadra_id"] != mia and r["partita"]
+    # esercizi e seduta nel formato della piattaforma
+    es = json.loads(d.esegui("cerca_esercizi", {"fase": "riscaldamento"}, esito))["esercizi"]
+    assert es and all(e["fase"] == "riscaldamento" for e in es)
+    r = json.loads(d.esegui("crea_seduta", {"giorno": "2026-12-04", "inizio": "17:30", "durata": 90, "blocchi": [
+        {"esercizio_id": es[0]["id"], "minuti": 15}, {"nome": "Tiro dopo blocco", "fase": "tecnica", "minuti": 25},
+        {"nome": "5 contro 5", "fase": "collettivo", "minuti": 30}]}, esito))
+    assert r["somma_minuti_blocchi"] == 70 and "70 minuti su 90" in r["attenzione"]
+    assert [b["orario"] for b in r["blocchi"]] == ["17:30–17:45", "17:45–18:10", "18:10–18:40"]
+    prog = esito.azioni[-1]["programma"]
+    assert prog["squadra_id"] == mia and len(prog["sedute"]) == 1
+    assert prog["sedute"][0]["blocchi"][0]["esercizio"] == es[0]["id"]          # dalla libreria
+    assert prog["sedute"][0]["blocchi"][1]["esercizio"] == ""                   # scritto dallo staff
+    from basket.report_allenamento import build_programma
+    assert build_programma(ctx, mia, prog)[:4] == b"%PDF"
+    r = json.loads(d.esegui("crea_seduta", {"durata": 90, "dai_numeri": True}, esito))
+    assert r["somma_minuti_blocchi"] == 90 and all(b["dalla_libreria"] for b in r["blocchi"])
+    with pytest.raises(ValueError):
+        AS.Dati(ctx, dati.camp).esegui("crea_seduta", {"dai_numeri": True}, esito)     # senza squadra
