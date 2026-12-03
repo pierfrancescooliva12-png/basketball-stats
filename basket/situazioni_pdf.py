@@ -42,14 +42,14 @@ def dati(sit: pd.DataFrame, media_att: float | None = None, media_dif: float | N
             "staff": int((sit["fonte"] == "staff").sum())} if blocchi else {}
 
 
-def frasi(d: dict) -> list[str]:
+def frasi(d: dict, minimo: int = POCHE) -> list[str]:
     """Per attacco e difesa: la situazione più frequente e quelle che portano più e meno punti, solo con almeno
     POCHE situazioni."""
     out = []
     for b in d.get("blocchi", []):
         attacco = b["lato"] == "noi"
         lato = b["titolo"].split(" · ")[0]
-        righe = [r for r in b["azioni"] + b["schemi"] if r["n"] >= POCHE]
+        righe = [r for r in b["azioni"] + b["schemi"] if r["n"] >= minimo]
         if not righe:
             continue
         u = max(righe, key=lambda r: r["n"])
@@ -98,7 +98,7 @@ def _barre_uso(righe: list[dict], larghezza, alto_riga):
     return dw
 
 
-def _uso_efficacia(righe: list[dict], larghezza, altezza, attacco: bool):
+def _uso_efficacia(righe: list[dict], larghezza, altezza, attacco: bool, poche: int = POCHE):
     """«Uso ed efficacia»: un punto per situazione (numero come nelle barre), x = situazioni, y = punti ogni 100."""
     from reportlab.graphics.shapes import Circle, Drawing, Line, String
     from reportlab.lib import colors
@@ -128,12 +128,12 @@ def _uso_efficacia(righe: list[dict], larghezza, altezza, attacco: bool):
         while any(abs(x - a) < 10 and abs(y - b) < 10 for a, b in messi):
             x += 10                                             # due situazioni nello stesso punto: affiancate
         messi.append((x, y))
-        dw.add(Circle(x, y, 5.2, fillColor=ST.BLU if r["n"] >= POCHE else chiaro, strokeColor=colors.white, strokeWidth=0.8))
+        dw.add(Circle(x, y, 5.2, fillColor=ST.BLU if r["n"] >= poche else chiaro, strokeColor=colors.white, strokeWidth=0.8))
         dw.add(String(x, y - 2.3, str(i), fontName="Sans-Semi", fontSize=6.4, textAnchor="middle", fillColor=colors.white))
     return dw
 
 
-def flowables(d: dict, S, W, nome: str, nostri: bool) -> list:
+def flowables(d: dict, S, W, nome: str, nostri: bool, partita: bool = False) -> list:
     """Titolo, frasi chiave, grafici e tabelle per attacco e difesa; lista vuota senza situazioni."""
     from reportlab.lib.units import mm
     from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
@@ -142,14 +142,16 @@ def flowables(d: dict, S, W, nome: str, nostri: bool) -> list:
     if not d or not d.get("blocchi"):
         return []
     chi = "dello staff" if nostri else f"dello staff sulle partite di {nome}"
-    el = [Paragraph("Le situazioni segnalate sul video", S["h2"]),
-          Paragraph(f"{d['n']} situazioni segnate nella Lavagna sul video {chi}, in {d['partite']} partite. Per ogni "
+    dove = "in questa partita" if partita else f"in {d['partite']} partite"
+    poche = 0 if partita else POCHE          # in una partita sola i numeri sono piccoli per forza: niente asterischi
+    stella = (lambda r: "") if partita else (lambda r: " *" if r["n"] < POCHE else "")
+    el = [Paragraph("Le situazioni segnalate sul video" + (" in questa partita" if partita else ""), S["h2"]),
+          Paragraph(f"{d['n']} situazioni segnate nella Lavagna sul video {chi}, {dove}. Per ogni "
                     "situazione: quante volte è stata segnata e quota sul totale, punti segnati in quel possesso (in "
                     "tutto e ogni 100 situazioni), % al tiro e palle perse. Nei due grafici ogni situazione ha lo "
-                    "stesso numero. * e punti chiari = meno di "
-                    f"{POCHE} situazioni, dato indicativo."
+                    "stesso numero." + ("" if partita else f" * e punti chiari = meno di {POCHE} situazioni, dato indicativo.")
                     + (f" {d['staff']} esiti scritti dallo staff (senza la cronaca)." if d.get("staff") else ""), S["small"])]
-    voci = frasi(d)
+    voci = frasi(d, 2 if partita else POCHE)
     if voci:
         el.append(Paragraph("<b>Da notare</b>", S["body"]))
         el += [Paragraph(f"• {v}.", S["body"]) for v in voci]
@@ -159,7 +161,7 @@ def flowables(d: dict, S, W, nome: str, nostri: bool) -> list:
         principali = b["azioni"] or b["schemi"] or b["zone"]
         livello = "tipo di azione" if b["azioni"] else "schema" if b["schemi"] else "zona del tiro"
         grafici = Table([[_barre_uso(principali, meta, 5.4 * mm),
-                          _uso_efficacia(principali, meta, max(46 * mm, 5.4 * mm * len(principali) + 16), attacco)]],
+                          _uso_efficacia(principali, meta, max(46 * mm, 5.4 * mm * len(principali) + 16), attacco, poche)]],
                         colWidths=[meta + 6 * mm, meta])
         grafici.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                      ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
@@ -168,7 +170,7 @@ def flowables(d: dict, S, W, nome: str, nostri: bool) -> list:
         tab = [["Situazione", "Livello", "Situazioni", "Quota", pt, "Ogni 100", "% al tiro", "Palle perse"]]
         for lab, lista in (("Azione", b["azioni"]), ("Schema", b["schemi"])):
             for r in lista:
-                tab.append([r["nome"] + (" *" if r["n"] < POCHE else ""), lab, str(r["n"]), f"{r['quota']}%",
+                tab.append([r["nome"] + stella(r), lab, str(r["n"]), f"{r['quota']}%",
                             str(r["punti"]), str(r["p100"]),
                             (f"{r['pct']}% ({r['can']}/{r['tiri']})" if r["pct"] is not None else "–"), str(r["perse"])])
         if len(tab) > 1:
@@ -177,7 +179,7 @@ def flowables(d: dict, S, W, nome: str, nostri: bool) -> list:
         zone = sorted(b["zone"], key=lambda r: -r["n"])[:6]
         if zone and principali is not b["zone"]:
             zt = [["Zona del tiro", "Situazioni", "Quota", pt, "Ogni 100", "% al tiro"]] + [
-                [r["nome"] + (" *" if r["n"] < POCHE else ""), str(r["n"]), f"{r['quota']}%", str(r["punti"]),
+                [r["nome"] + stella(r), str(r["n"]), f"{r['quota']}%", str(r["punti"]),
                  str(r["p100"]), (f"{r['pct']}% ({r['can']}/{r['tiri']})" if r["pct"] is not None else "–")]
                 for r in zone]
             blocco += [Spacer(1, 4), _table(zt, [W - 4 * 20 * mm - 30 * mm] + [20 * mm] * 4 + [30 * mm], align_left=(0,))]

@@ -202,7 +202,7 @@ def _intero(v) -> str:
 
 
 def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = None,
-                       obiettivi: dict | None = None) -> bytes:
+                       obiettivi: dict | None = None, situazioni: dict | None = None) -> bytes:
     _fonts()
     S = _styles()
     W = A4[0] - 24 * mm
@@ -292,6 +292,9 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
            t, Paragraph("Game Score: sintesi del contributo statistico (punti, tiri, rimbalzi, "
                         "assist, recuperi, stoppate, perse, falli). Diff in blu/rosso quando lo "
                         "scarto dalla media è di almeno 5.", S["small"])]
+    if situazioni:
+        from . import situazioni_pdf as SP
+        el += [Spacer(1, 6)] + SP.flowables(situazioni, S, W, r["squadra"], nostri=True, partita=True)
     doc.build(unisci_titoli(el), onFirstPage=_piede(f"Post-partita · {r['squadra']} – {r['avversario']}"),
               onLaterPages=_piede(f"{r['squadra']} – {r['avversario']}"))
     return buf.getvalue()
@@ -429,7 +432,8 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-def build_post_sintesi(ctx: Contesto, squadra_id: int, partita_id: str | None = None) -> bytes:
+def build_post_sintesi(ctx: Contesto, squadra_id: int, partita_id: str | None = None,
+                       situazioni: dict | None = None) -> bytes:
     """Il post-partita in una pagina: numeri chiave, in sintesi, andamento, quarti e tabellino
     dei giocatori."""
     from . import grafici_pdf as GR
@@ -456,6 +460,12 @@ def build_post_sintesi(ctx: Contesto, squadra_id: int, partita_id: str | None = 
             ("Tiro dal campo", f"{_fmt(riga['efg_pct'])}%", f"media {_fmt(st['efg_pct'])}%"),
         ], S, W))
     el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"][:4]]
+    if situazioni:                       # in una pagina: solo le frasi sulle situazioni segnate sul video
+        from . import situazioni_pdf as SP
+        voci = SP.frasi(situazioni, 2)
+        if voci:
+            el += [Paragraph(f"Situazioni segnalate sul video ({situazioni['n']})", S["h3"])] + \
+                  [Paragraph(f"• {v}.", S["body"]) for v in voci]
     el += GR.pdf_andamento(ctx, squadra_id, partita_id, S, W, nome_breve(r["squadra"]), nome_breve(r["avversario"]))
     if r["parziali"]:
         q = GR.quarti([(x[0], float(x[1]), float(x[2])) for x in r["parziali"]], W * 0.5, 34 * mm,

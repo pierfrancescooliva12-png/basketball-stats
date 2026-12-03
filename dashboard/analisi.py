@@ -19,22 +19,35 @@ from .ui import (ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge_pos, esc
 # ------------------------------------------------------------------ PDF
 
 @st.cache_data(show_spinner="Preparo il PDF post-partita…", max_entries=10)
-def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: tuple) -> bytes:
-    return R.build_post_partita(_ctx, sid, pid, dict(obiettivi))
+def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: tuple,
+              situazioni_json: str = "{}") -> bytes:
+    import json
+    return R.build_post_partita(_ctx, sid, pid, dict(obiettivi), situazioni=json.loads(situazioni_json))
 
 
 @st.cache_data(show_spinner=False, max_entries=20)
-def _pdf_post_sintesi(_ctx, mtime: float, stagione: str, sid: int, pid: str) -> bytes:
-    return R.build_post_sintesi(_ctx, sid, pid)
+def _pdf_post_sintesi(_ctx, mtime: float, stagione: str, sid: int, pid: str, situazioni_json: str = "{}") -> bytes:
+    import json
+    return R.build_post_sintesi(_ctx, sid, pid, situazioni=json.loads(situazioni_json))
+
+
+def _situazioni_partita(a: App, sid: int, pid: str) -> str:
+    """Le situazioni segnalate sul video in questa partita (stringa JSON: la cache si rinnova quando cambiano)."""
+    import json
+    from basket import situazioni as SI
+    try:
+        return json.dumps(SI.per_partita(a.archivio, a.club, a.ctx, sid, pid), sort_keys=True)
+    except Exception:
+        return "{}"
 
 
 def pdf_post_sintesi(a: App, sid: int, pid: str) -> bytes:
-    return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid)
+    return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid, _situazioni_partita(a, sid, pid))
 
 
 def pdf_post_partita(a: App, sid: int, pid: str) -> bytes:
     return _pdf_post(a.ctx, a.mtime, a.stagione, sid, pid,
-                     tuple(sorted(a.archivio.goals(a.club).items())))
+                     tuple(sorted(a.archivio.goals(a.club).items())), _situazioni_partita(a, sid, pid))
 
 
 @st.cache_data(show_spinner="Preparo il report del giocatore…", max_entries=20)

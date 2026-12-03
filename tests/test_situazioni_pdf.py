@@ -28,3 +28,20 @@ def test_dati_e_frasi():
     assert "media" not in " ".join(f)
     assert SP.dati(_sit().iloc[0:0], 100, 100, True) == {}
     assert SP.dati(_sit(), None, None, nostri=False)["blocchi"][0]["titolo"] == "Il loro attacco"
+
+
+def test_una_partita(tmp_path):
+    from basket.note import Archivio
+
+    class Ctx:
+        ev = pd.DataFrame([{"partita_id": "p1", "n": 1, "periodo": 1, "secondi": 100, "squadra_id": 1,
+                            "tipo": "tiro3_fatto", "squadra_casa_id": 1, "squadra_ospite_id": 2}])
+    a = Archivio(f"sqlite:///{tmp_path / 'a.sqlite'}")
+    assert SI.per_partita(a, "club", Ctx, 1, "p1") == {}
+    a.set_video_dati("club", "partita:p1", {"segnalazioni": [
+        {"id": "a", "azione": "Isolamento", "t": 5, "p": 1, "gs": 98},
+        {"id": "b", "azione": "Isolamento", "t": 9, "esito": "x", "lato": "A"}]})
+    d = SI.per_partita(a, "club", Ctx, 1, "p1")
+    assert d["n"] == 2 and d["blocchi"][0]["azioni"][0]["punti"] == 3
+    assert SP.frasi(d, 2)[0].startswith("Il nostro attacco, la più frequente: Isolamento (2 situazioni")
+    assert SP.frasi(d) == []                                    # con la soglia normale (5) non basta

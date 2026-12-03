@@ -151,3 +151,13 @@ def per_report(archivio, club: str, ctx, sid: int, nostri: bool) -> dict:
     pf = ctx.profile[ctx.profile["squadra_id"] == sid]
     att, dif = (float(pf["ortg"].iloc[0]), float(pf["drtg"].iloc[0])) if not pf.empty else (None, None)
     return SP.dati(sit, att, dif, nostri)
+
+
+def per_partita(archivio, club: str, ctx, sid: int, pid: str) -> dict:
+    """Le situazioni segnalate in una partita, viste dalla squadra sid (per il report post-partita)."""
+    from . import situazioni_pdf as SP
+    m = archivio.video_dati(club, f"partita:{pid}")
+    if not m:
+        return {}
+    sit = situazioni({pid: m}, ctx.ev, sid, tutte=True)
+    return SP.dati(sit, nostri=True) if not sit.empty else {}
