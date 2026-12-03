@@ -19,11 +19,12 @@ def test_dati_e_frasi():
     d = SP.dati(_sit(), 100.0, 105.0, nostri=True)
     assert d["n"] == 15 and d["partite"] == 2 and d["staff"] == 3
     att = d["blocchi"][0]
-    assert att["titolo"] == "Il nostro attacco" and att["azioni"][0] == {"nome": "Pick and roll", "n": 12, "p100": 150,
-                                                                        "can": 9, "tiri": 12, "perse": 0}
+    assert att["titolo"] == "Il nostro attacco" and att["azioni"][0] == {
+        "nome": "Pick and roll", "n": 12, "quota": 100, "punti": 18, "p100": 150, "can": 9, "tiri": 12, "pct": 75, "perse": 0}
     assert d["blocchi"][1]["titolo"].startswith("La nostra difesa")
     f = SP.frasi(d)
-    assert f == ["Il nostro attacco, la più frequente: Pick and roll (12 situazioni, 150 punti ogni 100)"]  # Post basso: 3 sole
+    assert f == ["Il nostro attacco, la più frequente: Pick and roll (12 situazioni, 100% del totale, 18 punti, "
+                 "75% al tiro)"]                                       # Post basso: 3 sole, non conta
     assert "media" not in " ".join(f)
     assert SP.dati(_sit().iloc[0:0], 100, 100, True) == {}
     assert SP.dati(_sit(), None, None, nostri=False)["blocchi"][0]["titolo"] == "Il loro attacco"
