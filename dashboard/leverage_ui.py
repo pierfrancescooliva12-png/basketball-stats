@@ -88,7 +88,7 @@ def classifica(a: App):
     if a.sq is not None:
         t = t[t["squadra_id"] == a.sq]
     c1, c2 = st.columns([3, 1])
-    ordine = c1.radio("Ordina per", ["Per 40'", "Totale"], horizontal=True, key="lev_ordine")
+    ordine = c1.radio("Ordina per", ["Totale", "Per 40'"], horizontal=True, key="lev_ordine")
     base = int(min(150, round(0.3 * float(t["minuti"].max() or 0) / 10) * 10))   # a inizio stagione meno minuti
     soglia = c2.number_input("Min. minuti", 0, 2000, base, step=10, key=f"lev_min_{a.stagione}")
     t = t[t["minuti"].fillna(0) >= soglia]

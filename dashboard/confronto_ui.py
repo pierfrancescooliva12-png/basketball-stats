@@ -133,31 +133,43 @@ def render(a: App, hist: pd.DataFrame):
               "punti ne escono: sopra 105 è un attacco efficiente, sotto 90 costa possessi alla "
               "squadra.")
 
-    # ---- numeri
-    section("I numeri", "per 40 minuti" + (" · scala A2" if sa["convertito"] or sb["convertito"]
-                                            else ""))
+    # ---- numeri: il dato a partita (reale) e accanto la proiezione su 40 minuti
+    section("I numeri", "a partita e per 40 minuti" + (" · per 40' in scala A2" if sa["convertito"] or sb["convertito"]
+                                                       else ""))
     voci_n = [("Squadra", "squadra", None), ("Stagione", "stagione_label", None),
               ("Ruolo stimato", "ruolo", None), ("Età", "eta", 0), ("Altezza", "altezza_cm", 0),
-              ("Partite", "partite", 0), ("Minuti a partita", "minuti_pg", 1),
-              ("Punti / 40'", "punti_p40", 1), ("TS%", "ts_pct", 1), ("Usage %", "usg_pct", 1),
-              ("Assist / 40'", "assist_p40", 1), ("AST%", "ast_pct", 1),
-              ("Palle perse %", "tov_pct", 1), ("Rimbalzi / 40'", "rimb_tot_p40", 1),
-              ("REB%", "trb_pct", 1), ("Tiri da 3 / 40'", "t3a_p40", 1),
+              ("Partite", "partite", 0), ("Minuti", "minuti_pg", 1),
+              ("Punti", "punti_p40", 1), ("TS%", "ts_pct", 1), ("Usage %", "usg_pct", 1),
+              ("Assist", "assist_p40", 1), ("AST%", "ast_pct", 1),
+              ("Palle perse %", "tov_pct", 1), ("Rimbalzi", "rimb_tot_p40", 1),
+              ("REB%", "trb_pct", 1), ("Tiri da 3", "t3a_p40", 1),
               ("% da 3 (prudente)", "t3_pct", 1), ("% ai liberi (prudente)", "tl_pct", 1),
-              ("Recuperi / 40'", "recuperate_p40", 1), ("Stoppate / 40'", "stoppate_p40", 1),
-              ("Falli / 40'", "falli_commessi_p40", 1), ("Game Score / 40'", "game_score_p40", 1),
+              ("Recuperi", "recuperate_p40", 1), ("Stoppate", "stoppate_p40", 1),
+              ("Falli", "falli_commessi_p40", 1), ("Game Score", "game_score_p40", 1),
               ("On-Off", "on_off", 1), ("Presenze %", "presenze_pct", 0)]
+
+    def _v(v, d, col):
+        return "–" if v is None or (not isinstance(v, str) and pd.isna(v)) else \
+            (str(v) if d is None else num(v, d, signed=col == "on_off"))
     rows = []
     for lab, col, d in voci_n:
         va, vb = sa["riga"].get(col), sb["riga"].get(col)
         if (va is None or (not isinstance(va, str) and pd.isna(va))) and \
                 (vb is None or (not isinstance(vb, str) and pd.isna(vb))):
             continue
-        f = (lambda v: "–" if v is None or (not isinstance(v, str) and pd.isna(v)) else
-             (str(v) if d is None else num(v, d, signed=col == "on_off")))
-        rows.append({"Voce": lab, na: f(va), nb: f(vb)})
+        if col.endswith("_p40"):
+            pg = col.removesuffix("_p40") + "_pg"
+            rows.append({"Voce": lab, f"{na} · a partita": _v(sa["riga"].get(pg), d, pg),
+                         f"{na} · per 40'": _v(va, d, col), f"{nb} · a partita": _v(sb["riga"].get(pg), d, pg),
+                         f"{nb} · per 40'": _v(vb, d, col)})
+        else:
+            rows.append({"Voce": lab, f"{na} · a partita": _v(va, d, col), f"{na} · per 40'": "",
+                         f"{nb} · a partita": _v(vb, d, col), f"{nb} · per 40'": ""})
     show(pd.DataFrame(rows), voci=[])
-    note_html("Percentuali di tiro prudenti: ai tiri del giocatore si aggiungono alcuni tentativi "
+    note_html("«A partita»: il dato reale, con i minuti che gioca. «Per 40'»: la proiezione su 40 minuti, utile per "
+              "confrontare giocatori con minutaggi diversi" + (" (riportata alla scala dell'A2 per chi gioca in B)"
+                                                               if sa["convertito"] or sb["convertito"] else "") +
+              ". Percentuali di tiro prudenti: ai tiri del giocatore si aggiungono alcuni tentativi "
               "alla media della categoria, così chi ha tirato poco non sembra un 100%. On-Off solo "
               "per la stagione in corso, dalle partite con quintetti verificati.")
 

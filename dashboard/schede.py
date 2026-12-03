@@ -109,7 +109,7 @@ def render_squadre(a: App):
     bs_c = a.bs_c
     profile = a.profile
     sq = a.sq
-    viste = ["Avanzate", "Profilo", "Quarti", "Medie", "Per 40'", "Casa/Trasferta",
+    viste = ["Avanzate", "Profilo", "Quarti", "Medie", "A partita e per 40'", "Casa/Trasferta",
              "Ultime 5"] if a.esperto else ["Essenziale", "Quarti", "Casa/Trasferta", "Ultime 5"]
     vista = st.radio("Vista", viste, horizontal=True, key="vista_sq")
     sel = profile if sq is None else profile[profile["squadra_id"] == sq]
@@ -155,7 +155,7 @@ def render_squadre(a: App):
         src = A.team_last_n(bs_c, 5) if vista == "Ultime 5" else sel
         if sq is not None:
             src = src[src["squadra_id"] == sq]
-        mapping = {"Medie": V.TEAM_MEDIE, "Per 40'": V.TEAM_P40}.get(vista, V.TEAM_AVANZATE)
+        mapping = {"Medie": V.TEAM_MEDIE, "A partita e per 40'": V.TEAM_P40}.get(vista, V.TEAM_AVANZATE)
         if not a.esperto:
             mapping = V.TEAM_ESSENZIALE
         show(V.select(src.sort_values("net_rtg", ascending=False), mapping)
@@ -195,9 +195,9 @@ def render_giocatori(a: App):
     gsel = a.gsel
     pool = players if sq is None else players[players["squadra_id"] == sq]
     c1, c2 = st.columns([4, 1])
-    viste = ["Medie", "Avanzate", "Ruolo", "Per 40'", "Totali", "Trend ult. 5",
-             "Casa/Trasferta"] if a.esperto else ["Medie", "Avanzate", "Trend ult. 5",
-                                                  "Casa/Trasferta"]
+    viste = ["Medie", "Avanzate", "Ruolo", "A partita e per 40'", "Totali", "Ultime 5 vs stagione",
+             "Ultime 3 vs stagione", "Casa/Trasferta"] if a.esperto else ["Medie", "Avanzate", "Ultime 5 vs stagione",
+                                                                          "Ultime 3 vs stagione", "Casa/Trasferta"]
     vista = c1.radio("Vista", viste, horizontal=True, key="vista_gi")
     min_pg = c2.number_input("Min. partite", 0, 40, 1 if sq else 2)
     bg_f = bg_c if sq is None else bg_c[bg_c["squadra_id"] == sq]
@@ -210,18 +210,21 @@ def render_giocatori(a: App):
     if vista == "Casa/Trasferta":
         t = V.casa_trasferta_giocatori(bg_f[bg_f["giocatore_id"].isin(ids)], bs)
         t = t[t["PG"] >= min_pg]
-    elif vista == "Trend ult. 5":
-        tr = A.player_trend(bg_f[bg_f["giocatore_id"].isin(ids)], bs)
+    elif vista.startswith("Ultime"):
+        nn = 5 if "5" in vista else 3
+        tr = A.player_trend(bg_f[bg_f["giocatore_id"].isin(ids)], bs, n=nn)
         tr = tr[tr["partite"] >= min_pg].sort_values("valutazione_pg_delta", ascending=False)
-        t = V.select(tr, V.TREND)
+        t = V.select(tr.rename(columns=lambda c: c.replace(f"_ult{nn}", "_ult5")), V.TREND)
+        t = t.rename(columns=lambda c: c.replace("ult.5", f"ult.{nn}"))
     else:
-        if vista == "Per 40'":
+        if vista == "A partita e per 40'":
             p = p[p["minuti_pg"] >= 10]
-            st.markdown('<div class="note">Per 40\': solo giocatori con almeno 10\' di media.'
-                        f'{tip("per40")}</div>', unsafe_allow_html=True)
+            st.markdown('<div class="note">Il dato a partita (quello reale) e accanto la proiezione su 40 minuti '
+                        '(«/40»), utile solo per confrontare giocatori con minutaggi diversi; solo giocatori con '
+                        f'almeno 10\' di media.{tip("per40")}</div>', unsafe_allow_html=True)
         if a.esperto:
             mapping = {"Medie": V.PLAYER_MEDIE, "Totali": V.PLAYER_TOTALI,
-                       "Per 40'": V.PLAYER_P40, "Ruolo": V.PLAYER_RUOLO}.get(
+                       "A partita e per 40'": V.PLAYER_P40, "Ruolo": V.PLAYER_RUOLO}.get(
                            vista, V.PLAYER_AVANZATE)
         else:
             mapping = V.PLAYER_ESSENZIALE if vista == "Medie" else V.PLAYER_AVANZATE_ESS
@@ -246,6 +249,41 @@ def render_giocatori(a: App):
          else None, colori=COLORI_GIOCATORI)
 
 
+def _curva_giocatore(a: App, me, log):
+    """La curva statistica: dove si colloca nel campionato, con l'intervallo che dice se la differenza è netta."""
+    from basket import distribuzione as D
+    section("Dove si colloca nel campionato", "la curva dei giocatori di rotazione (almeno 10' a partita) e il "
+            "suo valore con l'intervallo di incertezza", key="curva_giocatore")
+    c1, c2 = st.columns([3, 1])
+    voce = c1.radio("Voce", list(D.VOCI), format_func=D.VOCI.get, horizontal=True, key="curva_voce",
+                    label_visibility="collapsed")
+    base = c2.radio("Base", ["A partita", "Per 40'"], horizontal=True, key="curva_base",
+                    label_visibility="collapsed", disabled=voce == "minuti")
+    r = D.posizione(a.players, log.assign(game_score=log.get("game_score")), me["giocatore_id"], me["squadra_id"],
+                    me["campionato_id"], voce, per40=base == "Per 40'")
+    if r is None:
+        note_html("Dati non sufficienti per la curva.")
+        return
+    x, y = D.curva(r["lega"])
+    fig = go.Figure()
+    fig.add_scatter(x=x, y=y, mode="lines", line=dict(color=GRIGIO, width=2), fill="tozeroy",
+                    fillcolor="rgba(154,163,181,0.18)", name="Giocatori del campionato", hoverinfo="skip")
+    if pd.notna(r["basso"]):
+        fig.add_vrect(x0=max(0, r["basso"]), x1=r["alto"], fillcolor="rgba(43,108,176,0.15)", line_width=0)
+    fig.add_vline(x=r["mediana"], line=dict(color=TESTO, width=1, dash="dot"))
+    fig.add_vline(x=r["valore"], line=dict(color=BLU, width=3))
+    fig.add_annotation(x=r["valore"], y=max(y) if len(y) else 1, text=f"<b>{num(r['valore'])}</b>", showarrow=False,
+                       xanchor="left", xshift=6, yshift=-4, font=dict(color=BLU))
+    fig.add_annotation(x=r["mediana"], y=0, text=f"mediana {num(r['mediana'])}", showarrow=False, yshift=-14,
+                       font=dict(color=TESTO, size=11))
+    fig.update_yaxes(visible=False)
+    fig.update_xaxes(showgrid=False, title_text=D.VOCI[voce] + (" per 40'" if base == "Per 40'" and voce != "minuti"
+                                                              else " a partita"))
+    plot(fig, 240, showlegend=False, margin=dict(l=10, r=10, t=30, b=50))
+    note_html(D.frase(me["giocatore"], voce, r) + " Fascia azzurra: intervallo all'80% dalle sue partite; "
+              "più partite gioca, più si stringe.")
+
+
 def render_giocatore(a: App):
     bs = a.ctx.bs
     bg_c = a.bg_c
@@ -263,7 +301,9 @@ def render_giocatore(a: App):
             f'{esc(me["squadra"])}</div><div class="title" style="font-size:2rem">'
             f'{esc(me["giocatore"])}</div><div class="meta">{int(me["partite"])} partite · '
             f'{int(me["quintetti"])} in quintetto · {num(me["minuti_pg"])} minuti di media · '
-            f'massimo {int(me["max_punti"])} punti</div></div>', unsafe_allow_html=True)
+            + (f'di solito tra {me["punti_basso"]:.0f} e {me["punti_alto"]:.0f} punti (8 partite su 10)'
+               if me["partite"] >= 5 else f'{num(me["punti_pg"])} punti di media') + '</div></div>',
+            unsafe_allow_html=True)
 
         frase("In una frase", X.frase_giocatore(players, gid, gsq))
         if me["partite"] < 3 or me["minuti"] < 60:
@@ -275,13 +315,16 @@ def render_giocatore(a: App):
             return "–" if pd.isna(v) else f"{v:.1f}{suffix}"
 
         kpis([
-            ("Punti", f1_(me["punti_pg"]), f"{f1_(me['punti_p40'])} per 40'"),
-            ("Rimbalzi", f1_(me["rimb_tot_pg"]), f"REB% {f1_(me['trb_pct'])}"),
-            ("Assist", f1_(me["assist_pg"]), f"AST% {f1_(me['ast_pct'])} · {num(me['ast_to'], 2)} per palla persa"),
+            ("Punti a partita", f1_(me["punti_pg"]), f"{f1_(me['punti_p40'])} per 40'"),
+            ("Rimbalzi a partita", f1_(me["rimb_tot_pg"]), f"{f1_(me['rimb_tot_p40'])} per 40' · REB% {f1_(me['trb_pct'])}"),
+            ("Assist a partita", f1_(me["assist_pg"]), f"{f1_(me['assist_p40'])} per 40' · {num(me['ast_to'], 2)} per palla persa"),
             ("True shooting", f1_(me["ts_pct"], "%"), f"eFG% {f1_(me['efg_pct'])}"),
             ("Usage", f1_(me["usg_pct"], "%"), f"TOV% {f1_(me['tov_pct'])}"),
             ("Game Score", f1_(me["game_score_pg"]), f"valutazione {f1_(me['valutazione_pg'])}"),
         ])
+        _curva_giocatore(a, me, log)
+        from . import ultime_ui
+        ultime_ui.giocatore(a, gid, gsq)
         from .nuove import scheda_giocatore
         scheda_giocatore(a)
 
@@ -426,6 +469,8 @@ def render_scouting(a: App):
             ("Punti panchina", f"{pf['quota_punti_panchina']:.0f}%", "sul totale di squadra"),
             ("Top 2 realizzatori", f"{pf['quota_top2']:.0f}%", "dei punti di squadra"),
         ])
+        from . import ultime_ui
+        ultime_ui.squadra(a, sq)
         col_f, col_d = st.columns(2)
         with col_f:
             section("Punti di forza")

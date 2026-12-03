@@ -299,6 +299,9 @@ def _player_summary(bg: pd.DataFrame, bs: pd.DataFrame, by: list[str] | None = N
     tot["quintetti"] = g["quintetto"].sum()
     tot["punti_std"] = g["punti"].std(ddof=0)
     tot["max_punti"] = g["punti"].max()
+    # dove cadono 8 partite su 10 (10° e 90° percentile): più utile del solo massimo
+    tot["punti_basso"] = g["punti"].quantile(0.1)
+    tot["punti_alto"] = g["punti"].quantile(0.9)
     tot = add_shooting(tot.reset_index())
     tot["doppie_doppie"] = tot.pop("doppia_doppia").astype(int)
     tot["usg_pct"] = 100 * _div(tot["poss_used"], tot["sh_poss_used"])

@@ -113,13 +113,18 @@ def build_confronto(sa: dict, sb: dict, aa: dict, ab: dict, fit: pd.DataFrame, c
                            ("Ultime 5", "ultime5_p40", 1, "")):
         arow.append([lab, _fmt(aa.get(k), d) + (suf if pd.notna(aa.get(k)) else ""),
                      _fmt(ab.get(k), d) + (suf if pd.notna(ab.get(k)) else "")])
-    nrow = [["Per 40 minuti", na, nb]]
+    nrow = [["A partita · per 40'", na, nb]]
     for lab, col, d in (("Minuti a partita", "minuti_pg", 1), ("Punti", "punti_p40", 1),
                         ("TS%", "ts_pct", 1), ("Usage %", "usg_pct", 1),
                         ("Assist", "assist_p40", 1), ("Rimbalzi", "rimb_tot_p40", 1),
                         ("% da 3 (prudente)", "t3_pct", 1), ("Età", "eta", 0),
                         ("Altezza", "altezza_cm", 0)):
-        nrow.append([lab, _fmt(ra.get(col), d), _fmt(rb.get(col), d)])
+        if col.endswith("_p40"):
+            pg = col.removesuffix("_p40") + "_pg"
+            nrow.append([lab, f"{_fmt(ra.get(pg), d)} · {_fmt(ra.get(col), d)}",
+                         f"{_fmt(rb.get(pg), d)} · {_fmt(rb.get(col), d)}"])
+        else:
+            nrow.append([lab, _fmt(ra.get(col), d), _fmt(rb.get(col), d)])
     t = Table([[_table(arow, [44 * mm, 24 * mm, 24 * mm]),
                 _table(nrow, [40 * mm, 24 * mm, 24 * mm])]], colWidths=[W / 2, W / 2])
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
