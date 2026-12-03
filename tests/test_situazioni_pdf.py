@@ -23,6 +23,7 @@ def test_dati_e_frasi():
                                                                         "can": 9, "tiri": 12, "perse": 0}
     assert d["blocchi"][1]["titolo"].startswith("La nostra difesa")
     f = SP.frasi(d)
-    assert len(f) == 2 and "150 punti ogni 100" in f[0] and "50 in più della media di 100" in f[0]   # Post basso: 3 sole
+    assert f == ["Il nostro attacco, la più frequente: Pick and roll (12 situazioni, 150 punti ogni 100)"]  # Post basso: 3 sole
+    assert "media" not in " ".join(f)
     assert SP.dati(_sit().iloc[0:0], 100, 100, True) == {}
     assert SP.dati(_sit(), None, None, nostri=False)["blocchi"][0]["titolo"] == "Il loro attacco"

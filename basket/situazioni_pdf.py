@@ -1,9 +1,9 @@
-"""Le situazioni segnalate sul video nei report PDF, in forma da leggere al volo: due o tre frasi con le
-differenze più marcate, un grafico a barre (punti ogni 100 situazioni rispetto alla media della squadra) e una
-tabella compatta, per l'attacco e per la difesa, più le zone del tiro quando lo staff le ha segnate.
+"""Le situazioni segnalate sul video nei report PDF, in forma da leggere al volo: le frasi «Da notare» (la
+situazione più frequente, quelle che rendono di più e di meno), un grafico a barre dei punti ogni 100 situazioni e
+una tabella compatta, per l'attacco e per la difesa, più le zone del tiro quando lo staff le ha segnate.
 
 I dati si preparano con dati() (dizionario JSON, così il PDF si mette in cache) e si disegnano con flowables().
-Solo numeri e confronti con la media: nessuna istruzione tattica.
+Solo numeri, senza confronti con medie che non abbiamo e senza istruzioni tattiche.
 """
 
 import pandas as pd
@@ -38,55 +38,46 @@ def dati(sit: pd.DataFrame, media_att: float | None, media_dif: float | None, no
             "staff": int((sit["fonte"] == "staff").sum())} if blocchi else {}
 
 
-def frasi(d: dict, quante: int = 3) -> list[str]:
-    """Le differenze più marcate dalla media, con almeno POCHE situazioni."""
-    cand = []
+def frasi(d: dict) -> list[str]:
+    """Per attacco e difesa: la situazione più frequente e quelle che rendono di più e di meno, solo con almeno
+    POCHE situazioni (senza confronti con medie che non abbiamo)."""
+    out = []
     for b in d.get("blocchi", []):
-        if b["media"] is None:
-            continue
         attacco = b["lato"] == "noi"
-        for livello in ("azioni", "schemi", "zone"):
-            for r in b[livello]:
-                if r["n"] < POCHE:
-                    continue
-                diff = r["p100"] - b["media"]
-                if abs(diff) >= 10:
-                    verso = "più" if diff > 0 else "meno"
-                    fatti = "punti" if attacco else "punti concessi"
-                    cand.append((abs(diff) * r["n"] ** .5, f"{b['titolo'].split(' · ')[0]}, {r['nome']}: {r['p100']} {fatti} "
-                                 f"ogni 100 situazioni ({r['n']}), {abs(diff):.0f} in {verso} della media di "
-                                 f"{b['media']:.0f}"))
-    return [x for _, x in sorted(cand, reverse=True)[:quante]]
+        lato = b["titolo"].split(" · ")[0]
+        righe = [r for r in b["azioni"] + b["schemi"] if r["n"] >= POCHE]
+        if not righe:
+            continue
+        usata = max(righe, key=lambda r: r["n"])
+        out.append(f"{lato}, la più frequente: {usata['nome']} ({usata['n']} situazioni, {usata['p100']} punti"
+                   f"{'' if attacco else ' concessi'} ogni 100)")
+        if len(righe) >= 2:
+            alta, bassa = max(righe, key=lambda r: r["p100"]), min(righe, key=lambda r: r["p100"])
+            if alta["p100"] != bassa["p100"]:
+                out.append(f"{lato}, {'più punti' if attacco else 'più punti concessi'}: {alta['nome']} ({alta['p100']} "
+                           f"ogni 100); {'meno punti' if attacco else 'meno punti concessi'}: {bassa['nome']} "
+                           f"({bassa['p100']} ogni 100)")
+    return out
 
 
-def _grafico(righe: list[dict], media: float | None, attacco: bool, larghezza, alto_riga):
-    """Barre orizzontali dei punti ogni 100 per voce, con la linea della media della squadra."""
-    from reportlab.graphics.shapes import Drawing, Line, Rect, String
-    from reportlab.lib import colors
+def _grafico(righe: list[dict], larghezza, alto_riga):
+    """Barre orizzontali dei punti ogni 100 situazioni per voce."""
+    from reportlab.graphics.shapes import Drawing, Rect, String
 
     from . import pdf_stile as ST
     etich = larghezza * 0.36
-    area = larghezza - etich - 60
-    mx = max([r["p100"] for r in righe] + [media or 0, 100]) * 1.12
-    alto = alto_riga * len(righe) + 16
+    area = larghezza - etich - 90
+    mx = max([r["p100"] for r in righe] + [100]) * 1.05
+    alto = alto_riga * len(righe) + 4
     dw = Drawing(larghezza, alto)
-    chiaro = colors.HexColor("#9fb6d8")
     for i, r in enumerate(righe):
-        y = alto - 14 - (i + 1) * alto_riga + 3
+        y = alto - (i + 1) * alto_riga + 3
         w = max(1.0, area * r["p100"] / mx)
-        meglio = None if media is None else (r["p100"] >= media if attacco else r["p100"] <= media)
-        colore = ST.BLU if meglio is None or meglio else chiaro
         dw.add(String(etich - 6, y + alto_riga * 0.25, r["nome"][:34], fontName="Sans-Semi", fontSize=7.4,
                       textAnchor="end", fillColor=ST.INK))
-        dw.add(Rect(etich, y, w, alto_riga * 0.62, rx=1.5, ry=1.5, fillColor=colore, strokeColor=None))
-        xl = etich + max(w, area * (media or 0) / mx if media is not None else 0) + 4
-        dw.add(String(xl, y + alto_riga * 0.18, f"{r['p100']}  ·  {r['n']} situazioni" + ("*" if r["n"] < POCHE else ""),
+        dw.add(Rect(etich, y, w, alto_riga * 0.62, rx=1.5, ry=1.5, fillColor=ST.BLU, strokeColor=None))
+        dw.add(String(etich + w + 4, y + alto_riga * 0.18, f"{r['p100']}  ·  {r['n']} situazioni" + ("*" if r["n"] < POCHE else ""),
                       fontName="Sans", fontSize=7, fillColor=ST.INK))
-    if media is not None:
-        xm = etich + area * media / mx
-        dw.add(Line(xm, 2, xm, alto - 10, strokeColor=ST.INK, strokeWidth=1, strokeDashArray=[3, 2]))
-        dw.add(String(xm, alto - 8, f"media {media:.0f}", fontName="Sans", fontSize=6.6, textAnchor="middle",
-                      fillColor=ST.GRIGIO))
     return dw
 
 
@@ -101,37 +92,30 @@ def flowables(d: dict, S, W, nome: str, nostri: bool) -> list:
     chi = "dello staff" if nostri else f"dello staff sulle partite di {nome}"
     el = [Paragraph("Le situazioni segnalate sul video", S["h2"]),
           Paragraph(f"{d['n']} situazioni segnate nella Lavagna sul video {chi}, in {d['partite']} partite. Per ogni "
-                    "tipo di azione: punti segnati in quel possesso ogni 100 situazioni, da confrontare con il rating "
-                    "della squadra (la linea tratteggiata); «vs media» è la differenza. Barre chiare: peggio della media. * = meno di "
-                    f"{POCHE} situazioni, dato indicativo." + (f" {d['staff']} esiti scritti dallo staff (senza la "
-                                                               "cronaca)." if d.get("staff") else ""), S["small"])]
+                    "tipo di azione: quante volte è stata segnata e quanti punti ha portato quel possesso ogni 100 "
+                    f"situazioni. * = meno di {POCHE} situazioni, dato indicativo."
+                    + (f" {d['staff']} esiti scritti dallo staff (senza la cronaca)." if d.get("staff") else ""), S["small"])]
     voci = frasi(d)
     if voci:
         el.append(Paragraph("<b>Da notare</b>", S["body"]))
         el += [Paragraph(f"• {v}.", S["body"]) for v in voci]
     for b in d["blocchi"]:
-        attacco = b["lato"] == "noi"
         principali = b["azioni"] or b["schemi"] or b["zone"]
         livello = "Tipo di azione" if b["azioni"] else "Schema" if b["schemi"] else "Zona del tiro"
         blocco = [Spacer(1, 4), Paragraph(f"{b['titolo']} · per {livello.lower()}", S["h3"]),
-                  _grafico(principali, b["media"], attacco, W, 5.2 * mm)]
-        def vs(r):
-            if b["media"] is None:
-                return "–"
-            dd = round(r["p100"] - b["media"])
-            return f"{dd:+d}" if dd else "0"
-        tab = [["Situazione", "Livello", "Situazioni", "Punti /100", "vs media", "Canestri / tiri", "Palle perse"]]
+                  _grafico(principali, W, 5.2 * mm)]
+        tab = [["Situazione", "Livello", "Situazioni", "Punti ogni 100", "Canestri / tiri", "Palle perse"]]
         for lab, lista in (("Azione", b["azioni"]), ("Schema", b["schemi"])):
             for r in lista:
-                tab.append([r["nome"] + (" *" if r["n"] < POCHE else ""), lab, str(r["n"]), str(r["p100"]), vs(r),
+                tab.append([r["nome"] + (" *" if r["n"] < POCHE else ""), lab, str(r["n"]), str(r["p100"]),
                             f"{r['can']}/{r['tiri']}", str(r["perse"])])
         if len(tab) > 1:
-            blocco.append(_table(tab, [W - 5 * 21 * mm - 18 * mm, 18 * mm] + [21 * mm] * 5, align_left=(0, 1)))
+            blocco.append(_table(tab, [W - 4 * 25 * mm - 18 * mm, 18 * mm] + [25 * mm] * 4, align_left=(0, 1)))
         zone = sorted(b["zone"], key=lambda r: -r["n"])[:6]
         if zone and principali is not b["zone"]:
-            zt = [["Zona del tiro", "Situazioni", "Punti /100", "vs media", "Canestri / tiri"]] + [
-                [r["nome"] + (" *" if r["n"] < POCHE else ""), str(r["n"]), str(r["p100"]), vs(r), f"{r['can']}/{r['tiri']}"]
+            zt = [["Zona del tiro", "Situazioni", "Punti ogni 100", "Canestri / tiri"]] + [
+                [r["nome"] + (" *" if r["n"] < POCHE else ""), str(r["n"]), str(r["p100"]), f"{r['can']}/{r['tiri']}"]
                 for r in zone]
-            blocco += [Spacer(1, 4), _table(zt, [W - 4 * 26 * mm] + [26 * mm] * 4, align_left=(0,))]
+            blocco += [Spacer(1, 4), _table(zt, [W - 3 * 28 * mm] + [28 * mm] * 3, align_left=(0,))]
         el.append(KeepTogether(blocco))
     return el

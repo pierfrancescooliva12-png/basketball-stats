@@ -44,20 +44,15 @@ def render(a: App, sid: int, nome: str | None = None):
     attacco = "noi" if chi == scelte[0] else "loro"
     per = VISTE[vista]
     tab = SI.riepilogo(sit, per, attacco)
-    me = a.profile.set_index("squadra_id").loc[sid]
-    media = me["ortg"] if attacco == "noi" else me["drtg"]          # punti ogni 100 possessi
     contate = sit[sit["attacco"] == attacco]
     senza_tempo = int((~sit["con_tempo"] & sit["esito"].isna()).sum())
     senza_esito = int((sit["con_tempo"] & sit["esito"].isna()).sum())
     soggetto = (nome if attacco == "noi" else f"gli avversari di {nome}") if nome else \
         ("voi" if attacco == "noi" else "gli avversari")
-    attacco_di = (f"dell'attacco di {nome}" if attacco == "noi" else f"concessa dalla difesa di {nome}") if nome else \
-        ("del vostro attacco" if attacco == "noi" else "concessa dalla vostra difesa")
     note_html(f"{len(contate)} situazioni con {soggetto} in attacco, in "
               f"{contate['partita_id'].nunique()} partite. Si contano i punti segnati in quel possesso (canestro, "
-              "liberi, anche dopo un rimbalzo offensivo) ogni 100 situazioni, la stessa scala del rating: la media "
-              f"{attacco_di} è {_f(media, 0)} punti "
-              "ogni 100 possessi. Con meno di 5 situazioni il dato è solo indicativo.")
+              "liberi, anche dopo un rimbalzo offensivo) ogni 100 situazioni. Con meno di 5 situazioni il dato è "
+              "solo indicativo.")
     if tab.empty:
         note_html("Nessuna situazione con questo raggruppamento: per «Azione e schema insieme» servono situazioni con "
                   "entrambi i tasti; zona, cronometro dei 24 e giocatore si scrivono nei «Dettagli» della Lavagna sul video.")
@@ -66,16 +61,12 @@ def render(a: App, sid: int, nome: str | None = None):
         out["Situazioni"] = tab["situazioni"].astype(int)
         out["Punti"] = tab["punti"].astype(int)
         out["Punti ogni 100"] = (100 * tab["punti_per_situazione"]).round(0).astype(int)
-        out["Rispetto alla media"] = (100 * tab["punti_per_situazione"] - media).round(0).astype(int)
         out["Canestri / tiri"] = [f"{int(c)}/{int(t)}" + (f" ({_f(p)}%)" if pd.notna(p) else "")
                                   for c, t, p in zip(tab["canestri"], tab["tiri"], tab["perc_tiro"])]
         out["Palle perse"] = tab["perse"].astype(int)
         out["Finite ai liberi"] = tab["liberi"].astype(int)
         out["Partite"] = tab["partite"].astype(int)
-        # verde = buono per noi: in La mia squadra il nostro attacco che rende; nello Scouting la loro difesa
-        # che concede poco o il loro attacco che rende poco
-        meglio_alto = (attacco == "noi") if not nome else (attacco == "loro")
-        show(out.reset_index(drop=True), colori={"Rispetto alla media": meglio_alto}, voci=[])
+        show(out.reset_index(drop=True), progress={"Situazioni": (0, None)}, voci=[])
     if senza_tempo or senza_esito:
         note_html("Non contate: " + ", ".join(
             x for x in [f"{senza_tempo} segnalazioni senza tempo di gioco (video non sincronizzato)" if senza_tempo else "",
