@@ -153,10 +153,10 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     ],
     "video": [
         (["sel:Partita del video"], "La partita del video",
-         "Scegli la partita: la sua cronaca si collega al video e le segnalazioni si salvano con lei."),
-        (["frame:telestrator_assist>Scegli il video", "frame:telestrator_assist"], "Apri il video",
-         "Il video resta sul dispositivo: non viene caricato. Poi «Sincronizza con il cronometro», i tasti «Azione» "
-         "e «Schema» e l'elenco delle azioni: tutti i passi sono nella pagina Guida."),
+         "Scegli la partita: le azioni taggate si salvano con lei e i giocatori arrivano dal suo tabellino."),
+        (["frame:telestrator_assist>Scegli il video", "frame:telestrator_assist"], "Carica il video",
+         "Il video resta sul dispositivo: non viene caricato. Poi tipo di gioco (1–0), giocatore ed esito (Q W E R T Y), "
+         "come in ASSIST offline: tutti i passi sono nella pagina Guida."),
     ],
     "partite": [
         (["sel:Partita"], "Quale partita", "Box score, statistiche avanzate e andamento di ogni partita giocata."),
@@ -227,34 +227,30 @@ def tour(a: App, chiave: str):
 # Istruzioni delle parti meno intuitive, area per area: a cosa serve e come si usa, passo per passo.
 TAGGING = ("Tagging, esportazione e ASSIST offline",
            "I dettagli di ogni azione, le clip per i programmi di videoanalisi e il tagging senza rete.",
-           ["Dettagli di un'azione: dopo aver toccato un tasto «Azione» o «Schema», sotto i tasti compare «Dettagli». "
-            "Valgono per l'ultima segnalazione o per quella scelta nell'elenco: lato (attacco o difesa), giocatore, "
-            "difensore e assist (i nomi arrivano dalla cronaca), esito, cronometro dei 24 (24-16, 15-8, 7-0), zona del "
-            "tiro toccando la metà campo e una nota. Tutto è facoltativo: segnate solo quello che vi serve.",
+           ["Scheda dell'azione: dopo il tipo di gioco (1–0) si apre la scheda. Giocatore (anche con il numero da "
+            "tastiera), assist, difensore, schema, cronometro dei 24 (24-16, 15-8, 7-0), tempo di gioco, zona del tiro "
+            "toccando la metà campo e una nota sono facoltativi; l'esito la chiude.",
             "Esito con la tastiera: Q canestro da 2, W canestro da 3, E tiro sbagliato, R palla persa, T fallo con "
-            "liberi, Y altro. Con il video sincronizzato l'esito arriva da solo dalla cronaca: quello scritto a mano "
-            "conta quando la cronaca non c'è.",
+            "liberi, Y altro. Esc annulla l'azione aperta; «Modifica» nell'elenco la riapre.",
             "Statistiche: in La mia squadra (e nello Scouting per l'avversaria) «Situazioni segnalate sul video» somma "
             "tutte le partite taggate: punti ogni 100 situazioni rispetto alla vostra media, canestri e tiri, palle "
             "perse, per tipo di azione, schema, zona del tiro, cronometro dei 24 o giocatore. «Tutte le situazioni per "
             "Excel» scarica la tabella completa.",
-            "Clip per Sportscode, Nacsport o LongoMatch: sotto la lavagna apri «Esporta le clip o importa i tag fatti "
-            "offline» e scarica «Clip per Sportscode / Nacsport (XML)». Nel programma importate il file XML insieme "
-            "allo stesso video su cui avete taggato: ogni segnalazione diventa una clip con tutti i dettagli. «Tabella "
-            "per Excel (CSV)» dà una riga per azione.",
+            "Clip per Sportscode, Nacsport o LongoMatch: nella lavagna, scheda «Esporta», scaricate «Sportscode XML». "
+            "Nel programma importate il file XML insieme allo stesso video su cui avete taggato: ogni azione diventa "
+            "una clip con tutti i dettagli. «CSV per Excel» dà una riga per azione.",
             "ASSIST offline, per taggare senza rete (palestra, pullman, trasferta): sotto la lavagna apri «ASSIST "
             "offline» e tocca «Apri ASSIST offline». La pagina si apre già attivata con la vostra utenza; installatela "
             "dal browser («Installa» su computer, «Aggiungi a schermata Home» su tablet e telefono) e da allora si "
             "apre anche senza rete.",
             "In ASSIST offline: caricate il video, scegliete il quarto (F1–F5), toccate il tipo di gioco (1–0), il "
             "numero del giocatore e l'esito (Q W E R T Y). Zona, difensore, assist, cronometro dei 24 e tempo di "
-            "gioco si aggiungono nella scheda dell'azione. Se scrivete quarto e tempo di gioco, la cronaca completerà "
-            "da sola l'esito quando caricate i tag nella piattaforma.",
+            "gioco si aggiungono nella scheda dell'azione: è la stessa scheda della Lavagna sul video della piattaforma.",
             "Partita finita: in ASSIST offline, scheda «Esporta», scaricate il «Pacchetto per ASSIST» (e, se vi serve, "
             "l'XML per Sportscode). «Nuova partita» salva quella fatta nella scheda «Partite»; con «Tutte le partite "
             "salvate» matrice, mappa e giocatori sommano le partite anche offline.",
-            "Tornati in rete: nella Lavagna sul video scegliete la stessa partita, aprite «Esporta le clip o importa i "
-            "tag fatti offline» e caricate il pacchetto. I tag diventano segnalazioni della partita ed entrano nelle "
+            "Tornati in rete: nella Lavagna sul video scegliete la stessa partita, aprite «Importa i tag fatti con "
+            "ASSIST offline» e caricate il pacchetto. I tag diventano azioni della partita ed entrano nelle "
             "statistiche; per rivederli sul video aprite lo stesso file.",
             "Attivazione: ASSIST offline resta attivo 30 giorni e si rinnova da solo ogni volta che aprite la "
             "piattaforma da quel dispositivo. Se l'utenza non è più attiva, alla scadenza lo strumento si blocca; i "
@@ -316,7 +312,7 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Situazioni segnalate sul video»: per ogni tipo di azione e ogni schema segnato nella Lavagna sul video, la "
       "cronaca dice come è finito il possesso (canestro, liberi, tiro sbagliato, palla persa). Si vedono situazioni, "
       "punti, punti ogni 100 situazioni rispetto alla media e canestri su tiri, con voi o gli avversari in attacco, per "
-      "tipo di azione, per schema o per tutte e due. Contano solo le segnalazioni su un video sincronizzato.",
+      "tipo di azione, per schema o per tutte e due. L'esito è quello scelto nella scheda dell'azione.",
       "«Report post-partita»: scegli la partita e scarica il PDF.",
       "In «Sviluppo dei giocatori» ogni giocatore ha cosa fa bene, cosa fa male e dove migliorare vale di più, con un "
       "PDF da consegnargli."]),
@@ -348,30 +344,26 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "alle fasi del gioco.",
       "La stessa lavagna è in Avversaria › Lavagna dell'avversaria, per i loro giochi."]),
     ("Lavagna sul video",
-     "La cronaca e le vostre segnalazioni sul video della partita, che resta sul dispositivo.",
-     ["Scegli la partita in «Partita del video», poi apri il file del video (su computer puoi trascinarlo).",
-      "«Sincronizza con il cronometro»: ASSIST trova da solo la grafica con il tempo e la legge, una volta per video "
-      "(uno o due minuti). Poi tocca un'azione dell'elenco: il video mostra l'azione intera, da quando la squadra ha "
-      "preso palla.",
-      "Video senza grafica: porta il video alla palla a due e tocca «Palla a due qui». I minuti sono stimati: se "
-      "un'azione non coincide, porta il video al momento giusto e tocca «📍 L'azione è qui».",
-      "Mentre guardi, tocca i tasti nel momento della situazione: «Azione» per il tipo (pick and roll centrale o "
-      "laterale, hand-off, post basso…) e «Schema» per il gioco, con il nome che usate (all'inizio ci sono i giochi "
-      "della vostra lavagna). Un'azione e uno schema toccati a pochi secondi di distanza sono la stessa situazione; "
-      "si può segnare anche solo uno dei due. Su computer valgono i tasti 1–9.",
-      "«＋ Azione» e «＋ Schema» aggiungono un tasto; «Modifica» toglie quelli che non usate.",
-      "Durata delle clip: «Di base» sceglie quanti secondi prima e dopo la segnalazione mostrare (vale per tutto il "
-      "club). Per una singola azione tocca la segnalazione nell'elenco, porta il video dove inizia e tocca «⏮ Inizio "
-      "azione», poi dove finisce e tocca «⏹ Fine azione» (su computer I e F). «⏮ Inizio azione» toccato prima di "
-      "segnalare fissa l'inizio della prossima segnalazione. Le clip ritagliate hanno il segno ✂.",
-      "Segnalazione sbagliata: «🗑 Togli» toglie quella scelta nell'elenco o l'ultima fatta (su computer il tasto "
-      "Canc); per qualche secondo «↶ Rimetti» la riporta. Nell'elenco la × rossa toglie la singola segnalazione.",
-      "«Mostra» filtra l'elenco: una segnalazione, i canestri, le palle perse… con squadra, giocatore e quarto. «▶ In "
-      "sequenza» rivede tutto l'elenco filtrato, una clip dopo l'altra.",
-      "Con la partita si salvano solo le segnalazioni e la sincronizzazione, mai il video: riaprendo lo stesso file è "
-      "tutto pronto.",
-      "Ferma il video e disegna sul fotogramma (tagli, passaggi, blocchi, riflettore). In «Crea un gioco» tocchi "
-      "campo e giocatori e il gioco si apre nella lavagna."]),
+     "Il tagging della partita sul video, che resta sul dispositivo: lo stesso banco di lavoro di ASSIST offline.",
+     ["Scegli la partita in «Partita del video», poi carica il file del video (su computer puoi trascinarlo).",
+      "Scegli il quarto (tasti 1°–4° e Supp., o F1–F5) e il lato: Attacco (A) quando attaccate voi, Difesa (D) quando "
+      "attaccano gli avversari.",
+      "Nel momento dell'azione tocca il tipo di gioco (tasti 1–0): si apre la scheda dell'azione. Il giocatore si "
+      "sceglie con il numero di maglia (anche da tastiera); i giocatori arrivano dal tabellino della partita, divisi tra "
+      "le due squadre. Poi l'esito (Q W E R T Y) chiude l'azione e la salva con la partita.",
+      "Nella scheda, prima dell'esito, si aggiungono assist, difensore, schema, cronometro dei 24, tempo di gioco, zona "
+      "del tiro e una nota. Esc annulla l'azione aperta.",
+      "Tipi di gioco, schemi e durata di base delle clip si cambiano in «Categorie, schemi e giocatori dello staff» "
+      "(valgono per tutto il club).",
+      "Clip: «⏮ Inizio» (I) toccato prima del tipo di gioco fissa l'inizio dell'azione, «⏹ Fine» (F) la sua fine; "
+      "senza, valgono i secondi di base. Le clip ritagliate hanno il segno ✂.",
+      "A destra: «Azioni» è l'elenco (clic su una riga per rivedere la clip, «▶ In sequenza» per vederle tutte, "
+      "«Modifica» e ✕); «Matrice» dà punti per azione per tipo di gioco, schema, zona, cronometro dei 24 o quarto; "
+      "«Mappa tiri» e «Giocatori»; «Esporta» scarica l'XML per Sportscode e il CSV per Excel.",
+      "«✏️ Disegna» ferma il video e apre gli strumenti (tagli, passaggi, blocchi, riflettore, zoom); i momenti "
+      "disegnati si ritrovano sotto gli strumenti. In «Crea un gioco della lavagna dal video» tocchi campo e giocatori "
+      "e il gioco si apre nella lavagna.",
+      "Con la partita si salvano solo le azioni taggate, mai il video né i disegni."]),
     TAGGING,
     ("Partite",
      "Ogni partita giocata, oltre il box score.",
@@ -405,13 +397,11 @@ GUIDA_IR: list[tuple[str, str, list[str]]] = [
     ("Lavagna sul video",
      "Il video della partita resta sul dispositivo.",
      ["Scegli l'avversaria del video e apri il file (su computer puoi trascinarlo).",
-      "Mentre guardi tocca i tasti «Azione» (pick and roll centrale, laterale, hand-off…) e «Schema» (i nomi dei vostri "
-      "giochi); un'azione e uno schema toccati a pochi secondi di distanza sono la stessa situazione. Si salvano con "
-      "l'avversaria e si rivedono una dopo l'altra con «▶ In sequenza».",
-      "Ferma il video per disegnare sul fotogramma; in «Crea un gioco» tocchi campo e giocatori e il gioco si apre nella "
-      "lavagna.",
-      "Per questo campionato la piattaforma non ha la cronaca delle partite: il collegamento automatico alle azioni e "
-      "l'efficienza delle situazioni restano per A2 e B Nazionale."]),
+      "Come in ASSIST offline: quarto e lato, tipo di gioco (1–0), numero del giocatore ed esito (Q W E R T Y). I numeri "
+      "di maglia delle due squadre si scrivono in «Categorie, schemi e giocatori dello staff». Le azioni si salvano con "
+      "l'avversaria; a destra elenco, matrice, mappa dei tiri, giocatori ed esportazione.",
+      "«✏️ Disegna» per disegnare sul fotogramma; in «Crea un gioco della lavagna dal video» tocchi campo e giocatori e il "
+      "gioco si apre nella lavagna."]),
 ]
 
 

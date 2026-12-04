@@ -1,6 +1,6 @@
-"""Lavagna sul video: il video resta sul dispositivo; alla piattaforma tornano solo le segnalazioni dello
-staff con la sincronizzazione (tempi, mai il video), le etichette del club e i giochi creati dalle posizioni
-sul fotogramma."""
+"""Lavagna sul video: il banco di tagging di ASSIST offline nella piattaforma. Il video resta sul dispositivo;
+alla piattaforma tornano solo le azioni taggate (mai il video), le etichette del club e i giochi creati dalle
+posizioni sul fotogramma."""
 
 import re
 from pathlib import Path
@@ -15,26 +15,19 @@ def test_il_video_non_lascia_il_dispositivo():
     for vietato in ("fetch(", "XMLHttpRequest", "sendBeacon", "localStorage", "indexedDB", "FormData",
                     "toDataURL", "toBlob"):
         assert vietato not in s, vietato
-    # un solo punto da cui un valore torna a Streamlit: segnalazioni e sincronizzazione, etichette, giochi
+    # un solo punto da cui un valore torna a Streamlit: azioni taggate, etichette, giochi
     assert s.count("streamlit:setComponentValue") == 1
     assert re.search(r"function invia\(valore\) \{\s*if \(IN_APP\) window\.parent\.postMessage\("
                      r"\{ isStreamlitMessage: true, type: \"streamlit:setComponentValue\"", s)
     azioni = re.findall(r"invia\(\{ azione: \"(\w+)\"", s)
     assert sorted(azioni) == ["etichette", "gioco", "video"], azioni
-    # dei fotogrammi si legge solo il cronometro: nessuna immagine esce dal lettore
-    assert "drawImage(video" in s and "getImageData" in s
-
-
-def test_lettura_della_grafica_sul_dispositivo():
-    s = HTML.read_text()
-    cartella = HTML.parent / "ocr"
-    # l'OCR è servito dalla piattaforma insieme al componente, non da servizi esterni
-    for f in ("tesseract.min.js", "worker.min.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-lstm.wasm.js",
-              "eng.traineddata.gz", "LICENSE-tesseract.js.md", "LICENSE-tesseract-core"):
-        assert (cartella / f).exists(), f
-    assert 'new URL("ocr/", location.href)' in s
+    # dei fotogrammi non si legge niente: nessuna immagine esce dal lettore
+    assert "drawImage(video" not in s and "getImageData" not in s
     esterni = set(re.findall(r"https?://([\w.-]+)", s))
     assert not esterni, esterni                     # neanche i caratteri: sono in static/fonts
+    caratteri = (HTML.parent.parent.parent / "static" / "fonts" / "fonts.css").read_text()
+    for nome in ("Inter", "JetBrains Mono", "Barlow Condensed"):
+        assert f"font-family: '{nome}'" in caratteri, nome
 
 
 def test_strumenti_disponibili():
@@ -42,20 +35,31 @@ def test_strumenti_disponibili():
     for t in ("penna", "percorso", "freccia", "passaggio", "blocco", "linea", "cerchio", "riflettore", "area",
               "testo", "gomma", "mano"):
         assert f'data-t="{t}"' in s, t
-    for id_ in ("annulla", "ripeti", "pulisci", "indietro1", "avanti1", "schermo", "velocita",
-                "zoomPiu", "zoomMeno", "zoomRiporta", "tasti-tag", "nuovo-tag", "tasti-schemi", "nuovo-schema",
-                "modifica-tag", "lista", "inizio-azione", "fine-azione", "togli-azione", "c-prima", "c-dopo",
-                "qui", "seq", "sincronizza", "ferma-sync", "palla-a-due", "da", "tara", "posiziona",
-                "crea-gioco"):
+    # lo stesso banco di ASSIST offline: video, lato e quarto, tasti, scheda dell'azione, schede a destra
+    offline = (HTML.parent.parent.parent / "sito" / "tagging" / "index.html").read_text()
+    for id_ in ("video", "play", "indietro", "avanti", "velocita", "latoA", "latoD", "quarti", "tasti", "attesa",
+                "annulla", "cGioc", "cAssist", "cDif", "cCron", "cTempo", "cNota", "campetto", "esiti",
+                "tAzioni", "tMatrice", "tMappa", "tGioc", "tEsporta", "fLato", "fCat", "fQ", "tabAzioni", "mLato",
+                "mPer", "tabMatrice", "pLato", "pGioc", "campoMappa", "tabZone", "tabGioc", "fmtXml", "fmtCsv",
+                "scarica", "copia", "testoEsporta", "catEdit", "rosEdit", "avvEdit", "salvaCat"):
+        assert f'id="{id_}"' in s and f'id="{id_}"' in offline, id_
+    for testo in ("Tipo di gioco", "Esito: chiude l'azione", "Tasti rapidi"):
+        assert testo in s and testo in offline, testo
+    # in più, solo nella piattaforma: disegno, zoom, clip, gioco dal video
+    for id_ in ("disegna", "strumenti", "annulla-d", "ripeti", "pulisci", "tieni", "zoomPiu", "zoomMeno",
+                "zoomRiporta", "schermo", "scorri", "indietro1", "avanti1", "inizio-azione", "fine-azione", "seq",
+                "c-prima", "c-dopo", "schEdit", "cSchema", "tara", "righe", "posiziona", "crea-gioco", "di-chi"):
         assert f'id="{id_}"' in s, id_
-    # pochi comandi: niente riquadro da disegnare a mano attorno al cronometro, una sola lista
-    for vecchio in ("ocr-zona", "ocr-avvia", "c-da", "p-azioni", "lista-cronaca"):
+    # niente più lettura del cronometro né elenco della cronaca
+    for vecchio in ("sincronizza", "ferma-sync", "palla-a-due", "lista", "qui", "tasti-tag", "dettagli"):
         assert f'id="{vecchio}"' not in s, vecchio
-    for p in ("cronaca", "gioco"):
-        assert f'data-p="{p}"' in s, p
+    # esiti e tasti uguali all'offline
+    for k, nome in (("Q", "Canestro da 2"), ("W", "Canestro da 3"), ("E", "Tiro sbagliato"), ("R", "Palla persa"),
+                    ("T", "Fallo con liberi"), ("Y", "Altro")):
+        assert f'k: "{k}", id:' in s and nome in s and nome in offline, k
 
 
-def test_cronaca_per_il_componente(tmp_path, monkeypatch):
+def test_maglie_per_il_componente(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
     import pytest
@@ -69,12 +73,7 @@ def test_cronaca_per_il_componente(tmp_path, monkeypatch):
     conn = db.connect(tmp_path / "t.sqlite")
     update.update_league(conn, Client(), "ita2", "x2627", {2})
     ctx = Contesto(conn, "x2627")
-    pid = ctx.ev["partita_id"].iloc[0]
-    ev = TU.eventi(SimpleNamespace(ctx=ctx), pid)
-    assert ev and all(e["tipo"] in TU.TESTI for e in ev)
-    assert all(0 <= e["s"] <= 600 and re.fullmatch(r"\d\d:\d\d", e["cron"]) for e in ev if e["p"] <= 4)
-    assert any(e["g"] for e in ev) and any(e["pt"] for e in ev)
-    assert all(e["m"] >= 1.25 * e["s"] - 0.1 for e in ev)
+    pid = ctx.bg["partita_id"].iloc[0]
     # numeri di maglia dal tabellino: prima la squadra di riferimento, poi l'altra, per numero
     sid = int(ctx.bg[ctx.bg["partita_id"] == pid]["squadra_id"].iloc[0])
     m = TU.maglie(SimpleNamespace(ctx=ctx), pid, sid)
@@ -86,10 +85,49 @@ def test_cronaca_per_il_componente(tmp_path, monkeypatch):
     assert TU.maglie(SimpleNamespace(ctx=ctx), None, sid) == []
 
 
-def test_numero_di_maglia_nei_dettagli():
+def test_scheda_dell_azione():
     s = HTML.read_text()
-    assert "a.giocatori" in s and "function risolviGiocatore(v, k, s)" in s
-    assert "v = risolviGiocatore(v, k, s)" in s                  # usata sui campi giocatore, difensore e assist
+    js = "\n".join(_funzione(s, n) for n in ("gsDaTempo", "zonaDi", "aggrega", "giocatori", "nomeGioc"))
+    r = _node("""const durataP = (p) => p <= 4 ? 600 : 300, BX = 150, BY = 32, R3 = 135;
+      const ESITI = [{ id: "2", pt: 2 }, { id: "3", pt: 3 }, { id: "x", pt: 0 }, { id: "p", pt: 0 }, { id: "f", pt: 0 }, { id: "o", pt: 0 }];
+      const ES = (id) => ESITI.find((x) => x.id === id), eTiro = (t) => ["2", "3", "x"].includes(t.esito);
+      const pt = (t) => (ES(t.esito) || { pt: 0 }).pt + (t.esito === "f" ? 1 : 0), esc = String;
+      let maglie = [{ n: "7", g: "Rossi", rif: true }, { n: "7", g: "Bianchi", rif: false }, { n: "12", g: "Verdi", rif: true }];
+      const conTabellino = () => maglie.length > 0;
+      let etichette = { giocatori: { nostri: ["5", "9"], loro: ["4"] } };
+      """ + js + """
+      const a = aggrega([{ esito: "2" }, { esito: "3" }, { esito: "x" }, { esito: "p" }, { esito: "f" }]);
+      const out = { tempi: [gsDaTempo(1, "7:42"), gsDaTempo(5, "5:00"), gsDaTempo(5, "6:00"), gsDaTempo(2, "boh"), gsDaTempo(null, "7:42")],
+        zone: [zonaDi(150, 40), zonaDi(150, 90), zonaDi(10, 20), zonaDi(150, 200)], agg: a,
+        nostri: giocatori(true).map((x) => x.v), loro: giocatori(false).map((x) => x.v), nome: nomeGioc("Rossi") };
+      maglie = [];
+      out.senza = giocatori(true).map((x) => x.v);
+      console.log(JSON.stringify(out));""")
+    assert r["tempi"] == [138, 0, None, None, None]            # 7:42 sul tabellone = 138 secondi giocati
+    assert r["zone"] == [0, 1, 5, 7]
+    assert r["agg"]["n"] == 5 and r["agg"]["punti"] == 6 and abs(r["agg"]["tiro"] - 2 / 3) < 1e-9
+    # con il tabellino i giocatori sono divisi tra le due squadre; il valore salvato è il nome
+    assert r["nostri"] == ["Rossi", "Verdi"] and r["loro"] == ["Bianchi"] and r["nome"] == "#7 Rossi"
+    # senza tabellino (B Interregionale): i numeri scritti dallo staff
+    assert r["senza"] == ["#5", "#9"]
+
+
+def test_azioni_del_componente_nelle_statistiche():
+    """Un'azione come la salva il componente (lato, esito, quarto senza tempo) entra in Situazioni segnalate."""
+    import pandas as pd
+
+    from basket import situazioni as SI
+    ev = pd.DataFrame(columns=["partita_id", "periodo", "secondi", "squadra_id", "tipo", "n", "squadra_casa_id",
+                               "squadra_ospite_id"])
+    memoria = {"segnalazioni": [
+        {"id": "a", "azione": "Isolamento", "schema": None, "t": 100.5, "fp": "g.mp4|1", "p": 2, "gs": None,
+         "lato": "A", "esito": "3", "gioc": "Rossi", "zona": 7, "x": 150, "y": 180},
+        {"id": "b", "azione": "Transizione", "schema": "Horns", "t": 130, "fp": "g.mp4|1", "p": 2, "gs": 138,
+         "lato": "D", "esito": "p"}]}
+    sit = SI.situazioni({"p1": memoria}, ev, 11, tutte=True)
+    assert list(sit["attacco"]) == ["noi", "loro"] and list(sit["punti"]) == [3, 0]
+    assert list(sit["fonte"]) == ["staff", "staff"] and sit["giocatore"].iloc[0] == "Rossi"
+    assert sit["zona"].iloc[0] == "Frontale da 3"
 
 
 def test_tempi_morti_dalla_cronaca():
@@ -158,44 +196,6 @@ def _node(codice: str):
     return json.loads(out.stdout)
 
 
-def test_lettura_del_tempo_e_periodi():
-    s = HTML.read_text()
-    js = "\n".join(_funzione(s, n) for n in ("leggiTesto", "assegnaPeriodi"))
-    r = _node("const durataQuarto = (p) => p <= 4 ? 600 : 300;\n" + js + """
-      const testi = ["08:27", "8:27", "45.3", ":08:27.", "0827", "20:45", "12:61", ""].map(leggiTesto);
-      // video da metà del 1° quarto: il cronometro scende, a 10:00 riparte il 2°; una lettura sbagliata
-      const campioni = [[0, 300], [30, 280], [60, 255], [90, 400], [120, 230], [150, 60], [180, 0], [210, 600],
-                        [240, 590], [270, 560], [300, null], [330, 530]];
-      console.log(JSON.stringify({ testi, periodi: assegnaPeriodi(campioni, 1) }));""")
-    assert r["testi"] == [507, 507, 45.3, 507, None, None, None, None]
-    assert [x[0] for x in r["periodi"]["1"]] == [300, 320, 345, 370, 540, 600]
-    assert r["periodi"]["2"] == [[0, 210], [10, 240], [40, 270], [70, 330]]
-
-
-def test_cronometro_fermo_nel_secondo_dell_azione():
-    s = HTML.read_text()
-    js = "\n".join(_funzione(s, n) for n in ("intervallo", "gruppo", "fermaCronometro", "stimaGrafica"))
-    r = _node("""const durataQuarto = (p) => p <= 4 ? 600 : 300; const reale = (e) => e.m;
-      const cronaca = { eventi: [
-        { n: 1, p: 1, s: 100, m: 140, tipo: "tiro2_fatto" },
-        { n: 2, p: 1, s: 200, m: 300, tipo: "fallo" }, { n: 3, p: 1, s: 200, m: 312, tipo: "tl_fatto" },
-        { n: 4, p: 1, s: 200, m: 330, tipo: "tl_sbagliato" }, { n: 5, p: 1, s: 200, m: 348, tipo: "rimb_dif" },
-        { n: 6, p: 1, s: 300, m: 500, tipo: "tiro3_sbagliato" }, { n: 7, p: 1, s: 400, m: 700, tipo: "tiro2_fatto" }] };
-      // il cronometro passa da 100 a 101 senza fermarsi; si ferma a 200 dal video 1000 al 1060;
-      // a 300 si ferma 20 secondi senza che l'abbia fermato l'azione (palla fuori non scritta)
-      const letture = { 1: [[99, 498.6], [100, 499.6], [101, 500.6], [199, 999], [200, 1000], [200, 1059.8],
-                            [201, 1060.8], [299, 1199], [300, 1200], [300, 1219.5], [301, 1220.5]] };
-      """ + js + """
-      const st = (n) => Math.round(stimaGrafica(cronaca.eventi.find((e) => e.n === n)).t * 10) / 10;
-      console.log(JSON.stringify([1, 2, 3, 4, 5, 6].map(st)));""")
-    canestro, fallo, libero1, libero2, rimbalzo, tiro = r
-    assert abs(canestro - 500.1) < 0.6                      # a metà del secondo
-    assert abs(fallo - 1000.5) < 0.6                        # appena prima della fermata
-    assert fallo < libero1 < libero2 < rimbalzo             # i liberi dentro la fermata, in ordine
-    assert abs(rimbalzo - 1059.8) < 1.5                     # il rimbalzo alla ripresa del gioco
-    assert abs(tiro - 1219.5) < 1.5                         # nessuna azione l'ha fermato: alla ripresa
-
-
 def test_archivio_della_lavagna_sul_video(tmp_path):
     from basket.note import Archivio
     a = Archivio(f"sqlite:///{tmp_path / 'n.sqlite'}")
@@ -225,6 +225,9 @@ def test_dati_dal_componente():
     # durata di base delle clip: limitata a 1-60 secondi, scartata se incompleta
     assert TU.pulisci_etichette({"azioni": [], "clip": {"prima": 200, "dopo": "12"}})["clip"] == {"prima": 60, "dopo": 12}
     assert "clip" not in TU.pulisci_etichette({"clip": {"prima": "x", "dopo": 5}})
+    # numeri di maglia dello staff (senza tabellino): solo cifre, senza doppioni
+    assert TU.pulisci_etichette({"giocatori": {"nostri": ["#7", "7", "12", "abc", "1234"], "loro": "no"}})["giocatori"] \
+        == {"nostri": ["7", "12"], "loro": []}
 
     salvati = {}
     a = SimpleNamespace(club="club", archivio=SimpleNamespace(set_video_dati=lambda c, k, d: salvati.update({k: d})))
@@ -232,24 +235,3 @@ def test_dati_dal_componente():
     assert not TU.salva_memoria(a, "p2", {"segnalazioni": "no"})
     assert not TU.salva_memoria(a, "p3", {"segnalazioni": [], "video": {"x": "y" * TU.MAX_DATI}})
     assert list(salvati) == ["partita:p1"]
-
-
-def test_azione_e_schema_nella_stessa_situazione():
-    s = HTML.read_text()
-    js = _funzione(s, "segnala").replace("async function", "function").replace("const tg = await tempoDiGioco(t);", "const tg = null;")
-    r = _node("""let url = 'x', scan = null, impronta = 'f', ultima = null, segnalazioni = [];
-      const occupato = { attivo: false }, UNISCI = 8, video = { currentTime: 0 };
-      let inizioPendente = null, tolta = null; const $ = () => ({ classList: { remove() {} } });
-      const avviso = () => {}, aggiornaTag = () => {}, aggiornaLista = () => {}, salvaPresto = () => {}, orario = String;
-      const nomeSegn = (s) => [s.azione, s.schema].filter(Boolean).join(" · ");
-      """ + js + """
-      video.currentTime = 100; segnala("azione", "Pick and roll centrale");
-      video.currentTime = 104; segnala("schema", "Horns 45");          // stessa situazione
-      video.currentTime = 106; segnala("schema", "Spain");             // schema già dato: situazione nuova
-      video.currentTime = 200; segnala("schema", "Horns 45");          // solo lo schema
-      video.currentTime = 203; segnala("azione", "Post basso");        // si aggiunge allo schema
-      video.currentTime = 300; segnala("azione", "Transizione");
-      video.currentTime = 320; segnala("schema", "Horns 45");          // troppo tardi: situazione nuova
-      console.log(JSON.stringify(segnalazioni.map((x) => [x.t, x.azione, x.schema])));""")
-    assert r == [[100, "Pick and roll centrale", "Horns 45"], [106, None, "Spain"], [200, "Post basso", "Horns 45"],
-                 [300, "Transizione", None], [320, None, "Horns 45"]]

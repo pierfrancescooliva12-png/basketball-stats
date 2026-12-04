@@ -27,14 +27,13 @@ def render(a: App, sid: int, nome: str | None = None):
     sit = SI.situazioni(SI.memorie_club(a.archivio, a.club), a.ctx.ev, sid)
     if sit.empty and nome:
         note_html(f"Ancora nessuna situazione segnalata nelle partite di {nome}. Nella Lavagna sul video scegli una "
-                  "loro partita, sincronizza il video e segna i tipi di azione e gli schemi che usano: qui vedrai "
+                  "loro partita, carica il video e tagga le loro azioni (tipo di gioco, giocatore, esito): qui vedrai "
                   "quanto rendono, e la tabella entra nel report PDF per la riunione tecnica.")
         return
     if sit.empty:
         note_html("Ancora nessuna situazione segnalata nelle vostre partite. Nella Lavagna sul video scegli la "
-                  "partita, sincronizza il video con il cronometro e, mentre guardi, tocca i tasti «Azione» (pick and "
-                  "roll centrale, transizione…) e «Schema» (con i nomi dei vostri giochi): qui vedrai quanti punti "
-                  "porta ogni situazione.")
+                  "partita, carica il video e, mentre guardi, tagga ogni azione con il tipo di gioco, il giocatore e "
+                  "l'esito: qui vedrai quanti punti porta ogni situazione.")
         return
     c1, c2 = st.columns(2)
     scelte = [nome, "I loro avversari"] if nome else ["Noi", "Gli avversari"]
@@ -55,7 +54,7 @@ def render(a: App, sid: int, nome: str | None = None):
               "solo indicativo.")
     if tab.empty:
         note_html("Nessuna situazione con questo raggruppamento: per «Azione e schema insieme» servono situazioni con "
-                  "entrambi i tasti; zona, cronometro dei 24 e giocatore si scrivono nei «Dettagli» della Lavagna sul video.")
+                  "tipo di gioco e schema; zona, cronometro dei 24 e giocatore si scrivono nella scheda dell'azione della Lavagna sul video.")
     else:
         out = pd.DataFrame({NOMI[k]: tab[k] for k in per})
         out["Situazioni"] = tab["situazioni"].astype(int)
@@ -72,9 +71,9 @@ def render(a: App, sid: int, nome: str | None = None):
         show(out.reset_index(drop=True), progress={"Situazioni": (0, None)}, voci=[])
     if senza_tempo or senza_esito:
         note_html("Non contate: " + ", ".join(
-            x for x in [f"{senza_tempo} segnalazioni senza tempo di gioco (video non sincronizzato)" if senza_tempo else "",
+            x for x in [f"{senza_tempo} segnalazioni senza esito né tempo di gioco" if senza_tempo else "",
                         f"{senza_esito} senza una fine del possesso nella cronaca entro 24 secondi" if senza_esito else ""]
-            if x) + ". L'esito si può scrivere a mano nei «Dettagli» della Lavagna sul video.")
+            if x) + ". L'esito si scrive nella scheda dell'azione della Lavagna sul video («Modifica» nell'elenco).")
     if (sit["fonte"] == "staff").any():
         note_html(f"{int((sit['fonte'] == 'staff').sum())} situazioni con l'esito scritto dallo staff (senza la cronaca).")
     _esporta(a, sit, sid, nome)
