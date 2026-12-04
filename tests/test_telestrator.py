@@ -75,6 +75,21 @@ def test_cronaca_per_il_componente(tmp_path, monkeypatch):
     assert all(0 <= e["s"] <= 600 and re.fullmatch(r"\d\d:\d\d", e["cron"]) for e in ev if e["p"] <= 4)
     assert any(e["g"] for e in ev) and any(e["pt"] for e in ev)
     assert all(e["m"] >= 1.25 * e["s"] - 0.1 for e in ev)
+    # numeri di maglia dal tabellino: prima la squadra di riferimento, poi l'altra, per numero
+    sid = int(ctx.bg[ctx.bg["partita_id"] == pid]["squadra_id"].iloc[0])
+    m = TU.maglie(SimpleNamespace(ctx=ctx), pid, sid)
+    assert m and {"n", "g", "sq", "rif"} <= set(m[0]) and m[0]["rif"]
+    rif = [x["rif"] for x in m]
+    assert rif == sorted(rif, reverse=True) and not all(rif)
+    nostri = [int(x["n"]) for x in m if x["rif"] and x["n"]]
+    assert nostri == sorted(nostri)
+    assert TU.maglie(SimpleNamespace(ctx=ctx), None, sid) == []
+
+
+def test_numero_di_maglia_nei_dettagli():
+    s = HTML.read_text()
+    assert "a.giocatori" in s and "function risolviGiocatore(v, k, s)" in s
+    assert "v = risolviGiocatore(v, k, s)" in s                  # usata sui campi giocatore, difensore e assist
 
 
 def test_tempi_morti_dalla_cronaca():

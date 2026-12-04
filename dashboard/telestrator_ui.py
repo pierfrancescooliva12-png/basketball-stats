@@ -134,6 +134,28 @@ def eventi(a: App, pid: str) -> list[dict]:
     return cronaca(a, pid)[0]
 
 
+def maglie(a: App, pid: str | None, rif: int | None) -> list[dict]:
+    """Giocatori a referto con il numero di maglia (dal tabellino della partita), per i suggerimenti dei
+    dettagli: prima la squadra di riferimento (quella di «Partite di»), poi l'avversaria, per numero."""
+    bg = a.ctx.bg if pid else None
+    if bg is None or bg.empty or "numero" not in bg:
+        return []
+    righe = bg[bg["partita_id"] == pid]
+    nomi_g, nomi_s = a.ctx.nomi_giocatori, a.ctx.nomi_squadre
+    out = []
+    for r in righe.itertuples():
+        nome = nomi_g.get(r.giocatore_id)
+        if not nome:
+            continue
+        n = str(r.numero).strip() if pd.notna(r.numero) else ""
+        sq = int(r.squadra_id)
+        out.append({"n": n if n.isdigit() else "", "g": str(nome), "sq": str(nomi_s.get(sq, "")), "rif": sq == rif})
+
+    def ordine(m):
+        return (not m["rif"], m["sq"], int(m["n"]) if m["n"] else 1000, len(m["n"]), m["g"])
+    return sorted(out, key=ordine)
+
+
 def _squadre(a: App, sid: int | None, partita: pd.Series | None) -> list[dict]:
     """Squadre a cui si può intestare il gioco creato: la propria per prima, poi le avversarie
     (quella della partita scelta, oppure tutte quelle del campionato)."""
@@ -183,7 +205,8 @@ def render(a: App):
     ev, fine = cronaca(a, pid) if pid else ([], {})
     memoria = a.archivio.video_dati(a.club, f"partita:{pid}") if pid else None
     valore = _lavagna_video(squadre=_squadre(a, sid, partita), partita_id=pid, partita_nome=escape(nome),
-                            eventi=ev, fine=fine, memoria=memoria or {}, etichette=etichette_club(a),
+                            eventi=ev, fine=fine, giocatori=maglie(a, pid, chi), memoria=memoria or {},
+                            etichette=etichette_club(a),
                             esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
     _ricevi(a, valore, pid, sid)
     _consiglio()
@@ -267,7 +290,7 @@ def render_libero(a, avversarie: list[dict]):
     squadre = [{"id": "club", "nome": escape(club), "mia": True}] + \
               [{"id": f"m:{s}", "nome": escape(n), "mia": False} for s, n in nomi.items()]
     valore = _lavagna_video(squadre=squadre, partita_id=pid, partita_nome=escape(nomi.get(scelta, "")),
-                            eventi=[], fine={}, memoria=memoria or {}, etichette=etichette_club(a),
+                            eventi=[], fine={}, giocatori=[], memoria=memoria or {}, etichette=etichette_club(a),
                             esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
     _ricevi(a, valore, pid, "club")
     _consiglio()
