@@ -351,7 +351,7 @@ const SPIEGA_DIFESA = {
   "1-3-1": "Zona 1-3-1: uno in punta, tre in linea sul gomito, uno sul fondo a coprire gli angoli.",
   "1-2-2": "Zona 1-2-2: punta alta e due ali avanzate, due lunghi a protezione dell'area.",
   box1: "Box-and-one: quattro a zona in quadrato, uno a uomo sul giocatore scelto.",
-  manuale: "Difesa manuale: trascina le X dove vuoi, fase per fase.",
+  manuale: "Difesa manuale: trascina i difensori dove vuoi, fase per fase.",
 };
 const tipoDifesa = (g = gioco) => g.difesaTipo || (g.difesa ? "manuale" : "nessuna");
 const automatica = () => !["nessuna", "manuale"].includes(tipoDifesa());
@@ -517,6 +517,8 @@ function perSalvare() {
   const g = clona(gioco), t = tipoDifesa(g);
   g.difesa = t !== "nessuna";
   if (t !== "manuale") materializza(g, t);
+  for (const f of g.fasi)                // verso delle mezzelune, uguale nei PDF
+    for (const p of f.giocatori) if (p.tipo === "x") p.ang = Math.round(angoloDifensore(p, f, t) * 1000) / 1000;
   return g;
 }
 
@@ -641,12 +643,50 @@ function disegnaGiocatore(p, g, palla) {
                      "stroke-width": 0.35 }, gruppo);
     }
   } else {
-    el("path", { d: "M-3 -3 L3 3 M3 -3 L-3 3", stroke: "var(--difesa)", "stroke-width": 1.3,
-                 "stroke-linecap": "round" }, gruppo);
-    const t = el("text", { x: 3.6, y: 4.6, "font-family": "Instrument Sans, Arial, sans-serif",
-      "font-weight": 600, "font-size": 3.4, fill: "var(--difesa)" }, gruppo);
+    // difensore a mezzaluna: le braccia verso l'attaccante (o la palla), il numero al centro
+    const c = Math.cos(p.ang - Math.PI / 2), s = Math.sin(p.ang - Math.PI / 2);
+    el("polygon", { points: MEZZALUNA.map(([x, y]) => `${(x * c - y * s).toFixed(2)},${(x * s + y * c).toFixed(2)}`).join(" "),
+                    fill: "var(--difesa)", stroke: "var(--difesa)", "stroke-width": 0.3, "stroke-linejoin": "round" }, gruppo);
+    el("circle", { r: 2.7, fill: "var(--lavagna)", stroke: "var(--difesa)", "stroke-width": 0.6 }, gruppo);
+    const t = el("text", { "text-anchor": "middle", "dominant-baseline": "central", y: 0.2,
+      "font-family": "Instrument Sans, Arial, sans-serif", "font-weight": 700, "font-size": 3.6,
+      fill: "var(--difesa)" }, gruppo);
     t.textContent = p.n;
   }
+}
+// Mezzaluna del difensore rivolta verso +y, con il centro sul giocatore: arco esterno che passa
+// dietro il numero e arco interno più largo, così le punte si assottigliano come braccia aperte.
+// Gli stessi numeri sono in basket/lavagna.py per i PDF.
+const MEZZALUNA = (() => {
+  const R = 6.2, SP = 2.3, SU = -1.7, pts = [];
+  for (let k = 0; k <= 12; k++) {
+    const a = (200 + 140 * k / 12) * Math.PI / 180;
+    pts.push([R * Math.cos(a), R + R * Math.sin(a)]);
+  }
+  const w = pts[12][0], h = pts[12][1], s = h - SP, r = (w * w + s * s) / (2 * s), cy = SP + r;
+  const a0 = Math.atan2(h - cy, w), a1 = Math.atan2(h - cy, -w);
+  for (let k = 1; k < 12; k++) {
+    const a = a0 + (a1 - a0) * k / 12;
+    pts.push([r * Math.cos(a), cy + r * Math.sin(a)]);
+  }
+  return pts.map(([x, y]) => [x, y + SU]);
+})();
+function angoloDifensore(d, stato, t = tipoDifesa(), b = pallaDi(stato)) {
+  // verso dove guarda il difensore: a zona la palla; a uomo il suo attaccante (il più vicino,
+  // così dopo un cambio guarda l'uomo nuovo), tenendo d'occhio la palla se lui non ce l'ha
+  const att = stato.giocatori.filter(p => p.tipo === "o");
+  const zona = ZONE[t] && !(t === "box1" && d.n === Number(gioco.difesaSu || 1));
+  let a = null;
+  if (!zona) {
+    a = t === "manuale" ? att.find(p => p.n === d.n && Math.hypot(p.x - d.x, p.y - d.y) < 30) : null;
+    let d0 = Infinity;
+    if (!a) for (const p of att) { const q = Math.hypot(p.x - d.x, p.y - d.y); if (q < d0) { d0 = q; a = p; } }
+  }
+  const unit = (q) => { const dx = q[0] - d.x, dy = q[1] - d.y, n = Math.hypot(dx, dy); return n > 0.3 ? [dx / n, dy / n] : null; };
+  const vu = a ? unit([a.x, a.y]) : null, vb = unit(b);
+  let v = vu || vb || [0, 1];
+  if (vu && vb && a.id !== stato.palla) v = [vu[0] * 0.65 + vb[0] * 0.35, vu[1] * 0.65 + vb[1] * 0.35];
+  return Math.atan2(v[1], v[0]);
 }
 function disegna(stato = fase(), linee = true, dif = null) {
   svg.textContent = "";
@@ -654,9 +694,24 @@ function disegna(stato = fase(), linee = true, dif = null) {
   const gl = el("g");
   if (linee) for (const l of stato.linee) disegnaLinea(l, gl);
   const gg = el("g");
-  for (const p of dif || difensori(stato)) disegnaGiocatore(p, gg, false);
+  for (const p of dif || difensori(stato)) disegnaGiocatore({ ...p, ang: angoloDifensore(p, stato) }, gg, false);
   for (const p of stato.giocatori) if (p.tipo === "o") disegnaGiocatore(p, gg, p.id === stato.palla);
   if (bozza) bozza.disegna();
+  const sel = linee && stato === fase() && selezione && stato.linee.find(l => l.id === selezione);
+  if (sel) maniglie(sel);
+}
+function maniglie(l) {
+  // pallini sui punti della linea scelta: si trascinano per piegarla o spostarne un capo
+  const g = el("g");
+  l.punti.forEach((q, i) => {
+    const capo = i === 0 || i === l.punti.length - 1;
+    // il capo attaccato a un giocatore si sposta spostando il giocatore
+    if ((i === 0 && l.da) || (i === l.punti.length - 1 && i > 0 && l.tipo === "passaggio" && l.a)) return;
+    const m = el("g", { "data-maniglia": `${l.id}:${i}`, transform: `translate(${q[0]} ${q[1]})`, style: "cursor:move" }, g);
+    el("circle", { r: 3.4, fill: "transparent" }, m);
+    el("circle", { r: capo ? 1.5 : 1.3, fill: capo ? "var(--lavagna)" : "var(--accento)",
+                   stroke: "var(--accento)", "stroke-width": 0.6 }, m);
+  });
 }
 
 // ------------------------------------------------------------------ interazione
@@ -695,23 +750,105 @@ function semplifica(punti, eps) {           // Ramer–Douglas–Peucker
 }
 
 let trascina = null, bozza = null;
+let selezione = null;          // id della linea scelta (pallini visibili)
+let pressione = null;          // timer del «tieni premuto» sulla linea
+let ultimoTocco = null;        // per riconoscere il doppio tocco (anche sul telefono)
+const TIENI = 380;             // ms: tenendo premuto su una linea la si curva in quel punto
+const lineaDi = (id) => fase().linee.find(l => l.id === id);
+const dentro = (q) => [Math.max(0, Math.min(150, q[0])), Math.max(0, Math.min(140, q[1]))];
+function vibra() { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
+function piega(l, q) {
+  // aggiunge un punto alla linea nel tratto più vicino a q; restituisce la sua posizione
+  let best = 1, d0 = Infinity;
+  for (let i = 0; i < l.punti.length - 1; i++) {
+    const a = l.punti[i], b = l.punti[i + 1], dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(a[0] + dx * t - q[0], a[1] + dy * t - q[1]);
+    if (d < d0) { d0 = d; best = i + 1; }
+  }
+  l.punti.splice(best, 0, dentro(q));
+  return best;
+}
+function riaggancia(l, capi) {
+  // dopo uno spostamento: la linea parte dal giocatore vicino al suo inizio (e il passaggio
+  // arriva a chi è vicino alla fine); lontano da tutti resta libera
+  if (capi.inizio) {
+    const v = vicino(l.punti[0][0], l.punti[0][1], null);
+    l.da = v ? v.id : null;
+    if (v) l.punti[0] = [v.x, v.y];
+  }
+  if (capi.fine && l.tipo === "passaggio") {
+    const u = l.punti[l.punti.length - 1], v = vicino(u[0], u[1], l.da, true);
+    if (v) { l.a = v.id; l.punti[l.punti.length - 1] = [v.x, v.y]; } else delete l.a;
+  }
+}
+function seguiGiocatore(id, x, y) {
+  // le linee restano attaccate al giocatore che si sposta
+  for (const l of fase().linee) {
+    if (l.da === id) l.punti[0] = [x, y];
+    if (l.tipo === "passaggio" && l.a === id) l.punti[l.punti.length - 1] = [x, y];
+  }
+}
+function curvaQui(l, q) {
+  clearTimeout(pressione); pressione = null;
+  const gia = l.punti.findIndex((p, i) => i > 0 && i < l.punti.length - 1 && Math.hypot(p[0] - q[0], p[1] - q[1]) < 3);
+  const idx = gia > 0 ? gia : piega(l, q);
+  selezione = l.id; bozza = null;
+  trascina = { tipo: "punto", linea: l.id, idx, mosso: true };
+  vibra(); disegna();
+  suggerisci("Trascina per curvare la linea. Doppio tocco su un pallino arancione per toglierlo.");
+}
 svg.addEventListener("pointerdown", (ev) => {
   if (animazione) return;
   const [x, y] = pt(ev);
   const gEl = ev.target.closest("[data-giocatore]"), lEl = ev.target.closest("[data-linea]");
+  const mEl = ev.target.closest("[data-maniglia]");
+  const ora = Date.now();
+  const doppio = ultimoTocco && ora - ultimoTocco.t < 320 && Math.hypot(x - ultimoTocco.x, y - ultimoTocco.y) < 5;
+  ultimoTocco = doppio ? null : { t: ora, x, y };
   if (strumento === "gomma") {
-    if (lEl) { ricorda(); fase().linee = fase().linee.filter(l => l.id !== lEl.dataset.linea); disegna(); }
+    if (lEl) {
+      ricorda(); fase().linee = fase().linee.filter(l => l.id !== lEl.dataset.linea);
+      if (selezione === lEl.dataset.linea) selezione = null;
+      disegna(); salvaBozzaLocale();
+    }
+    return;
+  }
+  if (mEl) {                                       // pallino: sposta il punto (doppio tocco: lo toglie)
+    const [lid, i] = mEl.dataset.maniglia.split(":"), l = lineaDi(lid), idx = Number(i);
+    if (!l) return;
+    ricorda();
+    if (doppio && idx > 0 && idx < l.punti.length - 1) {
+      l.punti.splice(idx, 1); disegna(); salvaBozzaLocale(); return;
+    }
+    trascina = { tipo: "punto", linea: lid, idx, mosso: false };
+    svg.setPointerCapture(ev.pointerId);
+    return;
+  }
+  const l = lEl && lineaDi(lEl.dataset.linea);
+  if (l && doppio) {                               // doppio tocco sulla linea: una piega in più
+    ricorda(); piega(l, [x, y]); selezione = l.id; bozza = null; disegna(); salvaBozzaLocale();
+    suggerisci("Piega aggiunta: trascina il pallino arancione per curvare la linea.");
     return;
   }
   if (strumento === "sposta") {
-    if (!gEl) return;
+    if (l) {                                       // linea: si trascina tutta, o tenendo premuto si curva
+      ricorda(); selezione = l.id;
+      trascina = { tipo: "linea", linea: l.id, da: [x, y], orig: clona(l.punti), mosso: false };
+      pressione = setTimeout(() => { if (trascina && trascina.tipo === "linea" && !trascina.mosso) curvaQui(l, trascina.da); }, TIENI);
+      svg.setPointerCapture(ev.pointerId); disegna();
+      return;
+    }
+    selezione = null;
+    if (!gEl) { disegna(); return; }
     ricorda();
     if (gEl.dataset.giocatore.startsWith("x") && automatica()) {
       rendiManuale(tipoDifesa());
-      suggerisci("Difesa passata a manuale: ora puoi spostare le X fase per fase.");
+      suggerisci("Difesa passata a manuale: ora puoi spostare i difensori fase per fase.");
     }
-    trascina = { id: gEl.dataset.giocatore, mosso: false };
+    trascina = { tipo: "giocatore", id: gEl.dataset.giocatore, mosso: false };
     svg.setPointerCapture(ev.pointerId);
+    disegna();
     return;
   }
   // strumenti linea: parte da un giocatore se il dito è vicino
@@ -719,22 +856,55 @@ svg.addEventListener("pointerdown", (ev) => {
   const inizio = da ? [da.x, da.y] : [x, y];
   bozza = { tipo: strumento, da: da ? da.id : null, punti: [inizio],
             disegna() { const g = el("g", { opacity: 0.55 }); disegnaLinea({ ...this, id: "bozza" }, g); } };
+  if (l && !da) {                                  // premuto su una linea: tenendo fermo la si curva
+    const q = [x, y];
+    pressione = setTimeout(() => {
+      if (bozza && bozza.punti.length < 3) { ricorda(); curvaQui(l, q); }
+    }, TIENI);
+  }
   svg.setPointerCapture(ev.pointerId);
 });
 svg.addEventListener("pointermove", (ev) => {
-  if (trascina) {
-    const [x, y] = pt(ev); const p = fase().giocatori.find(g => g.id === trascina.id);
-    p.x = x; p.y = y; trascina.mosso = true; disegna(); return;
+  if (!trascina && !bozza) return;
+  const [x, y] = pt(ev);
+  if (trascina && trascina.tipo === "giocatore") {
+    const p = fase().giocatori.find(g => g.id === trascina.id);
+    p.x = x; p.y = y; trascina.mosso = true;
+    if (p.tipo === "o") seguiGiocatore(p.id, x, y);
+    disegna(); return;
+  }
+  if (trascina && trascina.tipo === "linea") {
+    const dx = x - trascina.da[0], dy = y - trascina.da[1];
+    if (!trascina.mosso && Math.hypot(dx, dy) < 1.5) return;      // il dito trema: è ancora una pressione
+    clearTimeout(pressione); pressione = null;
+    trascina.mosso = true;
+    const l = lineaDi(trascina.linea);
+    if (l) { l.punti = trascina.orig.map(q => dentro([q[0] + dx, q[1] + dy])); disegna(); }
+    return;
+  }
+  if (trascina && trascina.tipo === "punto") {
+    const l = lineaDi(trascina.linea);
+    if (l) { l.punti[trascina.idx] = [x, y]; trascina.mosso = true; disegna(); }
+    return;
   }
   if (bozza) {
-    const [x, y] = pt(ev), u = bozza.punti[bozza.punti.length - 1];
-    if (Math.hypot(x - u[0], y - u[1]) > 0.8) { bozza.punti.push([x, y]); disegna(); }
+    const u = bozza.punti[bozza.punti.length - 1];
+    if (Math.hypot(x - u[0], y - u[1]) > 0.8) {
+      bozza.punti.push([x, y]);
+      if (pressione && Math.hypot(x - bozza.punti[0][0], y - bozza.punti[0][1]) > 1.5) { clearTimeout(pressione); pressione = null; }
+      disegna();
+    }
   }
 });
 function fineTocco(ev) {
+  clearTimeout(pressione); pressione = null;
   if (trascina) {
-    if (!trascina.mosso) storia.pop();
-    trascina = null; salvaBozzaLocale(); return;
+    const t = trascina; trascina = null;
+    if (!t.mosso) { storia.pop(); return; }
+    const l = t.linea && lineaDi(t.linea);
+    if (t.tipo === "linea" && l) riaggancia(l, { inizio: true, fine: true });
+    if (t.tipo === "punto" && l) riaggancia(l, { inizio: t.idx === 0, fine: t.idx === l.punti.length - 1 });
+    disegna(); salvaBozzaLocale(); return;
   }
   if (!bozza) return;
   const b = bozza; bozza = null;
@@ -746,25 +916,36 @@ function fineTocco(ev) {
   if (b.tipo === "passaggio") {
     const a = vicino(fine[0], fine[1], b.da, true);
     if (a) { linea.a = a.id; punti[punti.length - 1] = [a.x, a.y]; }
-    linea.punti = [punti[0], punti[punti.length - 1]];            // il passaggio è dritto
+    linea.punti = [punti[0], punti[punti.length - 1]];            // il passaggio nasce dritto
   }
   ricorda(); fase().linee.push(linea); disegna(); salvaBozzaLocale();
 }
 svg.addEventListener("pointerup", fineTocco);
 svg.addEventListener("pointercancel", fineTocco);
+document.addEventListener("keydown", (ev) => {
+  // Canc cancella la linea scelta, Esc la lascia
+  if (!selezione || /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) return;
+  if (ev.key === "Escape") { selezione = null; disegna(); }
+  if (ev.key === "Delete" || ev.key === "Backspace") {
+    ev.preventDefault(); ricorda();
+    fase().linee = fase().linee.filter(l => l.id !== selezione); selezione = null;
+    disegna(); salvaBozzaLocale();
+  }
+});
 
 // ------------------------------------------------------------------ strumenti
 const SUGGERIMENTI = {
-  sposta: "Trascina i giocatori per metterli in posizione.",
+  sposta: "Trascina giocatori e linee per spostarli. Tieni premuto su una linea per curvarla, doppio tocco per aggiungere una piega.",
   movimento: "Trascina dal giocatore lungo il percorso del taglio.",
   passaggio: "Trascina da chi ha la palla a chi la riceve.",
   palleggio: "Trascina dal portatore lungo il percorso del palleggio.",
   blocco: "Trascina dal bloccante fino al punto del blocco.",
   gomma: "Tocca una linea per cancellarla.",
 };
+for (const k of ["movimento", "passaggio", "palleggio", "blocco"]) SUGGERIMENTI[k] += " Tieni premuto su una linea per curvarla.";
 function suggerisci(t) { $("suggerimento").textContent = t || SUGGERIMENTI[strumento]; }
 document.querySelectorAll("[data-strumento]").forEach(b => b.addEventListener("click", () => {
-  strumento = b.dataset.strumento;
+  strumento = b.dataset.strumento; selezione = null; disegna();
   document.querySelectorAll("[data-strumento]").forEach(x => x.setAttribute("aria-pressed", x === b));
   suggerisci();
 }));
@@ -866,8 +1047,11 @@ function statoAl(percorsi, i, k, lineare = false) {
   const pas = f.linee.find(l => l.tipo === "passaggio" && l.a);
   if (pas && k > 0) {
     const a = pas.punti[0], r = stato.giocatori.find(p => p.id === pas.a);
-    const b = r ? [r.x, r.y] : pas.punti[1];
-    palla = misto(a, b, e);
+    const b = r ? [r.x, r.y] : puntoFinale(pas);
+    if (pas.punti.length > 2) {          // passaggio curvato: la palla segue la curva
+      const c = campiona(pas.punti, 0.8).punti, q = c[Math.min(c.length - 1, Math.round(e * (c.length - 1)))];
+      palla = misto(q, b, Math.max(0, e - 0.85) / 0.15);
+    } else palla = misto(a, b, e);
     volo = { e, lunghezza: Math.hypot(b[0] - a[0], b[1] - a[1]) };
   }
   return { stato, palla, volo, e };
@@ -1482,6 +1666,7 @@ if (MODALITA === "streamlit") {
 }
 
 function tutto() {
+  selezione = null;
   $("nome").value = gioco.nome || "";
   tipo(contesto || gioco.tipo || "nostro");
   aggiornaDifesa();

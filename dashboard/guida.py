@@ -142,9 +142,12 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
         (["frame:lavagna_assist>Nuovo", "frame:lavagna_assist"], "Disegnare un gioco",
          "«Nuovo», poi scegli lo strumento e trascina il dito dal giocatore lungo il percorso. «+ Fase successiva» "
          "per la fase dopo, «Salva gioco» alla fine."),
+        (["frame:lavagna_assist>Sposta", "frame:lavagna_assist"], "Correggere senza cancellare",
+         "Con «Sposta» trascini giocatori e linee: le linee restano attaccate al giocatore. Tieni premuto su una linea "
+         "per curvarla, doppio tocco per aggiungere una piega, doppio tocco sul pallino per toglierla."),
         (["frame:lavagna_assist>Difesa", "frame:lavagna_assist"], "La difesa",
-         "Scegli una difesa (a uomo, zone, box-and-one o manuale): le X si piazzano da sole a ogni fase. Nella difesa "
-         "a uomo scegli anche come difendere il pick and roll."),
+         "Scegli una difesa (a uomo, zone, box-and-one o manuale): i difensori, a mezzaluna rivolta verso l'uomo o la "
+         "palla, si piazzano da soli a ogni fase. Nella difesa a uomo scegli anche come difendere il pick and roll."),
         (["frame:lavagna_assist>Vista 3D", "frame:lavagna_assist"], "Vista 3D",
          "Rivedi il gioco animato da quattro telecamere: dall'alto, tribuna, dietro il canestro, occhi del portatore."),
         (["frame:lavagna_assist>Schemi pronti", "frame:lavagna_assist"], "Schemi pronti",
@@ -392,7 +395,9 @@ GUIDA_IR: list[tuple[str, str, list[str]]] = [
      "I vostri giochi, fase per fase, anche in 3D e nel PDF.",
      ["«Nuovo», poi scegli lo strumento (taglio, passaggio, palleggio, blocco) e trascina il dito dal giocatore lungo il "
       "percorso; «+ Fase successiva» per la fase dopo, «Salva gioco» alla fine.",
-      "«Difesa» piazza le X da sole (a uomo, zone, box-and-one o manuale); «Vista 3D» rivede il gioco animato; «Schemi "
+      "Con «Sposta» trascini giocatori e linee senza cancellarle; tieni premuto su una linea per curvarla, doppio tocco "
+      "per aggiungere una piega.",
+      "«Difesa» piazza i difensori a mezzaluna da soli (a uomo, zone, box-and-one o manuale); «Vista 3D» rivede il gioco animato; «Schemi "
       "pronti» ne propone 63 da adattare."]),
     ("Lavagna sul video",
      "Il video della partita resta sul dispositivo.",

@@ -110,3 +110,32 @@ def test_video_sincronizzato_nel_pdf():
     assert pdf[:4] == b"%PDF"
     html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
     assert 'id="video"' in html and "createObjectURL" in html
+
+
+def test_difensori_a_mezzaluna():
+    """I difensori sono mezzelune rivolte verso l'uomo (o la palla), uguali sulla lavagna e nel PDF."""
+    import math
+    import re
+    from reportlab.graphics.shapes import Polygon
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    assert "M-3 -3 L3 3" not in html                                     # niente più X
+    assert re.search(r"const R = 6\.2, SP = 2\.3, SU = -1\.7", html)       # stessa forma del PDF
+    xs = [x for x, _ in L.MEZZALUNA]
+    assert len(L.MEZZALUNA) == 24 and abs(min(xs) + max(xs)) < 1e-9          # simmetrica
+    f = gioco_esempio()["fasi"][0]
+    x1 = next(p for p in f["giocatori"] if p["id"] == "x1")
+    assert abs(L.angolo_difensore(x1, f) - math.pi / 2) < 1e-9             # x1 sopra o1 (portatore): guarda giù
+    x4 = next(p for p in f["giocatori"] if p["id"] == "x4")
+    a = L.angolo_difensore(x4, f)
+    assert math.pi / 2 < a < math.pi * 0.75                                  # giù verso o4, un po' verso la palla
+    assert L.angolo_difensore({**x4, "ang": 1.0}, f) == 1.0                  # quello salvato dalla lavagna
+    d = L.disegno_fase(f, True, 200)
+    assert sum(isinstance(c, Polygon) and len(c.points) == 48 for c in d.contents) == 5
+
+
+def test_linee_si_spostano_e_si_curvano():
+    """Sulla lavagna linee spostabili e curvabili (tieni premuto, doppio tocco), senza cancellarle."""
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    for pezzo in ("data-maniglia", "function piega(", "function riaggancia(", "function seguiGiocatore(",
+                  "const TIENI = ", "doppio", "Tieni premuto su una linea per curvarla"):
+        assert pezzo in html, pezzo

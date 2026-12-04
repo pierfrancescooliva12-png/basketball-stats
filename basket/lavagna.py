@@ -191,13 +191,61 @@ def _linea(t: _Tela, l: dict):
         _punta(t, fine, prima, INCHIOSTRO)
 
 
-def _giocatore(t: _Tela, p: dict, palla: bool):
+def _mezzaluna() -> list:
+    """Mezzaluna del difensore rivolta verso +y (come MEZZALUNA in lavagna.html)."""
+    r_est, sp, su = 6.2, 2.3, -1.7
+    pts = [(r_est * math.cos(math.radians(200 + 140 * k / 12)),
+            r_est + r_est * math.sin(math.radians(200 + 140 * k / 12))) for k in range(13)]
+    w, h = pts[12]
+    s = h - sp
+    r = (w * w + s * s) / (2 * s)
+    cy = sp + r
+    a0, a1 = math.atan2(h - cy, w), math.atan2(h - cy, -w)
+    pts += [(r * math.cos(a0 + (a1 - a0) * k / 12), cy + r * math.sin(a0 + (a1 - a0) * k / 12)) for k in range(1, 12)]
+    return [(x, y + su) for x, y in pts]
+
+
+MEZZALUNA = _mezzaluna()
+
+
+def angolo_difensore(p: dict, fase: dict) -> float:
+    """Verso dove guarda il difensore: quello salvato dalla lavagna, altrimenti il suo
+    attaccante (stesso numero, o il più vicino) tenendo d'occhio la palla."""
+    if p.get("ang") is not None:
+        return float(p["ang"])
+    att = [q for q in fase.get("giocatori", []) if q.get("tipo") == "o"]
+    a = next((q for q in att if q.get("n") == p.get("n")), None) or \
+        min(att, key=lambda q: math.hypot(q["x"] - p["x"], q["y"] - p["y"]), default=None)
+    palla = next((q for q in att if q.get("id") == fase.get("palla")), None)
+
+    def unit(q):
+        if q is None:
+            return None
+        dx, dy = q["x"] - p["x"], q["y"] - p["y"]
+        n = math.hypot(dx, dy)
+        return (dx / n, dy / n) if n > 0.3 else None
+    vu, vb = unit(a), unit(palla)
+    v = vu or vb or (0, 1)
+    if vu and vb and a is not palla:
+        v = (vu[0] * 0.65 + vb[0] * 0.35, vu[1] * 0.65 + vb[1] * 0.35)
+    return math.atan2(v[1], v[0])
+
+
+def _difensore(t: _Tela, p: dict, ang: float):
+    co, si = math.cos(ang - math.pi / 2), math.sin(ang - math.pi / 2)
+    punti = [v for x, y in MEZZALUNA for v in t.p(p["x"] + x * co - y * si, p["y"] + x * si + y * co)]
+    t.d.add(Polygon(punti, fillColor=DIFESA, strokeColor=DIFESA, strokeWidth=t.w(0.3), strokeLineJoin=1))
+    x, y = t.p(p["x"], p["y"])
+    t.d.add(Circle(x, y, t.w(2.7), fillColor=FONDO, strokeColor=DIFESA, strokeWidth=t.w(0.6)))
+    fs = t.w(3.6)
+    t.d.add(String(x, y - fs * 0.35, str(p.get("n", "")), fontName=_font(True), fontSize=fs,
+                   fillColor=DIFESA, textAnchor="middle"))
+
+
+def _giocatore(t: _Tela, p: dict, palla: bool, fase: dict | None = None):
     x, y = t.p(p["x"], p["y"])
     if p.get("tipo") == "x":
-        for a, b in (((-3, -3), (3, 3)), ((3, -3), (-3, 3))):
-            t.linea((p["x"] + a[0], p["y"] + a[1]), (p["x"] + b[0], p["y"] + b[1]), DIFESA, 1.3)
-        t.d.add(String(*t.p(p["x"] + 3.6, p["y"] + 4.6), str(p.get("n", "")),
-                       fontName=_font(True), fontSize=t.w(3.4), fillColor=DIFESA))
+        _difensore(t, p, angolo_difensore(p, fase or {}))
         return
     t.d.add(Circle(x, y, t.w(RAGGIO), fillColor=FONDO, strokeColor=ATTACCO,
                    strokeWidth=t.w(0.9)))
@@ -218,7 +266,7 @@ def disegno_fase(fase: dict, difesa: bool, larghezza: float) -> Drawing:
     for p in fase.get("giocatori", []):
         if p.get("tipo") == "x" and not difesa:
             continue
-        _giocatore(t, p, p.get("id") == fase.get("palla"))
+        _giocatore(t, p, p.get("id") == fase.get("palla"), fase)
     return t.d
 
 
