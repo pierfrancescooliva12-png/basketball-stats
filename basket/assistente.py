@@ -303,8 +303,11 @@ def _strumenti() -> list[dict]:
         {"name": "crea_seduta",
          "description": "Crea una seduta di allenamento nel formato della piattaforma (lo stesso della pagina "
                         "Programmi di allenamento), con orari, PDF da scaricare, pulsante per aprirla e "
-                        "modificarla e per salvarla. blocchi: gli esercizi in ordine, con i minuti; ogni blocco ha "
-                        "l'id di un esercizio della libreria (da cerca_esercizi) oppure un nome scritto dallo staff. "
+                        "modificarla e per salvarla. blocchi: esattamente un blocco per ogni parte chiesta "
+                        "dall'utente, nello stesso ordine e con gli stessi minuti (4 parti chieste = 4 blocchi; "
+                        "una parte non si divide in più esercizi se l'utente non lo chiede). Ogni blocco ha l'id "
+                        "dell'esercizio della libreria più vicino (da cerca_esercizi) oppure il nome dato "
+                        "dall'utente. "
                         "Senza blocchi e con dai_numeri=true la piattaforma propone la seduta dalle priorità della "
                         "squadra (come «Proponi dai numeri»).",
          "input_schema": {"type": "object", "properties": {
@@ -315,7 +318,8 @@ def _strumenti() -> list[dict]:
              "intensita": {"type": "string", "enum": ["bassa", "media", "alta"]},
              "obiettivo": {"type": "string"},
              "dai_numeri": {"type": "boolean"},
-             "blocchi": {"type": "array", "items": {"type": "object", "properties": {
+             "blocchi": {"type": "array", "description": "Un blocco per ogni parte chiesta dall'utente",
+                         "items": {"type": "object", "properties": {
                  "esercizio_id": {"type": "string"}, "nome": {"type": "string"},
                  "fase": {"type": "string", "description": "riscaldamento, tecnica, situazioni, collettivo, tiro, "
                                                            "defaticamento (per gli esercizi fuori libreria)"},
