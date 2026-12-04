@@ -365,6 +365,7 @@ let modo = null;                      // null, "taratura" (4 angoli dell'area), 
 let tocchiArea = [], H = null, Hinv = null, mostraRighe = false, posti = [], senzaDifesa = false;
 let coda = null;                      // sequenza in riproduzione: {clip: [{a, b, lab}], i}
 let cronaca = { partita: undefined, eventi: [], squadre: [], inizi: {}, fine: {} }, ancore = {}, scelto = null;
+let maglie = [];                                    // [{n: numero, g: nome, sq: squadra, rif: squadra di riferimento}]
 
 // ------------------------------------------------------------------ Streamlit: solo l'altezza
 const IN_APP = window.parent !== window;
@@ -1070,8 +1071,31 @@ function aggiornaDettagli() {
   $("d-lato-auto").textContent = cronaca.eventi.length && s.p != null && !s.lato ? "dalla cronaca, se non lo scegli" : "";
   $("d-punto").innerHTML = s.x == null ? "" : `<circle cx="${s.x}" cy="${s.y}" r="7" fill="#e8631c" stroke="#fff" stroke-width="2"/>`;
   $("d-zona").textContent = s.zona == null ? "Zona del tiro: tocca il campo" : "Zona del tiro: " + ZONE_T[s.zona];
-  const nomi = [...new Set(cronaca.eventi.filter((e) => e.g).map((e) => e.g))].sort();
-  if ($("d-nomi").childElementCount !== nomi.length) $("d-nomi").innerHTML = nomi.map((n) => `<option value="${esc(n)}">`).join("");
+  // con il tabellino: «7 · Rossi» con la squadra, prima la squadra di riferimento; altrimenti i nomi della cronaca
+  const voci = maglie.length ? maglie.map((m) => [voceMaglia(m), m.sq || ""])
+    : [...new Set(cronaca.eventi.filter((e) => e.g).map((e) => e.g))].sort().map((n) => [n, ""]);
+  const firma = voci.map((v) => v[0]).join("|");
+  if ($("d-nomi").dataset.firma !== firma) {
+    $("d-nomi").dataset.firma = firma;
+    $("d-nomi").innerHTML = voci.map(([v, l]) => `<option value="${esc(v)}"${l ? ` label="${esc(l)}"` : ""}>`).join("");
+  }
+}
+// Numeri di maglia della partita (dal tabellino): scrivendo solo «7» il campo prende il giocatore con quel numero.
+// Se il 7 c'è in tutte e due le squadre decide il lato: in attacco giocatore e assist sono della squadra di
+// riferimento e il difensore dell'altra; in difesa il contrario (senza lato vale l'attacco).
+const voceMaglia = (m) => m.n ? `${m.n} · ${m.g}` : m.g;
+const stessoNumero = (a, b) => a === b || (a.length > 1 && b.length > 1 && a.replace(/^0+/, "") === b.replace(/^0+/, ""));
+function risolviGiocatore(v, k, s) {
+  if (!maglie.length) return v;
+  const voce = maglie.find((m) => voceMaglia(m) === v || m.g === v);
+  if (voce) return voce.g;
+  const num = (v.match(/^#?\s*(\d{1,3})$/) || [])[1];
+  if (!num) return v;
+  const cand = maglie.filter((m) => m.n && stessoNumero(m.n, num));
+  if (cand.length === 1) return cand[0].g;
+  const nostri = k === "dif" ? s.lato === "D" : s.lato !== "D";
+  const x = cand.find((m) => !!m.rif === nostri);
+  return x ? x.g : v;
 }
 function cambiaDett(k, v) {
   const s = bersaglioDett(); if (!s) return;
@@ -1082,7 +1106,8 @@ document.querySelectorAll("#dettagli [data-lato]").forEach((b) => b.addEventList
 document.querySelectorAll("#dettagli [data-esito]").forEach((b) => b.addEventListener("click", () => cambiaDett("esito", b.dataset.esito)));
 document.querySelectorAll("#dettagli [data-cron]").forEach((b) => b.addEventListener("click", () => cambiaDett("cron", b.dataset.cron)));
 for (const [id, k] of [["d-gioc", "gioc"], ["d-dif", "dif"], ["d-ass", "ass"], ["d-nota", "nota"]]) {
-  $(id).addEventListener("change", () => { const s = bersaglioDett(); if (!s) return; const v = $(id).value.trim();
+  $(id).addEventListener("change", () => { const s = bersaglioDett(); if (!s) return; let v = $(id).value.trim();
+    if (k !== "nota" && v) { v = risolviGiocatore(v, k, s); $(id).value = v; }
     if (v) s[k] = v; else delete s[k]; aggiornaLista(); salvaPresto(); });
   $(id).addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") $(id).blur(); });
 }
@@ -1184,6 +1209,7 @@ const cronometro = (p, gs) => { const r = Math.max(0, Math.round(durataQuarto(p)
   return `${String(Math.floor(r / 60)).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}`; };
 function riceviDati(a) {
   if (Array.isArray(a.squadre)) cronaca.squadre = a.squadre;
+  if (Array.isArray(a.giocatori)) maglie = a.giocatori.filter((m) => m && typeof m.g === "string" && m.g);
   if (a.etichette && !etichetteRicevute) {
     const e = Array.isArray(a.etichette) ? { azioni: a.etichette, schemi: [] } : a.etichette;
     etichette = { azioni: (e.azioni || []).slice(), schemi: (e.schemi || []).slice() };
