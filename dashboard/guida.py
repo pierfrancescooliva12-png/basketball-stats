@@ -39,6 +39,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "scouting": [
         (["sel:Avversaria", "sel:Squadra"], "Quale squadra",
          "La pagina si apre sulla vostra prossima avversaria. Da qui puoi sceglierne un'altra."),
+        (["sez:Dove spiccano", "sez:Momenti della partita"], "Dove spiccano e quando",
+         "Scegli il campione (tutte le partite, ultime 5 o 3): le voci tra le prime o le ultime del campionato, "
+         "con lo spaccato per quarto, clutch, quintetto e giocatore."),
         (["sez:Chiavi per vincere"], "Su cosa lavorare in settimana",
          "Le leve dei Four Factors: l'obiettivo da tenere e quanto vale, in probabilità di vittoria, raggiungerlo."),
         (["sez:Giocatori chiave di"], "I giocatori che spostano la partita",
@@ -46,13 +49,11 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
         (["sez:Quintetti più usati", "sez:+/- e On-Off"], "Quintetti e On-Off",
          "Ricostruiti dalla cronaca di ogni partita: quanto rende ogni quintetto e cosa cambia con un giocatore in "
          "campo o fuori."),
-        (["sez:Giochi dell'avversaria"], "I loro giochi sulla lavagna",
-         "Apri la lavagna e disegna i giochi dell'avversaria: finiscono nel PDF di scouting, fase per fase."),
-        (["sez:Situazioni segnalate sul video"], "Le loro situazioni sul video",
-         "I tipi di azione e gli schemi che lo staff ha segnato guardando le loro partite: quanto rendono. La "
-         "tabella entra anche nel report PDF."),
+        (["sez:Giochi dell'avversaria", "sez:Situazioni segnalate sul video"], "I loro giochi e le situazioni",
+         "Disegna i giochi dell'avversaria sulla lavagna e guarda quanto rendono le situazioni segnate sul video: "
+         "entrambi finiscono nel PDF di scouting."),
         (["btn:Prepara il report PDF"], "Il report per la riunione tecnica",
-         "PDF pronto da stampare, oppure Word da completare con le note dello staff."),
+         "PDF pronto da stampare; con «Personalizza» scegli sezioni e testi prima di scaricarlo."),
         (["sez:Note dello staff"], "Note dello staff",
          "Appunti del vostro staff su questa squadra: li vede solo il vostro club."),
     ],
@@ -142,9 +143,16 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
         (["frame:lavagna_assist>Nuovo", "frame:lavagna_assist"], "Disegnare un gioco",
          "«Nuovo», poi scegli lo strumento e trascina il dito dal giocatore lungo il percorso. «+ Fase successiva» "
          "per la fase dopo, «Salva gioco» alla fine."),
+        (["frame:lavagna_assist>Sposta", "frame:lavagna_assist"], "Correggere senza cancellare",
+         "Con «Sposta» trascini giocatori e linee: le linee restano attaccate al giocatore. Tieni premuto su una linea "
+         "per curvarla, doppio tocco per aggiungere una piega, doppio tocco sul pallino per toglierla."),
+        (["frame:lavagna_assist>Zona", "frame:lavagna_assist"], "Consegnato e zone",
+         "«Consegnato» disegna l'handoff: la palla passa di mano al compagno. «Zona» evidenzia un'area con un "
+         "triangolo, un rettangolo o un cerchio colorato, da spostare e modificare con «Sposta»."),
         (["frame:lavagna_assist>Difesa", "frame:lavagna_assist"], "La difesa",
-         "Scegli una difesa (a uomo, zone, box-and-one o manuale): le X si piazzano da sole a ogni fase. Nella difesa "
-         "a uomo scegli anche come difendere il pick and roll."),
+         "Scegli una difesa (a uomo, zone, box-and-one o manuale): i difensori a mezzaluna si piazzano da soli a ogni "
+         "fase. A uomo scegli come difendere il pick and roll. Con «Sposta» tocca un difensore e trascina il pallino per "
+         "ruotarlo."),
         (["frame:lavagna_assist>Vista 3D", "frame:lavagna_assist"], "Vista 3D",
          "Rivedi il gioco animato da quattro telecamere: dall'alto, tribuna, dietro il canestro, occhi del portatore."),
         (["frame:lavagna_assist>Schemi pronti", "frame:lavagna_assist"], "Schemi pronti",
@@ -156,7 +164,8 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "Scegli la partita: le azioni taggate si salvano con lei e i giocatori arrivano dal suo tabellino."),
         (["frame:telestrator_assist>Scegli il video", "frame:telestrator_assist"], "Carica il video",
          "Il video resta sul dispositivo: non viene caricato. Poi tipo di gioco (1–0), giocatore ed esito (Q W E R T Y), "
-         "come in ASSIST offline: tutti i passi sono nella pagina Guida."),
+         "come in ASSIST offline; con «⌨ Tasti» scegli cosa fa ogni tasto, anche al 2° livello. Tutti i passi nella "
+         "pagina Guida."),
     ],
     "partite": [
         (["sel:Partita"], "Quale partita", "Box score, statistiche avanzate e andamento di ogni partita giocata."),
@@ -227,8 +236,8 @@ def tour(a: App, chiave: str):
 # Istruzioni delle parti meno intuitive, area per area: a cosa serve e come si usa, passo per passo.
 TAGGING = ("Tagging, esportazione e ASSIST offline",
            "I dettagli di ogni azione, le clip per i programmi di videoanalisi e il tagging senza rete.",
-           ["Scheda dell'azione: dopo il tipo di gioco (1–0) si apre la scheda. Giocatore (anche con il numero da "
-            "tastiera), assist, difensore, schema, cronometro dei 24 (24-16, 15-8, 7-0), tempo di gioco, zona del tiro "
+           ["Scheda dell'azione: dopo il tipo di gioco (1–0) si apre la scheda. Sotto-situazioni (2° livello dei tasti), "
+            "giocatore (anche con il numero da tastiera), assist, difensore, schema, cronometro dei 24 (24-16, 15-8, 7-0), tempo di gioco, zona del tiro "
             "toccando la metà campo e una nota sono facoltativi; l'esito la chiude.",
             "Esito con la tastiera: Q canestro da 2, W canestro da 3, E tiro sbagliato, R palla persa, T fallo con "
             "liberi, Y altro. Esc annulla l'azione aperta; «Modifica» nell'elenco la riapre.",
@@ -278,6 +287,15 @@ GUIDA: list[tuple[str, str, list[str]]] = [
      "Il report completo sulla squadra da affrontare, pronto per la riunione tecnica.",
      ["La pagina si apre sulla vostra prossima avversaria; il campo «Avversaria» in alto permette di sceglierne "
       "un'altra.",
+      "«Campione di partite»: tutte le partite, le ultime 5 o le ultime 3. Vale per KPI, «Dove spiccano», «Momenti "
+      "della partita», «Quintetti», Four Factors, quarti e giocatori; medie e posizioni sono calcolate su tutte le "
+      "squadre del campionato, ciascuna sulle sue ultime partite.",
+      "«Dove spiccano»: le voci in cui la squadra è tra le prime o le ultime tre del campionato, con lo spaccato per "
+      "quarto, nel clutch, per quintetto e per giocatore (chi produce il numero).",
+      "«I giocatori: andamento, vittorie e sconfitte»: per ogni giocatore la media della stagione, delle sue ultime 5 "
+      "e 3 partite e nelle vittorie e nelle sconfitte. La stessa tabella è nelle schede giocatori del PDF.",
+      "Terminologia: Pace, Offensive/Defensive rating, eFG%, TOV%, OREB%, DREB%, FT rate; «Vittorie vs attese» è la "
+      "differenza tra vittorie reali e attese (Pythagorean).",
       "«Chiavi per vincere»: le leve dei Four Factors con l'obiettivo da tenere e quanto vale in probabilità di "
       "vittoria. Sono le stesse del PDF.",
       "«Quintetti più usati», «+/- e On-Off», «Finali punto a punto» e «Chi serve chi» sono ricostruiti dalla cronaca "
@@ -286,7 +304,8 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Situazioni segnalate sul video»: se lo staff ha guardato e segnato le loro partite nella Lavagna sul video, "
       "qui vedi quanto rendono i loro tipi di azione e schemi (e cosa concede la loro difesa). La tabella del loro "
       "attacco entra nel report PDF e nell'email prima della partita.",
-      "«Prepara il report PDF» per la stampa; «Prepara il report in Word» per completarlo con le note dello staff.",
+      "«Prepara il report PDF» per la stampa; con «Personalizza il report» scegli sezioni e testi direttamente sulla "
+      "piattaforma prima di scaricarlo. La seconda pagina confronta tutte le partite con le ultime 5.",
       "«Note dello staff»: appunti privati del vostro club, visibili solo al vostro staff."]),
     ("Anteprima e scenari",
      "La probabilità di vittoria della partita e come cambia con le assenze.",
@@ -334,7 +353,7 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Rivedi una partita giocata»: scegli la partita e sposta il minuto, come se fosse in diretta."]),
     ("Lavagna dei giochi",
      "I vostri giochi, fase per fase, anche in 3D e nel PDF.",
-     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, palleggio, blocco) e trascina il dito dal giocatore lungo "
+     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, consegnato, palleggio, blocco) e trascina il dito dal giocatore lungo "
       "il percorso.",
       "«+ Fase successiva» per la fase dopo; le note di ogni fase finiscono nel PDF. «Salva gioco» alla fine.",
       "«Difesa»: a uomo, zone (2-3, 3-2, 1-3-1, 1-2-2), box-and-one o manuale. Le X si piazzano da sole e seguono la "
@@ -351,14 +370,23 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "Nel momento dell'azione tocca il tipo di gioco (tasti 1–0): si apre la scheda dell'azione. Il giocatore si "
       "sceglie con il numero di maglia (anche da tastiera); i giocatori arrivano dal tabellino della partita, divisi tra "
       "le due squadre. Poi l'esito (Q W E R T Y) chiude l'azione e la salva con la partita.",
+      "Dentro l'azione aperta i tasti con il 2° livello segnano le sotto-situazioni, anche più d'una (di base C cambio "
+      "difensivo, G raddoppio, H aiuto e recupero, B blocco rifiutato, X extra pass, S seconda opportunità); premuto di "
+      "nuovo il tasto la toglie. Un'altra situazione con l'azione aperta la salva senza esito, da completare dopo.",
+      "«⌨ Tasti»: tocca un tasto sulla tastiera disegnata (o premilo) e scegli cosa fa da solo, il 1° livello "
+      "(situazione, schema, esito, lato, quarto, comandi del video, clip) e cosa segna dentro un'azione aperta, il 2° "
+      "livello. In «Avanzato» lo stesso tasto può segnare sotto-situazioni diverse in situazioni diverse (C: «Cambio» "
+      "nel pick and roll, «Switch sul blocco» nell'Horns). La mappa è di ogni utente: si salva da sola e vale su tutti i "
+      "suoi dispositivi; «Ripristina i tasti standard» torna a quella di base.",
       "Nella scheda, prima dell'esito, si aggiungono assist, difensore, schema, cronometro dei 24, tempo di gioco, zona "
       "del tiro e una nota. Esc annulla l'azione aperta.",
       "Tipi di gioco, schemi e durata di base delle clip si cambiano in «Categorie, schemi e giocatori dello staff» "
-      "(valgono per tutto il club).",
+      "(valgono per tutto il club): i tipi di gioco vanno sui tasti 1–0 di chi non ha ancora personalizzato i suoi.",
       "Clip: «⏮ Inizio» (I) toccato prima del tipo di gioco fissa l'inizio dell'azione, «⏹ Fine» (F) la sua fine; "
       "senza, valgono i secondi di base. Le clip ritagliate hanno il segno ✂.",
       "A destra: «Azioni» è l'elenco (clic su una riga per rivedere la clip, «▶ In sequenza» per vederle tutte, "
-      "«Modifica» e ✕); «Matrice» dà punti per azione per tipo di gioco, schema, zona, cronometro dei 24 o quarto; "
+      "«Modifica» e ✕); «Matrice» dà punti per azione per tipo di gioco, sotto-situazione, schema, zona, cronometro dei 24 "
+      "o quarto; "
       "«Mappa tiri» e «Giocatori»; «Esporta» scarica l'XML per Sportscode e il CSV per Excel.",
       "«✏️ Disegna» ferma il video e apre gli strumenti (tagli, passaggi, blocchi, riflettore, zoom); i momenti "
       "disegnati si ritrovano sotto gli strumenti. In «Crea un gioco della lavagna dal video» tocchi campo e giocatori "
@@ -390,14 +418,17 @@ GUIDA_IR: list[tuple[str, str, list[str]]] = [
       "I dati restano privati del club: non finiscono sul sito né in altre parti della piattaforma."]),
     ("Lavagna dei giochi",
      "I vostri giochi, fase per fase, anche in 3D e nel PDF.",
-     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, palleggio, blocco) e trascina il dito dal giocatore lungo il "
+     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, consegnato, palleggio, blocco) e trascina il dito dal giocatore lungo il "
       "percorso; «+ Fase successiva» per la fase dopo, «Salva gioco» alla fine.",
-      "«Difesa» piazza le X da sole (a uomo, zone, box-and-one o manuale); «Vista 3D» rivede il gioco animato; «Schemi "
+      "Con «Sposta» trascini giocatori e linee senza cancellarle; tieni premuto su una linea per curvarla, doppio tocco "
+      "per aggiungere una piega. «Zona» evidenzia un'area con un triangolo, un rettangolo o un cerchio colorato.",
+      "«Difesa» piazza i difensori a mezzaluna da soli (a uomo, zone, box-and-one o manuale); «Vista 3D» rivede il gioco animato; «Schemi "
       "pronti» ne propone 63 da adattare."]),
     ("Lavagna sul video",
      "Il video della partita resta sul dispositivo.",
      ["Scegli l'avversaria del video e apri il file (su computer puoi trascinarlo).",
-      "Come in ASSIST offline: quarto e lato, tipo di gioco (1–0), numero del giocatore ed esito (Q W E R T Y). I numeri "
+      "Come in ASSIST offline: quarto e lato, tipo di gioco (1–0), numero del giocatore ed esito (Q W E R T Y); con "
+      "«⌨ Tasti» scegli tu cosa fa ogni tasto e le sotto-situazioni del 2° livello. I numeri "
       "di maglia delle due squadre si scrivono in «Categorie, schemi e giocatori dello staff». Le azioni si salvano con "
       "l'avversaria; a destra elenco, matrice, mappa dei tiri, giocatori ed esportazione.",
       "«✏️ Disegna» per disegnare sul fotogramma; in «Crea un gioco della lavagna dal video» tocchi campo e giocatori e il "

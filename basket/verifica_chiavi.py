@@ -178,7 +178,7 @@ def frasi(v: dict) -> list[str]:
         out.append(f"La chiave che ha pesato di più: {top['fattore'].lower()} ({top['lato'].lower()}), "
                    f"{n(top['punti'])} punti rispetto al previsto.")
     r = v["ritmo"]
-    out.append(f"Ritmo: conveniva una partita {'lenta' if r['conveniva'] == 'lento' else 'veloce'}; possessi {r['possessi_reali']:.0f} "
+    out.append(f"Pace: conveniva una partita {'lenta' if r['conveniva'] == 'lento' else 'veloce'}; possessi {r['possessi_reali']:.0f} "
                f"(attesi {r['possessi_attesi']:.0f}) · " + ("rispettato" if r["rispettato"] else "non rispettato") + ".")
     return out
 

@@ -71,8 +71,9 @@ def test_pagine_accorpate_e_nomi_italiani():
     df = pd.DataFrame({"Giocatore": ["a"], "TS%": [55.0], "USG%": [20.0], "Net Rtg": [1.0]})
     st.session_state["esperto"] = False
     d, colori = ui.nomi_italiani(df, {"TS%": True})
-    assert list(d.columns) == ["Giocatore", "Tiro (TS%)", "Possessi usati (USG%)", "Net rating"]
-    assert colori == {"Tiro (TS%)": True}
+    # terminologia inglese degli staff: le sigle comuni restano, le altre diventano il nome per esteso
+    assert list(d.columns) == ["Giocatore", "TS%", "USG%", "Net rating"]
+    assert colori == {"TS%": True}
     st.session_state["esperto"] = True                      # vista Esperto: restano le sigle
     assert list(ui.nomi_italiani(df, None)[0].columns) == list(df.columns)
     from basket.glossario import COLONNE
@@ -86,7 +87,8 @@ def test_report_senza_istruzioni_tattiche():
     from basket.contesto import Contesto
     from pathlib import Path
     radice = Path(PP.__file__).parent
-    assert "Come stanno in campionato" not in (radice / "report_pdf.py").read_text() + (radice / "report_word.py").read_text()
+    assert "Come stanno in campionato" not in (radice / "report_pdf.py").read_text()
+    assert not (radice / "report_word.py").exists()           # il report si personalizza sulla piattaforma
     assert "Come sono posizionati in campionato" in (radice / "report_pdf.py").read_text()
     vietate = ("raddoppi", "tagliafuori", "chiusure", "pressione a tutto campo", "fallo tattico", "trappole",
                "timeout presto", "con un timeout", "mandare in lunetta", "attaccarli", "attaccare il", "correre dopo",

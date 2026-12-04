@@ -99,11 +99,11 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
           ST.Sommario(W, capitoli), Spacer(1, 8)]
     el.append(_kpis([
         ("Net rating", _fmt(me["net_rtg"], signed=True), _rank(lega, sid, "net_rtg")),
-        ("Rating offensivo", _fmt(me["ortg"]), _rank(lega, sid, "ortg")),
-        ("Rating difensivo", _fmt(me["drtg"]), _rank(lega, sid, "drtg", True)),
-        ("Ritmo", _fmt(me["pace"]), _rank(lega, sid, "pace")),
+        ("Offensive rating", _fmt(me["ortg"]), _rank(lega, sid, "ortg")),
+        ("Defensive rating", _fmt(me["drtg"]), _rank(lega, sid, "drtg", True)),
+        ("Pace", _fmt(me["pace"]), _rank(lega, sid, "pace")),
         ("Punto a punto", str(me["record_pp"]), "margine fino a 5"),
-        ("Vittorie rispetto alle attese", _fmt(me["fortuna"], signed=True), "vittorie reali − attese"),
+        ("Vittorie vs attese", _fmt(me["fortuna"], signed=True), "vittorie reali − attese"),
     ], S, W))
 
     # ---- aree da migliorare

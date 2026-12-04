@@ -69,7 +69,7 @@ def _scritta(altezza: int = 20) -> str:
     svg = (config.LOGO_DIR / "assist-scritta.svg").read_text(encoding="utf-8")
     return re.sub(r' width="\d+" height="\d+"', f' height="{altezza}"', svg, count=1)
 
-PUNTI = ["Scouting dell'avversaria e report pre-partita in PDF e Word",
+PUNTI = ["Scouting dell'avversaria e report pre-partita in PDF personalizzabile",
          "Chiavi della partita e verifica dopo la gara",
          "Sviluppo dei tuoi giocatori, obiettivi e mercato",
          "Previsioni e dati di Serie A2 e B Nazionale aggiornati ogni giorno"]

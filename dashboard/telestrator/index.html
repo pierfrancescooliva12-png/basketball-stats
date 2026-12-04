@@ -144,6 +144,42 @@ body.grande .griglia { grid-template-columns: minmax(0, 1fr) }
 body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
 @media (max-height: 560px) { body.grande .video { max-height: 52vh; height: 52vh } }
 @media (prefers-reduced-motion: reduce) { .flash { transition: none } }
+
+/* tasti: ogni tasto ha un 1° livello (situazione o comando) e un 2° livello (sotto-situazione dentro l'azione) */
+.aperta { position: absolute; left: 10px; bottom: 10px; background: rgba(16,17,20,.82); color: #fff; padding: 5px 10px;
+  border-radius: 6px; font-size: 12.5px; max-width: 75%; pointer-events: none }
+.aperta b { color: #ffd23f } .aperta i { font-style: normal; color: #ffb48a }
+.tastiera-pannello { margin-bottom: 16px; border-color: var(--accent) }
+.tastiera-testa { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between }
+.legenda-tasti { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted) }
+.legenda-tasti i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--line) }
+.tastiera-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 16px; align-items: start }
+@media (max-width: 900px) { .tastiera-corpo { grid-template-columns: minmax(0, 1fr) } }
+.tastiera { display: grid; gap: 5px; overflow-x: auto; padding-bottom: 4px }
+.fila { display: flex; gap: 5px }
+.fila.f2 { padding-left: 18px } .fila.f3 { padding-left: 30px } .fila.f4 { padding-left: 44px }
+.cap { flex: 0 0 auto; width: 70px; min-height: 58px; padding: 4px 5px; display: grid; grid-template-rows: auto 1fr auto;
+  text-align: left; gap: 1px; background: var(--panel); position: relative }
+.cap.f { width: 52px; min-height: 44px }
+.cap.largo { width: 160px }
+.cap b { font-family: var(--f-mono); font-size: 11px; color: var(--muted) }
+.cap .l1, .cap .l2 { font-size: 10.5px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word }
+.cap .l1 { font-weight: 600 } .cap .l2 { color: var(--dif); font-weight: 600 }
+.cap.c-sit { background: #e6effb; border-color: #b9d2f2 }
+.cap.c-sch { background: #efe8fb; border-color: #d2c3f0 }
+.cap.c-es { background: #e3f2ea; border-color: #b8dcc8 }
+.cap.c-cmd { background: var(--chip) }
+.cap.c-sotto { background: #fdf0e8; border-color: #f2c7ad; border-style: dashed }
+.cap.scelto { outline: 2.5px solid var(--ink); outline-offset: 1px }
+.editor-tasto { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg) }
+.editor-tasto .titolo-tasto { font-family: var(--f-display); font-size: 20px; font-weight: 600 }
+.editor-tasto .titolo-tasto kbd { font-size: 16px; padding: 1px 8px }
+.editor-tasto input[type="text"], .editor-tasto select { width: 100% }
+.editor-tasto input:disabled { background: var(--chip); color: var(--muted) }
+.ecc { display: grid; gap: 6px; max-height: 220px; overflow: auto }
+.ecc label { display: grid; gap: 3px; font-size: 12.5px }
+.avviso-tasto { font-size: 12.5px; color: var(--dif) }
+.chips.sotto button[aria-pressed="true"] { background: var(--dif); border-color: var(--dif); color: #fff }
 </style>
 </head>
 <body>
@@ -155,6 +191,45 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
   </div>
   <div class="stato"><span class="puntino" id="puntino"></span><span id="statoTesto">Scegli la partita per salvare le azioni</span></div>
 </header>
+
+<section class="pannello tastiera-pannello" id="tastiera" hidden aria-label="I tuoi tasti">
+  <div class="tastiera-testa">
+    <div><h2>I tuoi tasti</h2>
+      <span class="muted">Tocca un tasto qui sotto, o premilo sulla tastiera, e scegli cosa fa. La mappa è solo tua: chi altro tagga ha la sua.</span></div>
+    <button type="button" id="chiudiTasti">Fatto <kbd>Esc</kbd></button>
+  </div>
+  <div class="legenda-tasti">
+    <span><i style="background:#e6effb"></i>Situazione: apre l'azione</span>
+    <span><i style="background:#fdf0e8;border-style:dashed"></i>Solo 2° livello</span>
+    <span><i style="background:#efe8fb"></i>Schema</span>
+    <span><i style="background:#e3f2ea"></i>Esito: chiude l'azione</span>
+    <span><i style="background:var(--chip)"></i>Comando (video, lato, quarto, clip)</span>
+    <span><b style="color:var(--dif)">Arancione</b>: 2° livello, premuto dentro un'azione aperta · ✦ diverso in certe situazioni</span>
+  </div>
+  <div class="tastiera-corpo">
+    <div class="tastiera" id="tastieraVis" role="group" aria-label="Tastiera"></div>
+    <div class="editor-tasto" id="editorTasto">
+      <div class="titolo-tasto">Tasto <kbd id="eK">1</kbd></div>
+      <label class="etich" for="eFun">1° livello · il tasto premuto da solo</label>
+      <select id="eFun"></select>
+      <input id="eNome" type="text" maxlength="30" placeholder="es. Pick and roll centrale" aria-label="Nome">
+      <select id="eVal" aria-label="Quale"></select>
+      <span class="avviso-tasto" id="eDoppio"></span>
+      <label class="etich" for="eSotto">2° livello · il tasto premuto dentro un'azione aperta</label>
+      <input id="eSotto" type="text" maxlength="30" list="dlSotto" placeholder="es. Cambio difensivo">
+      <p class="nota" id="eNota2"></p>
+      <details id="eEcc"><summary>Avanzato · un 2° livello diverso dentro certe situazioni</summary>
+        <div class="ecc" id="eEccLista"></div></details>
+      <div class="barra"><button type="button" id="eLibera">Libera il tasto</button></div>
+    </div>
+  </div>
+  <div class="barra" style="justify-content:space-between">
+    <label class="muted" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="tNumeri" checked>
+      Dentro un'azione i numeri scrivono la maglia del giocatore</label>
+    <div class="barra"><button type="button" id="tStandard">Ripristina i tasti standard</button><span class="muted" id="tEsito"></span></div>
+  </div>
+  <datalist id="dlSit"></datalist><datalist id="dlSotto"></datalist><datalist id="dlSchemi"></datalist>
+</section>
 
 <div class="griglia">
   <section class="pannello" id="sinistra" aria-label="Video e tasti">
@@ -170,6 +245,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
       <span class="tc mono" id="tc" hidden>00:00.0</span>
       <span class="flash" id="flash"></span>
       <span class="avviso" id="avviso" hidden></span>
+      <span class="aperta" id="aperta" hidden></span>
     </div>
     <input type="range" class="scorri-video" id="scorri" min="0" max="1000" value="0" aria-label="Posizione nel video" hidden>
 
@@ -190,6 +266,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
     <div class="barra">
       <button type="button" class="interruttore" id="disegna" aria-pressed="false" title="Ferma il video e disegna sul fotogramma">✏️ Disegna</button>
       <button type="button" id="schermo" title="Schermo intero: video, tasti e scheda">⤢ Schermo intero</button>
+      <button type="button" id="apriTasti" title="Scegli cosa fa ogni tasto: 1° e 2° livello">⌨ Tasti</button>
       <span class="etich" style="margin-left:6px">Clip</span>
       <button type="button" id="inizio-azione" title="L'azione comincia ora: tocca prima del tipo di gioco (tasto I)">⏮ Inizio <kbd>I</kbd></button>
       <button type="button" id="fine-azione" title="L'azione finisce ora: vale per l'azione aperta o l'ultima chiusa (tasto F)">⏹ Fine <kbd>F</kbd></button>
@@ -228,17 +305,22 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
     <div class="momenti" id="momenti" hidden></div>
 
     <div>
-      <h2 style="margin-bottom:8px">Tipo di gioco</h2>
+      <div class="barra" style="justify-content:space-between;margin-bottom:8px">
+        <h2>Tipo di gioco</h2>
+        <button type="button" id="apriTasti2" title="Assegna situazioni, sotto-situazioni e comandi ai tasti">⌨ Personalizza i tasti</button>
+      </div>
       <div class="tasti" id="tasti"></div>
     </div>
 
     <div class="attesa" id="attesa" hidden>
       <div class="barra" style="justify-content:space-between">
         <div><b id="attesaTitolo"></b> <span class="muted" id="attesaInfo"></span></div>
-        <button type="button" id="annulla">Annulla <kbd>Esc</kbd></button>
+        <div class="barra"><button type="button" id="senzaEsito" title="Salva l'azione e scrivi l'esito più tardi">Salva senza esito</button>
+        <button type="button" id="annulla">Annulla <kbd>Esc</kbd></button></div>
       </div>
       <div class="campi">
         <div style="display:grid;gap:10px">
+          <div class="campo" id="boxSotto"><span class="etich">Sotto-situazioni · 2° livello dei tasti</span><div class="chips sotto" id="cSotto"></div></div>
           <div class="campo"><span class="etich" id="etGioc">Giocatore (numero da tastiera)</span><div class="chips" id="cGioc"></div></div>
           <div class="campo"><span class="etich">Assist di</span><div class="chips" id="cAssist"></div></div>
           <div class="campo"><span class="etich" id="etDif">Difensore</span><div class="chips" id="cDif"></div></div>
@@ -285,7 +367,8 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
       <ol class="nota" style="padding-left:18px;margin:0;display:grid;gap:6px;max-width:none">
         <li>Scegli la partita sopra la lavagna e carica il video (resta sul dispositivo).</li>
         <li>Scegli il quarto (F1–F5) e il lato (A attacco, D difesa).</li>
-        <li>Durante il video: tipo di gioco (1–0), numero del giocatore, poi l'esito (Q W E R T Y), che chiude l'azione. Assist, difensore, schema, zona, cronometro dei 24, tempo di gioco e nota si aggiungono nella scheda dell'azione prima dell'esito.</li>
+        <li>Durante il video: la situazione (di base 1–0) apre l'azione; dentro l'azione aperta i tasti con il 2° livello segnano le sotto-situazioni (di base C cambio difensivo, G raddoppio, H aiuto e recupero, B blocco rifiutato, X extra pass, S seconda opportunità; premuto di nuovo la toglie); poi il numero del giocatore e l'esito (Q W E R T Y), che chiude l'azione. Assist, difensore, schema, zona, cronometro dei 24, tempo di gioco e nota si aggiungono nella scheda dell'azione prima dell'esito.</li>
+        <li>«⌨ Tasti»: tocca un tasto (o premilo) e scegli cosa fa da solo (1° livello: situazione, schema, esito o comando) e dentro un'azione aperta (2° livello: sotto-situazione). In «Avanzato» un tasto può segnare cose diverse dentro situazioni diverse. La mappa è solo tua.</li>
         <li>Clip: «Inizio» (I) prima del tipo di gioco fissa l'inizio dell'azione, «Fine» (F) la sua fine; senza, valgono i secondi di base scelti qui sotto.</li>
         <li>Clic su una riga dell'elenco per rivedere la clip; «In sequenza» le rivede tutte, una dopo l'altra. «Modifica» riapre la scheda.</li>
         <li>«Disegna» ferma il video e apre gli strumenti per disegnare sul fotogramma; «Crea un gioco» porta le posizioni nella lavagna.</li>
@@ -296,7 +379,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
     <details>
       <summary>Categorie, schemi e giocatori dello staff</summary>
       <div style="display:grid;gap:10px">
-        <label>Tipi di gioco (uno per riga, il tasto è la posizione 1–9, poi 0)<textarea id="catEdit" style="min-height:120px"></textarea></label>
+        <label>Tipi di gioco del club (uno per riga): finiscono sui tasti 1–0 di chi non ha ancora personalizzato i suoi tasti<textarea id="catEdit" style="min-height:120px"></textarea></label>
         <label>Schemi con il nome che usate (uno per riga, si scelgono nella scheda dell'azione)<textarea id="schEdit" style="min-height:80px"></textarea></label>
         <div id="boxNumeri" style="display:grid;gap:10px">
           <label>Numeri di maglia della nostra squadra (separati da spazio)<input id="rosEdit" type="text" style="width:100%"></label>
@@ -323,6 +406,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
       <div class="filtri" style="margin-bottom:8px">
         <select id="fLato" aria-label="Filtra lato"><option value="">Attacco e difesa</option><option value="A">Solo attacco</option><option value="D">Solo difesa</option></select>
         <select id="fCat" aria-label="Filtra tipo di gioco"></select>
+        <select id="fSotto" aria-label="Filtra sotto-situazione"></select>
         <select id="fQ" aria-label="Filtra quarto"></select>
         <button type="button" id="seq" class="primario">▶ In sequenza</button>
         <span class="muted" id="conta"></span>
@@ -334,7 +418,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
     <div id="pMatrice" hidden>
       <div class="filtri" style="margin-bottom:8px">
         <select id="mLato" aria-label="Lato della matrice"><option value="A">Attacco</option><option value="D">Difesa · cosa concediamo</option></select>
-        <select id="mPer" aria-label="Righe della matrice"><option value="cat">Per tipo di gioco</option><option value="schema">Per schema</option><option value="zona">Per zona del tiro</option><option value="cron">Per cronometro dei 24</option><option value="q">Per quarto</option></select>
+        <select id="mPer" aria-label="Righe della matrice"><option value="cat">Per tipo di gioco</option><option value="sotto">Per sotto-situazione</option><option value="catsotto">Per gioco e sotto-situazione</option><option value="schema">Per schema</option><option value="zona">Per zona del tiro</option><option value="cron">Per cronometro dei 24</option><option value="q">Per quarto</option></select>
       </div>
       <div class="scorri"><table id="tabMatrice"><thead><tr><th id="mTesta">Tipo di gioco</th><th class="n">Azioni</th><th>Frequenza</th><th class="n">Punti</th><th class="n">Punti per azione</th><th class="n">% al tiro</th><th class="n">Perse</th><th class="n">Liberi</th></tr></thead><tbody></tbody></table></div>
       <p class="nota" id="mNota">Dai tag dello staff: ogni azione è un possesso concluso (tiro, palla persa o fallo con liberi). In verde i valori migliori della media del lato, in rosso i peggiori.</p>
@@ -369,7 +453,8 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
 
     <div>
       <h2 style="margin-bottom:6px">Tasti rapidi</h2>
-      <div class="legenda">
+      <p class="nota" style="margin-bottom:6px">I tuoi tasti: si cambiano con «⌨ Tasti». In arancione il 2° livello, che vale dentro un'azione aperta.</p>
+      <div class="legenda" id="legenda">
         <span><kbd>1</kbd>…<kbd>0</kbd> tipo di gioco</span>
         <span><kbd>A</kbd> / <kbd>D</kbd> attacco o difesa</span>
         <span><kbd>F1</kbd>…<kbd>F5</kbd> quarto (5 = supplementare)</span>
@@ -458,8 +543,9 @@ function riceviDati(a) {
     etichette = { azioni: (e.azioni || []).slice(), schemi: (e.schemi || []).slice(),
                   giocatori: { nostri: (gi.nostri || []).map(String), loro: (gi.loro || []).map(String) } };
     if (e.clip && e.clip.prima > 0 && e.clip.dopo > 0) clipBase = { prima: Number(e.clip.prima), dopo: Number(e.clip.dopo) };
-    etichetteRicevute = true; preparaClip(); compilaImpostazioni();
+    etichetteRicevute = true; preparaClip(); compilaImpostazioni(); seguiClub();
   }
+  if ("tasti" in a) riceviTasti(a.tasti);
   const pid = a.partita_id || null;
   if (pid !== cronaca.partita) {
     const daSola = cronaca.partita === null;       // azioni fatte prima di scegliere la partita
@@ -710,6 +796,12 @@ function chips(el, valori, scelto, onClick, vuota = "nessuno") {
 function aggiornaScheda() {
   if (!bozza) return;
   const att = bozza.lato !== "D";
+  $("attesaInfo").textContent = `${att ? "attacco" : "difesa"} · ${bozza.p >= 5 ? "supplementare" : bozza.p ? bozza.p + "° quarto" : "quarto non indicato"} · video ${fmt(bozza.t)}`;
+  const scelte = bozza.sotto || [], disp = sottoDisponibili(bozza.azione);
+  const tutte = disp.concat(scelte.filter((x) => !disp.some(([, s]) => s === x)).map((x) => ["", x]));
+  $("cSotto").innerHTML = tutte.map(([k, x], i) => `<button type="button" data-i="${i}" aria-pressed="${scelte.includes(x)}">${esc(x)}${k ? ` <kbd>${esc(k)}</kbd>` : ""}</button>`).join("")
+    || `<span class="muted">Nessun tasto con il 2° livello: aggiungilo con «⌨ Tasti».</span>`;
+  $("cSotto").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => segnaSotto(tutte[+b.dataset.i][1])));
   $("etGioc").textContent = att ? "Giocatore che conclude (numero da tastiera)" : "Avversario che conclude (numero da tastiera)";
   $("etDif").textContent = att ? "Difensore avversario" : "Nostro difensore";
   chips($("cGioc"), giocatori(att), bozza.gioc, (v) => { bozza.gioc = v; aggiornaScheda(); });
@@ -723,7 +815,7 @@ function aggiornaScheda() {
   $("zonaNome").textContent = bozza.zona == null ? "· tocca il campo" : "· " + ZONE[bozza.zona];
   $("campetto-punti").innerHTML = bozza.x == null ? "" : `<circle cx="${bozza.x}" cy="${bozza.y}" r="7" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>`;
   $("esiti").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", bozza.esito === b.dataset.e));
-  altezza();
+  aggiornaAperta(); altezza();
 }
 $("campetto").addEventListener("click", (e) => {
   if (!bozza) return;
@@ -734,32 +826,41 @@ $("campetto").addEventListener("click", (e) => {
 $("esiti").innerHTML = ESITI.map((e) => `<button type="button" data-e="${e.id}" aria-pressed="false">${e.nome} <kbd>${e.k}</kbd></button>`).join("");
 $("esiti").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => chiudi(b.dataset.e)));
 $("annulla").addEventListener("click", annulla);
+$("senzaEsito").addEventListener("click", () => chiudi(null));
 
 function apriScheda(dati, s = null) {
   bozza = { gioc: "", dif: "", ass: "", cron: "", nota: "", x: null, y: null, zona: null, schema: null, ...dati };
+  bozza.sotto = Array.isArray(dati.sotto) ? dati.sotto.slice() : [];
   modifica = s; numero = "";
   $("attesa").hidden = false;
   $("attesaTitolo").textContent = (s ? "Modifica · " : "") + nomeSegn(bozza);
-  $("attesaInfo").textContent = `${bozza.lato === "D" ? "difesa" : "attacco"} · ${bozza.p >= 5 ? "supplementare" : bozza.p ? bozza.p + "° quarto" : "quarto non indicato"} · video ${fmt(bozza.t)}`;
   $("cTempo").value = tempoDaGs(bozza.p, bozza.gs); $("cNota").value = bozza.nota || "";
   aggiornaScheda(); lampo(nomeSegn(bozza));
 }
-function avvia(nome) {
+// un'altra situazione con l'azione aperta: se è appena stata aperta e non ha altro, è una correzione e la sostituisce;
+// altrimenti l'azione aperta si salva senza esito (lo si scrive dopo) e non si perde niente
+function avvia(nome, schema = null) {
   if (!url) { lampo("Carica prima il video"); return; }
-  if (bozza && !modifica) annulla();
-  const t = Math.round(ora() * 10) / 10, d = { t, lato, p: pDaQ(quarto), azione: nome };
+  if (bozza && modifica) annulla();
+  else if (bozza) {
+    const toccata = (bozza.sotto || []).length || ["gioc", "dif", "ass", "cron", "schema"].some((k) => bozza[k]) || bozza.x != null || $("cNota").value.trim();
+    if (toccata || Math.abs(ora() - bozza.t) > 3) chiudi(null); else annulla();
+  }
+  const t = Math.round(ora() * 10) / 10, d = { t, lato, p: pDaQ(quarto), azione: nome || null, schema: schema || null };
   if (inizioPendente != null && t - inizioPendente > 0 && t - inizioPendente <= 90) d.prima = Math.round((t - inizioPendente) * 10) / 10;
   inizioPendente = null; $("inizio-azione").classList.remove("primario");
   apriScheda(d);
 }
 function chiudi(esito) {
   if (!bozza) return;
-  const e = ESITI.find((x) => x.id === esito);
+  const e = ESITI.find((x) => x.id === esito) || null;
+  esito = e ? e.id : null;
   const tiro = ["2", "3", "x"].includes(esito);
   const p = bozza.p != null ? bozza.p : null;
   const s = { id: modifica ? modifica.id : nuovoId(), azione: bozza.azione || null, schema: bozza.schema || null,
               t: bozza.t, fp: modifica ? modifica.fp : impronta, p, gs: gsDaTempo(p, $("cTempo").value), lato: bozza.lato, esito };
   for (const k of ["gioc", "dif", "ass", "cron"]) if (bozza[k]) s[k] = bozza[k];
+  if (bozza.sotto && bozza.sotto.length) s.sotto = bozza.sotto.slice(0, 8);
   const nota = $("cNota").value.trim().slice(0, 120); if (nota) s.nota = nota;
   if ((tiro || esito === "f") && bozza.x != null) { s.x = bozza.x; s.y = bozza.y; s.zona = bozza.zona; }
   if (esito !== "2" && esito !== "3") delete s.ass;
@@ -767,9 +868,9 @@ function chiudi(esito) {
   if (modifica) { const i = segnalazioni.indexOf(modifica); if (i >= 0) segnalazioni[i] = s; else segnalazioni.push(s); if (sceltaS === modifica) sceltaS = s; }
   else segnalazioni.push(s);
   ultima = s; ordina();
-  annulla(); salvaPresto(); aggiornaTutto(); lampo(e.nome);
+  annulla(); salvaPresto(); aggiornaTutto(); lampo(e ? e.nome : "Salvata senza esito");
 }
-function annulla() { bozza = null; modifica = null; numero = ""; $("attesa").hidden = true; altezza(); }
+function annulla() { bozza = null; modifica = null; numero = ""; $("attesa").hidden = true; aggiornaAperta(); altezza(); }
 const ordina = () => segnalazioni.sort((a, b) => (a.t || 0) - (b.t || 0));
 function elimina(s) {
   const i = segnalazioni.indexOf(s); if (i < 0) return;
@@ -817,20 +918,20 @@ function aggrega(tags) {
     liberi: tags.length ? tags.filter((t) => t.esito === "f").length / tags.length : 0 };
 }
 const n2 = (v) => v.toFixed(2).replace(".", ","), pc = (v) => v === null ? "–" : Math.round(v * 100) + "%";
+const tuttiSotto = () => [...new Set(segnalazioni.flatMap((t) => t.sotto || []))].sort((a, b) => a.localeCompare(b, "it"));
 const categorie = () => etichette.azioni.concat([...new Set(segnalazioni.map(cat))].filter((c) => !etichette.azioni.includes(c)));
 
 function aggiornaTutto() {
-  // tasti dei tipi di gioco
-  $("tasti").innerHTML = etichette.azioni.map((c, i) => `<button type="button" class="tasto" data-i="${i}">
-    <span class="n">${esc(c)}</span><span class="s">${segnalazioni.filter((t) => t.azione === c).length} azioni</span>${i < 10 ? `<kbd>${i === 9 ? 0 : i + 1}</kbd>` : ""}</button>`).join("")
-    || `<p class="nota">Aggiungi i tipi di gioco in «Categorie, schemi e giocatori dello staff».</p>`;
-  $("tasti").querySelectorAll(".tasto").forEach((b) => b.addEventListener("click", () => avvia(etichette.azioni[+b.dataset.i])));
+  aggiornaTasti(); disegnaTastiera();
   // filtri
   const fc = $("fCat").value, fq = $("fQ").value, cats = categorie();
   $("fCat").innerHTML = '<option value="">Tutti i giochi</option>' + cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   $("fCat").value = cats.includes(fc) ? fc : "";
   $("fQ").innerHTML = '<option value="">Tutti i quarti</option>' + QUARTI.map((q) => `<option value="${q}">${q === "S" ? "Supplementare" : q + "° quarto"}</option>`).join("");
   $("fQ").value = fq;
+  const fs = $("fSotto").value, sotti = tuttiSotto();
+  $("fSotto").innerHTML = '<option value="">Tutte le sotto-situazioni</option>' + sotti.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  $("fSotto").value = sotti.includes(fs) ? fs : ""; $("fSotto").hidden = !sotti.length;
   const righe = filtrate();
   $("conta").textContent = `${righe.length} azioni`;
   $("seq").disabled = !righe.length;
@@ -838,11 +939,11 @@ function aggiornaTutto() {
     const e = ES(t.esito), i = segnalazioni.indexOf(t), ritaglio = t.prima != null || t.dopo != null;
     return `<tr class="riga" data-i="${i}" aria-current="${sceltaS === t}"><td class="mono">${fmt(t.t)}${ritaglio ? " ✂" : ""}</td><td>${qNome(t.p)}</td>
       <td>${t.lato ? `<span class="pill ${t.lato === "D" ? "d" : "a"}">${t.lato === "D" ? "Dif" : "Att"}</span>` : "–"}</td>
-      <td>${esc(nomeSegn(t))}</td><td>${t.gioc ? esc(nomeGioc(t.gioc)) : "–"}</td>
+      <td>${esc(nomeSegn(t))}${(t.sotto || []).length ? `<div class="muted" style="font-size:12px;color:var(--dif)">↳ ${esc(t.sotto.join(" · "))}</div>` : ""}</td><td>${t.gioc ? esc(nomeGioc(t.gioc)) : "–"}</td>
       <td>${t.zona != null && ZONE[t.zona] ? esc(ZONE[t.zona]) : "–"}</td>
       <td class="${e && e.ok ? "es-ok" : (t.esito === "x" || t.esito === "p") ? "es-ko" : ""}">${e ? e.nome : "–"}${t.ass ? ` <span class="muted">(ass. ${esc(nomeGioc(t.ass))})</span>` : ""}</td><td class="n">${e ? pt(t) : ""}</td>
       <td><button type="button" data-mod="${i}">Modifica</button> <button type="button" data-del="${i}" aria-label="Elimina">✕</button></td></tr>`;
-  }).join("") || `<tr><td colspan="9" class="muted">Nessuna azione: carica il video e premi un tasto da 1 a 0.</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="muted">Nessuna azione: carica il video e premi il tasto di una situazione.</td></tr>`;
   $("tabAzioni").querySelectorAll("tr.riga").forEach((r) => r.addEventListener("click", (ev) => {
     const d = ev.target.dataset, s = segnalazioni[+r.dataset.i];
     if (!s) return;
@@ -854,8 +955,8 @@ function aggiornaTutto() {
   altezza();
 }
 function filtrate() {
-  const fl = $("fLato").value, fc = $("fCat").value, fq = $("fQ").value;
-  return segnalazioni.filter((t) => (!fl || t.lato === fl) && (!fc || cat(t) === fc) && (!fq || qDaP(t.p) === fq));
+  const fl = $("fLato").value, fc = $("fCat").value, fq = $("fQ").value, fs = $("fSotto").value;
+  return segnalazioni.filter((t) => (!fl || t.lato === fl) && (!fc || cat(t) === fc) && (!fq || qDaP(t.p) === fq) && (!fs || (t.sotto || []).includes(fs)));
 }
 $("seq").addEventListener("click", () => riproduci(filtrate().map(clipDi)));
 
@@ -863,13 +964,16 @@ function matrice() {
   const tags = conEsito(segnalazioni);
   const ml = $("mLato").value, per = $("mPer").value, lt = tags.filter((t) => t.lato === ml), tot = aggrega(lt);
   const gruppi = per === "cat" ? categorie().map((c) => [c, lt.filter((t) => cat(t) === c)])
+    : per === "sotto" ? tuttiSotto().map((c) => [c, lt.filter((t) => (t.sotto || []).includes(c))]).concat([["Senza sotto-situazione", lt.filter((t) => !(t.sotto || []).length)]])
+    : per === "catsotto" ? categorie().flatMap((c) => { const lc = lt.filter((t) => cat(t) === c);
+        return tuttiSotto().map((x) => [`${c} › ${x}`, lc.filter((t) => (t.sotto || []).includes(x))]).concat([[`${c} › nessuna`, lc.filter((t) => !(t.sotto || []).length)]]); })
     : per === "schema" ? [...new Set(lt.map((t) => t.schema).filter(Boolean))].map((c) => [c, lt.filter((t) => t.schema === c)]).concat([["Senza schema", lt.filter((t) => !t.schema)]])
     : per === "zona" ? ZONE.map((z, i) => [z, lt.filter((t) => t.zona === i)]).concat([["Senza zona", lt.filter((t) => t.zona == null)]])
     : per === "cron" ? CRON.map((c) => [c + " sul cronometro", lt.filter((t) => t.cron === c)]).concat([["Non indicato", lt.filter((t) => !t.cron)]])
     : QUARTI.map((q) => [q === "S" ? "Supplementare" : q + "° quarto", lt.filter((t) => qDaP(t.p) === q)]).concat([["Non indicato", lt.filter((t) => t.p == null)]]);
-  $("mTesta").textContent = { cat: "Tipo di gioco", schema: "Schema", zona: "Zona", cron: "Cronometro dei 24", q: "Quarto" }[per];
+  $("mTesta").textContent = { cat: "Tipo di gioco", sotto: "Sotto-situazione", catsotto: "Gioco › sotto-situazione", schema: "Schema", zona: "Zona", cron: "Cronometro dei 24", q: "Quarto" }[per];
   const rig = gruppi.map(([c, ts]) => ({ c, a: aggrega(ts) })).filter((x) => x.a.n);
-  if (per === "cat" || per === "schema") rig.sort((x, y) => y.a.n - x.a.n);
+  if (per !== "zona" && per !== "cron" && per !== "q") rig.sort((x, y) => y.a.n - x.a.n);
   const max = Math.max(1, ...rig.map((x) => x.a.n));
   $("tabMatrice").tBodies[0].innerHTML = rig.map(({ c, a }) => {
     const meglio = ml === "A" ? a.ppa > tot.ppa + .05 : a.ppa < tot.ppa - .05, peggio = ml === "A" ? a.ppa < tot.ppa - .05 : a.ppa > tot.ppa + .05;
@@ -879,6 +983,7 @@ function matrice() {
   }).join("") + (lt.length ? `<tr><td><b>Totale</b></td><td class="n"><b>${tot.n}</b></td><td></td><td class="n"><b>${tot.punti}</b></td><td class="n"><b>${n2(tot.ppa)}</b></td><td class="n">${pc(tot.tiro)}</td><td class="n">${pc(tot.perse)}</td><td class="n">${pc(tot.liberi)}</td></tr>` : `<tr><td colspan="8" class="muted">Nessuna azione per questo lato.</td></tr>`);
   const senza = segnalazioni.length - tags.length;
   $("mNota").textContent = "Dai tag dello staff: ogni azione è un possesso concluso (tiro, palla persa o fallo con liberi). In verde i valori migliori della media del lato, in rosso i peggiori." +
+    (per === "sotto" || per === "catsotto" ? " Un'azione con più sotto-situazioni conta in ognuna: le quote possono superare il 100%." : "") +
     (senza ? ` ${senza} azioni senza esito non sono contate: «Modifica» per scriverlo.` : "");
 }
 function mappa() {
@@ -910,9 +1015,9 @@ function tabGiocatori() {
 
 // ------------------------------------------------------------------ esportazione
 const CAMPI = ["Partita", "Quarto", "Tempo di gioco", "Video (s)", "Video", "Inizio clip (s)", "Fine clip (s)", "Lato", "Tipo di gioco",
-  "Schema", "Giocatore", "Difensore", "Assist", "Cronometro 24", "Zona", "X campo (m)", "Y campo (m)", "Esito", "Punti", "Nota"];
+  "Schema", "Sotto-situazioni", "Giocatore", "Difensore", "Assist", "Cronometro 24", "Zona", "X campo (m)", "Y campo (m)", "Esito", "Punti", "Nota"];
 const riga = (t) => { const c = clipDi(t), e = ES(t.esito); return [cronaca.nome || "", t.p == null ? "" : t.p >= 5 ? "Supplementare" : t.p, tempoDaGs(t.p, t.gs), t.t, fmt(t.t),
-  c.a.toFixed(1), c.b.toFixed(1), t.lato === "D" ? "Difesa" : t.lato === "A" ? "Attacco" : "", t.azione || "", t.schema || "",
+  c.a.toFixed(1), c.b.toFixed(1), t.lato === "D" ? "Difesa" : t.lato === "A" ? "Attacco" : "", t.azione || "", t.schema || "", (t.sotto || []).join(" | "),
   nomeGioc(t.gioc), nomeGioc(t.dif), nomeGioc(t.ass), t.cron || "", t.zona != null && ZONE[t.zona] ? ZONE[t.zona] : "",
   t.x != null ? (t.x / 20).toFixed(2) : "", t.y != null ? (t.y / 20).toFixed(2) : "", e ? e.nome : "", e ? pt(t) : "", t.nota || ""]; };
 function csv() {
@@ -928,7 +1033,7 @@ function xml() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<file>\n  <SESSION_INFO>\n    <start_time>${new Date().toISOString()}</start_time>\n  </SESSION_INFO>\n  <ALL_INSTANCES>\n` +
     segnalazioni.map((t, i) => { const c = clipDi(t), e = ES(t.esito);
       return `    <instance>\n      <ID>${i + 1}</ID>\n      <start>${c.a.toFixed(2)}</start>\n      <end>${c.b.toFixed(2)}</end>\n      <code>${esc(cat(t))}</code>\n` +
-      lab("Schema", t.azione ? t.schema : "") + lab("Lato", t.lato === "D" ? "Difesa" : t.lato === "A" ? "Attacco" : "") +
+      lab("Schema", t.azione ? t.schema : "") + (t.sotto || []).map((x) => lab("Sotto-situazione", x)).join("") + lab("Lato", t.lato === "D" ? "Difesa" : t.lato === "A" ? "Attacco" : "") +
       lab("Esito", e ? e.nome : "") + lab("Punti", e ? pt(t) : "") + lab("Quarto", t.p == null ? "" : t.p >= 5 ? "Supplementare" : t.p + "° quarto") +
       lab("Tempo di gioco", tempoDaGs(t.p, t.gs)) + lab("Giocatore", nomeGioc(t.gioc)) + lab("Difensore", nomeGioc(t.dif)) + lab("Assist", nomeGioc(t.ass)) +
       lab("Cronometro 24", t.cron) + lab("Zona", t.zona != null ? ZONE[t.zona] : "") + lab("Nota", t.nota) +
@@ -955,7 +1060,7 @@ $("copia").addEventListener("click", () => {
 });
 
 // ------------------------------------------------------------------ schede ed elenchi
-["fLato", "fCat", "fQ", "mLato", "mPer", "pLato", "pGioc"].forEach((id) => $(id).addEventListener("change", aggiornaTutto));
+["fLato", "fCat", "fQ", "fSotto", "mLato", "mPer", "pLato", "pGioc"].forEach((id) => $(id).addEventListener("change", aggiornaTutto));
 const schede = { tAzioni: "pAzioni", tMatrice: "pMatrice", tMappa: "pMappa", tGioc: "pGioc", tEsporta: "pEsporta" };
 Object.entries(schede).forEach(([t, p]) => $(t).addEventListener("click", () => {
   Object.entries(schede).forEach(([t2, p2]) => { $(t2).setAttribute("aria-selected", t2 === t); $(p2).hidden = t2 !== t; });
@@ -976,7 +1081,8 @@ $("salvaCat").addEventListener("click", () => {
   if (!azioni.length) { $("salvaCatEsito").textContent = "Serve almeno un tipo di gioco."; return; }
   etichette = { azioni, schemi: righe("schEdit"), giocatori: { nostri: numeri("rosEdit"), loro: numeri("avvEdit") } };
   clipBase = { prima: Number($("c-prima").value), dopo: Number($("c-dopo").value) };
-  salvaEtichette(); compilaImpostazioni(); aggiornaTutto(); $("salvaCatEsito").textContent = "Salvati per il club.";
+  salvaEtichette(); compilaImpostazioni(); seguiClub(); aggiornaTutto();
+  $("salvaCatEsito").textContent = tastiPersonali ? "Salvati per il club. I tuoi tasti restano i tuoi: le nuove voci le trovi in «⌨ Tasti»." : "Salvati per il club.";
 });
 
 // ------------------------------------------------------------------ disegno sul fotogramma
@@ -1368,36 +1474,294 @@ $("crea-gioco").addEventListener("click", () => {
 $("dGioco").addEventListener("toggle", () => { if ($("dGioco").open) aggiornaPassi(); else { impostaModo(null); disegna(); } altezza(); });
 document.querySelectorAll("details").forEach((d) => d.addEventListener("toggle", altezza));
 
+// ------------------------------------------------------------------ i tasti dell'utente: due livelli
+// 1° livello: il tasto premuto da solo (una situazione che apre l'azione, uno schema, un esito o un comando).
+// 2° livello: lo stesso tasto premuto dentro un'azione aperta segna una sotto-situazione (anche più d'una).
+// La mappa è di chi tagga: si salva con il suo utente, mai con il video.
+const SOTTO_STANDARD = [["C", "Cambio difensivo"], ["G", "Raddoppio"], ["H", "Aiuto e recupero"], ["B", "Blocco rifiutato"],
+  ["X", "Extra pass"], ["S", "Seconda opportunità"]];
+const SOTTO_IDEE = ["Short roll", "Pop", "Slip", "Hedge", "Drop", "Switch", "Ice", "Post basso", "Transizione", "Rimbalzo offensivo",
+  "Tiro dal palleggio", "Tiro piedi per terra", "Penetrazione", "Fallo subito"];
+const COMANDI = {
+  esito: Object.fromEntries(ESITI.map((e) => [e.id, e.nome])),
+  lato: { A: "Attacco", D: "Difesa" },
+  quarto: { 1: "1° quarto", 2: "2° quarto", 3: "3° quarto", 4: "4° quarto", S: "Supplementare" },
+  video: { play: "Play / pausa", "-5": "Indietro 5 s", "+5": "Avanti 5 s", "-f": "Fotogramma indietro", "+f": "Fotogramma avanti", lento: "Rallentatore sì/no" },
+  clip: { inizio: "Inizio della clip", fine: "Fine della clip" },
+  modifica: { elimina: "Elimina l'ultima azione", disegna: "Disegno sì/no", annullaDisegno: "Annulla l'ultimo disegno" },
+};
+const FUNZIONI = [["", "Niente: solo 2° livello"], ["sit", "Situazione: apre l'azione"], ["schema", "Schema"], ["esito", "Esito: chiude l'azione"],
+  ["lato", "Attacco o difesa"], ["quarto", "Quarto"], ["video", "Comando del video"], ["clip", "Inizio o fine della clip"], ["modifica", "Elimina o disegno"]];
+const FILE = [
+  ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"],
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-"],
+  ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+  ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+  ["Z", "X", "C", "V", "B", "N", "M", ",", "."],
+  ["Spazio", "←", "↑", "↓", "→", "Invio", "Canc"],
+];
+const ORDINE_TASTI = FILE.flat();
+const conNome = (f) => f === "sit" || f === "schema";
+const conSotto = (f) => !f || f === "sit";
+
+function mappaStandard(azioni) {
+  const t = {};
+  azioni.slice(0, 10).forEach((c, i) => { t[i === 9 ? "0" : String(i + 1)] = { f: "sit", v: c }; });
+  ESITI.forEach((e) => { t[e.k] = { f: "esito", v: e.id }; });
+  t.A = { f: "lato", v: "A" }; t.D = { f: "lato", v: "D" };
+  QUARTI.forEach((q, i) => { t["F" + (i + 1)] = { f: "quarto", v: q }; });
+  Object.assign(t, { Spazio: { f: "video", v: "play" }, "←": { f: "video", v: "-5" }, "→": { f: "video", v: "+5" },
+    ",": { f: "video", v: "-f" }, ".": { f: "video", v: "+f" }, I: { f: "clip", v: "inizio" }, F: { f: "clip", v: "fine" },
+    Canc: { f: "modifica", v: "elimina" }, Z: { f: "modifica", v: "annullaDisegno" } });
+  SOTTO_STANDARD.forEach(([k, s]) => { t[k] = { f: "", v: "", s }; });
+  return { versione: 1, tasti: t, dentro: {}, numeri: true };
+}
+let tastiMappa = mappaStandard([]), tastiPersonali = false, tastiRicevuti = false, tastoScelto = "1", timerTasti = null;
+
+function riceviTasti(m) {
+  if (tastiRicevuti) return;
+  tastiRicevuti = true;
+  if (m && typeof m === "object" && m.tasti && typeof m.tasti === "object") {
+    tastiMappa = { versione: 1, tasti: { ...m.tasti }, dentro: { ...(m.dentro || {}) }, numeri: m.numeri !== false };
+    tastiPersonali = true;
+  } else tastiMappa = mappaStandard(etichette.azioni);
+}
+// senza una mappa sua, l'utente ha sui tasti 1–0 i tipi di gioco del club
+function seguiClub() { if (!tastiPersonali) tastiMappa = mappaStandard(etichette.azioni); }
+
+function nomeTasto(e) {
+  const k = e.key || "";
+  if (/^F([1-9]|1[0-2])$/.test(k)) return k;
+  const sp = { " ": "Spazio", Spacebar: "Spazio", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Enter: "Invio", Delete: "Canc", Backspace: "Canc" }[k];
+  if (sp) return sp;
+  if (k.length === 1 && /^[A-Z0-9,.\-]$/.test(k.toUpperCase())) return k.toUpperCase();
+  const c = e.code || "", m = c.match(/^Key([A-Z])$/) || c.match(/^Digit([0-9])$/) || c.match(/^Numpad([0-9])$/);
+  if (m) return m[1];
+  return { Comma: ",", Period: ".", Minus: "-" }[c] || null;
+}
+const vuoto = (t) => !t || (!t.f && !t.s);
+const etichettaL1 = (t) => !t || !t.f ? "" : conNome(t.f) ? t.v : (COMANDI[t.f] || {})[t.v] || "";
+const tastoDi = (f, v) => ORDINE_TASTI.find((k) => { const t = tastiMappa.tasti[k]; return t && t.f === f && t.v === v; }) || "";
+function sottoDi(k, sit) {
+  const d = sit && tastiMappa.dentro[sit];
+  if (d && d[k]) return d[k];
+  const t = tastiMappa.tasti[k];
+  return t && conSotto(t.f) && t.s ? t.s : "";
+}
+function sottoDisponibili(sit) {           // [[tasto, sotto-situazione]] che valgono dentro questa situazione
+  return ORDINE_TASTI.map((k) => [k, sottoDi(k, sit)]).filter(([k, s]) => s && !(tastiMappa.numeri && /^[0-9]$/.test(k)));
+}
+const situazioniMappa = () => [...new Set(ORDINE_TASTI.map((k) => tastiMappa.tasti[k]).filter((t) => t && t.f === "sit" && t.v).map((t) => t.v))];
+const tutteSituazioni = () => [...new Set(situazioniMappa().concat(etichette.azioni, Object.keys(tastiMappa.dentro)))];
+
+function tastiCambiati() {
+  tastiPersonali = true;
+  aggiornaTasti(); disegnaTastiera();
+  clearTimeout(timerTasti);
+  $("tEsito").textContent = IN_APP ? "Salvataggio…" : "Anteprima: niente si salva";
+  timerTasti = setTimeout(() => {
+    const pulita = { versione: 1, tasti: {}, dentro: {}, numeri: tastiMappa.numeri };
+    for (const [k, t] of Object.entries(tastiMappa.tasti)) {
+      if (vuoto(t)) continue;
+      const r = t.f ? { f: t.f, v: t.v } : { f: "", v: "" };
+      if (conSotto(t.f) && t.s) r.s = t.s;
+      if (t.f || r.s) pulita.tasti[k] = r;
+    }
+    for (const [sit, m] of Object.entries(tastiMappa.dentro)) {
+      const d = Object.fromEntries(Object.entries(m || {}).filter(([k, s]) => s && conSotto((pulita.tasti[k] || {}).f)));
+      if (Object.keys(d).length) pulita.dentro[sit] = d;
+    }
+    invia({ azione: "tasti", tasti: pulita, t: Date.now() });
+    if (IN_APP) $("tEsito").textContent = "Salvati: valgono su questo e sugli altri dispositivi con il tuo utente";
+  }, 700);
+}
+
+// ---- esecuzione
+function esegui(t) {
+  const v = t.v;
+  switch (t.f) {
+    case "sit": avvia(v); break;
+    case "schema":
+      if (bozza) { bozza.schema = bozza.schema === v ? null : v; aggiornaScheda(); lampo((bozza.schema ? "Schema: " : "Tolto lo schema ") + v); }
+      else avvia(null, v);
+      break;
+    case "esito": if (bozza) chiudi(v); else lampo("Prima apri l'azione con il tasto di una situazione"); break;
+    case "lato": setLato(v); if (bozza) { bozza.lato = v; aggiornaScheda(); } lampo(COMANDI.lato[v]); break;
+    case "quarto": setQuarto(v); if (bozza) { bozza.p = pDaQ(v); aggiornaScheda(); } lampo(COMANDI.quarto[v]); break;
+    case "video":
+      if (v === "play") playPausa();
+      else if (v === "-5" || v === "+5") vai(Number(v));
+      else if (v === "-f" || v === "+f") vai(v[0] === "-" ? -FOTOGRAMMA : FOTOGRAMMA);
+      else if (v === "lento") { const r = video.playbackRate === 1 ? 0.5 : 1; video.playbackRate = r; $("velocita").value = String(r); lampo(r === 1 ? "Velocità normale" : "Rallentatore 0,5×"); }
+      break;
+    case "clip": $(v === "inizio" ? "inizio-azione" : "fine-azione").click(); break;
+    case "modifica":
+      if (v === "elimina") {
+        if (bozza) { annulla(); lampo("Azione aperta annullata"); break; }
+        const u = ultima && segnalazioni.includes(ultima) ? ultima : null;
+        if (u) elimina(u); else lampo("Per eliminare un'azione usa ✕ nell'elenco");
+      } else if (v === "disegna") attivaDisegno(!disegno);
+      else if (v === "annullaDisegno" && disegno) annullaDisegno();
+      break;
+  }
+}
+function segnaSotto(s) {
+  if (!bozza) return;
+  const l = bozza.sotto || (bozza.sotto = []), i = l.indexOf(s);
+  if (i >= 0) l.splice(i, 1); else l.push(s);
+  aggiornaScheda(); lampo((i >= 0 ? "− " : "+ ") + s);
+}
+function aggiornaAperta() {
+  const el = $("aperta");
+  if (!bozza) { el.hidden = true; return; }
+  const sotto = (bozza.sotto || []).map((s) => `<i>${esc(s)}</i>`).join(" · ");
+  const disp = sottoDisponibili(bozza.azione).filter(([, s]) => !(bozza.sotto || []).includes(s)).slice(0, 4)
+    .map(([k, s]) => `${esc(k)} ${esc(s)}`).join(" · ");
+  el.innerHTML = `<b>${esc(nomeSegn(bozza))}</b>${sotto ? " › " + sotto : ""}<br>` +
+    `<span style="opacity:.8">${disp ? disp + " · " : ""}esito ${esc(ESITI.map((e) => tastoDi("esito", e.id)).filter(Boolean).join(" "))} · Esc annulla</span>`;
+  el.hidden = false;
+}
+
+// ---- tasti sullo schermo, legenda, esiti
+function aggiornaTasti() {
+  const sit = ORDINE_TASTI.filter((k) => { const t = tastiMappa.tasti[k]; return t && t.f === "sit" && t.v; });
+  const senzaTasto = etichette.azioni.filter((c) => !sit.some((k) => tastiMappa.tasti[k].v === c));
+  const voci = sit.map((k) => [tastiMappa.tasti[k].v, k]).concat(senzaTasto.map((c) => [c, ""]));
+  $("tasti").innerHTML = voci.map(([c, k], i) => `<button type="button" class="tasto" data-i="${i}">
+    <span class="n">${esc(c)}</span><span class="s">${segnalazioni.filter((t) => t.azione === c).length} azioni</span>${k ? `<kbd>${esc(k)}</kbd>` : ""}</button>`).join("")
+    || `<p class="nota">Nessuna situazione sui tasti: aggiungile con «⌨ Personalizza i tasti».</p>`;
+  $("tasti").querySelectorAll(".tasto").forEach((b) => b.addEventListener("click", () => avvia(voci[+b.dataset.i][0])));
+  $("esiti").querySelectorAll("button").forEach((b) => { const k = tastoDi("esito", b.dataset.e); b.querySelector("kbd").textContent = k; b.querySelector("kbd").hidden = !k; });
+  $("quarti").querySelectorAll("button").forEach((b) => { b.title = tastoDi("quarto", b.dataset.q) || ""; });
+  // legenda: i tasti raggruppati per funzione
+  const gruppi = [["Situazioni", (t) => t.f === "sit"], ["Schemi", (t) => t.f === "schema"], ["Esiti", (t) => t.f === "esito"],
+    ["Lato e quarto", (t) => t.f === "lato" || t.f === "quarto"], ["Video", (t) => t.f === "video"], ["Clip, elimina e disegno", (t) => t.f === "clip" || t.f === "modifica"]];
+  const kv = (k, l, cl = "") => `<kbd>${esc(k)}</kbd> <span${cl}>${esc(l)}</span>`;
+  const righe = gruppi.map(([nome, f]) => {
+    const ks = ORDINE_TASTI.filter((k) => tastiMappa.tasti[k] && f(tastiMappa.tasti[k]));
+    return ks.length ? `<span><b>${nome}</b> ${ks.map((k) => kv(k, etichettaL1(tastiMappa.tasti[k]))).join(" · ")}</span>` : "";
+  });
+  const due = ORDINE_TASTI.filter((k) => sottoDi(k, null));
+  if (due.length) righe.splice(1, 0, `<span><b>Dentro l'azione</b> ${due.map((k) => kv(k, sottoDi(k, null), ' style="color:var(--dif)"')).join(" · ")}</span>`);
+  righe.push(`<span><kbd>Esc</kbd> annulla l'azione aperta</span>`);
+  if (tastiMappa.numeri) righe.push(`<span>Dentro l'azione: numeri = maglia del giocatore</span>`);
+  $("legenda").innerHTML = righe.filter(Boolean).join("");
+}
+
+// ---- l'editor dei tasti
+function apriTastiera(k) {
+  $("tastiera").hidden = false;
+  if (k) tastoScelto = k;
+  disegnaTastiera(); disegnaEditor();
+  $("tastiera").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  altezza();
+}
+function chiudiTastiera() { $("tastiera").hidden = true; altezza(); }
+$("apriTasti").addEventListener("click", () => ($("tastiera").hidden ? apriTastiera() : chiudiTastiera()));
+$("apriTasti2").addEventListener("click", () => apriTastiera());
+$("chiudiTasti").addEventListener("click", chiudiTastiera);
+
+function disegnaTastiera() {
+  if ($("tastiera").hidden) return;
+  const classe = (t) => !t ? "" : t.f === "sit" ? "c-sit" : t.f === "schema" ? "c-sch" : t.f === "esito" ? "c-es" : t.f ? "c-cmd" : t.s ? "c-sotto" : "";
+  const eccezioni = (k) => Object.values(tastiMappa.dentro).some((m) => m && m[k]);
+  $("tastieraVis").innerHTML = FILE.map((fila, i) => `<div class="fila f${i}">` + fila.map((k) => {
+    const t = tastiMappa.tasti[k], l1 = etichettaL1(t), l2 = sottoDi(k, null);
+    const largo = k === "Spazio" ? " largo" : /^F\d/.test(k) ? " f" : "";
+    const descr = `${k}: ${l1 || "libero"}${l2 ? ", dentro l'azione " + l2 : ""}`;
+    return `<button type="button" class="cap ${classe(t)}${largo}${k === tastoScelto ? " scelto" : ""}" data-k="${esc(k)}" aria-pressed="${k === tastoScelto}" title="${esc(descr)}" aria-label="${esc(descr)}">
+      <b>${esc(k)}${eccezioni(k) ? " ✦" : ""}</b><span class="l1">${esc(l1)}</span><span class="l2">${l2 ? "↳ " + esc(l2) : ""}</span></button>`;
+  }).join("") + "</div>").join("");
+  $("tastieraVis").querySelectorAll(".cap").forEach((b) => b.addEventListener("click", () => { tastoScelto = b.dataset.k; disegnaTastiera(); disegnaEditor(); }));
+  $("dlSit").innerHTML = tutteSituazioni().map((s) => `<option value="${esc(s)}">`).join("");
+  const sotto = [...new Set(Object.values(tastiMappa.tasti).map((t) => t && t.s).filter(Boolean)
+    .concat(...Object.values(tastiMappa.dentro).map((m) => Object.values(m || {})), SOTTO_STANDARD.map((x) => x[1]), SOTTO_IDEE))];
+  $("dlSotto").innerHTML = sotto.map((s) => `<option value="${esc(s)}">`).join("");
+  $("dlSchemi").innerHTML = etichette.schemi.map((s) => `<option value="${esc(s)}">`).join("");
+  $("tNumeri").checked = tastiMappa.numeri;
+}
+function disegnaEditor() {
+  const k = tastoScelto, t = tastiMappa.tasti[k] || { f: "", v: "" }, f = t.f || "";
+  $("eK").textContent = k;
+  $("eFun").innerHTML = FUNZIONI.map(([v, l]) => `<option value="${v}"${v === f ? " selected" : ""}>${l}</option>`).join("");
+  $("eNome").hidden = !conNome(f); $("eNome").value = conNome(f) ? t.v || "" : "";
+  $("eNome").setAttribute("list", f === "schema" ? "dlSchemi" : "dlSit");
+  $("eNome").placeholder = f === "schema" ? "es. Horns" : "es. Pick and roll centrale";
+  $("eVal").hidden = !COMANDI[f];
+  $("eVal").innerHTML = COMANDI[f] ? Object.entries(COMANDI[f]).map(([v, l]) => `<option value="${v}"${v === t.v ? " selected" : ""}>${l}</option>`).join("") : "";
+  const doppio = f && t.v ? ORDINE_TASTI.filter((x) => x !== k && tastiMappa.tasti[x] && tastiMappa.tasti[x].f === f && tastiMappa.tasti[x].v === t.v) : [];
+  $("eDoppio").textContent = doppio.length ? `Anche ${doppio.join(", ")} fa la stessa cosa.` : "";
+  const numero = /^[0-9]$/.test(k) && tastiMappa.numeri;
+  $("eSotto").disabled = !conSotto(f) || numero;
+  $("eSotto").value = conSotto(f) ? t.s || "" : "";
+  $("eNota2").textContent = !conSotto(f) ? "Un comando fa sempre la stessa cosa, anche dentro un'azione: niente 2° livello."
+    : numero ? "Dentro un'azione i numeri scrivono la maglia del giocatore: per usarli come 2° livello togli la spunta qui sotto."
+    : f === "sit" ? "Premuto da solo apre la situazione; dentro un'azione già aperta segna la sotto-situazione (premuto di nuovo la toglie). Lascia vuoto e dentro un'azione aprirà la nuova situazione."
+    : "Premuto da solo non fa niente; dentro un'azione aperta segna la sotto-situazione (premuto di nuovo la toglie).";
+  $("eEcc").hidden = !conSotto(f) || numero;
+  const sits = tutteSituazioni();
+  $("eEccLista").innerHTML = sits.length ? sits.map((s, i) => `<label>Dentro «${esc(s)}»
+      <input type="text" data-sit="${i}" maxlength="30" list="dlSotto" value="${esc((tastiMappa.dentro[s] || {})[k] || "")}" placeholder="${esc(t.s ? "come sopra: " + t.s : "niente")}"></label>`).join("")
+    : `<p class="nota">Prima assegna qualche situazione ai tasti.</p>`;
+  $("eEccLista").querySelectorAll("input").forEach((inp) => inp.addEventListener("input", () => {
+    const s = sits[+inp.dataset.sit], val = inp.value.replace(/\s+/g, " ").trim().slice(0, 30);
+    const m = tastiMappa.dentro[s] || (tastiMappa.dentro[s] = {});
+    if (val) m[k] = val; else { delete m[k]; if (!Object.keys(m).length) delete tastiMappa.dentro[s]; }
+    tastiCambiati();
+  }));
+  $("eLibera").disabled = vuoto(tastiMappa.tasti[k]);
+}
+function tastoCorrente() { return tastiMappa.tasti[tastoScelto] || (tastiMappa.tasti[tastoScelto] = { f: "", v: "" }); }
+$("eFun").addEventListener("change", () => {
+  const t = tastoCorrente(), f = $("eFun").value;
+  t.f = f; t.v = COMANDI[f] ? Object.keys(COMANDI[f])[0] : conNome(f) ? (f === "schema" ? etichette.schemi[0] || "" : "") : "";
+  if (!conSotto(f)) delete t.s;
+  disegnaEditor(); tastiCambiati();
+  if (conNome(f)) $("eNome").focus();
+});
+$("eNome").addEventListener("input", () => { tastoCorrente().v = $("eNome").value.replace(/\s+/g, " ").trim().slice(0, 30); tastiCambiati(); });
+$("eVal").addEventListener("change", () => { tastoCorrente().v = $("eVal").value; disegnaEditor(); tastiCambiati(); });
+$("eSotto").addEventListener("input", () => { const s = $("eSotto").value.replace(/\s+/g, " ").trim().slice(0, 30); const t = tastoCorrente(); if (s) t.s = s; else delete t.s; tastiCambiati(); });
+$("eLibera").addEventListener("click", () => {
+  delete tastiMappa.tasti[tastoScelto];
+  Object.values(tastiMappa.dentro).forEach((m) => { if (m) delete m[tastoScelto]; });
+  disegnaEditor(); tastiCambiati(); lampo(`Tasto ${tastoScelto} libero`);
+});
+$("tNumeri").addEventListener("change", () => { tastiMappa.numeri = $("tNumeri").checked; disegnaEditor(); tastiCambiati(); });
+$("tStandard").addEventListener("click", () => {
+  const b = $("tStandard");
+  if (!b.dataset.conferma) { b.dataset.conferma = "1"; b.textContent = "Sicuro? Tocca di nuovo"; setTimeout(() => { delete b.dataset.conferma; b.textContent = "Ripristina i tasti standard"; }, 3000); return; }
+  delete b.dataset.conferma; b.textContent = "Ripristina i tasti standard";
+  tastiMappa = mappaStandard(etichette.azioni); disegnaEditor(); tastiCambiati();
+});
+
 // ------------------------------------------------------------------ tastiera
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest && e.target.closest("input:not([type=range]), textarea, select")) { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.target.closest && e.target.closest("input:not([type=range]):not([type=checkbox]), textarea, select")) { if (e.key === "Escape") e.target.blur(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key.toUpperCase();
-  if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); setQuarto(QUARTI[+e.key[1] - 1]); lampo(e.key === "F5" ? "Supplementare" : e.key[1] + "° quarto"); return; }
-  if (e.key === " ") { e.preventDefault(); playPausa(); return; }
-  if (e.key === "ArrowLeft") { e.preventDefault(); vai(-5); return; }
-  if (e.key === "ArrowRight") { e.preventDefault(); vai(5); return; }
-  if (e.key === ",") { vai(-FOTOGRAMMA); return; }
-  if (e.key === ".") { vai(FOTOGRAMMA); return; }
-  if (e.key === "Escape") { if (bozza) annulla(); else if (ripiego) { esciRipiego(); grande(false); } return; }
-  if (k === "I") { $("inizio-azione").click(); return; }
-  if (k === "F") { $("fine-azione").click(); return; }
-  if (k === "Z" && disegno) { annullaDisegno(); return; }
-  if (bozza) {
-    if (/^[0-9]$/.test(e.key)) {
-      const lista = giocatori(bozza.lato !== "D");
-      numero = (numero + e.key).slice(-3);
-      const trova = (n) => lista.find((x) => x.n && stessoNumero(String(x.n), n));
-      const x = trova(numero) || trova(numero.slice(-2)) || trova(e.key);
-      if (x) { bozza.gioc = x.v; numero = x.n === e.key ? e.key : numero; }
-      aggiornaScheda(); return;
-    }
-    const es = ESITI.find((x) => x.k === k); if (es) { e.preventDefault(); chiudi(es.id); }
+  if (e.key === "Escape") {
+    if (!$("tastiera").hidden) chiudiTastiera(); else if (bozza) annulla(); else if (ripiego) { esciRipiego(); grande(false); }
     return;
   }
-  if (k === "A" || k === "D") { setLato(k); return; }
-  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); const u = ultima && segnalazioni.includes(ultima) ? ultima : null; if (u) elimina(u); else lampo("Per eliminare un'azione usa ✕ nell'elenco"); return; }
-  if (/^[0-9]$/.test(e.key)) { const i = e.key === "0" ? 9 : +e.key - 1; if (etichette.azioni[i]) avvia(etichette.azioni[i]); }
+  const k = nomeTasto(e);
+  if (!k) return;
+  if (!$("tastiera").hidden) { e.preventDefault(); tastoScelto = k; disegnaTastiera(); disegnaEditor(); return; }
+  const t = tastiMappa.tasti[k];
+  if (bozza) {
+    if (/^[0-9]$/.test(k) && tastiMappa.numeri) {      // numero di maglia di chi conclude
+      e.preventDefault();
+      const lista = giocatori(bozza.lato !== "D");
+      numero = (numero + k).slice(-3);
+      const trova = (n) => lista.find((x) => x.n && stessoNumero(String(x.n), n));
+      const x = trova(numero) || trova(numero.slice(-2)) || trova(k);
+      if (x) { bozza.gioc = x.v; numero = x.n === k ? k : numero; }
+      aggiornaScheda(); return;
+    }
+    const sotto = sottoDi(k, bozza.azione);           // 2° livello: dentro l'azione aperta
+    if (sotto) { e.preventDefault(); segnaSotto(sotto); return; }
+  }
+  if (t && t.f && (!conNome(t.f) || t.v)) { e.preventDefault(); esegui(t); return; }
+  if (t && t.s) { e.preventDefault(); lampo(`${k} · ${t.s}: vale dentro un'azione aperta`); }
 });
 // alla chiusura della pagina il video e i disegni spariscono
 window.addEventListener("pagehide", () => { if (url) URL.revokeObjectURL(url); });

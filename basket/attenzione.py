@@ -9,11 +9,11 @@ ESTREMI = 3                 # le prime e le ultime tre posizioni
 DIFESA = {"drtg", "opp_efg_pct", "opp_tov_pct", "drb_pct", "opp_ft_rate"}
 RITMO = {"pace", "net_rtg"}
 PERCENTUALI = {"efg_pct", "tov_pct", "orb_pct", "opp_efg_pct", "opp_tov_pct", "drb_pct", "t3_pct", "quota_tiri_3"}
-NOMI = {"tov_pct": "Palle perse", "opp_tov_pct": "Palle perse provocate agli avversari",
-        "orb_pct": "Rimbalzi offensivi presi", "drb_pct": "Rimbalzi difensivi presi",
-        "efg_pct": "Tiro dal campo (triple pesate)", "opp_efg_pct": "Tiro dal campo concesso (triple pesate)",
-        "ft_rate": "Liberi segnati per tiro dal campo", "opp_ft_rate": "Liberi concessi per tiro avversario",
-        "quota_tiri_3": "Tiri da 3 sul totale dei tiri"}
+NOMI = {"tov_pct": "TOV% (palle perse)", "opp_tov_pct": "Opp. TOV% (palle perse provocate)",
+        "orb_pct": "OREB% (rimbalzi offensivi)", "drb_pct": "DREB% (rimbalzi difensivi)",
+        "efg_pct": "eFG%", "opp_efg_pct": "Opp. eFG% (concessa)",
+        "ft_rate": "FT rate (liberi segnati / tiri)", "opp_ft_rate": "Opp. FT rate (liberi concessi / tiri)",
+        "quota_tiri_3": "3PA rate (% tiri da 3)"}
 A_PARTITA = {"tov_pct": "palle perse", "opp_tov_pct": "palle perse", "orb_pct": "rimbalzi offensivi",
              "drb_pct": "rimbalzi difensivi"}
 

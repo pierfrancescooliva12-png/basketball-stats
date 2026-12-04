@@ -291,7 +291,7 @@ def stile(ind: dict, rif: dict) -> list[str]:
     if "ritmo" in ind and rif.get("ritmo"):
         d = ind["ritmo"] - rif["ritmo"]
         if abs(d) >= 2.5:
-            out.append(f"Ritmo: {ind['ritmo']:.0f} possessi a partita (riferimento {rif['ritmo']:.0f})")
+            out.append(f"Pace: {ind['ritmo']:.0f} possessi a partita (riferimento {rif['ritmo']:.0f})")
     if "tre_quota" in ind and rif.get("tre_quota"):
         d = ind["tre_quota"] - rif["tre_quota"]
         if abs(d) >= 5:

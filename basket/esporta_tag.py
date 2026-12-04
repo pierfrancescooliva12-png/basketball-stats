@@ -42,6 +42,11 @@ def _clip(r, base: dict) -> tuple[float, float]:
     return max(0.0, t - float(prima)), t + float(dopo)
 
 
+def _sotto(r) -> tuple:
+    v = r.get("sotto") if hasattr(r, "get") else None
+    return tuple(v) if isinstance(v, (list, tuple)) else ()
+
+
 def _attacco(r, noi: str, loro: str) -> str:
     return {"noi": noi, "loro": loro}.get(r["attacco"], "")
 
@@ -54,7 +59,7 @@ def righe(sit: pd.DataFrame, nomi_partite: dict, base: dict, noi: str = "Noi", l
         out.append({"Partita": nomi_partite.get(r["partita_id"], r["partita_id"]), "Quarto": _quarto(r["periodo"]),
                     "Tempo di gioco": _cronometro(r["periodo"], r["gs"]), "Video (s)": round(float(r["t"] or 0), 1),
                     "Inizio clip (s)": round(a, 1), "Fine clip (s)": round(b, 1), "Tipo di azione": r["azione"] or "",
-                    "Schema": r["schema"] or "", "In attacco": _attacco(r, noi, loro),
+                    "Schema": r["schema"] or "", "Sotto-situazioni": " | ".join(_sotto(r)), "In attacco": _attacco(r, noi, loro),
                     "Esito": ESITO_LEGGIBILE.get(r["esito"], ""), "Punti": int(r["punti"] or 0),
                     "Esito da": {"cronaca": "Cronaca", "staff": "Staff"}.get(r["fonte"], ""),
                     "Giocatore": r["giocatore"] or "", "Difensore": r["difensore"] or "", "Assist": r["assist"] or "",
@@ -85,7 +90,8 @@ def sportscode_xml(sit: pd.DataFrame, base: dict, noi: str = "Noi", loro: str = 
         istanze.append(
             f"    <instance>\n      <ID>{i}</ID>\n      <start>{a:.2f}</start>\n      <end>{b:.2f}</end>\n"
             f"      <code>{escape(codice)}</code>\n"
-            + lab("Schema", r["schema"] if r["azione"] else "") + lab("In attacco", _attacco(r, noi, loro))
+            + lab("Schema", r["schema"] if r["azione"] else "") + "".join(lab("Sotto-situazione", x) for x in _sotto(r))
+            + lab("In attacco", _attacco(r, noi, loro))
             + lab("Esito", ESITO_LEGGIBILE.get(r["esito"])) + lab("Punti", int(r["punti"] or 0) if r["esito"] else "")
             + lab("Quarto", _quarto(r["periodo"])) + lab("Tempo di gioco", _cronometro(r["periodo"], r["gs"]))
             + lab("Giocatore", r["giocatore"]) + lab("Difensore", r["difensore"]) + lab("Assist", r["assist"])

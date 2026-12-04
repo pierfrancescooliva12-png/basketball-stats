@@ -74,15 +74,6 @@ def situazioni_json(a: App, sid) -> str:
         return "{}"
 
 
-@st.cache_data(show_spinner="Preparo il file Word…", max_entries=8)
-def _docx(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None) -> bytes:
-    from basket.report_word import build_docx
-    return build_docx(_ctx, sid, mia)
-
-
-DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-
-
 def note_json(a: App, sid) -> str:
     """Note dello staff sulla squadra, per il PDF di scouting (stringa, per la cache)."""
     import json
@@ -641,7 +632,7 @@ def render_anteprima(a: App):
     pa = a.profile.set_index("squadra_id")
     A_, B_ = pa.loc[casa], pa.loc[ospite]
     metriche = [("Record", "record"), ("Net rating", "net_rtg"), ("ORtg", "ortg"),
-                ("DRtg", "drtg"), ("Ritmo", "pace"), ("eFG%", "efg_pct"),
+                ("DRtg", "drtg"), ("Pace", "pace"), ("eFG%", "efg_pct"),
                 ("Palle perse % (a partita)", "tov_pct"), ("Rimb. offensivi % (a partita)", "orb_pct"),
                 ("Rimb. difensivi % (a partita)", "drb_pct"),
                 ("Assist per palla persa", "ast_to"), ("% punti da 3", "quota_punti_3"),
@@ -901,11 +892,11 @@ def render_mia_squadra(a: App):
     hero("La mia squadra", me["squadra"], f"Record {int(me['vinte'])}-{int(me['perse_partite'])}",
          small=True)
     kpis([("Net rating", _f(me["net_rtg"], signed=True), f"{rank('net_rtg')}° su {n}"),
-          ("Rating offensivo", _f(me["ortg"]), f"{rank('ortg')}° su {n}"),
-          ("Rating difensivo", _f(me["drtg"]), f"{rank('drtg', True)}° su {n}"),
-          ("Ritmo", _f(me["pace"]), f"{rank('pace')}° su {n}"),
+          ("Offensive rating", _f(me["ortg"]), f"{rank('ortg')}° su {n}"),
+          ("Defensive rating", _f(me["drtg"]), f"{rank('drtg', True)}° su {n}"),
+          ("Pace", _f(me["pace"]), f"{rank('pace')}° su {n}"),
           ("Punto a punto", me["record_pp"], "margine ≤ 5"),
-          ("Vittorie rispetto alle attese", _f(me["fortuna"], signed=True), "vittorie reali − attese")])
+          ("Vittorie vs attese", _f(me["fortuna"], signed=True), "vittorie reali − attese")])
 
     import json
     from . import lavagna_ui

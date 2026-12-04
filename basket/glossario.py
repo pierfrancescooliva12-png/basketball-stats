@@ -23,19 +23,19 @@ G = {
         "Si fa la media tra le due squadre, perché in una partita i possessi sono quasi uguali.",
         "In A2 di solito 65–75 possessi a partita per squadra."),
     "pace": Voce(
-        "Ritmo (pace)",
+        "Pace",
         "La velocità di gioco: quanti possessi una squadra gioca in 40 minuti.",
         "Possessi × 40 / minuti giocati (per squadra).",
         "Sopra 73 = squadra che corre; sotto 67 = squadra che gioca a metà campo. Il ritmo da "
         "solo non è né buono né cattivo: conta il rendimento per possesso."),
     "ortg": Voce(
-        "Rating offensivo (ORtg)",
+        "Offensive rating (ORtg)",
         "L'efficienza in attacco: quanti punti segna una squadra (o un giocatore in campo) ogni "
         "100 possessi, indipendentemente dal ritmo.",
         "100 × punti segnati / possessi.",
         "Media campionato circa 105–108. Sopra 112 attacco d'élite, sotto 100 attacco in difficoltà."),
     "drtg": Voce(
-        "Rating difensivo (DRtg)",
+        "Defensive rating (DRtg)",
         "L'efficienza in difesa: quanti punti concede la squadra ogni 100 possessi avversari.",
         "100 × punti subiti / possessi.",
         "Più è basso, meglio è. Sotto 100 difesa d'élite, sopra 112 difesa debole."),
@@ -58,18 +58,18 @@ G = {
         "Media circa 54–56%. Sopra 60% realizzatore molto efficiente, sotto 50% poco efficiente. "
         "Con pochi tiri può superare il 100%: va letto insieme al volume."),
     "tov": Voce(
-        "Palle perse % (TOV%)",
+        "TOV% (palle perse)",
         "Quanti possessi finiscono con una palla persa, cioè senza nemmeno un tiro.",
         "Palle perse / (tiri dal campo tentati + 0,44 × liberi tentati + palle perse).",
         "Più è basso, meglio è. Media circa 14%. Sotto 11% squadra molto ordinata, sopra 17% "
         "squadra che spreca."),
     "orb": Voce(
-        "Rimbalzi offensivi % (OREB%)",
+        "OREB% (rimbalzi offensivi)",
         "La capacità di conquistare seconde occasioni: quota dei propri errori recuperati.",
         "Rimbalzi offensivi / (rimbalzi offensivi + rimbalzi difensivi avversari).",
         "Media circa 30%. Sopra 35% squadra forte a rimbalzo d'attacco."),
     "drb": Voce(
-        "Rimbalzi difensivi % (DREB%)",
+        "DREB% (rimbalzi difensivi)",
         "La capacità di chiudere il possesso difensivo con il rimbalzo.",
         "Rimbalzi difensivi / (rimbalzi difensivi + rimbalzi offensivi avversari).",
         "Media circa 70%. Sotto 66% la squadra concede troppe seconde occasioni."),
@@ -165,7 +165,7 @@ G = {
         "Predice i risultati futuri meglio del record attuale, perché le vittorie di misura "
         "dipendono molto dal caso."),
     "fortuna": Voce(
-        "Fortuna",
+        "Vittorie vs attese",
         "La differenza tra le vittorie reali e quelle attese.",
         "Vittorie reali − vittorie attese.",
         "Positivo = la squadra ha vinto più di quanto dicano i punti (di solito vincendo tante "
@@ -628,7 +628,7 @@ COLONNE = {
     "REB%": "reb_ind", "STL%": "stl_blk", "BLK%": "stl_blk", "FTA/FGA": "ft_rate",
     "% tiri da 3": "t3a_rate", "Variabilità punti": "variabilita", "Game Score": "game_score",
     "GmSc": "game_score", "Val": "valutazione", "Val/40": "per40", "Punti/40": "per40",
-    "V% attesa": "pyth", "V attese": "pyth", "Fortuna": "fortuna",
+    "V% attesa": "pyth", "V attese": "pyth", "Vittorie vs attese": "fortuna",
     "Punto a punto": "punto_a_punto", "Forza calendario": "sos", "Calendario": "sos",
     "% punti panchina": "panchina", "% minuti panchina": "panchina",
     "% punti top 2": "top2", "% canestri assistiti": "assistiti", "% punti da 3": "distribuzione",
@@ -646,8 +646,9 @@ COLONNE = {
     "Saldo in campo": "on_off", "Saldo fuori": "on_off",
     "Tiro (TS%)": "ts", "Possessi usati (USG%)": "usg", "Assist % (AST%)": "ast_pct",
     "Rimbalzi % (REB%)": "reb_ind", "Attacco (ORtg)": "ortg", "Difesa (DRtg)": "drtg",
-    "Net rating": "net_rtg", "Tiro (eFG%)": "efg", "Palle perse %": "tov",
-    "Rimb. offensivi %": "orb", "Ritmo": "pace", "Valutazione": "valutazione",
+    "Net rating": "net_rtg", "Offensive rating": "ortg", "Defensive rating": "drtg",
+    "Opp. eFG%": "efg", "Opp. TOV%": "tov", "Opp. FT rate": "ft_rate", "Tiro (eFG%)": "efg", "Palle perse %": "tov",
+    "Rimb. offensivi %": "orb", "Valutazione": "valutazione",
     "Punti/40 attesi in A2": "traduzione", "Obiettivo": "leve", "Guadagno": "leve",
     "Scarto sotto": "giocatori_chiave", "Scarto sopra": "giocatori_chiave",
     "Nelle vittorie": "quando_perdono", "Vittorie in più": "aree_migliorare", "Game Score/40 atteso in A2": "traduzione",

@@ -224,8 +224,8 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
         st = r["stagione"]
         el.append(_kpis([
             ("Possessi", _fmt(riga["possessi"], 0), f"media {_fmt(st['pace'], 0)} per 40'"),
-            ("Rating offensivo", _fmt(riga["ortg"]), f"media {_fmt(st['ortg'])}"),
-            ("Rating difensivo", _fmt(riga["drtg"]), f"media {_fmt(st['drtg'])}"),
+            ("Offensive rating", _fmt(riga["ortg"]), f"media {_fmt(st['ortg'])}"),
+            ("Defensive rating", _fmt(riga["drtg"]), f"media {_fmt(st['drtg'])}"),
             ("Tiro dal campo", f"{_fmt(riga['efg_pct'])}%", f"media {_fmt(st['efg_pct'])}% (triple pesate)"),
             ("Palle perse", _fmt(riga["perse"], 0) if "perse" in riga else _fmt(riga["tov_pct"]),
              f"{_fmt(riga['tov_pct'])}% delle azioni"),
@@ -456,8 +456,8 @@ def build_post_sintesi(ctx: Contesto, squadra_id: int, partita_id: str | None = 
         st = r["stagione"]
         el.append(_kpis([
             ("Possessi", _fmt(riga["possessi"], 0), f"media {_fmt(st['pace'], 0)} per 40'"),
-            ("Rating offensivo", _fmt(riga["ortg"]), f"media {_fmt(st['ortg'])}"),
-            ("Rating difensivo", _fmt(riga["drtg"]), f"media {_fmt(st['drtg'])}"),
+            ("Offensive rating", _fmt(riga["ortg"]), f"media {_fmt(st['ortg'])}"),
+            ("Defensive rating", _fmt(riga["drtg"]), f"media {_fmt(st['drtg'])}"),
             ("Tiro dal campo", f"{_fmt(riga['efg_pct'])}%", f"media {_fmt(st['efg_pct'])}%"),
         ], S, W))
     el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"][:4]]

@@ -161,7 +161,7 @@ def p_scouting():
     from .ui import kpis
     kpis([("Punti a partita", _f(s.get("punti")), "segnati"),
           ("Punti per 100 possessi", _f(ind.get("ortg")), f"rif. {_f(rif.get('ortg'))}"),
-          ("Ritmo", _f(ind.get("ritmo"), 0), "possessi a partita"),
+          ("Pace", _f(ind.get("ritmo"), 0), "possessi a partita"),
           ("Tiro effettivo", _f(ind.get("efg"), 1, True), f"rif. {_f(rif.get('efg'), 1, True)}"),
           ("Palle perse", _f(ind.get("perse"), 1, True), "per possesso"),
           ("Subiti", _f((d.get("avversari") or {}).get("punti")), "a partita")])

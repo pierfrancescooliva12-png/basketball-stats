@@ -8,7 +8,9 @@ del club (tipi di gioco, schemi, numeri di maglia, durata delle clip); i giochi 
 sul fotogramma.
 """
 
+import hashlib
 import json
+import re
 from html import escape
 from pathlib import Path
 
@@ -76,6 +78,63 @@ def pulisci_etichette(valori) -> dict:
     if isinstance(gi, dict):
         out["giocatori"] = {k: numeri(gi.get(k)) for k in ("nostri", "loro")}
     return out
+
+
+# ------------------------------------------------------------------ mappa dei tasti di ogni utente
+# Ogni tasto ha un 1° livello (situazione, schema o comando) e, per i tasti di situazione o liberi, un 2° livello:
+# la sotto-situazione che il tasto segna dentro un'azione aperta. «dentro» cambia il 2° livello solo dentro una
+# certa situazione (per chi vuole una mini-tastiera per ogni situazione).
+TASTO = re.compile(r"^(F([1-9]|1[0-2])|[A-Z0-9]|[,.\-]|Spazio|←|→|↑|↓|Invio|Canc)$")
+COMANDI = {"esito": {"2", "3", "x", "p", "f", "o"}, "lato": {"A", "D"}, "quarto": {"1", "2", "3", "4", "S"},
+           "video": {"play", "-5", "+5", "-f", "+f", "lento"}, "clip": {"inizio", "fine"},
+           "modifica": {"elimina", "disegna", "annullaDisegno"}}
+CON_NOME = {"sit", "schema"}                 # 1° livello con un nome scelto dall'allenatore
+MAX_SITUAZIONI_DENTRO = 40
+
+
+def _nome(v) -> str:
+    return re.sub(r"\s+", " ", str(v or "")).strip()[:30]
+
+
+def pulisci_tasti(v) -> dict | None:
+    """La mappa dei tasti così come la manda il componente, ripulita: tasti ammessi, funzioni note, nomi brevi."""
+    if not isinstance(v, dict) or not isinstance(v.get("tasti", {}), dict):
+        return None
+    tasti = {}
+    for k, t in list(v.get("tasti", {}).items())[:80]:
+        if not TASTO.match(str(k)) or not isinstance(t, dict):
+            continue
+        f, val, sotto = str(t.get("f") or ""), _nome(t.get("v")), _nome(t.get("s"))
+        if f in CON_NOME and not val:
+            f = ""
+        if f and f not in CON_NOME and (f not in COMANDI or val not in COMANDI[f]):
+            continue
+        riga = {"f": f, "v": val if f else ""}
+        if sotto and f in ("", "sit"):         # i comandi fanno sempre la stessa cosa: niente 2° livello
+            riga["s"] = sotto
+        if f or "s" in riga:
+            tasti[str(k)] = riga
+    dentro = {}
+    for sit, m in list((v.get("dentro") or {}).items() if isinstance(v.get("dentro"), dict) else [])[:MAX_SITUAZIONI_DENTRO]:
+        sit = _nome(sit)
+        if not sit or not isinstance(m, dict):
+            continue
+        sotto = {str(k): _nome(x) for k, x in list(m.items())[:80] if TASTO.match(str(k)) and _nome(x)
+                 and tasti.get(str(k), {}).get("f", "") in ("", "sit")}
+        if sotto:
+            dentro[sit] = sotto
+    return {"versione": 1, "tasti": tasti, "dentro": dentro, "numeri": v.get("numeri", True) is not False}
+
+
+def chiave_tasti(a: App) -> str:
+    """Dove si salva la mappa dei tasti dell'utente (il nome utente non compare in chiaro)."""
+    chi = str(a.utente.get("username") or a.autore or "demo").strip().lower()
+    return "tasti:" + hashlib.sha256(chi.encode("utf-8")).hexdigest()[:24]
+
+
+def tasti_utente(a: App) -> dict | None:
+    t = a.archivio.video_dati(a.club, chiave_tasti(a))
+    return pulisci_tasti(t) if t else None
 
 
 def numeri(valori) -> list[str]:
@@ -148,8 +207,9 @@ def _squadre(a: App, sid: int | None, partita: pd.Series | None) -> list[dict]:
 
 
 def render(a: App):
-    note_html("Scegli la partita qui sotto e carica il video: mentre guardi tagga ogni azione con il tipo di gioco "
-              "(tasti 1–0), il giocatore e l'esito (Q W E R T Y), come in ASSIST offline. A destra l'elenco delle "
+    note_html("Scegli la partita qui sotto e carica il video: mentre guardi tagga ogni azione con la situazione "
+              "(tasti 1–0), le sotto-situazioni (2° livello dei tasti), il giocatore e l'esito (Q W E R T Y). Con "
+              "«⌨ Tasti» assegni a ogni tasto la funzione che preferisci: la mappa è solo tua. A destra l'elenco delle "
               "azioni, la matrice, la mappa dei tiri e l'esportazione per Sportscode ed Excel. Con «Disegna» fermi il "
               "video e disegni sul fotogramma. Il video non viene caricato su ASSIST: con la partita si salvano solo "
               "le azioni taggate.")
@@ -180,7 +240,7 @@ def render(a: App):
     memoria = a.archivio.video_dati(a.club, f"partita:{pid}") if pid else None
     valore = _lavagna_video(squadre=_squadre(a, sid, partita), partita_id=pid, partita_nome=nome,
                             giocatori=maglie(a, pid, chi), memoria=memoria or {},
-                            etichette=etichette_club(a),
+                            etichette=etichette_club(a), tasti=tasti_utente(a),
                             esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
     _ricevi(a, valore, pid, sid)
     _consiglio()
@@ -248,7 +308,7 @@ def render_libero(a, avversarie: list[dict]):
               [{"id": f"m:{s}", "nome": escape(n), "mia": False} for s, n in nomi.items()]
     valore = _lavagna_video(squadre=squadre, partita_id=pid, partita_nome=nomi.get(scelta, ""),
                             giocatori=[], memoria=memoria or {}, etichette=etichette_club(a),
-                            esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
+                            tasti=tasti_utente(a), esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
     _ricevi(a, valore, pid, "club")
     _consiglio()
 
@@ -269,9 +329,14 @@ def _ricevi(a, valore, pid, sid):
             salva_memoria(a, pid, valore.get("memoria"))
         elif valore.get("azione") == "etichette":
             a.archivio.set_video_dati(a.club, "etichette", pulisci_etichette(valore.get("etichette")))
+        elif valore.get("azione") == "tasti":
+            tasti = pulisci_tasti(valore.get("tasti"))
+            if tasti is not None:
+                a.archivio.set_video_dati(a.club, chiave_tasti(a), tasti)
 
 
 def _consiglio():
-    st.caption("Consiglio: su computer usa la tastiera (1–0 tipo di gioco, numeri per il giocatore, Q W E R T Y per "
-               "l'esito, A/D lato, F1–F5 quarto, spazio e frecce per il video); sul tablet «Schermo intero». Senza rete si "
+    st.caption("Consiglio: su computer usa la tastiera (di base 1–0 situazione, lettere libere per le sotto-situazioni, "
+               "numeri per il giocatore, Q W E R T Y per l'esito, A/D lato, F1–F5 quarto, spazio e frecce per il video; "
+               "tutto si cambia in «⌨ Tasti»); sul tablet «Schermo intero». Senza rete si "
                "tagga con ASSIST offline: assistscouting.com/tagging.")

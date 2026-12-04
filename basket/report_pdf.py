@@ -150,7 +150,7 @@ def _bar_rows(df, width_bar=38 * mm):
     """Tabella Four Factors con barra squadra vs media."""
     rows = [["Metrica", "Squadra", "Media", "Pos.", ""]]
     for _, r in df.iterrows():
-        d = 2 if "Liberi" in r["Metrica"] else 1
+        d = 2 if "FT rate" in r["Metrica"] else 1
         v, m = _fmt(r["Valore"], d), _fmt(r["Media campionato"], d)
         # palle perse e rimbalzi: la percentuale con il numero a partita tra parentesi
         if pd.notna(r.get("A partita")):
@@ -215,6 +215,11 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
                             title=f"Scouting {r.squadra}", author=config.BRAND)
     prossima = ctx.next_game(squadra_id)
     giocatori = SG.schede(ctx, squadra_id, foto=foto)
+    if giocatori:
+        from . import spaccato as SP
+        andamento = SP.andamento_giocatori(ctx.bg, ctx.bs, squadra_id, [g["giocatore_id"] for g in giocatori])
+        for g in giocatori:
+            g["andamento"] = SP.tabella_andamento(andamento, g["giocatore_id"]).to_dict("records")
     # i capitoli del report, nell'ordine: la prima pagina li elenca
     capitoli = (["La squadra"] + (["I giocatori"] if giocatori else []) + ["I punti della partita", "I numeri"]
                 + (["I giochi"] if giochi else []))
@@ -224,7 +229,11 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
 
     # ---- 1. la squadra: la visione di squadra sta sempre in una pagina (si riduce se i testi sono lunghi)
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
-    el.append(KeepInFrame(W, libera, _sintesi(SI.squadra(ctx, squadra_id, mia, r), r, S, W), mode="shrink"))
+    sint = SI.squadra(ctx, squadra_id, mia, r)
+    el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
+    confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
+    if confronto:
+        el += [PageBreak(), KeepInFrame(W, A4[1] - 30 * mm, confronto, mode="shrink")]
     # ---- 2. i giocatori
     from . import impatto as I
     try:
@@ -242,9 +251,9 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     el.append(_kpis([
         ("Net rating", _fmt(pf["net_rtg"], signed=True), f"ORtg {_fmt(pf['ortg'])} · "
                                                          f"DRtg {_fmt(pf['drtg'])}"),
-        ("Ritmo", _fmt(pf["pace"]), "possessi per 40'"),
+        ("Pace", _fmt(pf["pace"]), "possessi per 40'"),
         ("Punto a punto", str(pf["record_pp"]), "margine fino a 5"),
-        ("Vittorie rispetto alle attese", _fmt(pf["fortuna"], signed=True), f"vittorie attese {_fmt(pf['vinte_attese'])}"),
+        ("Vittorie vs attese", _fmt(pf["fortuna"], signed=True), f"vittorie attese {_fmt(pf['vinte_attese'])}"),
         ("Panchina", f"{_fmt(pf['quota_punti_panchina'], 0)}%", "dei punti"),
         ("Top 2", f"{_fmt(pf['quota_top2'], 0)}%", "dei punti"),
     ], S, W))
@@ -277,9 +286,9 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     el += [fd]
 
     ff = r.profilo[r.profilo["Metrica"].isin([
-        "eFG% in attacco", "Palle perse % in attacco", "Rimbalzi offensivi %",
-        "Liberi segnati / tiri dal campo", "eFG% concessa", "Palle perse forzate %",
-        "Rimbalzi difensivi %", "Liberi concessi / tiri avversari"])]
+        "eFG%", "TOV%", "OREB%",
+        "FT rate", "Opp. eFG%", "Opp. TOV%",
+        "DREB%", "Opp. FT rate"])]
     q = r.periodi
     qrows = [["Periodo", "Fatti", "Subiti", "Diff"]] + [
         [x.Periodo, _fmt(x.Fatti), _fmt(x.Subiti), _fmt(x.Diff, signed=True)]
@@ -296,6 +305,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     blocco.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                                 ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
     el.append(blocco)
+    el += momenti_pdf(ctx, squadra_id, S, W)
 
     # Giocatori: prima il tabellino classico, poi le statistiche avanzate
     el += SB.pdf_giocatori(ctx, squadra_id, S, W, n=12)
@@ -511,18 +521,41 @@ def _carta(contenuto, w, bordo=None, sfondo=None, pad=8):
     return t
 
 
+def _dove_spiccano(dove: list[dict], S, W, sez, titolo="Dove spiccano · le voci tra le prime o le ultime tre "
+                   "del campionato, per quarto, quintetto e giocatore") -> list:
+    """Le voci in cui la squadra spicca (spaccato.dove_spiccano), due per riga, con lo spaccato."""
+    from . import spaccato as SP
+    if not dove:
+        return []
+    testa = ParagraphStyle("dvt", parent=S["h3"], fontSize=10.5, leading=12.5, textColor=NAVY, spaceBefore=0,
+                           spaceAfter=3)
+    riga = ParagraphStyle("dvr", parent=S["body"], fontSize=7.6, leading=9.6, spaceAfter=1.5)
+    w = W / 2 - 4
+    carte = []
+    for v in dove[:4]:
+        corpo = [Paragraph(_esc(SP.titolo_voce(v)), testa)]
+        corpo += [Paragraph((f"<b>{_esc(t)}</b> · " if t else "") + _esc(x), riga) for t, x in SP.righe_voce(v)]
+        carte.append(_carta(corpo, w, pad=7))
+    righe = [carte[i:i + 2] + [""] * (2 - len(carte[i:i + 2])) for i in range(0, len(carte), 2)]
+    t = Table(righe, colWidths=[W / 2] * 2)
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    return [Paragraph(titolo, sez), t,
+            Paragraph("Per quarto: la statistica sui soli possessi di quel quarto (cronaca). Clutch: ultimi 5' con "
+                      "scarto entro 5. Quintetti: i più usati (almeno 8 minuti). Giocatori: quota sul totale di "
+                      "squadra, tra parentesi la loro percentuale.", S["small"])]
+
+
 def _sintesi(s: dict, r, S, W) -> list:
-    """Prima pagina, visione di squadra: in 30 secondi, come sono posizionati in campionato, i punti
-    di attenzione sul loro attacco e sulla loro difesa, ritmo e momenti, le tre cose da ricordare."""
-    titolo = ParagraphStyle("tmd", parent=S["h2"], fontSize=13, leading=15, textColor=ARANCIO,
-                            spaceBefore=0, spaceAfter=2)
+    """Prima pagina, visione di squadra: record, dove spiccano (con lo spaccato per quarto, quintetto e
+    giocatore), come sono posizionati in campionato, i punti di attenzione su attacco e difesa."""
     sez = ParagraphStyle("smd", parent=S["h2"], fontSize=13, leading=15, textColor=NAVY,
                          spaceBefore=8, spaceAfter=4)
     grande = ParagraphStyle("grande", parent=S["body"], fontSize=10.5, leading=14)
     voce = ParagraphStyle("voce", parent=S["body"], fontSize=8.6, leading=11.2, spaceAfter=4)
-    el = [_carta([Paragraph("La squadra in numeri", titolo), Paragraph(_esc(s.get("sintesi", "")), grande)],
-                 W - 4, pad=10),
-          Paragraph("Come sono posizionati in campionato", sez), _semaforo(r.profilo, S, W, s.get("riga"))]
+    el = [Paragraph(_esc(s.get("sintesi", "")), grande)]
+    el += _dove_spiccano(s.get("dove") or [], S, W, sez)
+    el += [Paragraph("Come sono posizionati in campionato", sez), _semaforo(r.profilo, S, W, s.get("riga"))]
 
     def colonna(titolo_c, voci, colore, w):
         st_t = ParagraphStyle("ct", parent=S["h3"], fontSize=11, leading=13, textColor=colore,
@@ -534,7 +567,7 @@ def _sintesi(s: dict, r, S, W) -> list:
     w3 = W / 3 - 4
     tre = Table([[colonna("Il loro attacco · statistiche a cui prestare attenzione", s.get("in_difesa", []), BLU, w3),
                   colonna("La loro difesa · statistiche a cui prestare attenzione", s.get("in_attacco", []), ARANCIO, w3),
-                  colonna("Ritmo, saldo e finali", s.get("ritmo", []), NAVY, w3)]],
+                  colonna("Pace, saldo e finali", s.get("ritmo", []), NAVY, w3)]],
                 colWidths=[W / 3] * 3)
     tre.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
                              ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
@@ -601,7 +634,150 @@ def _scheda(g: dict, S, w):
     interno.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                  ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    if g.get("andamento"):
+        interno = [interno, Spacer(1, 4), _andamento(g["andamento"], S, w - 16)]
     return _carta(interno, w, pad=8)
+
+
+def momenti_pdf(ctx: Contesto, squadra_id: int, S, W, n: int | None = None) -> list:
+    """Le statistiche chiave per quarto e nel clutch, con la posizione nel campionato, e i quintetti più
+    usati con le stesse statistiche mentre sono in campo (spaccato dalla cronaca)."""
+    from . import spaccato as SP
+    ev = ctx.ev
+    if ev is None or ev.empty:
+        return []
+    el = []
+    m = SP.momenti(ev, ctx.bs, squadra_id, n)
+    cols = ["ortg", "drtg", "net", "efg", "t3_rate", "t3_pct", "tov", "orb", "opp_efg", "opp_tov"]
+    corte = {"t3_rate": "3PA rate", "opp_efg": "Opp.<br/>eFG%", "opp_tov": "Opp.<br/>TOV%", "ortg": "ORtg", "drtg": "DRtg",
+             "net": "Net"}
+    pos = ParagraphStyle("mpos", parent=S["cell"], fontSize=7.2, leading=8.6, alignment=2)
+    th = ParagraphStyle("mth", parent=S["cell"], fontName="Sans-Medium", fontSize=6.4, leading=7.4, alignment=2,
+                        textColor=GRIGIO)
+
+    def testa(k):
+        return Paragraph(corte.get(k, SP.V[k][1]), th)
+    if not m.empty:
+        rows = [["Momento", "PG", "Fatti", "Subiti"] + [testa(k) for k in cols]]
+        for x in m.itertuples():
+            r = [x.momento, str(int(x.partite)), _fmt(x.punti_pg), _fmt(x.subiti_pg)]
+            for k in cols:
+                p_ = getattr(x, f"{k}_pos", None)
+                r.append(Paragraph(SP.testo(k, getattr(x, k)) + (
+                    f"<br/><font size=5.8 color='#6f6d66'>{int(p_)}ª</font>" if p_ is not None and pd.notna(p_)
+                    else ""), pos))
+            rows.append(r)
+        resto = (W - 22 * mm - 3 * 11 * mm) / len(cols)
+        el += [Paragraph("Momenti della partita · statistiche chiave per quarto e nel clutch", S["h2"]),
+               _table(rows, [22 * mm] + [11 * mm] * 3 + [resto] * len(cols)),
+               Paragraph("Sotto il valore la posizione nel campionato in quel momento (1ª = valore migliore; per 3PA "
+                         "rate 1ª = chi tira di più da 3). Clutch: ultimi 5' con scarto entro 5.", S["small"])]
+    q = SP.quintetti(ev, ctx.stints, ctx.bs, squadra_id, n, ctx.nomi_giocatori)
+    if not q.empty:
+        rows = [["Quintetto", "Min", "+/-"] + [testa(k) for k in cols]]
+        for x in q.itertuples():
+            rows.append([Paragraph(_esc(x.giocatori), S["cell"]), _fmt(x.minuti, 0), _fmt(x.plus_minus, 0, True)]
+                        + [SP.testo(k, getattr(x, k)) for k in cols])
+        resto = (W - 56 * mm - 2 * 10 * mm) / len(cols)
+        el += [Paragraph("Quintetti più usati · le stesse statistiche mentre sono in campo", S["h2"]),
+               _table(rows, [56 * mm] + [10 * mm] * 2 + [resto] * len(cols)),
+               Paragraph("Rating dai possessi giocati dal quintetto; le altre voci dagli eventi della cronaca. "
+                         "Con pochi minuti i valori oscillano molto.", S["small"])]
+    return el
+
+
+def confronto_pdf(ctx: Contesto, squadra_id: int, S, W, n: int = 5, dove: list | None = None) -> list:
+    """Pagina di confronto tra tutte le partite e le ultime n: statistiche chiave con la posizione nel
+    campionato (ogni squadra sulle sue ultime n), dove spiccano nei due campioni, quarto per quarto."""
+    from . import spaccato as SP
+    bs = ctx.bs
+    tutte, ultime = SP.riepilogo(bs, None), SP.riepilogo(bs, n)
+    camp = tutte.loc[tutte["squadra_id"] == squadra_id, "campionato_id"]
+    if camp.empty:
+        return []
+    tutte = tutte[tutte["campionato_id"] == camp.iloc[0]].set_index("squadra_id")
+    ultime = ultime[ultime["campionato_id"] == camp.iloc[0]].set_index("squadra_id")
+    if squadra_id not in ultime.index or int(ultime.loc[squadra_id, "partite"]) < 2:
+        return []
+    a, b = tutte.loc[squadra_id], ultime.loc[squadra_id]
+    sez = ParagraphStyle("csz", parent=S["h2"], fontSize=12, leading=14, textColor=NAVY, spaceBefore=6, spaceAfter=3)
+
+    def cella(t, col, ordine, chiave):
+        p_, tot_n = SP._posizione(t[col], squadra_id, ordine)
+        return SP.testo(chiave, t.loc[squadra_id, col]) + (f"  ·  {p_}ª su {tot_n}" if p_ else "")
+    rows = [["Voce", "Tutte le partite", f"Ultime {n}", "Differenza"],
+            ["Record", f"{int(a['vinte'])}-{int(a['perse_partite'])}", f"{int(b['vinte'])}-{int(b['perse_partite'])}", ""],
+            ["Punti fatti a partita", _fmt(a["punti_pg"]), _fmt(b["punti_pg"]), _fmt(b["punti_pg"] - a["punti_pg"], signed=True)],
+            ["Punti subiti a partita", _fmt(a["punti_subiti_pg"]), _fmt(b["punti_subiti_pg"]),
+             _fmt(b["punti_subiti_pg"] - a["punti_subiti_pg"], signed=True)]]
+    for k, etichetta, d, suf, col, ordine in SP.VOCI:
+        if col not in tutte or pd.isna(a[col]) or pd.isna(b[col]):
+            continue
+        diff = (f"{b[col] - a[col]:+.{d}f}".replace(".", ",") + (" pt" if suf == "%" else ""))
+        rows.append([etichetta, cella(tutte, col, ordine, k), cella(ultime, col, ordine, k), diff])
+    el = [Paragraph(f"Tutte le partite e ultime {n} a confronto · le statistiche chiave con la posizione nel "
+                    f"campionato", sez),
+          _table(rows, [52 * mm, 46 * mm, 46 * mm, W - 144 * mm], align_left=(0,)),
+          Paragraph(f"Posizione: tra tutte le squadre del campionato, ciascuna sulle stesse partite (tutte o le sue "
+                    f"ultime {n}); 1ª = valore migliore, per Pace e 3PA rate = valore più alto. Differenza: ultime {n} "
+                    "meno tutte le partite (pt = punti percentuali).", S["small"])]
+
+    # dove spiccano nei due campioni, affiancati
+    dove_t = dove if dove is not None else SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, squadra_id,
+                                                             nomi=ctx.nomi_giocatori)
+    dove_u = SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, squadra_id, n, nomi=ctx.nomi_giocatori)
+    testa = ParagraphStyle("cdt", parent=S["h3"], fontSize=9.5, leading=11.5, textColor=NAVY, spaceBefore=0,
+                           spaceAfter=1)
+    riga = ParagraphStyle("cdr", parent=S["body"], fontSize=7.5, leading=9.4, spaceAfter=4)
+
+    def colonna(titolo, voci, w):
+        corpo = [Paragraph(f"<b>{_esc(titolo)}</b>", ParagraphStyle("cdc", parent=S["h3"], fontSize=10.5,
+                                                                    leading=13, spaceBefore=0, spaceAfter=4))]
+        for v in voci:
+            r = SP.riga_spaccato(v)
+            corpo.append(Paragraph(_esc(SP.titolo_voce(v)), testa))
+            extra = "; ".join(x for x in (r.get("estremi"), r.get("clutch")) if x)
+            corpo.append(Paragraph(_esc(extra) or "&nbsp;", riga))
+        if not voci:
+            corpo.append(Paragraph("Nessuna voce tra le prime o le ultime tre del campionato.", S["small"]))
+        return _carta(corpo, w, pad=8)
+    w2 = W / 2 - 4
+    t = Table([[colonna("Dove spiccano · tutte le partite", dove_t, w2),
+                colonna(f"Dove spiccano · ultime {n}", dove_u, w2)]], colWidths=[W / 2] * 2)
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
+    el += [Spacer(1, 6), t]
+
+    # quarto per quarto nei due campioni
+    pt, pu = SP.periodi(ctx.quarters, bs, squadra_id), SP.periodi(ctx.quarters, bs, squadra_id, n)
+    if not pt.empty and not pu.empty:
+        u = pu.set_index("Periodo")
+        rows = [["Periodo", "Fatti", "Subiti", "Diff", f"Fatti ult. {n}", f"Subiti ult. {n}", f"Diff ult. {n}"]]
+        for x in pt.itertuples():
+            y = u.loc[x.Periodo] if x.Periodo in u.index else None
+            rows.append([x.Periodo, _fmt(x.Fatti), _fmt(x.Subiti), _fmt(x.Diff, signed=True)]
+                        + ([_fmt(y["Fatti"]), _fmt(y["Subiti"]), _fmt(y["Diff"], signed=True)] if y is not None
+                           else ["–"] * 3))
+        el += [Paragraph(f"Quarto per quarto · punti medi, tutte le partite e ultime {n}", sez),
+               _table(rows, [24 * mm] + [(W - 24 * mm) / 6] * 6)]
+    return el
+
+
+def _andamento(righe: list[dict], S, w):
+    """Mini tabella del giocatore: stagione, ultime 5 e 3, vittorie e sconfitte."""
+    corte = {"Stagione": "Stagione", "Ultime 5": "Ultime 5", "Ultime 3": "Ultime 3", "Nelle vittorie": "Vittorie",
+             "Nelle sconfitte": "Sconfitte"}
+    voci = ["PG", "Min", "Punti", "TS%", "3P", "Rimb", "Ass", "Perse"]
+    rows = [[""] + voci] + [[corte.get(r["Partite"], r["Partite"])] + [str(r[v]) for v in voci] for r in righe]
+    t = Table(rows, colWidths=[w * 0.17] + [w * 0.83 / len(voci)] * len(voci))
+    st_ = [("FONTNAME", (0, 0), (-1, -1), "Sans"), ("FONTSIZE", (0, 0), (-1, -1), 6.6),
+           ("TEXTCOLOR", (0, 0), (-1, -1), INK), ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+           ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+           ("LEFTPADDING", (0, 0), (-1, -1), 1.5), ("RIGHTPADDING", (0, 0), (-1, -1), 1.5),
+           ("FONTNAME", (0, 0), (-1, 0), "Sans-Medium"), ("TEXTCOLOR", (0, 0), (-1, 0), GRIGIO),
+           ("LINEBELOW", (0, 0), (-1, 0), 0.5, INK), ("LINEBELOW", (0, 3), (-1, 3), 0.35, BORDO)]
+    t.setStyle(TableStyle(st_))
+    return t
 
 
 def _obiettivi_singoli(obiettivi: list[dict], S, W,
@@ -623,7 +799,9 @@ def _obiettivi_singoli(obiettivi: list[dict], S, W,
 
 def _schede(giocatori: list[dict], squadra: str, S, W, obiettivi: list[dict] | None = None) -> list:
     el = [Paragraph("Per ogni giocatore le statistiche a cui prestare attenzione: le voci più lontane dalla media dei "
-                    "giocatori di rotazione del campionato, con il dato.", S["small"]), Spacer(1, 5)]
+                    "giocatori di rotazione del campionato, con il dato. Sotto, le medie della stagione, delle sue "
+                    "ultime 5 e 3 partite giocate e nelle vittorie e nelle sconfitte della squadra.", S["small"]),
+          Spacer(1, 5)]
     el += _obiettivi_singoli(obiettivi or [], S, W)
     per_g = {o["giocatore_id"]: o for o in obiettivi or []}
     giocatori = [dict(g, obiettivo=per_g.get(g["giocatore_id"])) for g in giocatori]
@@ -788,7 +966,7 @@ def build_giochi(giochi: list[dict], squadra: str) -> bytes:
     el = [ST.Intestazione(W, eyebrow="Giochi disegnati dallo staff", titolo=squadra,
                           meta=f"{len(giochi)} giochi · report del {date.today().strftime('%d/%m/%Y')}",
                           marchio=config.BRAND, grande=False),
-          Paragraph("Taglio: freccia piena · passaggio: tratteggio · palleggio: zig-zag · blocco: barra finale.",
+          Paragraph("Taglio: freccia piena · passaggio: tratteggio · consegnato: doppia barra · palleggio: zig-zag · blocco: barra finale.",
                     S["small"]), Spacer(1, 4)]
     el += L.flowables(giochi, S, W, "")[1:]
 
@@ -876,7 +1054,7 @@ def _piano(ctx: Contesto, avv: int, mia: int | None, S, W) -> tuple[list, list]:
                   f"scenario migliore · {_fmt(comb['prob_tutte'] - p0, 0, signed=True)} punti"),
                  ("Chiave principale", top["breve"],
                   f"da sola fino a {_fmt(top['prob_obiettivo'], 0)}%"),
-                 ("Ritmo più favorevole", "lento" if lento_meglio else "veloce",
+                 ("Pace più favorevole", "lento" if lento_meglio else "veloce",
                   f"{_fmt(rit['prob'], 0)}% con {_fmt(rit['possessi'], 0)} possessi")], S, W),
           Spacer(1, 4),
           Paragraph("Le chiavi della partita", S["h3"])]
@@ -909,7 +1087,7 @@ def _piano(ctx: Contesto, avv: int, mia: int | None, S, W) -> tuple[list, list]:
                          "le triple che valgono 1,5.", S["small"]))
     for _, x in lv.iterrows():
         det.append(Paragraph(f"• {_virgole(C.frase_leva(x, nome_breve(nome_avv)))}", S["small"]))
-    det.append(Paragraph(f"Ritmo: con {_fmt(lento['possessi'], 0)} possessi "
+    det.append(Paragraph(f"Pace: con {_fmt(lento['possessi'], 0)} possessi "
                          f"{_fmt(lento['prob'], 0)}%, con {_fmt(veloce['possessi'], 0)} possessi "
                          f"{_fmt(veloce['prob'], 0)}%.", S["small"]))
 
@@ -1134,7 +1312,11 @@ def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None,
     prossima = ctx.next_game(squadra_id)
     el = [_header(r, prossima, S, W, config.STAGIONI.get(ctx.stagione, ctx.stagione)), Spacer(1, 6)]
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
-    el.append(KeepInFrame(W, libera, _sintesi(SI.squadra(ctx, squadra_id, mia, r), r, S, W), mode="shrink"))
+    sint = SI.squadra(ctx, squadra_id, mia, r)
+    el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
+    confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
+    if confronto:
+        el += [PageBreak(), KeepInFrame(W, A4[1] - 30 * mm, confronto, mode="shrink")]
     # pagina 2: i giocatori e i numeri essenziali, sempre in una pagina
     try:
         obiettivi = I.obiettivi(ctx, squadra_id)

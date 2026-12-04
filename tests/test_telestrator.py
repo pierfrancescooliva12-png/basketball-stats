@@ -20,7 +20,7 @@ def test_il_video_non_lascia_il_dispositivo():
     assert re.search(r"function invia\(valore\) \{\s*if \(IN_APP\) window\.parent\.postMessage\("
                      r"\{ isStreamlitMessage: true, type: \"streamlit:setComponentValue\"", s)
     azioni = re.findall(r"invia\(\{ azione: \"(\w+)\"", s)
-    assert sorted(azioni) == ["etichette", "gioco", "video"], azioni
+    assert sorted(azioni) == ["etichette", "gioco", "tasti", "video"], azioni
     # dei fotogrammi non si legge niente: nessuna immagine esce dal lettore
     assert "drawImage(video" not in s and "getImageData" not in s
     esterni = set(re.findall(r"https?://([\w.-]+)", s))
@@ -170,6 +170,67 @@ def test_video_dal_solo_salto_a_due():
     v2 = T.stime_video(ev, {1: 60, 2: 60 + 2 * fine[1] + T.PAUSA_QUARTI})
     assert v2[0] == 60 + 1.6 * 1.25 * 100           # rapporto limitato a 1,6
     assert T.stime_video(ev, {}) == {}
+
+
+def test_tasti_a_due_livelli():
+    """Mappa standard, nomi dei tasti e 2° livello (globale o diverso dentro una situazione)."""
+    s = HTML.read_text()
+    costanti = s[s.index("const SOTTO_STANDARD"):s.index("let tastiMappa")]
+    js = "\n".join(_funzione(s, n) for n in ("nomeTasto", "sottoDi", "sottoDisponibili"))
+    r = _node("""const ESITI = [{ k: "Q", id: "2", nome: "Canestro da 2" }, { k: "W", id: "3", nome: "Canestro da 3" },
+        { k: "E", id: "x", nome: "Tiro sbagliato" }, { k: "R", id: "p", nome: "Palla persa" },
+        { k: "T", id: "f", nome: "Fallo con liberi" }, { k: "Y", id: "o", nome: "Altro" }];
+      const QUARTI = ["1", "2", "3", "4", "S"];
+      """ + costanti + js + """
+      let tastiMappa = mappaStandard(["Pick and roll", "Horns", "Transizione"]);
+      const std = JSON.parse(JSON.stringify(tastiMappa));
+      tastiMappa.tasti["1"].s = "Short roll";
+      tastiMappa.dentro = { "Horns": { C: "Switch sul blocco" } };
+      const nomi = [{ key: " " }, { key: "ArrowLeft" }, { key: "q" }, { key: "!", code: "Digit1" }, { key: "F5" },
+                    { key: "Backspace" }, { key: "Tab" }, { key: "Dead", code: "KeyA" }].map(nomeTasto);
+      console.log(JSON.stringify({ std, nomi, pr: sottoDi("C", "Pick and roll"), horns: sottoDi("C", "Horns"),
+        uno: sottoDi("1", "Transizione"), esito: sottoDi("Q", null),
+        disp: sottoDisponibili("Horns").map((x) => x.join(":")),
+        senzaNumeri: (tastiMappa.numeri = false, sottoDisponibili(null).map((x) => x[0])) }));""")
+    t = r["std"]["tasti"]
+    assert [t[k]["v"] for k in ("1", "2", "3")] == ["Pick and roll", "Horns", "Transizione"] and "4" not in t
+    assert {k: t[k]["v"] for k in "QWERTY"} == {"Q": "2", "W": "3", "E": "x", "R": "p", "T": "f", "Y": "o"}
+    assert t["Spazio"] == {"f": "video", "v": "play"} and t["F5"] == {"f": "quarto", "v": "S"}
+    assert t["C"] == {"f": "", "v": "", "s": "Cambio difensivo"} and r["std"]["numeri"] is True
+    assert r["nomi"] == ["Spazio", "←", "Q", "1", "F5", "Canc", None, "A"]
+    # il 2° livello: globale, diverso dentro una situazione, mai sui comandi
+    assert r["pr"] == "Cambio difensivo" and r["horns"] == "Switch sul blocco" and r["esito"] == ""
+    assert r["uno"] == "Short roll"
+    # con i numeri per la maglia, i tasti 1-0 non segnano sotto-situazioni
+    assert "1:Short roll" not in r["disp"] and "C:Switch sul blocco" in r["disp"]
+    assert r["senzaNumeri"][0] == "1"
+
+
+def test_mappa_dei_tasti_dal_componente():
+    import pytest
+    pytest.importorskip("streamlit")
+    from types import SimpleNamespace
+
+    from dashboard import telestrator_ui as TU
+    m = TU.pulisci_tasti({"tasti": {
+        "1": {"f": "sit", "v": "  Pick   and roll ", "s": "Short roll"},
+        "C": {"f": "", "v": "", "s": "Cambio difensivo"},
+        "Q": {"f": "esito", "v": "2", "s": "ignorato"},         # i comandi non hanno il 2° livello
+        "W": {"f": "esito", "v": "99"},                         # esito che non esiste
+        "Spazio": {"f": "video", "v": "play"}, "Ctrl": {"f": "video", "v": "play"},
+        "2": {"f": "sit", "v": ""}, "3": "no"},
+        "dentro": {"Pick and roll": {"C": "Switch", "Q": "no", "??": "no"}, "": {"C": "x"}},
+        "numeri": False})
+    assert m["tasti"] == {"1": {"f": "sit", "v": "Pick and roll", "s": "Short roll"}, "C": {"f": "", "v": "", "s": "Cambio difensivo"},
+                          "Q": {"f": "esito", "v": "2"}, "Spazio": {"f": "video", "v": "play"}}
+    assert m["dentro"] == {"Pick and roll": {"C": "Switch"}} and m["numeri"] is False
+    assert TU.pulisci_tasti("no") is None and TU.pulisci_tasti({"tasti": []}) is None
+    # ogni utente ha la sua mappa; il nome utente non compare nella chiave
+    a = SimpleNamespace(utente={"username": "Coach.Rossi"}, autore="")
+    b = SimpleNamespace(utente={"username": "coach.rossi "}, autore="")
+    c = SimpleNamespace(utente={"username": "vice"}, autore="")
+    assert TU.chiave_tasti(a) == TU.chiave_tasti(b) != TU.chiave_tasti(c)
+    assert TU.chiave_tasti(a).startswith("tasti:") and "rossi" not in TU.chiave_tasti(a)
 
 
 def _funzione(s: str, nome: str) -> str:

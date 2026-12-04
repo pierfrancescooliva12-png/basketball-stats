@@ -10,9 +10,10 @@ from basket import situazioni as SI
 from .stato import App
 from .ui import note_html, section, show
 
-VISTE = {"Tipo di azione": ["azione"], "Schema": ["schema"], "Azione e schema insieme": ["azione", "schema"],
+VISTE = {"Tipo di azione": ["azione"], "Sotto-situazione": ["sotto"], "Azione e sotto-situazione": ["azione", "sotto"],
+         "Schema": ["schema"], "Azione e schema insieme": ["azione", "schema"],
          "Zona del tiro": ["zona"], "Cronometro dei 24": ["cron24"], "Giocatore": ["giocatore"]}
-NOMI = {"azione": "Tipo di azione", "schema": "Schema", "zona": "Zona del tiro", "cron24": "Cronometro dei 24",
+NOMI = {"azione": "Tipo di azione", "sotto": "Sotto-situazione", "schema": "Schema", "zona": "Zona del tiro", "cron24": "Cronometro dei 24",
         "giocatore": "Giocatore"}
 
 
@@ -52,8 +53,12 @@ def render(a: App, sid: int, nome: str | None = None):
               f"{contate['partita_id'].nunique()} partite. Si contano i punti segnati in quel possesso (canestro, "
               "liberi, anche dopo un rimbalzo offensivo) ogni 100 situazioni. Con meno di 5 situazioni il dato è "
               "solo indicativo.")
+    if "sotto" in per and not tab.empty:
+        note_html("Sotto-situazioni: quelle segnate con il 2° livello dei tasti dentro l'azione; un'azione con più "
+                  "sotto-situazioni conta in ognuna, quindi le quote possono superare il 100%.")
     if tab.empty:
-        note_html("Nessuna situazione con questo raggruppamento: per «Azione e schema insieme» servono situazioni con "
+        note_html("Nessuna situazione con questo raggruppamento: le sotto-situazioni si segnano con il 2° livello dei "
+                  "tasti nella Lavagna sul video; per «Azione e schema insieme» servono situazioni con "
                   "tipo di gioco e schema; zona, cronometro dei 24 e giocatore si scrivono nella scheda dell'azione della Lavagna sul video.")
     else:
         out = pd.DataFrame({NOMI[k]: tab[k] for k in per})

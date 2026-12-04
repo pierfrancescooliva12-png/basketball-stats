@@ -110,3 +110,62 @@ def test_video_sincronizzato_nel_pdf():
     assert pdf[:4] == b"%PDF"
     html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
     assert 'id="video"' in html and "createObjectURL" in html
+
+
+def test_difensori_a_mezzaluna():
+    """I difensori sono mezzelune rivolte verso l'uomo (o la palla), uguali sulla lavagna e nel PDF."""
+    import math
+    import re
+    from reportlab.graphics.shapes import Polygon
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    assert "M-3 -3 L3 3" not in html                                     # niente più X
+    assert re.search(r"const R = 6\.2, SP = 2\.3, SU = -1\.7", html)       # stessa forma del PDF
+    xs = [x for x, _ in L.MEZZALUNA]
+    assert len(L.MEZZALUNA) == 24 and abs(min(xs) + max(xs)) < 1e-9          # simmetrica
+    f = gioco_esempio()["fasi"][0]
+    x1 = next(p for p in f["giocatori"] if p["id"] == "x1")
+    assert abs(L.angolo_difensore(x1, f) - math.pi / 2) < 1e-9             # x1 sopra o1 (portatore): guarda giù
+    x4 = next(p for p in f["giocatori"] if p["id"] == "x4")
+    a = L.angolo_difensore(x4, f)
+    assert math.pi / 2 < a < math.pi * 0.75                                  # giù verso o4, un po' verso la palla
+    assert L.angolo_difensore({**x4, "ang": 1.0}, f) == 1.0                  # quello salvato dalla lavagna
+    d = L.disegno_fase(f, True, 200)
+    assert sum(isinstance(c, Polygon) and len(c.points) == 48 for c in d.contents) == 5
+
+
+def test_linee_si_spostano_e_si_curvano():
+    """Sulla lavagna linee spostabili e curvabili (tieni premuto, doppio tocco), senza cancellarle."""
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    for pezzo in ("data-maniglia", "function piega(", "function riaggancia(", "function seguiGiocatore(",
+                  "const TIENI = ", "doppio", "Tieni premuto su una linea per curvarla"):
+        assert pezzo in html, pezzo
+
+
+def test_consegnato_e_zone():
+    """Consegnato (handoff) e zone colorate: sulla lavagna e nel PDF."""
+    from reportlab.graphics.shapes import Circle, Polygon
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    for pezzo in ('data-strumento="consegnato"', 'data-strumento="forma"', 'id="forma-tipo"', "function puntiForma(",
+                  'value="triangolo"', 'value="rettangolo"', 'value="cerchio"', "forme: clona(f.forme"):
+        assert pezzo in html, pezzo
+    for colore, hex_ in L.COLORI_FORMA.items():
+        assert f'{colore}: "{hex_}"' in html                         # stessi colori nella lavagna e nel PDF
+    f = gioco_esempio()["fasi"][0]
+    prima = len(L.disegno_fase(f, True, 200).contents)
+    f["linee"].append({"id": "h", "tipo": "consegnato", "da": "o1", "a": "o3", "punti": [[75, 100], [24, 80]]})
+    f["forme"] = [{"id": "z1", "forma": "triangolo", "colore": "giallo", "punti": [[120, 110], [110, 50], [140, 50]]},
+                  {"id": "z2", "forma": "cerchio", "colore": "rosso", "punti": [[75, 40], [83, 40]]}]
+    d = L.disegno_fase(f, True, 200)
+    assert len(d.contents) == prima + 1 + 2 + 2                      # linea + due barre + due zone
+    zone = [c for c in d.contents if isinstance(c, (Polygon, Circle)) and getattr(c.fillColor, "alpha", 1) < 1]
+    assert len(zone) == 2
+
+
+def test_difensori_ruotati_a_mano():
+    """Il verso scelto a mano (rot) vince su quello calcolato, sulla lavagna e nel PDF."""
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    for pezzo in ("function manigliaRotazione(", "data-ruota", "if (d.rot != null) return d.rot;", "difesaBase"):
+        assert pezzo in html, pezzo
+    f = gioco_esempio()["fasi"][0]
+    x4 = next(p for p in f["giocatori"] if p["id"] == "x4")
+    assert L.angolo_difensore({**x4, "rot": -2.0, "ang": 1.0}, f) == -2.0

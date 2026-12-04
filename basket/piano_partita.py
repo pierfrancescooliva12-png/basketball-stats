@@ -23,7 +23,7 @@ SOGLIA_Z = 0.6          # distanza minima dalla media del campionato, in deviazi
 MAX_PER_GRUPPO = 6
 
 GRUPPI = ["Il loro attacco · punti di attenzione", "La loro difesa · punti di attenzione",
-          "Ritmo, rotazioni e momenti", "Finali punto a punto"]
+          "Pace, rotazioni e momenti", "Finali punto a punto"]
 D, A, R, F = GRUPPI
 
 
@@ -397,13 +397,13 @@ def consigli(ctx, avv: int, mia: int | None = None, rt: pd.DataFrame | None = No
         altro = veloce if meglio is lento else lento
         tipo = "più lenta" if meglio is lento else "più veloce"
         P.add(R, 1 + abs(lento["prob"] - veloce["prob"]) / 5,
-              f"Ritmo: una partita {tipo} è più favorevole, {_it(meglio['prob'], 0)}% di probabilità con "
+              f"Pace: una partita {tipo} è più favorevole, {_it(meglio['prob'], 0)}% di probabilità con "
               f"{_it(meglio['possessi'], 0)} possessi contro {_it(altro['prob'], 0)}%. "
-              f"Ritmo medio: voi {_it(N.v('pace'))}, loro {_it(L.v('pace'))} possessi per 40'"
+              f"Pace media: voi {_it(N.v('pace'))}, loro {_it(L.v('pace'))} possessi per 40'"
               + ("" if meglio is lento else
                  ""))
     elif abs(L.z("pace")) >= SOGLIA_Z:
-        P.add(R, L.z("pace"), f"Il loro ritmo è {'alto' if L.z('pace') > 0 else 'basso'} "
+        P.add(R, L.z("pace"), f"La loro pace è {'alto' if L.z('pace') > 0 else 'basso'} "
                               f"({_it(L.v('pace'))} possessi per 40', {L.pos('pace')})")
     m = ctx.momenti
     if m is not None and not m.empty and avv in set(m["squadra_id"]):

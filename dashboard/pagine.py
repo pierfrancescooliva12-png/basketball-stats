@@ -13,7 +13,7 @@ from basket import config
 
 from . import analisi, chiavi_ui, lavagna_ui, nuove, personalizza_ui, previsioni_ui, schede
 from .stato import App
-from .ui import (badge_pos, brand_hero, documento, esc, frase, it, kpis, note_html, num, pills, quadrante, section,
+from .ui import (badge_pos, brand_hero, documento, esc, it, kpis, note_html, num, pills, quadrante, section,
                  short, titolo_pagina)
 
 APP: App | None = None
@@ -209,9 +209,6 @@ def _home():
                                          nuove.note_json(a, avv), nuove.situazioni_json(a, avv),
                                          personalizza_ui.json_salvate(a, "prepartita", avv)),
                       f"scouting_{analisi.slug(pr.loc[avv, 'squadra'])}.pdf", "application/pdf", largo=True)
-            documento(f"home_docx_{avv}_{mia}", "Prepara il Word avversaria", "⬇ Word avversaria (con spazio per le note)",
-                      lambda: nuove._docx(a.ctx, a.mtime, a.stagione, avv, mia),
-                      f"scouting_{analisi.slug(pr.loc[avv, 'squadra'])}.docx", nuove.DOCX, largo=True)
     if ultima:
         with c[3]:
             documento(f"home_post_{mia}_{ultima}", "Prepara il PDF post-partita", "⬇ PDF post-partita",
@@ -219,8 +216,8 @@ def _home():
                       f"post_partita_{analisi.slug(me['squadra'])}.pdf", "application/pdf", largo=True)
 
     if avv is not None:
-        frase(f"La prossima avversaria in una frase · {short(pr.loc[avv, 'squadra'])}",
-              X.frase_squadra(a.profile, avv))
+        from . import spaccato_ui
+        spaccato_ui.dove_breve(a, avv, f"La prossima avversaria · {short(pr.loc[avv, 'squadra'])}")
     al = a.ctx.alerts
     if al is not None and not al.empty:
         mine = al[al["squadra_id"].isin([mia, avv])]

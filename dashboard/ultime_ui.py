@@ -35,7 +35,7 @@ def squadra(a: App, sid: int, propria: bool = False):
     kpis([(f"Ultime {n}", f"{r['vinte']}-{n - r['vinte']}", f"stagione {r['vinte_stagione']}-{r['giocate'] - r['vinte_stagione']}"),
           ("Punti fatti", t.loc["punti_pg", "testo_ultime"], f"media {t.loc['punti_pg', 'testo_stagione']}"),
           ("Punti subiti", t.loc["punti_subiti_pg", "testo_ultime"], f"media {t.loc['punti_subiti_pg', 'testo_stagione']}"),
-          ("Saldo ogni 100 possessi", t.loc["net_rtg", "testo_ultime"], f"media {t.loc['net_rtg', 'testo_stagione']}")])
+          ("Net rating", t.loc["net_rtg", "testo_ultime"], f"media {t.loc['net_rtg', 'testo_stagione']}")])
     p = r["partite"]
     etich = [f"{'V' if v else 'P'} · {int(g)}ª<br>{esc(nome_breve(str(av)))}" for v, g, av in
              zip(p["vinta"], p["giornata"], p["avversario"])]

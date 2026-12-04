@@ -67,6 +67,67 @@ def leggibile(df):
     return out.rename(columns={c: nome(c)[:1].upper() + nome(c)[1:] for c in out.columns})
 
 
+def dati_grafico(spec: dict):
+    """I numeri di un grafico in tabella: una colonna per serie (dispersione: una riga per punto)."""
+    import pandas as pd
+    if spec["tipo"] == "dispersione":
+        righe = []
+        for s in spec["serie"]:
+            etich = spec["categorie"] if len(spec["categorie"]) == len(s["valori"]) else [""] * len(s["valori"])
+            for e, x, y in zip(etich, s["valori_x"], s["valori"]):
+                righe.append({"Serie": s["nome"], "Etichetta": e, spec["asse_x"] or "X": x, spec["asse_y"] or "Y": y})
+        df = pd.DataFrame(righe)
+        return df.drop(columns=[c for c in ("Serie", "Etichetta") if c in df and not df[c].astype(bool).any()])
+    df = pd.DataFrame({spec["asse_x"] or "Categoria": spec["categorie"]})
+    for i, s in enumerate(spec["serie"]):
+        nome = s["nome"] or spec["asse_y"] or "Valore"
+        df[nome if nome not in df else f"{nome} ({i + 1})"] = s["valori"]
+    return df
+
+
+def _nome_foglio(titolo: str, usati: set) -> str:
+    """Nome valido per un foglio Excel (31 caratteri, niente []:*?/\\), senza doppioni."""
+    import re
+    base = re.sub(r"\s+", " ", re.sub(r"[\[\]:*?/\\]", " ", titolo)).strip(" '") or "Dati"
+    nome, n = base[:31], 2
+    while nome.lower() in usati:
+        coda = f" ({n})"
+        nome, n = base[:31 - len(coda)] + coda, n + 1
+    usati.add(nome.lower())
+    return nome
+
+
+def excel(dati: list, grafici: list, domanda: str = "") -> bytes:
+    """Le statistiche di una risposta in un file Excel: un foglio per tabella e per grafico,
+    con il titolo in alto, intestazioni in grassetto e la prima riga bloccata."""
+    import io
+    import pandas as pd
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    fogli = [(t, leggibile(df)) for t, df in dati]
+    fogli += [(f"Grafico · {g['titolo']}" if g.get("titolo") else "Grafico", dati_grafico(g)) for g in grafici]
+    buf, usati = io.BytesIO(), set()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        for titolo, df in fogli:
+            nome = _nome_foglio(titolo, usati)
+            df.to_excel(xw, sheet_name=nome, index=False, startrow=2 + bool(domanda))
+            ws = xw.sheets[nome]
+            ws["A1"] = titolo
+            ws["A1"].font = Font(bold=True, size=13)
+            if domanda:
+                ws["A2"] = f"Domanda: {domanda}"
+                ws["A2"].font = Font(italic=True, color="666666")
+            riga = 3 + bool(domanda)
+            for cella in ws[riga]:
+                cella.font = Font(bold=True)
+                cella.fill = PatternFill("solid", fgColor="EDEAE0")
+            ws.freeze_panes = ws.cell(row=riga + 1, column=1)
+            for i, c in enumerate(df.columns, 1):
+                lungo = max([len(str(c))] + [len(str(v)) for v in df[c].head(200)])
+                ws.column_dimensions[get_column_letter(i)].width = min(max(lungo + 2, 8), 40)
+    return buf.getvalue()
+
+
 def grafico(spec: dict, key: str | None = None):
     """Disegna un grafico descritto dal modello (già controllato da AS.grafico_valido)."""
     fig = go.Figure()
@@ -231,7 +292,17 @@ def _mostra(v: dict, n: int = 0, a: App | None = None):
             _azioni(a, v, n)
         if v.get("errore"):
             st.warning(v["errore"])
-        dati = v.get("dati") or []
+        dati, grafici = v.get("dati") or [], v.get("grafici") or []
+        if dati or grafici:
+            try:
+                file = excel(dati, grafici, v.get("domanda", ""))
+            except Exception:                           # noqa: BLE001 - la risposta resta leggibile
+                file = None
+            if file:
+                st.download_button("⬇ Scarica i dati (Excel)", file, key=f"assistente_xlsx_{n}",
+                                   file_name=f"ASSIST_dati_{n // 2 + 1}.xlsx", on_click="ignore",
+                                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                   help="Un foglio per ogni tabella e per ogni grafico di questa risposta")
         if dati:
             with st.expander(f"Dati usati ({len(dati)})"):
                 for titolo, df in dati:
@@ -273,7 +344,7 @@ def pagina(a: App):
     domande_conv = sum(1 for v in vista if v["ruolo"] == "utente")
 
     c1, c2 = st.columns([4, 1], vertical_alignment="center")
-    c1.caption(f"Ogni numero viene dai dati di ASSIST; grafici, report e sedute li prepara la piattaforma. "
+    c1.caption(f"Ogni numero viene dai dati di ASSIST; grafici, report e sedute li prepara la piattaforma; tabelle e grafici si scaricano in Excel. "
                f"Domande del club oggi: {usate} su {limite}.")
     if vista and c2.button("Nuova conversazione", icon=":material/refresh:", width="stretch"):
         st.session_state[K_MSG], st.session_state[K_VISTA] = [], []
@@ -330,7 +401,7 @@ def pagina(a: App):
         # una risposta interrotta (rifiuto, troppo lunga, troppi passaggi) non entra nel seguito
         # della conversazione: potrebbe chiudersi con una funzione senza risultato
         messaggi.extend(r.contenuto)
-    vista.append({"ruolo": "assistente", "testo": r.testo, "grafici": r.esito.grafici,
+    vista.append({"ruolo": "assistente", "domanda": domanda, "testo": r.testo, "grafici": r.esito.grafici,
                   "dati": r.esito.dati, "azioni": r.esito.azioni, "errore": r.errore})
     st.rerun()
 

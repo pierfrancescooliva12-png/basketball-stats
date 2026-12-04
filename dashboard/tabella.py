@@ -209,7 +209,7 @@ def render(df: pd.DataFrame, height: int | None = None, progress: dict | None = 
             due = any(k in nome for k in ("rate", "FTA/FGA", "Variabilità", "Brier", "Ass/Perse",
                                            "per palla persa", "AST/TO"))
             spec["d"] = 0 if intero else (2 if due else 1)
-            if nome.startswith(("Diff", "Net", "+/-", "On-Off", "Fortuna", "Margine", "Scarto")) \
+            if nome.startswith(("Diff", "Net", "+/-", "On-Off", "Vittorie vs attese", "Margine", "Scarto")) \
                     or nome in ("±", "Saldo"):
                 spec["segno"] = 1
             if nome.endswith("%") and not nome.startswith(("V%", "Prob")):

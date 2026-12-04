@@ -217,7 +217,7 @@ def quando_perdono(bs: pd.DataFrame, squadra_id: int) -> pd.DataFrame:
             ("Palle perse forzate", "opp_tov_pct", -PESI["tov"]),
             ("Rimbalzi offensivi concessi", "drb_conc", -PESI["orb"]),
             ("Tiri liberi concessi", "opp_ft_rate", -PESI["ftr"]),
-            ("Ritmo (possessi)", "pace", 0.0),
+            ("Pace (possessi)", "pace", 0.0),
             ("Quota di tiri da 3", "t3a_rate", 0.0)]
     vv, pp = g[g["vinta"] == 1], g[g["vinta"] == 0]
     righe = []

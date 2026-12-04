@@ -184,10 +184,10 @@ ARCHETIPI = {
 
 ETICHETTE = {
     "efg_pct": "eFG%", "t3_pct": "% da 3", "tov_pct": "Palle perse %", "ast_ratio": "Assist ratio",
-    "orb_pct": "Rimbalzi offensivi %", "drb_pct": "Rimbalzi difensivi %",
-    "opp_efg_pct": "eFG% concessa", "stoppate_pg": "Stoppate a partita",
-    "opp_tov_pct": "Palle perse forzate %", "recuperate_pg": "Recuperi a partita",
-    "ft_rate": "Liberi / tiri", "ortg": "Rating offensivo", "quota_top2": "% punti dei primi 2",
+    "orb_pct": "OREB%", "drb_pct": "DREB%",
+    "opp_efg_pct": "Opp. eFG%", "stoppate_pg": "Stoppate a partita",
+    "opp_tov_pct": "Opp. TOV%", "recuperate_pg": "Recuperi a partita",
+    "ft_rate": "Liberi / tiri", "ortg": "Offensive rating", "quota_top2": "% punti dei primi 2",
     "t3a_p40": "3PA/40", "ts_pct": "TS%", "ast_pct": "AST%", "usg_pct": "USG%",
     "trb_pct": "REB%", "blk_pct": "BLK%", "falli_commessi_p40": "Falli/40", "stl_pct": "STL%",
     "recuperate_p40": "Rec/40", "falli_subiti_p40": "Falli sub./40", "t2_pct": "2P%",
