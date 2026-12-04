@@ -6,381 +6,438 @@
 <title>Lavagna sul video ASSIST</title>
 <link rel="stylesheet" href="/app/static/fonts/fonts.css">
 <style>
-/* Lavagna sul video (telestrator): il video si apre dal dispositivo e non lascia mai il browser;
-   disegni e momenti esistono solo in questa sessione, in memoria. */
+/* Lavagna sul video: lo stesso banco di lavoro di ASSIST offline (video, tasti, scheda dell'azione | elenco,
+   matrice, mappa, giocatori, esporta), più il disegno sul fotogramma e il gioco creato dal video.
+   Il video si apre dal dispositivo e non lascia mai il browser; disegni e momenti esistono solo in memoria. */
 :root {
-  --bg: #faf9f5; --pannello: #fffefb; --carta: #f3f1ea; --testo: #141413; --tenue: #6f6d66;
-  --bordo: #e3e0d4; --accento: #e8631c; --attivo: #141413; --attivo-testo: #faf9f5;
-  --corpo: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #f3f2ee; --panel: #ffffff; --ink: #17181b; --muted: #676a72; --line: #dedcd5;
+  --accent: #2a78d6; --accent-ink: #ffffff; --att: #2a78d6; --dif: #d95926;
+  --ok: #1f8a5b; --bad: #c23b32; --chip: #eceae3; --video: #101114;
+  --parquet: #efe3cc; --righe: #8a7656;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Inter", "Instrument Sans", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, monospace;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--testo); font: 15px/1.4 var(--corpo);
-  -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; }
-[hidden] { display: none !important; }
-button, input, select { font: inherit; color: inherit; }
-.app { display: grid; gap: 10px; padding: 4px 2px 12px; }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px;
+  -webkit-font-smoothing: antialiased }
+.app { padding: 4px 2px 14px }
+h1, h2 { font-family: var(--f-display); letter-spacing: .02em; margin: 0; text-wrap: balance }
+h1 { font-size: 26px; font-weight: 700 }
+h2 { font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums }
+.muted { color: var(--muted) }
+header.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; margin-bottom: 14px }
+.stato { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted) }
+.puntino { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none }
+.puntino.off { background: var(--dif) }
+.griglia { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start }
+@media (max-width: 960px) { .griglia { grid-template-columns: minmax(0, 1fr) } }
+.pannello { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; min-width: 0 }
+.pannello > * { min-width: 0 }
 
-/* apertura */
-.apri { display: grid; place-items: center; gap: 10px; text-align: center; padding: 34px 16px;
-  border: 1.5px dashed var(--bordo); border-radius: 16px; background: var(--carta); }
-.apri.sopra { border-color: var(--accento); background: #fbeee4; }
-.apri b { font-size: 1.05rem; }
-.apri small { color: var(--tenue); max-width: 520px; }
+/* video con la tela dei disegni */
+.video { position: relative; background: var(--video); border-radius: 8px; aspect-ratio: 16 / 9; max-width: 100%;
+  max-height: var(--alto, 78vh); overflow: hidden; display: grid; place-items: center; touch-action: manipulation;
+  -webkit-touch-callout: none; overscroll-behavior: contain }
+.video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; transform-origin: 0 0 }
+.video canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.video.disegno canvas { pointer-events: auto; cursor: crosshair; touch-action: none }
+.vuoto { color: #c9cbd1; text-align: center; padding: 16px; display: grid; gap: 10px; justify-items: center; position: relative; z-index: 1 }
+.vuoto b { font-family: var(--f-display); font-size: 20px; letter-spacing: .03em }
+.vuoto.sopra { outline: 2px dashed var(--accent); outline-offset: 8px; border-radius: 8px }
+.tc { position: absolute; left: 10px; top: 8px; background: rgba(0,0,0,.6); color: #fff; padding: 3px 8px; border-radius: 5px; font-size: 13px; pointer-events: none }
+.flash { position: absolute; right: 10px; top: 8px; background: var(--accent); color: var(--accent-ink); padding: 4px 10px; border-radius: 5px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 70% }
+.flash.on { opacity: 1 }
+.avviso { position: absolute; left: 10px; bottom: 10px; right: 10px; width: fit-content; max-width: calc(100% - 20px); background: rgba(0,0,0,.72); color: #fff; padding: 5px 10px; border-radius: 6px; font-weight: 600; pointer-events: none }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
-  padding: 0 14px; border: 1px solid var(--bordo); border-radius: 999px; background: var(--pannello);
-  cursor: pointer; font-weight: 500; touch-action: manipulation; white-space: nowrap; }
-.btn:hover:not([aria-pressed="true"]):not(.primario) { background: var(--carta); }
-.btn.primario, .btn[aria-pressed="true"] { background: var(--attivo); color: var(--attivo-testo); border-color: var(--attivo); }
-.btn.piccolo { min-height: 38px; padding: 0 11px; font-size: .9rem; }
-.btn:disabled { opacity: .4; cursor: not-allowed; }
-.btn svg { width: 22px; height: 18px; flex: none; }
-.btn:focus-visible { outline: 3px solid var(--accento); outline-offset: 2px; }
+.barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+button, .btn { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 7px; padding: 7px 11px; cursor: pointer; touch-action: manipulation }
+button:hover { border-color: var(--muted) }
+button:disabled { opacity: .45; cursor: not-allowed }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.primario, button[aria-pressed="true"].interruttore { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600 }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 7px 12px; font-weight: 600 }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel) }
+.seg button.a[aria-pressed="true"] { background: var(--att); color: #fff }
+.seg button.d[aria-pressed="true"] { background: var(--dif); color: #fff }
+.scorri-video { width: 100%; accent-color: var(--accent); height: 24px; margin: 0 }
+.durata { font-size: 12.5px; color: var(--muted) }
+.tasti { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px }
+.tasto { text-align: left; display: grid; gap: 2px; padding: 9px 10px; position: relative }
+.tasto kbd { position: absolute; right: 8px; top: 7px }
+.tasto .n { font-weight: 600; padding-right: 26px }
+.tasto .s { font-size: 11.5px; color: var(--muted) }
+kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel); color: var(--ink) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chips button { padding: 5px 9px; font-size: 13px }
+.chips button b { font-family: var(--f-mono); margin-right: 4px }
+.chips.num button { min-width: 40px; font-family: var(--f-mono) }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink) }
+.attesa { border: 1.5px solid var(--accent); border-radius: 10px; padding: 12px; display: grid; gap: 10px }
+.campi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px); gap: 12px; align-items: start }
+@media (max-width: 560px) { .campi { grid-template-columns: minmax(0, 1fr) } }
+.campo { display: grid; gap: 5px }
+.etich { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600 }
+.riga2 { display: flex; flex-wrap: wrap; gap: 10px }
+.campetto { width: 100%; max-width: 260px; height: auto; display: block; cursor: crosshair; border-radius: 6px; touch-action: manipulation }
+.esiti { display: flex; flex-wrap: wrap; gap: 6px }
+.esiti button { padding: 7px 10px; font-weight: 600 }
+.esiti button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.tab { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto }
+.tab button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 8px 10px; font-weight: 600; color: var(--muted); white-space: nowrap }
+.tab button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent) }
+.scorri { overflow-x: auto; max-width: 100% }
+.lista { max-height: 520px; overflow-y: auto }
+.lista thead th { position: sticky; top: 0; background: var(--panel) }
+table { border-collapse: collapse; width: 100%; font-size: 13px }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600 }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums }
+tr.riga:hover td { background: var(--chip); cursor: pointer }
+tr.riga[aria-current="true"] td { background: #e6effb }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; color: #fff }
+.pill.a { background: var(--att) } .pill.d { background: var(--dif) }
+.es-ok { color: var(--ok); font-weight: 600 } .es-ko { color: var(--bad); font-weight: 600 }
+.barretta { height: 6px; border-radius: 3px; background: var(--chip); position: relative; min-width: 60px }
+.barretta i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent) }
+.nota { font-size: 12.5px; color: var(--muted); line-height: 1.5; max-width: 70ch; margin: 0 }
+.filtri { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+select, input[type="text"] { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 7px; padding: 6px 8px; min-width: 0 }
+textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 7px; padding: 8px }
+.legenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 16px; font-size: 12.5px }
+.formati { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px }
+.formato { text-align: left; display: grid; gap: 3px; padding: 10px }
+.formato b { font-size: 14px } .formato span { font-size: 12px; color: var(--muted) }
+.formato[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.mappa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: center }
+.mappa > .scorri { width: 100% }
+details > summary { cursor: pointer; font-weight: 600 }
+details[open] > summary { margin-bottom: 10px }
 
-/* palco: video + disegni */
-.palco { position: relative; background: #0b0b0a; border-radius: 14px; overflow: hidden;
-  aspect-ratio: 16 / 9; max-height: var(--alto, 78vh); touch-action: none;
-  -webkit-touch-callout: none; overscroll-behavior: contain; }
-.palco video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-.palco canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
-.palco .stato { position: absolute; left: 12px; top: 12px; padding: 4px 11px; border-radius: 999px;
-  background: rgba(20,20,19,.78); color: #faf9f5; font-size: .85rem; font-weight: 600; pointer-events: none; }
-.palco .tasti-vel { position: absolute; right: 12px; top: 12px; display: flex; gap: 4px; }
-/* schermo intero: video, comandi e strumenti insieme; il video prende lo spazio che resta */
-body.grande { background: #141413; }
-body.grande .app { height: 100vh; grid-template-rows: minmax(0, 1fr) auto auto auto auto; padding: 8px; gap: 6px; }
-body.grande #apri, body.grande #piede, body.grande #aiuto { display: none !important; }
-body.grande #lavoro { min-height: 0; display: flex; }
-body.grande .palco { max-height: none; aspect-ratio: auto !important; width: 100%; height: 100%; border-radius: 10px; }
-body.grande .barra, body.grande .strumenti, body.grande .momenti { color: var(--testo); }
-body.grande .tempo, body.grande .momenti .tit { color: #c9c6bb; }
-body.grande .btn.primario, body.grande #play { background: #faf9f5; color: #141413; border-color: #faf9f5; }
-/* schermi bassi (telefono in orizzontale): comandi su una riga scorrevole, solo icone */
-@media (max-height: 560px) {
-  body.grande .app { padding: 4px 6px; gap: 4px; grid-template-rows: minmax(0, 1fr) auto auto auto; }
-  body.grande .momenti, body.grande .sep, body.grande .stato { display: none !important; }
-  body.grande .barra, body.grande .strumenti { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; }
-  body.grande .barra::-webkit-scrollbar, body.grande .strumenti::-webkit-scrollbar { display: none; }
-  body.grande .strumenti { padding: 4px; border-radius: 12px; }
-  body.grande .btn .lab { display: none; }
-  body.grande .btn.piccolo, body.grande .btn { min-height: 34px; padding: 0 9px; font-size: .85rem; flex: none; }
-  body.grande .colore { width: 26px; height: 26px; flex: none; }
-  body.grande #colori, body.grande .spessore { flex: none; }
-  body.grande .spessore button { height: 26px; min-width: 28px; }
-  body.grande .scorri { flex: 1 0 140px; }
-  body.grande .tempo { min-width: 0; font-size: .8rem; flex: none; }
-}
+/* disegno sul fotogramma */
+.strumenti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip) }
+.strumenti button { padding: 5px 8px; display: inline-flex; align-items: center; gap: 5px; background: var(--panel) }
+.strumenti button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink) }
+.strumenti svg { width: 22px; height: 18px; flex: none }
+.sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px }
+.colore { width: 28px; height: 28px; border-radius: 50% !important; padding: 0 !important; border: 2px solid var(--panel) !important; box-shadow: 0 0 0 1px var(--line) }
+.colore[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink) }
+.spessore { display: inline-flex; gap: 2px }
+.spessore i { display: inline-block; background: currentColor; border-radius: 4px; width: 16px }
+.momenti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px }
+.momento { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px !important; font-variant-numeric: tabular-nums }
+.momento[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.momento .x { border: 0; background: transparent; padding: 0 6px; color: var(--muted) }
+.passi { display: flex; flex-wrap: wrap; gap: 6px }
+.passi span { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--chip); color: var(--muted) }
+.passi span.fatto { background: #e3f2ea; color: #1f6b47 }
+.passi span.ora { background: #e6effb; color: var(--ink); font-weight: 600 }
 
-/* barra di riproduzione */
-.barra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.tempo { font-variant-numeric: tabular-nums; color: var(--tenue); font-size: .9rem; min-width: 110px; }
-.scorri { flex: 1 1 220px; accent-color: var(--accento); height: 28px; }
-
-/* strumenti */
-.strumenti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px;
-  border: 1px solid var(--bordo); border-radius: 16px; background: var(--carta); }
-.sep { width: 1px; align-self: stretch; background: var(--bordo); margin: 0 2px; }
-.colore { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--pannello);
-  box-shadow: 0 0 0 1px var(--bordo); cursor: pointer; padding: 0; }
-.colore[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--attivo); }
-.spessore { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--bordo); border-radius: 999px;
-  background: var(--pannello); }
-.spessore button { border: 0; background: transparent; border-radius: 999px; height: 32px; min-width: 34px;
-  cursor: pointer; }
-.spessore button[aria-pressed="true"] { background: var(--attivo); color: var(--attivo-testo); }
-.spessore i { display: inline-block; background: currentColor; border-radius: 4px; width: 16px; vertical-align: middle; }
-
-/* momenti della sessione */
-.momenti { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.momenti .tit { font-weight: 600; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
-.momento { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 6px 0 12px; border-radius: 999px;
-  border: 1px solid var(--bordo); background: var(--pannello); cursor: pointer; font-variant-numeric: tabular-nums; }
-.momento[aria-current="true"] { border-color: var(--accento); box-shadow: 0 0 0 1px var(--accento); }
-.momento .x { border: 0; background: transparent; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: var(--tenue); }
-.nota { color: var(--tenue); font-size: .85rem; margin: 0; }
-.privacy { display: flex; gap: 8px; align-items: center; color: var(--tenue); font-size: .85rem; }
-.privacy::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2f9e6b; flex: none; }
-@media (max-width: 640px) { .btn .lab { display: none; } .tempo { min-width: 0; } }
-.palco video { transform-origin: 0 0; }
-/* pannelli: azioni della partita (cronaca e segnalazioni), gioco dal video */
-.schede { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--bordo); border-radius: 999px;
-  background: var(--carta); width: fit-content; max-width: 100%; overflow-x: auto; }
-.schede button { border: 0; background: transparent; border-radius: 999px; height: 36px; padding: 0 14px;
-  cursor: pointer; font-weight: 500; white-space: nowrap; }
-.schede button[aria-pressed="true"] { background: var(--attivo); color: var(--attivo-testo); }
-.pannello { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--bordo); border-radius: 16px; background: var(--pannello); }
-.riga { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.riga label { font-size: .85rem; color: var(--tenue); display: inline-flex; gap: 6px; align-items: center; }
-.riga select, .riga input[type=text] { height: 38px; border: 1px solid var(--bordo); border-radius: 10px;
-  background: var(--pannello); padding: 0 10px; min-width: 0; }
-.tag { border: 1px solid var(--bordo); background: var(--carta); border-radius: 999px; height: 40px; padding: 0 14px;
-  cursor: pointer; font-weight: 600; touch-action: manipulation; }
-.tag i { font-style: normal; opacity: .55; font-weight: 500; margin-left: 6px; font-size: .8rem; }
-.tag:active { transform: scale(.97); }
-.lista { max-height: 300px; overflow: auto; border: 1px solid var(--bordo); border-radius: 12px; }
-.voce { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px;
-  border-bottom: 1px solid var(--bordo); cursor: pointer; font-size: .9rem; }
-.voce:last-child { border-bottom: 0; }
-.voce:hover { background: var(--carta); }
-.voce[aria-current="true"] { background: #fbeee4; }
-.voce .quando { font-variant-numeric: tabular-nums; color: var(--tenue); font-size: .82rem; }
-.voce .x { border: 0; background: transparent; cursor: pointer; color: #c0392b; font-size: 1.1rem; width: 26px; height: 26px; border-radius: 50%; }
-.voce.spenta { opacity: .45; }
-.vuoto { color: var(--tenue); font-size: .9rem; padding: 10px; }
-.passi { display: flex; flex-wrap: wrap; gap: 6px; }
-.passi span { font-size: .82rem; padding: 4px 10px; border-radius: 999px; background: var(--carta); color: var(--tenue); }
-.passi span.fatto { background: #e5f3ec; color: #1f6b47; }
-.passi span.ora { background: #fbeee4; color: var(--testo); font-weight: 600; }
-body.grande .schede, body.grande .pannello { display: none !important; }
-/* tasti delle segnalazioni: si toccano mentre il video scorre, anche a schermo intero */
-.segna { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.segna .tit { font-weight: 600; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
-#tasti-tag, #tasti-schemi { display: contents; }
-.segna .a-capo { flex-basis: 100%; height: 0; }
-.segna .tit { min-width: 58px; }
-.tag.schema { background: #eef3fb; border-color: #c9d8ee; }
-.tag.via { border-color: #d2551f; color: #b34a06; }
-.voce.segn b { color: #b34a06; }
-.voce.segn b.sch { color: #2a5fa8; }
-.palco .attesa { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center;
-  background: rgba(20,20,19,.72); color: #faf9f5; font-weight: 600; z-index: 2; }
-body.grande .segna { color: #c9c6bb; }
-/* dettagli dell'azione segnalata: lato, giocatori, esito, cronometro dei 24, zona, nota */
-.dettagli { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 200px); gap: 10px 14px; align-items: start;
-  border: 1px solid var(--bordo); border-radius: 14px; padding: 10px 12px; background: var(--pannello); }
-.dettagli .testa { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
-.dettagli .testa b { color: #b34a06; }
-.dettagli .campi { display: grid; gap: 8px; min-width: 0; }
-.dettagli .riga2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.dettagli .et { font-weight: 600; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); min-width: 74px; }
-.dettagli input[type=text] { min-height: 36px; border: 1px solid var(--bordo); border-radius: 10px; padding: 0 10px;
-  background: var(--pannello); min-width: 0; flex: 1 1 120px; -webkit-user-select: text; user-select: text; }
-.dettagli .btn.piccolo { min-height: 34px; padding: 0 10px; }
-.dettagli kbd { font: 600 .7rem ui-monospace, monospace; opacity: .7; }
-.dettagli svg.campo { width: 100%; height: auto; display: block; cursor: crosshair; border-radius: 8px; touch-action: manipulation; }
-.dettagli .zona { font-size: .82rem; color: var(--tenue); margin-top: 4px; }
-@media (max-width: 620px) { .dettagli { grid-template-columns: minmax(0, 1fr); } .dettagli svg.campo { max-width: 260px; } }
-body.grande .dettagli { display: none !important; }
-@media (max-height: 560px) {
-  body.grande .segna { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  body.grande .segna .tit, body.grande #nuovo-tag, body.grande #nuovo-schema, body.grande #modifica-tag,
-  body.grande #vuoto-schemi, body.grande .segna .a-capo { display: none; }
-  body.grande .segna .tag { flex: none; height: 34px; padding: 0 10px; font-size: .85rem; }
-}
+/* schermo intero: video, comandi, tasti e scheda; il resto si nasconde */
+body.grande { background: var(--bg) }
+body.grande .app { padding: 8px; height: 100vh; overflow: auto }
+body.grande header.top, body.grande #destra, body.grande details { display: none !important }
+body.grande .griglia { grid-template-columns: minmax(0, 1fr) }
+body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
+@media (max-height: 560px) { body.grande .video { max-height: 52vh; height: 52vh } }
+@media (prefers-reduced-motion: reduce) { .flash { transition: none } }
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <label class="apri" id="apri" for="file">
-    <b>Apri un video dal dispositivo</b>
-    <span class="btn primario">Scegli il video…</span>
-    <small>Il video non viene caricato su ASSIST: resta sul tuo dispositivo e si vede solo qui. Disegni e momenti
-      valgono per questa sessione; con la partita scelta, le segnalazioni (nome e momento, non il video) si salvano
-      con la partita. Su computer puoi anche trascinarlo qui.</small>
-  </label>
-  <input type="file" id="file" accept="video/*" hidden>
+<header class="top">
+  <div>
+    <h1 id="titolo">Lavagna sul video</h1>
+    <div class="muted" id="sottotitolo">Il video resta sul dispositivo: con la partita si salvano solo le azioni taggate.</div>
+  </div>
+  <div class="stato"><span class="puntino" id="puntino"></span><span id="statoTesto">Scegli la partita per salvare le azioni</span></div>
+</header>
 
-  <div id="lavoro" hidden>
-    <div class="palco" id="palco">
-      <video id="video" playsinline preload="auto"></video>
-      <canvas id="tela"></canvas>
-      <div class="stato" id="stato">In pausa · disegna sul fotogramma</div>
-      <div class="attesa" id="attesa" hidden></div>
+<div class="griglia">
+  <section class="pannello" id="sinistra" aria-label="Video e tasti">
+    <div class="video" id="area">
+      <video id="video" hidden playsinline preload="auto"></video>
+      <canvas id="tela" hidden></canvas>
+      <label class="vuoto" id="vuoto" for="file">
+        <b>Carica il video della partita</b>
+        <span>Il file non viene caricato da nessuna parte: si apre nel browser di chi tagga. Su computer puoi anche trascinarlo qui.</span>
+        <span class="btn">Scegli il video…</span>
+      </label>
+      <input id="file" type="file" accept="video/*" hidden>
+      <span class="tc mono" id="tc" hidden>00:00.0</span>
+      <span class="flash" id="flash"></span>
+      <span class="avviso" id="avviso" hidden></span>
     </div>
-  </div>
+    <input type="range" class="scorri-video" id="scorri" min="0" max="1000" value="0" aria-label="Posizione nel video" hidden>
 
-  <div class="barra" id="barra" hidden>
-    <button class="btn primario" id="play" title="Riproduci o metti in pausa (spazio)">▶ <span class="lab">Riproduci</span></button>
-    <button class="btn piccolo" id="indietro5" title="Indietro di 5 secondi (Maiusc + ←)">−5s</button>
-    <button class="btn piccolo" id="indietro1" title="Fotogramma precedente (←)">◀︎ <span class="lab">fotogramma</span></button>
-    <button class="btn piccolo" id="avanti1" title="Fotogramma successivo (→)"><span class="lab">fotogramma</span> ▶︎</button>
-    <button class="btn piccolo" id="avanti5" title="Avanti di 5 secondi (Maiusc + →)">+5s</button>
-    <input type="range" class="scorri" id="scorri" min="0" max="1000" value="0" aria-label="Posizione nel video">
-    <span class="tempo" id="tempo">0:00,0 / 0:00</span>
-    <select class="btn piccolo" id="velocita" aria-label="Velocità">
-      <option value="0.25">0,25×</option><option value="0.5">0,5×</option>
-      <option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option>
-    </select>
-    <button class="btn piccolo" id="zoomMeno" title="Riduci lo zoom">−</button>
-    <button class="btn piccolo" id="zoomRiporta" title="Immagine intera">1:1</button>
-    <button class="btn piccolo" id="zoomPiu" title="Ingrandisci (anche con due dita o con la rotella)">＋</button>
-    <button class="btn piccolo" id="schermo" title="Schermo intero">⤢ <span class="lab">Schermo intero</span></button>
-  </div>
-
-  <div class="segna" id="segna" hidden>
-    <span class="tit">Azione</span>
-    <span id="tasti-tag"></span>
-    <button class="btn piccolo" id="nuovo-tag" title="Nuovo tipo di azione">＋ Azione</button>
-    <span class="a-capo"></span>
-    <span class="tit">Schema</span>
-    <span id="tasti-schemi"></span>
-    <span class="nota" id="vuoto-schemi">Aggiungi i vostri schemi con il loro nome: si segnano insieme al tipo di azione.</span>
-    <button class="btn piccolo" id="nuovo-schema" title="Nuovo schema, con il nome che usa lo staff">＋ Schema</button>
-    <button class="btn piccolo" id="modifica-tag" aria-pressed="false" title="Togli i tasti che non usi">Modifica</button>
-    <span class="a-capo"></span>
-    <span class="tit">Clip</span>
-    <button class="btn piccolo" id="inizio-azione" title="L'azione comincia ora: tocca prima di segnalarla (tasto I)">⏮ Inizio azione</button>
-    <button class="btn piccolo" id="fine-azione" title="L'azione finisce ora: vale per l'ultima segnalazione (tasto F)">⏹ Fine azione</button>
-    <button class="btn piccolo" id="togli-azione" title="Togli la segnalazione scelta nell'elenco o l'ultima fatta (tasto Canc)">🗑 Togli</button>
-    <label class="nota">Di base: <select id="c-prima" title="Secondi del video prima del tocco"></select> prima,
-      <select id="c-dopo" title="Secondi del video dopo il tocco"></select> dopo</label>
-  </div>
-
-  <div class="dettagli" id="dettagli" hidden>
-    <div class="testa"><span class="et">Dettagli</span><b id="d-nome"></b><span class="nota" id="d-info"></span></div>
-    <div class="campi">
-      <div class="riga2"><span class="et">Lato</span>
-        <button class="btn piccolo" data-lato="A" aria-pressed="false">Attacco</button>
-        <button class="btn piccolo" data-lato="D" aria-pressed="false">Difesa</button>
-        <span class="nota" id="d-lato-auto"></span></div>
-      <div class="riga2"><span class="et">Giocatore</span><input type="text" id="d-gioc" list="d-nomi" maxlength="40" placeholder="nome o numero">
-        <span class="et">Difensore</span><input type="text" id="d-dif" list="d-nomi" maxlength="40" placeholder="nome o numero"></div>
-      <div class="riga2"><span class="et">Assist</span><input type="text" id="d-ass" list="d-nomi" maxlength="40" placeholder="nome o numero">
-        <span class="et">Cron. 24</span><span id="d-cron"></span></div>
-      <div class="riga2"><span class="et">Esito</span><span id="d-esiti"></span><span class="nota" id="d-esito-auto"></span></div>
-      <div class="riga2"><span class="et">Nota</span><input type="text" id="d-nota" maxlength="120" placeholder="es. lettura sul cambio"></div>
+    <div class="barra">
+      <button id="play" type="button"><span id="playTxt">▶︎ Play</span> <kbd>Spazio</kbd></button>
+      <button id="indietro" type="button" title="Indietro di 5 secondi">−5 s <kbd>←</kbd></button>
+      <button id="avanti" type="button" title="Avanti di 5 secondi">+5 s <kbd>→</kbd></button>
+      <button id="indietro1" type="button" title="Fotogramma precedente (tasto ,)">◀︎▮</button>
+      <button id="avanti1" type="button" title="Fotogramma successivo (tasto .)">▮▶︎</button>
+      <select id="velocita" aria-label="Velocità"><option value="1">1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="0.5">0,5×</option><option value="0.25">0,25×</option></select>
+      <div class="seg" role="group" aria-label="Lato">
+        <button type="button" class="a" id="latoA" aria-pressed="true">Attacco <kbd>A</kbd></button>
+        <button type="button" class="d" id="latoD" aria-pressed="false">Difesa <kbd>D</kbd></button>
+      </div>
+      <div class="seg" role="group" aria-label="Quarto" id="quarti"></div>
+      <span class="durata mono" id="durata"></span>
     </div>
-    <div><svg class="campo" id="d-campo" viewBox="0 0 300 230" role="img" aria-label="Metà campo: tocca il punto del tiro"></svg>
-      <div class="zona" id="d-zona">Zona del tiro: tocca il campo</div></div>
-    <datalist id="d-nomi"></datalist>
-  </div>
-
-  <div class="strumenti" id="strumenti" hidden>
-    <button class="btn piccolo" data-t="penna" aria-pressed="true" title="Penna libera">
-      <svg viewBox="0 0 22 18"><path d="M2 14c4-1 5-8 9-8s3 6 9 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="lab">Penna</span></button>
-    <button class="btn piccolo" data-t="percorso" aria-pressed="false" title="Taglio: percorso con freccia">
-      <svg viewBox="0 0 22 18"><path d="M2 15C6 4 13 4 17 9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 4l5 7-7 0z" fill="currentColor"/></svg><span class="lab">Taglio</span></button>
-    <button class="btn piccolo" data-t="freccia" aria-pressed="false" title="Freccia dritta">
-      <svg viewBox="0 0 22 18"><path d="M2 9H16" stroke="currentColor" stroke-width="2"/><path d="M15 4l6 5-6 5z" fill="currentColor"/></svg><span class="lab">Freccia</span></button>
-    <button class="btn piccolo" data-t="passaggio" aria-pressed="false" title="Passaggio: freccia tratteggiata">
-      <svg viewBox="0 0 22 18"><path d="M2 9H16" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M15 4l6 5-6 5z" fill="currentColor"/></svg><span class="lab">Passaggio</span></button>
-    <button class="btn piccolo" data-t="blocco" aria-pressed="false" title="Blocco">
-      <svg viewBox="0 0 22 18"><path d="M2 9H18M18 3v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lab">Blocco</span></button>
-    <button class="btn piccolo" data-t="linea" aria-pressed="false" title="Linea">
-      <svg viewBox="0 0 22 18"><path d="M3 15L19 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="lab">Linea</span></button>
-    <button class="btn piccolo" data-t="cerchio" aria-pressed="false" title="Cerchio sotto il giocatore">
-      <svg viewBox="0 0 22 18"><ellipse cx="11" cy="12" rx="8" ry="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="lab">Giocatore</span></button>
-    <button class="btn piccolo" data-t="riflettore" aria-pressed="false" title="Riflettore: scurisce il resto">
-      <svg viewBox="0 0 22 18"><rect x="1" y="1" width="20" height="16" rx="3" fill="currentColor" opacity=".35"/><ellipse cx="11" cy="10" rx="5" ry="4" fill="#fff" stroke="currentColor"/></svg><span class="lab">Riflettore</span></button>
-    <button class="btn piccolo" data-t="area" aria-pressed="false" title="Area: contorna una zona">
-      <svg viewBox="0 0 22 18"><path d="M3 13L6 3l12 2 1 9z" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="1.6"/></svg><span class="lab">Area</span></button>
-    <button class="btn piccolo" data-t="testo" aria-pressed="false" title="Testo">
-      <svg viewBox="0 0 22 18"><path d="M4 3h14M11 3v13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="lab">Testo</span></button>
-    <button class="btn piccolo" data-t="mano" aria-pressed="false" title="Sposta l'immagine ingrandita">
-      <svg viewBox="0 0 22 18"><path d="M11 1v16M3 9h16M11 1l-3 3M11 1l3 3M11 17l-3-3M11 17l3-3M3 9l3-3M3 9l3 3M19 9l-3-3M19 9l-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="lab">Sposta</span></button>
-    <button class="btn piccolo" data-t="gomma" aria-pressed="false" title="Gomma: tocca un disegno per toglierlo">
-      <svg viewBox="0 0 22 18"><path d="M5 15h12M7 12l7-9 5 4-7 8H9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="lab">Gomma</span></button>
-    <span class="sep"></span>
-    <span id="colori"></span>
-    <span class="spessore" role="group" aria-label="Spessore">
-      <button data-s="3" aria-pressed="false" title="Sottile"><i style="height:2px"></i></button>
-      <button data-s="5" aria-pressed="true" title="Medio"><i style="height:4px"></i></button>
-      <button data-s="8" aria-pressed="false" title="Spesso"><i style="height:7px"></i></button>
-    </span>
-    <span class="sep"></span>
-    <button class="btn piccolo" id="annulla" title="Annulla (Z)">↶ <span class="lab">Annulla</span></button>
-    <button class="btn piccolo" id="ripeti" title="Ripeti">↷</button>
-    <button class="btn piccolo" id="pulisci" title="Cancella i disegni di questo fotogramma">Pulisci</button>
-    <button class="btn piccolo" id="tieni" aria-pressed="false" title="Tieni i disegni anche mentre il video scorre">Tieni durante il play</button>
-  </div>
-
-  <div class="momenti" id="momenti" hidden></div>
-
-  <div class="schede" id="schede" role="tablist" hidden>
-    <button data-p="cronaca" aria-pressed="true">Azioni della partita</button>
-    <button data-p="gioco" aria-pressed="false">Crea un gioco</button>
-  </div>
-
-  <div class="pannello" id="p-cronaca" hidden>
-    <div class="riga" id="sync" hidden>
-      <span class="nota" id="sync-stato" style="flex:1 1 320px"></span>
-      <label id="da-box" hidden>Il primo quarto nel video è il <select id="da"><option value="1">1°</option>
-        <option value="2">2°</option><option value="3">3°</option><option value="4">4°</option></select></label>
-      <button class="btn piccolo primario" id="sincronizza">Sincronizza con il cronometro</button>
-      <button class="btn piccolo" id="ferma-sync" hidden>Ferma</button>
-      <button class="btn piccolo" id="palla-a-due" title="Video senza grafica: porta il video alla palla a due e tocca">Palla a due qui</button>
+    <div class="barra">
+      <button type="button" class="interruttore" id="disegna" aria-pressed="false" title="Ferma il video e disegna sul fotogramma">✏️ Disegna</button>
+      <button type="button" id="schermo" title="Schermo intero: video, tasti e scheda">⤢ Schermo intero</button>
+      <span class="etich" style="margin-left:6px">Clip</span>
+      <button type="button" id="inizio-azione" title="L'azione comincia ora: tocca prima del tipo di gioco (tasto I)">⏮ Inizio <kbd>I</kbd></button>
+      <button type="button" id="fine-azione" title="L'azione finisce ora: vale per l'azione aperta o l'ultima chiusa (tasto F)">⏹ Fine <kbd>F</kbd></button>
     </div>
-    <div class="riga">
-      <label>Mostra <select id="f-tipo"></select></label>
-      <label>Squadra <select id="f-squadra"></select></label>
-      <label>Giocatore <select id="f-giocatore"></select></label>
-      <label>Quarto <select id="f-quarto"></select></label>
-      <span style="flex:1"></span>
-      <button class="btn piccolo" id="qui" hidden title="Il video è sul momento giusto dell'azione scelta: usalo per correggere">📍 L'azione è qui</button>
-      <button class="btn piccolo primario" id="seq">▶ In sequenza</button>
-    </div>
-    <div class="lista" id="lista"></div>
-    <p class="nota" id="nota-cronaca">Tocca un'azione: il video parte da quando la squadra ha preso palla e si ferma
-      3 secondi dopo. «In sequenza» rivede una dopo l'altra le azioni dell'elenco, per esempio tutti i pick and roll
-      centrali segnalati o le palle perse di un giocatore.</p>
-  </div>
 
-  <div class="pannello" id="p-gioco" hidden>
-    <div class="passi" id="passi-gioco"></div>
-    <div class="riga">
-      <button class="btn piccolo" id="tara">1 · Tara il campo</button>
-      <button class="btn piccolo" id="righe" aria-pressed="false">Mostra le righe</button>
-      <button class="btn piccolo" id="posiziona">2 · Tocca i giocatori</button>
-      <button class="btn piccolo" id="annulla-g">↶ Togli l'ultimo</button>
-      <button class="btn piccolo" id="senza-difesa">Fine (senza difesa)</button>
+    <div class="strumenti" id="strumenti" hidden>
+      <button type="button" data-t="penna" aria-pressed="true" title="Penna libera"><svg viewBox="0 0 22 18"><path d="M2 14c4-1 5-8 9-8s3 6 9 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Penna</button>
+      <button type="button" data-t="percorso" aria-pressed="false" title="Taglio: percorso con freccia"><svg viewBox="0 0 22 18"><path d="M2 15C6 4 13 4 17 9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 4l5 7-7 0z" fill="currentColor"/></svg>Taglio</button>
+      <button type="button" data-t="freccia" aria-pressed="false" title="Freccia dritta"><svg viewBox="0 0 22 18"><path d="M2 9H16" stroke="currentColor" stroke-width="2"/><path d="M15 4l6 5-6 5z" fill="currentColor"/></svg>Freccia</button>
+      <button type="button" data-t="passaggio" aria-pressed="false" title="Passaggio: freccia tratteggiata"><svg viewBox="0 0 22 18"><path d="M2 9H16" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M15 4l6 5-6 5z" fill="currentColor"/></svg>Passaggio</button>
+      <button type="button" data-t="blocco" aria-pressed="false" title="Blocco"><svg viewBox="0 0 22 18"><path d="M2 9H18M18 3v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Blocco</button>
+      <button type="button" data-t="linea" aria-pressed="false" title="Linea"><svg viewBox="0 0 22 18"><path d="M3 15L19 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Linea</button>
+      <button type="button" data-t="cerchio" aria-pressed="false" title="Cerchio sotto il giocatore"><svg viewBox="0 0 22 18"><ellipse cx="11" cy="12" rx="8" ry="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Giocatore</button>
+      <button type="button" data-t="riflettore" aria-pressed="false" title="Riflettore: scurisce il resto"><svg viewBox="0 0 22 18"><rect x="1" y="1" width="20" height="16" rx="3" fill="currentColor" opacity=".35"/><ellipse cx="11" cy="10" rx="5" ry="4" fill="#fff" stroke="currentColor"/></svg>Riflettore</button>
+      <button type="button" data-t="area" aria-pressed="false" title="Area: contorna una zona"><svg viewBox="0 0 22 18"><path d="M3 13L6 3l12 2 1 9z" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="1.6"/></svg>Area</button>
+      <button type="button" data-t="testo" aria-pressed="false" title="Testo"><svg viewBox="0 0 22 18"><path d="M4 3h14M11 3v13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Testo</button>
+      <button type="button" data-t="mano" aria-pressed="false" title="Sposta l'immagine ingrandita"><svg viewBox="0 0 22 18"><path d="M11 1v16M3 9h16M11 1l-3 3M11 1l3 3M11 17l-3-3M11 17l3-3M3 9l3-3M3 9l3 3M19 9l-3-3M19 9l-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Sposta</button>
+      <button type="button" data-t="gomma" aria-pressed="false" title="Gomma: tocca un disegno per toglierlo"><svg viewBox="0 0 22 18"><path d="M5 15h12M7 12l7-9 5 4-7 8H9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Gomma</button>
+      <span class="sep"></span>
+      <span id="colori" style="display:inline-flex;gap:4px"></span>
+      <span class="spessore" role="group" aria-label="Spessore">
+        <button type="button" data-s="3" aria-pressed="false" title="Sottile"><i style="height:2px"></i></button>
+        <button type="button" data-s="5" aria-pressed="true" title="Medio"><i style="height:4px"></i></button>
+        <button type="button" data-s="8" aria-pressed="false" title="Spesso"><i style="height:7px"></i></button>
+      </span>
+      <span class="sep"></span>
+      <button type="button" id="annulla-d" title="Annulla l'ultimo disegno (Z)">↶ Annulla</button>
+      <button type="button" id="ripeti" title="Ripeti">↷</button>
+      <button type="button" id="pulisci" title="Cancella i disegni di questo fotogramma">Pulisci</button>
+      <button type="button" id="tieni" aria-pressed="false" title="Tieni i disegni anche mentre il video scorre">Tieni durante il play</button>
+      <span class="sep"></span>
+      <button type="button" id="zoomMeno" title="Riduci lo zoom">−</button>
+      <button type="button" id="zoomRiporta" title="Immagine intera">1:1</button>
+      <button type="button" id="zoomPiu" title="Ingrandisci (anche con due dita o con la rotella)">＋</button>
     </div>
-    <div class="riga">
-      <input type="text" id="nome-gioco" placeholder="Nome del gioco" style="flex:1 1 180px">
-      <label>Di chi <select id="di-chi"></select></label>
-      <label>Palla a <select id="palla"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-      <button class="btn piccolo primario" id="crea-gioco">Crea il gioco nella lavagna</button>
+    <div class="momenti" id="momenti" hidden></div>
+
+    <div>
+      <h2 style="margin-bottom:8px">Tipo di gioco</h2>
+      <div class="tasti" id="tasti"></div>
     </div>
-    <p class="nota" id="nota-gioco">Ferma il video su una situazione: tocca i 4 angoli dell'area (serve una volta per
-      inquadratura), poi i piedi dei 5 attaccanti dall'1 al 5 e, se vuoi, dei 5 difensori. Il gioco si apre nella
-      lavagna con le posizioni, da completare con i movimenti. Del video non resta niente.</p>
-  </div>
-  <div class="barra" id="piede" hidden>
-    <span class="privacy">Video solo sul tuo dispositivo · si salvano solo le segnalazioni e la sincronizzazione</span>
-    <span style="flex:1"></span>
-    <button class="btn piccolo" id="cambia">Apri un altro video</button>
-    <button class="btn piccolo" id="chiudi">Chiudi il video</button>
-  </div>
-  <p class="nota" id="aiuto" hidden>Tocca e trascina sul video per disegnare: il video si ferma da solo. Spazio = play/pausa,
-    ← → = un fotogramma, Maiusc + ← → = 5 secondi, Z = annulla. I disegni restano legati al momento in cui li fai:
-    li ritrovi tra i momenti della sessione.</p>
+
+    <div class="attesa" id="attesa" hidden>
+      <div class="barra" style="justify-content:space-between">
+        <div><b id="attesaTitolo"></b> <span class="muted" id="attesaInfo"></span></div>
+        <button type="button" id="annulla">Annulla <kbd>Esc</kbd></button>
+      </div>
+      <div class="campi">
+        <div style="display:grid;gap:10px">
+          <div class="campo"><span class="etich" id="etGioc">Giocatore (numero da tastiera)</span><div class="chips" id="cGioc"></div></div>
+          <div class="campo"><span class="etich">Assist di</span><div class="chips" id="cAssist"></div></div>
+          <div class="campo"><span class="etich" id="etDif">Difensore</span><div class="chips" id="cDif"></div></div>
+          <div class="campo" id="boxSchema"><span class="etich">Schema</span><div class="chips" id="cSchema"></div></div>
+          <div class="riga2">
+            <div class="campo"><span class="etich">Cronometro dei 24</span><div class="seg" id="cCron"></div></div>
+            <div class="campo"><label class="etich" for="cTempo">Tempo di gioco</label><input id="cTempo" type="text" class="mono" placeholder="es. 7:42" maxlength="6" style="width:90px"></div>
+          </div>
+          <div class="campo"><label class="etich" for="cNota">Nota</label><input id="cNota" type="text" placeholder="es. lettura sul cambio" maxlength="120"></div>
+        </div>
+        <div class="campo">
+          <span class="etich">Zona del tiro <span id="zonaNome" class="mono" style="text-transform:none;letter-spacing:0;color:var(--ink)"></span></span>
+          <svg class="campetto" id="campetto" viewBox="0 0 300 230" role="img" aria-label="Metà campo: tocca il punto del tiro"></svg>
+        </div>
+      </div>
+      <div class="campo"><span class="etich">Esito: chiude l'azione</span><div class="esiti" id="esiti"></div></div>
+    </div>
+
+    <details id="dGioco">
+      <summary>Crea un gioco della lavagna dal video</summary>
+      <div style="display:grid;gap:10px">
+        <div class="passi" id="passi-gioco"></div>
+        <div class="barra">
+          <button type="button" id="tara">1 · Tara il campo</button>
+          <button type="button" id="righe" class="interruttore" aria-pressed="false">Mostra le righe</button>
+          <button type="button" id="posiziona">2 · Tocca i giocatori</button>
+          <button type="button" id="annulla-g">↶ Togli l'ultimo</button>
+          <button type="button" id="senza-difesa">Fine (senza difesa)</button>
+        </div>
+        <div class="barra">
+          <input type="text" id="nome-gioco" placeholder="Nome del gioco" style="flex:1 1 180px">
+          <label class="muted">Di chi <select id="di-chi"></select></label>
+          <label class="muted">Palla a <select id="palla"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <button type="button" class="primario" id="crea-gioco">Crea il gioco nella lavagna</button>
+        </div>
+        <p class="nota" id="nota-gioco">Ferma il video su una situazione: tocca i 4 angoli dell'area (serve una volta per
+          inquadratura), poi i piedi dei 5 attaccanti dall'1 al 5 e, se vuoi, dei 5 difensori. Il gioco si apre nella
+          lavagna con le posizioni, da completare con i movimenti. Del video non resta niente.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Come si usa</summary>
+      <ol class="nota" style="padding-left:18px;margin:0;display:grid;gap:6px;max-width:none">
+        <li>Scegli la partita sopra la lavagna e carica il video (resta sul dispositivo).</li>
+        <li>Scegli il quarto (F1–F5) e il lato (A attacco, D difesa).</li>
+        <li>Durante il video: tipo di gioco (1–0), numero del giocatore, poi l'esito (Q W E R T Y), che chiude l'azione. Assist, difensore, schema, zona, cronometro dei 24, tempo di gioco e nota si aggiungono nella scheda dell'azione prima dell'esito.</li>
+        <li>Clip: «Inizio» (I) prima del tipo di gioco fissa l'inizio dell'azione, «Fine» (F) la sua fine; senza, valgono i secondi di base scelti qui sotto.</li>
+        <li>Clic su una riga dell'elenco per rivedere la clip; «In sequenza» le rivede tutte, una dopo l'altra. «Modifica» riapre la scheda.</li>
+        <li>«Disegna» ferma il video e apre gli strumenti per disegnare sul fotogramma; «Crea un gioco» porta le posizioni nella lavagna.</li>
+        <li>Le azioni si salvano da sole con la partita (mai il video). Scheda «Esporta»: XML per Sportscode e CSV per Excel.</li>
+      </ol>
+    </details>
+
+    <details>
+      <summary>Categorie, schemi e giocatori dello staff</summary>
+      <div style="display:grid;gap:10px">
+        <label>Tipi di gioco (uno per riga, il tasto è la posizione 1–9, poi 0)<textarea id="catEdit" style="min-height:120px"></textarea></label>
+        <label>Schemi con il nome che usate (uno per riga, si scelgono nella scheda dell'azione)<textarea id="schEdit" style="min-height:80px"></textarea></label>
+        <div id="boxNumeri" style="display:grid;gap:10px">
+          <label>Numeri di maglia della nostra squadra (separati da spazio)<input id="rosEdit" type="text" style="width:100%"></label>
+          <label>Numeri di maglia degli avversari<input id="avvEdit" type="text" style="width:100%"></label>
+        </div>
+        <p class="nota" id="notaNumeri" hidden>I giocatori arrivano dal tabellino della partita scelta, con il numero di maglia.</p>
+        <div class="barra"><span class="muted">Clip di base:</span><select id="c-prima" aria-label="Secondi prima"></select><span class="muted">prima,</span>
+          <select id="c-dopo" aria-label="Secondi dopo"></select><span class="muted">dopo</span></div>
+        <div class="barra"><button id="salvaCat" type="button" class="primario">Salva</button><span class="muted" id="salvaCatEsito"></span></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="pannello" id="destra" aria-label="Azioni, matrice, mappa ed esportazione">
+    <div class="tab" role="tablist">
+      <button role="tab" id="tAzioni" aria-selected="true" type="button">Azioni</button>
+      <button role="tab" id="tMatrice" aria-selected="false" type="button">Matrice</button>
+      <button role="tab" id="tMappa" aria-selected="false" type="button">Mappa tiri</button>
+      <button role="tab" id="tGioc" aria-selected="false" type="button">Giocatori</button>
+      <button role="tab" id="tEsporta" aria-selected="false" type="button">Esporta</button>
+    </div>
+
+    <div id="pAzioni">
+      <div class="filtri" style="margin-bottom:8px">
+        <select id="fLato" aria-label="Filtra lato"><option value="">Attacco e difesa</option><option value="A">Solo attacco</option><option value="D">Solo difesa</option></select>
+        <select id="fCat" aria-label="Filtra tipo di gioco"></select>
+        <select id="fQ" aria-label="Filtra quarto"></select>
+        <button type="button" id="seq" class="primario">▶ In sequenza</button>
+        <span class="muted" id="conta"></span>
+      </div>
+      <div class="scorri lista"><table id="tabAzioni"><thead><tr><th>Video</th><th>Q</th><th>Lato</th><th>Gioco</th><th>Gioc.</th><th>Zona</th><th>Esito</th><th class="n">Pt</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="nota">Clic su una riga per rivedere la clip (✂ = inizio o fine segnati a mano). «Modifica» riapre la scheda dell'azione.</p>
+    </div>
+
+    <div id="pMatrice" hidden>
+      <div class="filtri" style="margin-bottom:8px">
+        <select id="mLato" aria-label="Lato della matrice"><option value="A">Attacco</option><option value="D">Difesa · cosa concediamo</option></select>
+        <select id="mPer" aria-label="Righe della matrice"><option value="cat">Per tipo di gioco</option><option value="schema">Per schema</option><option value="zona">Per zona del tiro</option><option value="cron">Per cronometro dei 24</option><option value="q">Per quarto</option></select>
+      </div>
+      <div class="scorri"><table id="tabMatrice"><thead><tr><th id="mTesta">Tipo di gioco</th><th class="n">Azioni</th><th>Frequenza</th><th class="n">Punti</th><th class="n">Punti per azione</th><th class="n">% al tiro</th><th class="n">Perse</th><th class="n">Liberi</th></tr></thead><tbody></tbody></table></div>
+      <p class="nota" id="mNota">Dai tag dello staff: ogni azione è un possesso concluso (tiro, palla persa o fallo con liberi). In verde i valori migliori della media del lato, in rosso i peggiori.</p>
+    </div>
+
+    <div id="pMappa" hidden>
+      <div class="filtri" style="margin-bottom:8px">
+        <select id="pLato" aria-label="Lato della mappa"><option value="A">Tiri nostri</option><option value="D">Tiri concessi</option></select>
+        <select id="pGioc" aria-label="Giocatore della mappa"></select>
+      </div>
+      <div class="mappa">
+        <svg class="campetto" id="campoMappa" viewBox="0 0 300 230" style="max-width:380px;cursor:default" role="img" aria-label="Mappa dei tiri"></svg>
+        <div class="scorri"><table id="tabZone"><thead><tr><th>Zona</th><th class="n">Tiri</th><th class="n">Segnati</th><th class="n">%</th><th class="n">Punti per tiro</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <p class="nota">Pallino pieno: canestro; vuoto: errore. Destra e sinistra sono viste da chi attacca il canestro.</p>
+    </div>
+
+    <div id="pGioc" hidden>
+      <div class="scorri"><table id="tabGioc"><thead><tr><th>Giocatore</th><th class="n">Azioni</th><th class="n">Punti</th><th class="n">Punti per azione</th><th class="n">Assist</th><th>Gioco più usato</th><th>Zona più usata</th></tr></thead><tbody></tbody></table></div>
+      <p class="nota">Attacco: azioni concluse dal giocatore e assist dati. Le azioni in difesa si leggono dalla colonna «Difensore» nell'esportazione.</p>
+    </div>
+
+    <div id="pEsporta" hidden style="display:grid;gap:10px">
+      <div class="formati" role="group" aria-label="Formato">
+        <button type="button" class="formato" id="fmtXml" aria-pressed="true"><b>Sportscode XML</b><span>Il formato standard delle clip: si importa in Hudl Sportscode, Nacsport, LongoMatch e nei principali programmi di videoanalisi.</span></button>
+        <button type="button" class="formato" id="fmtCsv" aria-pressed="false"><b>CSV per Excel</b><span>Una riga per azione con tutti i campi; separatore «;» e lettere accentate corrette per l'Excel italiano.</span></button>
+      </div>
+      <div class="barra"><button id="scarica" type="button" class="primario">Scarica il file</button><button id="copia" type="button">Copia il testo</button><span class="muted" id="copiaEsito"></span></div>
+      <textarea id="testoEsporta" readonly aria-label="Testo da esportare"></textarea>
+      <p class="nota">Il file XML si importa in Sportscode, Nacsport o LongoMatch insieme allo stesso video, con una clip per azione. I tag fatti senza rete con ASSIST offline si caricano sotto la lavagna, in «Importa i tag fatti con ASSIST offline».</p>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:6px">Tasti rapidi</h2>
+      <div class="legenda">
+        <span><kbd>1</kbd>…<kbd>0</kbd> tipo di gioco</span>
+        <span><kbd>A</kbd> / <kbd>D</kbd> attacco o difesa</span>
+        <span><kbd>F1</kbd>…<kbd>F5</kbd> quarto (5 = supplementare)</span>
+        <span>Nella scheda: numeri = giocatore</span>
+        <span><kbd>Q</kbd> canestro da 2 · <kbd>W</kbd> da 3</span>
+        <span><kbd>E</kbd> tiro sbagliato · <kbd>R</kbd> persa</span>
+        <span><kbd>T</kbd> fallo con liberi · <kbd>Y</kbd> altro</span>
+        <span><kbd>Spazio</kbd> play/pausa · <kbd>←</kbd><kbd>→</kbd> 5 s</span>
+        <span><kbd>,</kbd> <kbd>.</kbd> un fotogramma</span>
+        <span><kbd>I</kbd> inizio · <kbd>F</kbd> fine della clip</span>
+        <span><kbd>Canc</kbd> elimina l'ultima azione</span>
+        <span><kbd>Z</kbd> annulla l'ultimo disegno</span>
+      </div>
+    </div>
+  </section>
+</div>
 </div>
 
 <script>
 (function () {
 "use strict";
 const $ = (id) => document.getElementById(id);
-const video = $("video"), tela = $("tela"), palco = $("palco"), g = tela.getContext("2d");
+const video = $("video"), tela = $("tela"), area = $("area"), g = tela.getContext("2d");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// ------------------------------------------------------------------ costanti del tagging (come ASSIST offline)
+const ESITI = [
+  { k: "Q", id: "2", nome: "Canestro da 2", pt: 2, ok: true },
+  { k: "W", id: "3", nome: "Canestro da 3", pt: 3, ok: true },
+  { k: "E", id: "x", nome: "Tiro sbagliato", pt: 0 },
+  { k: "R", id: "p", nome: "Palla persa", pt: 0 },
+  { k: "T", id: "f", nome: "Fallo con liberi", pt: 0 },
+  { k: "Y", id: "o", nome: "Altro", pt: 0 },
+];
+const QUARTI = ["1", "2", "3", "4", "S"];
+const CRON = ["24-16", "15-8", "7-0"];
+const ZONE = ["Vicino al canestro", "Pitturato", "Media sinistra", "Media centrale", "Media destra",
+  "Angolo sinistro da 3", "45° sinistro da 3", "Frontale da 3", "45° destro da 3", "Angolo destro da 3"];
+const PRIME = [2, 3, 5, 8, 10, 15, 20], DOPI = [2, 3, 5, 8, 12, 15, 20, 30];
 const COLORI = ["#ffd23f", "#e8631c", "#ff4d4d", "#4fb3ff", "#ffffff", "#141413"];
 const FOTOGRAMMA = 1 / 30;
-let url = null, strumento = "penna", colore = COLORI[0], spessore = 5, tieni = false;
-let momenti = [];            // [{t, forme: [...]}]  solo in memoria
-let corrente = null;         // momento mostrato
-let bozza = null;            // forma che si sta disegnando
-let rifare = [];             // forme annullate (per "ripeti")
-let vista = { s: 1, tx: 0, ty: 0 };   // zoom e spostamento dell'immagine
-const dita = new Map();               // tocchi attivi: con due dita si ingrandisce
-let pizzico = null, trascina = null;
-let modo = null;                      // null, "taratura" (4 angoli dell'area), "giocatori"
-let tocchiArea = [], H = null, Hinv = null, mostraRighe = false, posti = [], senzaDifesa = false;
-let coda = null;                      // sequenza in riproduzione: {clip: [{a, b, lab}], i}
-let cronaca = { partita: undefined, eventi: [], squadre: [], inizi: {}, fine: {} }, ancore = {}, scelto = null;
-let maglie = [];                                    // [{n: numero, g: nome, sq: squadra, rif: squadra di riferimento}]
 
-// ------------------------------------------------------------------ Streamlit: solo l'altezza
+// ------------------------------------------------------------------ stato
+let url = null, impronta = null;               // il video aperto (solo nel browser) e nome|dimensione del file
+let etichette = { azioni: [], schemi: [], giocatori: { nostri: [], loro: [] } }, etichetteRicevute = false;
+let clipBase = { prima: 8, dopo: 12 };
+let segnalazioni = [];                         // le azioni taggate di questa partita
+let memoria = { segnalazioni: [], video: {} };
+let cronaca = { partita: undefined, nome: "", squadre: [] };
+let maglie = [];                               // [{n: numero, g: nome, sq: squadra, rif: squadra di riferimento}]
+let lato = "A", quarto = "1", bozza = null, modifica = null, numero = "", formato = "xml";
+let inizioPendente = null, ultima = null, sceltaS = null, coda = null;
+
+// ------------------------------------------------------------------ Streamlit
 const IN_APP = window.parent !== window;
 function altezza() {
   if (!IN_APP) return;
   window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:setFrameHeight",
                               height: Math.ceil($("app").getBoundingClientRect().bottom + window.scrollY + 8) }, "*");
 }
-// verso la piattaforma vanno solo il gioco creato (posizioni sul campo) e, se lo chiedi, i minuti
-// di inizio dei quarti: mai il video, i fotogrammi o i disegni
+// verso la piattaforma vanno solo le azioni taggate, le etichette del club e il gioco creato:
+// mai il video, i fotogrammi o i disegni
 function invia(valore) {
   if (IN_APP) window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:setComponentValue",
                                           value: valore, dataType: "json" }, "*");
 }
 if (IN_APP) {
+  $("titolo").hidden = true;                   // nella piattaforma il titolo è già nella pagina
   window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1 }, "*");
   window.addEventListener("message", (ev) => {
     const d = ev.data || {};
@@ -390,51 +447,562 @@ if (IN_APP) {
   });
   new ResizeObserver(altezza).observe(document.body);
 }
+// segnalazioni salvate prima dei due livelli: l'etichetta è il tipo di azione
+const normale = (s) => s && s.et && !s.azione && !s.schema ? { ...s, azione: s.et } : s;
+function riceviDati(a) {
+  if (Array.isArray(a.squadre)) cronaca.squadre = a.squadre;
+  if (Array.isArray(a.giocatori)) maglie = a.giocatori.filter((m) => m && typeof m.g === "string" && m.g);
+  if (a.etichette && !etichetteRicevute) {
+    const e = Array.isArray(a.etichette) ? { azioni: a.etichette } : a.etichette;
+    const gi = e.giocatori || {};
+    etichette = { azioni: (e.azioni || []).slice(), schemi: (e.schemi || []).slice(),
+                  giocatori: { nostri: (gi.nostri || []).map(String), loro: (gi.loro || []).map(String) } };
+    if (e.clip && e.clip.prima > 0 && e.clip.dopo > 0) clipBase = { prima: Number(e.clip.prima), dopo: Number(e.clip.dopo) };
+    etichetteRicevute = true; preparaClip(); compilaImpostazioni();
+  }
+  const pid = a.partita_id || null;
+  if (pid !== cronaca.partita) {
+    const daSola = cronaca.partita === null;       // azioni fatte prima di scegliere la partita
+    cronaca.partita = pid; cronaca.nome = a.partita_nome || "";
+    memoria = a.memoria && typeof a.memoria === "object" ? a.memoria : { segnalazioni: [], video: {} };
+    const salvate = (Array.isArray(memoria.segnalazioni) ? memoria.segnalazioni : []).map(normale).filter(Boolean);
+    annulla(); ultima = null; sceltaS = null;
+    segnalazioni = daSola && pid ? salvate.concat(segnalazioni.filter((s) => !salvate.some((x) => x.id === s.id))) : salvate;
+    ordina();
+    if (daSola && pid && segnalazioni.length > salvate.length) salvaPresto();
+  }
+  $("sottotitolo").textContent = cronaca.nome ? `Partita: ${cronaca.nome} · il video resta sul dispositivo` :
+    "Il video resta sul dispositivo: con la partita si salvano solo le azioni taggate.";
+  aggiornaStato(); aggiornaDiChi(); compilaImpostazioni(); aggiornaTutto();
+  if (a.esito && a.esito.t !== window.__esito) { window.__esito = a.esito.t; $("nota-gioco").textContent = a.esito.testo; }
+}
+function aggiornaStato(testo) {
+  const salva = IN_APP && cronaca.partita;
+  $("puntino").classList.toggle("off", !salva);
+  $("statoTesto").textContent = testo || (salva ? "Le azioni si salvano con la partita" :
+    IN_APP ? "Scegli la partita: senza, le azioni restano solo in questa pagina" : "Anteprima: niente si salva");
+}
+let timerSalva = null;
+function salvaPresto() {
+  if (!IN_APP || !cronaca.partita) return;
+  clearTimeout(timerSalva);
+  aggiornaStato("Salvataggio…");
+  timerSalva = setTimeout(() => {
+    memoria = { segnalazioni, video: memoria.video || {} };
+    invia({ azione: "video", partita_id: cronaca.partita, memoria, t: Date.now() });
+    aggiornaStato("Salvato con la partita");
+  }, 800);
+}
+function salvaEtichette() { invia({ azione: "etichette", etichette: { ...etichette, clip: clipBase }, t: Date.now() }); }
 
 // ------------------------------------------------------------------ apertura del video
 function apri(file) {
-  if (!file || !file.type.startsWith("video/")) { alert("Scegli un file video."); return; }
+  if (!file || !(file.type || "").startsWith("video/")) { lampo("Scegli un file video"); return; }
   if (url) URL.revokeObjectURL(url);
   url = URL.createObjectURL(file);          // il file resta sul dispositivo: nessun caricamento
-  momenti = []; corrente = null; rifare = []; coda = null; posti = [];
-  if (scan) scan.stop = true;
+  momenti = []; corrente = null; rifare = []; coda = null; posti = []; tocchiArea = [];
   impronta = `${file.name}|${file.size}`;
-  // segnalazioni di un altro video senza partita: non hanno più un riferimento
-  if (!cronaca.partita) segnalazioni = [];
-  ripristinaVideo();
   vista = { s: 1, tx: 0, ty: 0 };
   video.src = url; video.load();
-  for (const id of ["lavoro", "barra", "segna", "strumenti", "momenti", "piede", "aiuto", "schede"]) $(id).hidden = false;
-  $("apri").hidden = true; mostraPannello(pannello); aggiornaTag(); preparaFiltri(); aggiornaLista();
-  aggiornaMomenti(); setTimeout(dimensiona, 50);
+  video.hidden = false; tela.hidden = false; $("vuoto").hidden = true; $("tc").hidden = false; $("scorri").hidden = false;
+  aggiornaMomenti(); setTimeout(dimensiona, 50); altezza();
 }
 $("file").addEventListener("change", (e) => { apri(e.target.files[0]); e.target.value = ""; });
-const zona = $("apri");
-zona.addEventListener("dragover", (e) => { e.preventDefault(); zona.classList.add("sopra"); });
-zona.addEventListener("dragleave", () => zona.classList.remove("sopra"));
-zona.addEventListener("drop", (e) => { e.preventDefault(); zona.classList.remove("sopra"); apri(e.dataTransfer.files[0]); });
-$("cambia").addEventListener("click", () => $("file").click());
-$("chiudi").addEventListener("click", () => {
-  video.pause(); video.removeAttribute("src"); video.load();
-  if (url) URL.revokeObjectURL(url);
-  url = null; momenti = []; corrente = null; coda = null; posti = [];
-  if (scan) scan.stop = true;
-  impronta = null; azzeraSync();
-  if (!cronaca.partita) segnalazioni = [];
-  for (const id of ["lavoro", "barra", "segna", "strumenti", "momenti", "piede", "aiuto", "schede",
-                    "p-cronaca", "p-gioco"]) $(id).hidden = true;
-  $("apri").hidden = false; disegna();
+area.addEventListener("dragover", (e) => { e.preventDefault(); $("vuoto").classList.add("sopra"); });
+area.addEventListener("dragleave", () => $("vuoto").classList.remove("sopra"));
+area.addEventListener("drop", (e) => { e.preventDefault(); $("vuoto").classList.remove("sopra"); apri(e.dataTransfer.files[0]); });
+video.addEventListener("error", () => {
+  if (url) avvisoFisso("Questo browser non riesce a leggere il video: prova con un file MP4 (H.264) o con un altro browser.");
 });
 
-// ------------------------------------------------------------------ geometria: coordinate sul video
-function rettangolo() {        // dove sta davvero l'immagine dentro il palco (bande nere escluse), con lo zoom
+// ------------------------------------------------------------------ riproduzione
+const fmt = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60); return `${String(m).padStart(2, "0")}:${(s - 60 * m).toFixed(1).padStart(4, "0")}`; };
+function orario(s, decimi = true) {
+  if (!isFinite(s)) return "0:00";
+  const m = Math.floor(s / 60), r = s - m * 60;
+  return `${m}:${String(Math.floor(r)).padStart(2, "0")}` + (decimi ? `,${Math.floor((r % 1) * 10)}` : "");
+}
+const ora = () => video.currentTime || 0;
+function playPausa() { if (!url) { lampo("Carica prima il video"); return; } if (video.paused) video.play(); else video.pause(); }
+function vai(dt) {
+  if (!url) return;
+  coda = null; video.pause();
+  video.currentTime = Math.max(0, Math.min(video.duration || 0, ora() + dt));
+}
+$("play").addEventListener("click", playPausa);
+$("indietro").addEventListener("click", () => vai(-5));
+$("avanti").addEventListener("click", () => vai(5));
+$("indietro1").addEventListener("click", () => vai(-FOTOGRAMMA));
+$("avanti1").addEventListener("click", () => vai(FOTOGRAMMA));
+$("velocita").addEventListener("change", () => { video.playbackRate = Number($("velocita").value); });
+const scorri = $("scorri");
+scorri.addEventListener("input", () => {
+  if (!video.duration) return;
+  coda = null; video.pause(); video.currentTime = video.duration * scorri.value / 1000;
+});
+function aggiornaTempo() {
+  $("tc").textContent = fmt(ora());
+  $("durata").textContent = url && video.duration ? `${orario(ora(), false)} / ${orario(video.duration, false)}` : "";
+  if (video.duration && document.activeElement !== scorri) scorri.value = Math.round(1000 * ora() / video.duration);
+}
+(function giro() { if (url && !video.paused) $("tc").textContent = fmt(ora()); requestAnimationFrame(giro); })();
+video.addEventListener("timeupdate", () => {
+  aggiornaTempo();
+  if (coda && !video.paused && ora() >= coda.clip[coda.i].b) {
+    coda.i += 1;
+    if (coda.i < coda.clip.length) vaiClip();
+    else { coda = null; video.pause(); }
+  }
+});
+video.addEventListener("play", () => {
+  $("playTxt").textContent = "❚❚ Pausa";
+  if (!coda && !modo) $("avviso").hidden = true;
+  if (!tieni) corrente = null;
+  aggiornaMomenti(); disegna();
+});
+video.addEventListener("pause", () => {
+  $("playTxt").textContent = "▶︎ Play";
+  corrente = momentoQui(false) || (tieni ? corrente : null); aggiornaMomenti(); disegna(); aggiornaTempo();
+});
+video.addEventListener("seeked", () => {
+  if (video.paused) { corrente = momentoQui(false); aggiornaMomenti(); disegna(); }
+  aggiornaTempo();
+});
+video.addEventListener("loadedmetadata", () => { dimensiona(); aggiornaTempo(); });
+video.addEventListener("ended", () => { $("playTxt").textContent = "▶︎ Play"; });
+
+// sequenze di clip: clic su una riga o «In sequenza»
+function unisci(clip) {          // clip che si sovrappongono diventano una sola
+  const out = [];
+  for (const c of clip.slice().sort((x, y) => x.a - y.a)) {
+    const u = out[out.length - 1];
+    if (u && c.a <= u.b) { u.b = Math.max(u.b, c.b); u.lab = u.lab === c.lab ? u.lab : `${u.lab} + ${c.lab}`; }
+    else out.push({ ...c });
+  }
+  return out;
+}
+function riproduci(clip) {
+  if (!url) { lampo("Carica prima il video"); return; }
+  if (!clip.length) return;
+  coda = { clip: unisci(clip), i: 0 }; vaiClip();
+}
+function vaiClip() {
+  const c = coda.clip[coda.i];
+  corrente = null; video.currentTime = Math.max(0, c.a); video.play();
+  avvisoFisso(`${coda.i + 1} di ${coda.clip.length} · ${c.lab}`);
+}
+const clipDi = (s) => ({ a: Math.max(0, s.t - (s.prima != null ? s.prima : clipBase.prima)),
+                         b: s.t + (s.dopo != null ? s.dopo : clipBase.dopo), lab: nomeSegn(s) });
+
+// avvisi sul video
+function lampo(t) { const f = $("flash"); f.textContent = t; f.classList.add("on"); clearTimeout(lampo.h); lampo.h = setTimeout(() => f.classList.remove("on"), 1100); }
+function avvisoFisso(t) { $("avviso").textContent = t; $("avviso").hidden = !t; }
+
+// schermo intero della lavagna (video, comandi, tasti e scheda). Dove il browser non lo permette (iPhone)
+// il riquadro si allarga a tutta la pagina.
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let ripiego = null;
+function grande(si) {
+  document.body.classList.toggle("grande", si);
+  $("schermo").textContent = si ? "✕ Esci dallo schermo intero" : "⤢ Schermo intero";
+  setTimeout(() => { dimensiona(); altezza(); }, 80);
+}
+function esciRipiego() {
+  if (!ripiego) return;
+  const fe = window.frameElement;
+  if (fe) fe.setAttribute("style", ripiego.style || "");
+  try { window.parent.document.body.style.overflow = ripiego.overflow; } catch (e) { /* niente */ }
+  ripiego = null;
+}
+$("schermo").addEventListener("click", () => {
+  const fs = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fs) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (document.body.classList.contains("grande")) { esciRipiego(); grande(false); return; }
+  grande(true);
+  const el = document.documentElement;
+  const req = IOS ? null : (el.requestFullscreen || el.webkitRequestFullscreen);
+  const ripiega = () => {
+    const fe = window.frameElement;
+    if (!fe) return;
+    let overflow = "";
+    try { overflow = window.parent.document.body.style.overflow; window.parent.document.body.style.overflow = "hidden"; }
+    catch (e) { /* niente */ }
+    ripiego = { style: fe.getAttribute("style"), overflow };
+    fe.setAttribute("style", "position:fixed;inset:0;width:100vw;height:100vh;z-index:999999;border:0;background:#f3f2ee");
+    setTimeout(dimensiona, 80);
+  };
+  if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(ripiega); } catch (e) { ripiega(); } }
+  else ripiega();
+});
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !ripiego) grande(false); setTimeout(dimensiona, 80); });
+document.addEventListener("webkitfullscreenchange", () => { if (!document.webkitFullscreenElement && !ripiego) grande(false); });
+// il video non supera l'altezza dello schermo (telefono in orizzontale)
+function altoSchermo() {
+  let h = window.innerHeight;
+  try { if (window.parent !== window) h = window.parent.innerHeight; } catch (e) { /* niente */ }
+  document.documentElement.style.setProperty("--alto", Math.max(220, Math.round(h * 0.72)) + "px");
+}
+altoSchermo();
+try { window.parent.addEventListener("resize", altoSchermo); } catch (e) { window.addEventListener("resize", altoSchermo); }
+
+// ------------------------------------------------------------------ lato e quarto
+function setLato(l) { lato = l; $("latoA").setAttribute("aria-pressed", l === "A"); $("latoD").setAttribute("aria-pressed", l === "D"); }
+$("latoA").addEventListener("click", () => setLato("A")); $("latoD").addEventListener("click", () => setLato("D"));
+function setQuarto(q) { quarto = q; $("quarti").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.q === q)); }
+$("quarti").innerHTML = QUARTI.map((q) => `<button type="button" data-q="${q}" aria-pressed="false" title="F${q === "S" ? 5 : q}">${q === "S" ? "Supp." : q + "°"}</button>`).join("");
+$("quarti").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setQuarto(b.dataset.q)));
+setQuarto("1");
+const pDaQ = (q) => q === "S" ? 5 : Number(q);
+const qDaP = (p) => p == null ? "" : p >= 5 ? "S" : String(p);
+const qNome = (p) => p == null ? "–" : p >= 5 ? "Supp." : p + "°";
+const durataP = (p) => p <= 4 ? 600 : 300;
+function gsDaTempo(p, testo) {      // «7:42» sul tabellone → secondi giocati nel periodo
+  const m = String(testo || "").trim().match(/^(\d{1,2})[:.,](\d{2})$/);
+  if (!m || p == null) return null;
+  const rimasti = Number(m[1]) * 60 + Number(m[2]);
+  return rimasti <= durataP(p) ? durataP(p) - rimasti : null;
+}
+const tempoDaGs = (p, gs) => p == null || gs == null ? "" :
+  (() => { const r = Math.max(0, Math.round(durataP(p) - gs)); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; })();
+
+// ------------------------------------------------------------------ giocatori: dal tabellino o dai numeri dello staff
+const conTabellino = () => maglie.length > 0;
+function giocatori(nostri) {
+  if (conTabellino()) return maglie.filter((m) => !!m.rif === nostri).map((m) => ({ v: m.g, n: m.n, lab: m.n ? `<b>${esc(m.n)}</b>${esc(m.g)}` : esc(m.g) }));
+  return (nostri ? etichette.giocatori.nostri : etichette.giocatori.loro).map((n) => ({ v: "#" + n, n, lab: "#" + esc(n) }));
+}
+function nomeGioc(v) {           // per l'elenco: numero e nome, se c'è il tabellino
+  if (!v) return "";
+  const m = maglie.find((x) => x.g === v);
+  return m && m.n ? `#${m.n} ${m.g}` : v;
+}
+const stessoNumero = (a, b) => a === b || (a.length > 1 && b.length > 1 && a.replace(/^0+/, "") === b.replace(/^0+/, ""));
+
+// ------------------------------------------------------------------ scheda dell'azione
+const nomeSegn = (s) => [s.azione, s.schema].filter(Boolean).join(" · ") || "Azione";
+const cat = (s) => s.azione || s.schema || "?";
+const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const BX = 150, BY = 32, R3 = 135;
+function zonaDi(x, y) {
+  const d = Math.hypot(x - BX, y - BY);
+  if (d < 25) return 0;
+  if (x > 101 && x < 199 && y < 116) return 1;
+  if ((y < 60 && x > 18 && x < 282) || (y >= 60 && d < R3)) return x < 118 ? 2 : x > 182 ? 4 : 3;
+  if (y < 60) return x < 150 ? 5 : 9;
+  return x < 105 ? 6 : x > 195 ? 8 : 7;
+}
+function disegnaCampo(svg) {
+  const a = Math.asin((60 - BY) / R3), x1 = BX - R3 * Math.cos(a), x2 = BX + R3 * Math.cos(a);
+  svg.innerHTML = `<rect x="0" y="0" width="300" height="230" fill="var(--parquet)"/>
+    <g fill="none" stroke="var(--righe)" stroke-width="2">
+      <rect x="1" y="1" width="298" height="228"/><rect x="101" y="1" width="98" height="115"/><circle cx="150" cy="116" r="36"/>
+      <path d="M 18 1 L 18 60 M 282 1 L 282 60 M ${x1.toFixed(1)} 60 A ${R3} ${R3} 0 0 0 ${x2.toFixed(1)} 60"/>
+      <path d="M 125 32 A 25 25 0 0 0 175 32"/><line x1="132" y1="22" x2="168" y2="22"/><circle cx="150" cy="32" r="4.5"/>
+      <path d="M 114 229 A 36 36 0 0 1 186 229"/>
+    </g><g id="${svg.id}-punti"></g>`;
+}
+disegnaCampo($("campetto")); disegnaCampo($("campoMappa"));
+function chips(el, valori, scelto, onClick, vuota = "nessuno") {
+  el.innerHTML = [`<button type="button" data-v="" aria-pressed="${!scelto}">${vuota}</button>`]
+    .concat(valori.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${scelto === x.v}">${x.lab}</button>`)).join("");
+  el.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => onClick(b.dataset.i == null ? "" : valori[+b.dataset.i].v)));
+}
+function aggiornaScheda() {
+  if (!bozza) return;
+  const att = bozza.lato !== "D";
+  $("etGioc").textContent = att ? "Giocatore che conclude (numero da tastiera)" : "Avversario che conclude (numero da tastiera)";
+  $("etDif").textContent = att ? "Difensore avversario" : "Nostro difensore";
+  chips($("cGioc"), giocatori(att), bozza.gioc, (v) => { bozza.gioc = v; aggiornaScheda(); });
+  chips($("cAssist"), giocatori(att), bozza.ass, (v) => { bozza.ass = v; aggiornaScheda(); });
+  chips($("cDif"), giocatori(!att), bozza.dif, (v) => { bozza.dif = v; aggiornaScheda(); });
+  const schemi = etichette.schemi.concat(bozza.schema && !etichette.schemi.includes(bozza.schema) ? [bozza.schema] : []);
+  $("boxSchema").hidden = !schemi.length;
+  chips($("cSchema"), schemi.map((x) => ({ v: x, lab: esc(x) })), bozza.schema, (v) => { bozza.schema = v || null; aggiornaScheda(); }, "nessuno");
+  $("cCron").innerHTML = CRON.map((c) => `<button type="button" data-c="${c}" aria-pressed="${bozza.cron === c}">${c}</button>`).join("");
+  $("cCron").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { bozza.cron = bozza.cron === b.dataset.c ? "" : b.dataset.c; aggiornaScheda(); }));
+  $("zonaNome").textContent = bozza.zona == null ? "· tocca il campo" : "· " + ZONE[bozza.zona];
+  $("campetto-punti").innerHTML = bozza.x == null ? "" : `<circle cx="${bozza.x}" cy="${bozza.y}" r="7" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>`;
+  $("esiti").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", bozza.esito === b.dataset.e));
+  altezza();
+}
+$("campetto").addEventListener("click", (e) => {
+  if (!bozza) return;
+  const sv = $("campetto"), p = sv.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(sv.getScreenCTM().inverse());
+  bozza.x = Math.round(q.x * 10) / 10; bozza.y = Math.round(q.y * 10) / 10; bozza.zona = zonaDi(q.x, q.y); aggiornaScheda();
+});
+$("esiti").innerHTML = ESITI.map((e) => `<button type="button" data-e="${e.id}" aria-pressed="false">${e.nome} <kbd>${e.k}</kbd></button>`).join("");
+$("esiti").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => chiudi(b.dataset.e)));
+$("annulla").addEventListener("click", annulla);
+
+function apriScheda(dati, s = null) {
+  bozza = { gioc: "", dif: "", ass: "", cron: "", nota: "", x: null, y: null, zona: null, schema: null, ...dati };
+  modifica = s; numero = "";
+  $("attesa").hidden = false;
+  $("attesaTitolo").textContent = (s ? "Modifica · " : "") + nomeSegn(bozza);
+  $("attesaInfo").textContent = `${bozza.lato === "D" ? "difesa" : "attacco"} · ${bozza.p >= 5 ? "supplementare" : bozza.p ? bozza.p + "° quarto" : "quarto non indicato"} · video ${fmt(bozza.t)}`;
+  $("cTempo").value = tempoDaGs(bozza.p, bozza.gs); $("cNota").value = bozza.nota || "";
+  aggiornaScheda(); lampo(nomeSegn(bozza));
+}
+function avvia(nome) {
+  if (!url) { lampo("Carica prima il video"); return; }
+  if (bozza && !modifica) annulla();
+  const t = Math.round(ora() * 10) / 10, d = { t, lato, p: pDaQ(quarto), azione: nome };
+  if (inizioPendente != null && t - inizioPendente > 0 && t - inizioPendente <= 90) d.prima = Math.round((t - inizioPendente) * 10) / 10;
+  inizioPendente = null; $("inizio-azione").classList.remove("primario");
+  apriScheda(d);
+}
+function chiudi(esito) {
+  if (!bozza) return;
+  const e = ESITI.find((x) => x.id === esito);
+  const tiro = ["2", "3", "x"].includes(esito);
+  const p = bozza.p != null ? bozza.p : null;
+  const s = { id: modifica ? modifica.id : nuovoId(), azione: bozza.azione || null, schema: bozza.schema || null,
+              t: bozza.t, fp: modifica ? modifica.fp : impronta, p, gs: gsDaTempo(p, $("cTempo").value), lato: bozza.lato, esito };
+  for (const k of ["gioc", "dif", "ass", "cron"]) if (bozza[k]) s[k] = bozza[k];
+  const nota = $("cNota").value.trim().slice(0, 120); if (nota) s.nota = nota;
+  if ((tiro || esito === "f") && bozza.x != null) { s.x = bozza.x; s.y = bozza.y; s.zona = bozza.zona; }
+  if (esito !== "2" && esito !== "3") delete s.ass;
+  for (const k of ["prima", "dopo"]) if (bozza[k] != null) s[k] = bozza[k];
+  if (modifica) { const i = segnalazioni.indexOf(modifica); if (i >= 0) segnalazioni[i] = s; else segnalazioni.push(s); if (sceltaS === modifica) sceltaS = s; }
+  else segnalazioni.push(s);
+  ultima = s; ordina();
+  annulla(); salvaPresto(); aggiornaTutto(); lampo(e.nome);
+}
+function annulla() { bozza = null; modifica = null; numero = ""; $("attesa").hidden = true; altezza(); }
+const ordina = () => segnalazioni.sort((a, b) => (a.t || 0) - (b.t || 0));
+function elimina(s) {
+  const i = segnalazioni.indexOf(s); if (i < 0) return;
+  segnalazioni.splice(i, 1);
+  if (ultima === s) ultima = null; if (sceltaS === s) sceltaS = null;
+  salvaPresto(); aggiornaTutto(); lampo("Azione eliminata");
+}
+
+// clip: inizio e fine dell'azione
+$("inizio-azione").addEventListener("click", () => {
+  if (!url) return;
+  const t = ora();
+  if (bozza) {
+    if (t >= bozza.t) { lampo("L'inizio deve essere prima del momento taggato"); return; }
+    bozza.prima = Math.round((bozza.t - t) * 10) / 10; lampo(`Inizio: ${bozza.prima.toLocaleString("it-IT")} s prima`); return;
+  }
+  inizioPendente = t; $("inizio-azione").classList.add("primario");
+  lampo("Inizio segnato: ora il tipo di gioco");
+});
+$("fine-azione").addEventListener("click", () => {
+  if (!url) return;
+  const s = bozza || sceltaS || ultima, t = ora();
+  if (!s) { lampo("Prima tagga l'azione, poi tocca la fine"); return; }
+  if (t <= s.t) { lampo("La fine deve essere dopo il momento taggato"); return; }
+  s.dopo = Math.round((t - s.t) * 10) / 10; lampo(`Fine: ${s.dopo.toLocaleString("it-IT")} s dopo`);
+  if (s !== bozza) { salvaPresto(); aggiornaTutto(); }
+});
+function preparaClip() {
+  const opz = (v, l) => (l.includes(v) ? l : l.concat([v]).sort((x, y) => x - y)).map((x) => `<option value="${x}"${x === v ? " selected" : ""}>${x} s</option>`).join("");
+  $("c-prima").innerHTML = opz(clipBase.prima, PRIME); $("c-dopo").innerHTML = opz(clipBase.dopo, DOPI);
+}
+preparaClip();
+
+// ------------------------------------------------------------------ calcoli (come ASSIST offline)
+const ES = (id) => ESITI.find((x) => x.id === id);
+const conEsito = (ts) => ts.filter((t) => ES(t.esito));
+const pt = (t) => (ES(t.esito) || { pt: 0 }).pt + (t.esito === "f" ? 1 : 0);
+const eTiro = (t) => ["2", "3", "x"].includes(t.esito);
+function aggrega(tags) {
+  const tiri = tags.filter(eTiro), segn = tiri.filter((t) => t.esito !== "x");
+  const punti = tags.reduce((s, t) => s + pt(t), 0);
+  return { n: tags.length, punti, ppa: tags.length ? punti / tags.length : 0,
+    tiro: tiri.length ? segn.length / tiri.length : null,
+    perse: tags.length ? tags.filter((t) => t.esito === "p").length / tags.length : 0,
+    liberi: tags.length ? tags.filter((t) => t.esito === "f").length / tags.length : 0 };
+}
+const n2 = (v) => v.toFixed(2).replace(".", ","), pc = (v) => v === null ? "–" : Math.round(v * 100) + "%";
+const categorie = () => etichette.azioni.concat([...new Set(segnalazioni.map(cat))].filter((c) => !etichette.azioni.includes(c)));
+
+function aggiornaTutto() {
+  // tasti dei tipi di gioco
+  $("tasti").innerHTML = etichette.azioni.map((c, i) => `<button type="button" class="tasto" data-i="${i}">
+    <span class="n">${esc(c)}</span><span class="s">${segnalazioni.filter((t) => t.azione === c).length} azioni</span>${i < 10 ? `<kbd>${i === 9 ? 0 : i + 1}</kbd>` : ""}</button>`).join("")
+    || `<p class="nota">Aggiungi i tipi di gioco in «Categorie, schemi e giocatori dello staff».</p>`;
+  $("tasti").querySelectorAll(".tasto").forEach((b) => b.addEventListener("click", () => avvia(etichette.azioni[+b.dataset.i])));
+  // filtri
+  const fc = $("fCat").value, fq = $("fQ").value, cats = categorie();
+  $("fCat").innerHTML = '<option value="">Tutti i giochi</option>' + cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  $("fCat").value = cats.includes(fc) ? fc : "";
+  $("fQ").innerHTML = '<option value="">Tutti i quarti</option>' + QUARTI.map((q) => `<option value="${q}">${q === "S" ? "Supplementare" : q + "° quarto"}</option>`).join("");
+  $("fQ").value = fq;
+  const righe = filtrate();
+  $("conta").textContent = `${righe.length} azioni`;
+  $("seq").disabled = !righe.length;
+  $("tabAzioni").tBodies[0].innerHTML = righe.slice().reverse().slice(0, 300).map((t) => {
+    const e = ES(t.esito), i = segnalazioni.indexOf(t), ritaglio = t.prima != null || t.dopo != null;
+    return `<tr class="riga" data-i="${i}" aria-current="${sceltaS === t}"><td class="mono">${fmt(t.t)}${ritaglio ? " ✂" : ""}</td><td>${qNome(t.p)}</td>
+      <td>${t.lato ? `<span class="pill ${t.lato === "D" ? "d" : "a"}">${t.lato === "D" ? "Dif" : "Att"}</span>` : "–"}</td>
+      <td>${esc(nomeSegn(t))}</td><td>${t.gioc ? esc(nomeGioc(t.gioc)) : "–"}</td>
+      <td>${t.zona != null && ZONE[t.zona] ? esc(ZONE[t.zona]) : "–"}</td>
+      <td class="${e && e.ok ? "es-ok" : (t.esito === "x" || t.esito === "p") ? "es-ko" : ""}">${e ? e.nome : "–"}${t.ass ? ` <span class="muted">(ass. ${esc(nomeGioc(t.ass))})</span>` : ""}</td><td class="n">${e ? pt(t) : ""}</td>
+      <td><button type="button" data-mod="${i}">Modifica</button> <button type="button" data-del="${i}" aria-label="Elimina">✕</button></td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="muted">Nessuna azione: carica il video e premi un tasto da 1 a 0.</td></tr>`;
+  $("tabAzioni").querySelectorAll("tr.riga").forEach((r) => r.addEventListener("click", (ev) => {
+    const d = ev.target.dataset, s = segnalazioni[+r.dataset.i];
+    if (!s) return;
+    if (d.del) { elimina(s); return; }
+    if (d.mod) { sceltaS = s; apriScheda({ ...s, lato: s.lato || lato }, s); aggiornaTutto(); return; }
+    sceltaS = s; aggiornaTutto(); riproduci([clipDi(s)]);
+  }));
+  matrice(); mappa(); tabGiocatori(); esporta();
+  altezza();
+}
+function filtrate() {
+  const fl = $("fLato").value, fc = $("fCat").value, fq = $("fQ").value;
+  return segnalazioni.filter((t) => (!fl || t.lato === fl) && (!fc || cat(t) === fc) && (!fq || qDaP(t.p) === fq));
+}
+$("seq").addEventListener("click", () => riproduci(filtrate().map(clipDi)));
+
+function matrice() {
+  const tags = conEsito(segnalazioni);
+  const ml = $("mLato").value, per = $("mPer").value, lt = tags.filter((t) => t.lato === ml), tot = aggrega(lt);
+  const gruppi = per === "cat" ? categorie().map((c) => [c, lt.filter((t) => cat(t) === c)])
+    : per === "schema" ? [...new Set(lt.map((t) => t.schema).filter(Boolean))].map((c) => [c, lt.filter((t) => t.schema === c)]).concat([["Senza schema", lt.filter((t) => !t.schema)]])
+    : per === "zona" ? ZONE.map((z, i) => [z, lt.filter((t) => t.zona === i)]).concat([["Senza zona", lt.filter((t) => t.zona == null)]])
+    : per === "cron" ? CRON.map((c) => [c + " sul cronometro", lt.filter((t) => t.cron === c)]).concat([["Non indicato", lt.filter((t) => !t.cron)]])
+    : QUARTI.map((q) => [q === "S" ? "Supplementare" : q + "° quarto", lt.filter((t) => qDaP(t.p) === q)]).concat([["Non indicato", lt.filter((t) => t.p == null)]]);
+  $("mTesta").textContent = { cat: "Tipo di gioco", schema: "Schema", zona: "Zona", cron: "Cronometro dei 24", q: "Quarto" }[per];
+  const rig = gruppi.map(([c, ts]) => ({ c, a: aggrega(ts) })).filter((x) => x.a.n);
+  if (per === "cat" || per === "schema") rig.sort((x, y) => y.a.n - x.a.n);
+  const max = Math.max(1, ...rig.map((x) => x.a.n));
+  $("tabMatrice").tBodies[0].innerHTML = rig.map(({ c, a }) => {
+    const meglio = ml === "A" ? a.ppa > tot.ppa + .05 : a.ppa < tot.ppa - .05, peggio = ml === "A" ? a.ppa < tot.ppa - .05 : a.ppa > tot.ppa + .05;
+    return `<tr><td>${esc(c)}</td><td class="n">${a.n}</td>
+    <td><div style="display:flex;gap:8px;align-items:center"><div class="barretta" style="flex:1"><i style="width:${100 * a.n / max}%"></i></div><span class="mono">${pc(a.n / lt.length)}</span></div></td>
+    <td class="n">${a.punti}</td><td class="n ${meglio ? "es-ok" : peggio ? "es-ko" : ""}">${n2(a.ppa)}</td><td class="n">${pc(a.tiro)}</td><td class="n">${pc(a.perse)}</td><td class="n">${pc(a.liberi)}</td></tr>`;
+  }).join("") + (lt.length ? `<tr><td><b>Totale</b></td><td class="n"><b>${tot.n}</b></td><td></td><td class="n"><b>${tot.punti}</b></td><td class="n"><b>${n2(tot.ppa)}</b></td><td class="n">${pc(tot.tiro)}</td><td class="n">${pc(tot.perse)}</td><td class="n">${pc(tot.liberi)}</td></tr>` : `<tr><td colspan="8" class="muted">Nessuna azione per questo lato.</td></tr>`);
+  const senza = segnalazioni.length - tags.length;
+  $("mNota").textContent = "Dai tag dello staff: ogni azione è un possesso concluso (tiro, palla persa o fallo con liberi). In verde i valori migliori della media del lato, in rosso i peggiori." +
+    (senza ? ` ${senza} azioni senza esito non sono contate: «Modifica» per scriverlo.` : "");
+}
+function mappa() {
+  const tags = conEsito(segnalazioni);
+  const pl = $("pLato").value, pg = $("pGioc").value;
+  const gioc = [...new Set(tags.filter((t) => t.lato === pl && t.gioc).map((t) => t.gioc))].sort();
+  $("pGioc").innerHTML = '<option value="">Tutti i giocatori</option>' + gioc.map((g) => `<option value="${esc(g)}">${esc(nomeGioc(g))}</option>`).join("");
+  $("pGioc").value = gioc.includes(pg) ? pg : "";
+  const tiri = tags.filter((t) => t.lato === pl && eTiro(t) && t.x != null && (!$("pGioc").value || t.gioc === $("pGioc").value));
+  $("campoMappa-punti").innerHTML = tiri.map((t) => t.esito === "x"
+    ? `<circle cx="${t.x}" cy="${t.y}" r="4.5" fill="none" stroke="var(--bad)" stroke-width="1.6"/>`
+    : `<circle cx="${t.x}" cy="${t.y}" r="4.5" fill="var(--ok)" stroke="var(--panel)" stroke-width="1"/>`).join("");
+  $("tabZone").tBodies[0].innerHTML = ZONE.map((z, i) => {
+    const ts = tiri.filter((t) => t.zona === i); if (!ts.length) return "";
+    const s = ts.filter((t) => t.esito !== "x"), p = ts.reduce((a, t) => a + pt(t), 0);
+    return `<tr><td>${esc(z)}</td><td class="n">${ts.length}</td><td class="n">${s.length}</td><td class="n">${pc(s.length / ts.length)}</td><td class="n">${n2(p / ts.length)}</td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">Nessun tiro con la zona indicata.</td></tr>`;
+}
+function tabGiocatori() {
+  const att = conEsito(segnalazioni).filter((t) => t.lato === "A");
+  const gi = [...new Set(att.flatMap((t) => [t.gioc, t.ass]).filter(Boolean))];
+  const top = (arr) => { const c = {}; arr.forEach((v) => { if (v != null) c[v] = (c[v] || 0) + 1; }); const m = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; return m ? `${m[0]} (${m[1]})` : "–"; };
+  $("tabGioc").tBodies[0].innerHTML = gi.map((g) => {
+    const ts = att.filter((t) => t.gioc === g), a = aggrega(ts), ass = att.filter((t) => t.ass === g).length;
+    return { g, a, ass, gioco: top(ts.map(cat)), zona: top(ts.map((t) => t.zona != null ? ZONE[t.zona] : null)) };
+  }).sort((x, y) => y.a.n - x.a.n).map((r) => `<tr><td>${esc(nomeGioc(r.g))}</td><td class="n">${r.a.n}</td><td class="n">${r.a.punti}</td><td class="n">${r.a.n ? n2(r.a.ppa) : "–"}</td><td class="n">${r.ass}</td><td>${esc(r.gioco)}</td><td>${esc(r.zona)}</td></tr>`).join("")
+    || `<tr><td colspan="7" class="muted">Nessun giocatore indicato nelle azioni d'attacco.</td></tr>`;
+}
+
+// ------------------------------------------------------------------ esportazione
+const CAMPI = ["Partita", "Quarto", "Tempo di gioco", "Video (s)", "Video", "Inizio clip (s)", "Fine clip (s)", "Lato", "Tipo di gioco",
+  "Schema", "Giocatore", "Difensore", "Assist", "Cronometro 24", "Zona", "X campo (m)", "Y campo (m)", "Esito", "Punti", "Nota"];
+const riga = (t) => { const c = clipDi(t), e = ES(t.esito); return [cronaca.nome || "", t.p == null ? "" : t.p >= 5 ? "Supplementare" : t.p, tempoDaGs(t.p, t.gs), t.t, fmt(t.t),
+  c.a.toFixed(1), c.b.toFixed(1), t.lato === "D" ? "Difesa" : t.lato === "A" ? "Attacco" : "", t.azione || "", t.schema || "",
+  nomeGioc(t.gioc), nomeGioc(t.dif), nomeGioc(t.ass), t.cron || "", t.zona != null && ZONE[t.zona] ? ZONE[t.zona] : "",
+  t.x != null ? (t.x / 20).toFixed(2) : "", t.y != null ? (t.y / 20).toFixed(2) : "", e ? e.nome : "", e ? pt(t) : "", t.nota || ""]; };
+function csv() {
+  // numeri con la virgola, come li legge l'Excel italiano
+  const cella = (v) => { let s = String(v); if (/^-?\d+\.\d+$/.test(s)) s = s.replace(".", ","); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return "﻿" + [CAMPI].concat(segnalazioni.map(riga)).map((r) => r.map(cella).join(";")).join("\r\n");
+}
+function xml() {
+  const lab = (gr, t) => t === "" || t == null ? "" : `      <label>\n        <group>${esc(gr)}</group>\n        <text>${esc(t)}</text>\n      </label>\n`;
+  const colori = ["#2A78D6", "#D95926", "#1F8A5B", "#8E44AD", "#C0392B", "#16A085", "#D4A017", "#2C3E50", "#E67E22", "#7F8C8D"];
+  const codici = [...new Set(segnalazioni.map(cat))].map((c, i) => [c, colori[i % colori.length]]);
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) * 257);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<file>\n  <SESSION_INFO>\n    <start_time>${new Date().toISOString()}</start_time>\n  </SESSION_INFO>\n  <ALL_INSTANCES>\n` +
+    segnalazioni.map((t, i) => { const c = clipDi(t), e = ES(t.esito);
+      return `    <instance>\n      <ID>${i + 1}</ID>\n      <start>${c.a.toFixed(2)}</start>\n      <end>${c.b.toFixed(2)}</end>\n      <code>${esc(cat(t))}</code>\n` +
+      lab("Schema", t.azione ? t.schema : "") + lab("Lato", t.lato === "D" ? "Difesa" : t.lato === "A" ? "Attacco" : "") +
+      lab("Esito", e ? e.nome : "") + lab("Punti", e ? pt(t) : "") + lab("Quarto", t.p == null ? "" : t.p >= 5 ? "Supplementare" : t.p + "° quarto") +
+      lab("Tempo di gioco", tempoDaGs(t.p, t.gs)) + lab("Giocatore", nomeGioc(t.gioc)) + lab("Difensore", nomeGioc(t.dif)) + lab("Assist", nomeGioc(t.ass)) +
+      lab("Cronometro 24", t.cron) + lab("Zona", t.zona != null ? ZONE[t.zona] : "") + lab("Nota", t.nota) +
+      (t.x != null ? `      <pos_x>${(t.x / 20).toFixed(2)}</pos_x>\n      <pos_y>${(t.y / 20).toFixed(2)}</pos_y>\n` : "") +
+      `    </instance>`; }).join("\n") +
+    `\n  </ALL_INSTANCES>\n  <ROWS>\n` + codici.map(([c, h]) => { const [r, gg, b] = rgb(h); return `    <row>\n      <code>${esc(c)}</code>\n      <R>${r}</R>\n      <G>${gg}</G>\n      <B>${b}</B>\n    </row>`; }).join("\n") +
+    `\n  </ROWS>\n</file>\n`;
+}
+function esporta() { $("testoEsporta").value = formato === "xml" ? xml() : csv(); }
+function setFormato(f) { formato = f; $("fmtXml").setAttribute("aria-pressed", f === "xml"); $("fmtCsv").setAttribute("aria-pressed", f === "csv"); esporta(); $("copiaEsito").textContent = ""; }
+$("fmtXml").addEventListener("click", () => setFormato("xml")); $("fmtCsv").addEventListener("click", () => setFormato("csv"));
+const nomeFile = (s) => (s || "partita").replace(/[^\w\-àèéìòù ]+/gi, "").trim().replace(/\s+/g, "_").slice(0, 60) || "partita";
+$("scarica").addEventListener("click", () => {
+  const nome = nomeFile(cronaca.nome), [ext, mime] = formato === "xml" ? ["xml", "application/xml"] : ["csv", "text/csv"];
+  const b = new Blob([$("testoEsporta").value], { type: mime + ";charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${nome}.${ext}`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  $("copiaEsito").textContent = `Scaricato ${nome}.${ext}`;
+});
+$("copia").addEventListener("click", () => {
+  const t = $("testoEsporta").value, fatto = () => { $("copiaEsito").textContent = `Copiato: ${segnalazioni.length} azioni.`; };
+  const seleziona = () => { $("testoEsporta").select(); $("copiaEsito").textContent = "Testo selezionato: copialo con Ctrl+C."; };
+  try { navigator.clipboard.writeText(t).then(fatto, seleziona); } catch (e) { seleziona(); }
+});
+
+// ------------------------------------------------------------------ schede ed elenchi
+["fLato", "fCat", "fQ", "mLato", "mPer", "pLato", "pGioc"].forEach((id) => $(id).addEventListener("change", aggiornaTutto));
+const schede = { tAzioni: "pAzioni", tMatrice: "pMatrice", tMappa: "pMappa", tGioc: "pGioc", tEsporta: "pEsporta" };
+Object.entries(schede).forEach(([t, p]) => $(t).addEventListener("click", () => {
+  Object.entries(schede).forEach(([t2, p2]) => { $(t2).setAttribute("aria-selected", t2 === t); $(p2).hidden = t2 !== t; });
+  altezza();
+}));
+
+// ------------------------------------------------------------------ categorie, schemi, giocatori e clip dello staff
+function compilaImpostazioni() {
+  if (document.activeElement && ["catEdit", "schEdit", "rosEdit", "avvEdit"].includes(document.activeElement.id)) return;
+  $("catEdit").value = etichette.azioni.join("\n"); $("schEdit").value = etichette.schemi.join("\n");
+  $("rosEdit").value = etichette.giocatori.nostri.join(" "); $("avvEdit").value = etichette.giocatori.loro.join(" ");
+  $("boxNumeri").hidden = conTabellino(); $("notaNumeri").hidden = !conTabellino();
+}
+$("salvaCat").addEventListener("click", () => {
+  const righe = (id) => [...new Set($(id).value.split("\n").map((s) => s.trim().slice(0, 30)).filter(Boolean))].slice(0, 30);
+  const numeri = (id) => [...new Set($(id).value.split(/[\s,;]+/).map((s) => s.replace(/^#/, "").trim()).filter((s) => /^\d{1,3}$/.test(s)))].slice(0, 20);
+  const azioni = righe("catEdit");
+  if (!azioni.length) { $("salvaCatEsito").textContent = "Serve almeno un tipo di gioco."; return; }
+  etichette = { azioni, schemi: righe("schEdit"), giocatori: { nostri: numeri("rosEdit"), loro: numeri("avvEdit") } };
+  clipBase = { prima: Number($("c-prima").value), dopo: Number($("c-dopo").value) };
+  salvaEtichette(); compilaImpostazioni(); aggiornaTutto(); $("salvaCatEsito").textContent = "Salvati per il club.";
+});
+
+// ------------------------------------------------------------------ disegno sul fotogramma
+let disegno = false, strumento = "penna", colore = COLORI[0], spessore = 5, tieni = false;
+let momenti = [], corrente = null, schizzo = null, rifare = [];
+let vista = { s: 1, tx: 0, ty: 0 };
+const dita = new Map();
+let pizzico = null, trascina = null;
+let modo = null;                      // null, "taratura" (4 angoli dell'area), "giocatori"
+let tocchiArea = [], H = null, Hinv = null, mostraRighe = false, posti = [], senzaDifesa = false;
+function attivaDisegno(si) {
+  disegno = si;
+  $("disegna").setAttribute("aria-pressed", si); $("strumenti").hidden = !si; $("momenti").hidden = !si;
+  area.classList.toggle("disegno", si || !!modo);
+  if (si && url && !video.paused) video.pause();
+  if (!si && vista.s !== 1) { vista = { s: 1, tx: 0, ty: 0 }; applicaVista(); }
+  aggiornaMomenti(); altezza();
+}
+$("disegna").addEventListener("click", () => attivaDisegno(!disegno));
+function rettangolo() {        // dove sta davvero l'immagine (bande nere escluse), con lo zoom
   const w = tela.clientWidth, h = tela.clientHeight;
   const vw = video.videoWidth || 16, vh = video.videoHeight || 9;
   const s = Math.min(w / vw, h / vh), dw = vw * s, dh = vh * s;
   const b = { x: (w - dw) / 2, y: (h - dh) / 2, w: dw, h: dh };
   return { x: b.x * vista.s + vista.tx, y: b.y * vista.s + vista.ty, w: b.w * vista.s, h: b.h * vista.s };
 }
-// ------------------------------------------------------------------ zoom
 function applicaVista() {
   const w = tela.clientWidth, h = tela.clientHeight;
   vista.s = Math.min(6, Math.max(1, vista.s));
@@ -450,12 +1018,12 @@ function zoomA(px, py, fattore) {
   vista.ty = py - (py - vista.ty) * (s2 / vista.s);
   vista.s = s2; applicaVista();
 }
-function centro() { return [tela.clientWidth / 2, tela.clientHeight / 2]; }
+const centro = () => [tela.clientWidth / 2, tela.clientHeight / 2];
 $("zoomPiu").addEventListener("click", () => zoomA(...centro(), 1.5));
 $("zoomMeno").addEventListener("click", () => zoomA(...centro(), 1 / 1.5));
 $("zoomRiporta").addEventListener("click", () => { vista = { s: 1, tx: 0, ty: 0 }; applicaVista(); });
 tela.addEventListener("wheel", (e) => {
-  if (!url) return;
+  if (!url || !(disegno || modo)) return;
   e.preventDefault();
   const b = tela.getBoundingClientRect();
   zoomA(e.clientX - b.left, e.clientY - b.top, Math.exp(-e.deltaY * 0.0015));
@@ -464,23 +1032,16 @@ function normalizza(ev) {
   const b = tela.getBoundingClientRect(), r = rettangolo();
   return [(ev.clientX - b.left - r.x) / r.w, (ev.clientY - b.top - r.y) / r.h];
 }
-function sulPalco([x, y], r) { return [r.x + x * r.w, r.y + y * r.h]; }
+const sulPalco = ([x, y], r) => [r.x + x * r.w, r.y + y * r.h];
 function dimensiona() {
   const d = window.devicePixelRatio || 1;
   tela.width = Math.round(tela.clientWidth * d); tela.height = Math.round(tela.clientHeight * d);
   g.setTransform(d, 0, 0, d, 0, 0); applicaVista();
 }
-new ResizeObserver(dimensiona).observe(palco);
-video.addEventListener("loadedmetadata", () => {
-  if (video.videoWidth) palco.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-  dimensiona(); aggiornaTempo();
-});
-
-// ------------------------------------------------------------------ disegno delle forme
+new ResizeObserver(dimensiona).observe(area);
 function punta(a, b, lw, col) {
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), l = 6 + lw * 2.4;
-  g.fillStyle = col; g.beginPath();
-  g.moveTo(b[0], b[1]);
+  g.fillStyle = col; g.beginPath(); g.moveTo(b[0], b[1]);
   g.lineTo(b[0] - l * Math.cos(ang - 0.45), b[1] - l * Math.sin(ang - 0.45));
   g.lineTo(b[0] - l * Math.cos(ang + 0.45), b[1] - l * Math.sin(ang + 0.45));
   g.closePath(); g.fill();
@@ -528,9 +1089,8 @@ function forma(f, r) {
       g.globalAlpha = 0.22; g.fillStyle = col; g.fill(); g.globalAlpha = 1;
     }
   } else if (f.tipo === "area") {
-    if (pts.length > 2) {
-      tracciato(pts); g.closePath(); g.globalAlpha = 0.25; g.fillStyle = col; g.fill(); g.globalAlpha = 1; g.stroke();
-    } else if (pts.length > 1) { tracciato(pts); g.stroke(); }
+    if (pts.length > 2) { tracciato(pts); g.closePath(); g.globalAlpha = 0.25; g.fillStyle = col; g.fill(); g.globalAlpha = 1; g.stroke(); }
+    else if (pts.length > 1) { tracciato(pts); g.stroke(); }
   } else if (f.tipo === "testo" && f.testo) {
     const fs = 13 + lw * 1.6;
     g.font = `600 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
@@ -543,11 +1103,10 @@ function forma(f, r) {
 }
 function disegna() {
   g.clearRect(0, 0, tela.clientWidth, tela.clientHeight);
-  const visibile = video.paused || tieni;
-  if (!visibile || !url) return;
+  if (!url || !(video.paused || tieni)) return;
   const r = rettangolo();
   for (const f of (corrente ? corrente.forme : [])) forma(f, r);
-  if (bozza) forma(bozza, r);
+  if (schizzo) forma(schizzo, r);
   if (mostraRighe && Hinv) righeCampo(r);
   g.save();
   g.font = `700 12px ${getComputedStyle(document.body).fontFamily}`; g.textAlign = "center"; g.textBaseline = "middle";
@@ -564,60 +1123,41 @@ function disegna() {
   }
   g.restore();
 }
-
-// ------------------------------------------------------------------ momenti della sessione
 function momentoQui(crea) {
-  const t = video.currentTime;
+  const t = ora();
   let m = momenti.find((x) => Math.abs(x.t - t) < 0.02);
   if (!m && crea) { m = { t, forme: [] }; momenti.push(m); momenti.sort((a, b) => a.t - b.t); }
   return m || null;
 }
-function orario(s, decimi = true) {
-  if (!isFinite(s)) return "0:00";
-  const m = Math.floor(s / 60), r = s - m * 60;
-  return `${m}:${String(Math.floor(r)).padStart(2, "0")}` + (decimi ? `,${Math.floor((r % 1) * 10)}` : "");
-}
 function aggiornaMomenti() {
-  const box = $("momenti"); box.innerHTML = "";
-  const tit = document.createElement("span"); tit.className = "tit";
-  tit.textContent = momenti.length ? "Momenti della sessione" : "Momenti: ferma il video e disegna, li ritrovi qui";
-  box.appendChild(tit);
-  momenti.filter((m) => m.forme.length).forEach((m) => {
-    const b = document.createElement("span"); b.className = "momento"; b.tabIndex = 0;
+  const box = $("momenti");
+  const pieni = momenti.filter((m) => m.forme.length);
+  box.innerHTML = `<span class="etich">${pieni.length ? "Momenti disegnati" : "Ferma il video e disegna: i momenti si ritrovano qui"}</span>`;
+  pieni.forEach((m) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "momento";
     b.setAttribute("aria-current", corrente === m ? "true" : "false");
     b.innerHTML = `${orario(m.t)} · ${m.forme.length} ${m.forme.length === 1 ? "disegno" : "disegni"}`;
-    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.title = "Togli il momento";
-    x.addEventListener("click", (e) => { e.stopPropagation(); momenti = momenti.filter((y) => y !== m);
-      if (corrente === m) corrente = null; aggiornaMomenti(); disegna(); });
+    const x = document.createElement("span"); x.className = "x"; x.textContent = "×"; x.title = "Togli il momento";
+    x.addEventListener("click", (e) => { e.stopPropagation(); momenti = momenti.filter((y) => y !== m); if (corrente === m) corrente = null; aggiornaMomenti(); disegna(); });
     b.appendChild(x);
     b.addEventListener("click", () => { video.pause(); video.currentTime = m.t; corrente = m; aggiornaMomenti(); disegna(); });
     box.appendChild(b);
   });
   altezza();
 }
-
-// ------------------------------------------------------------------ input: disegnare sul video
-// iPad e iPhone (anche gli iPad che si presentano come Mac)
-const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-// sul video il dito disegna e basta: niente scorrimento, rimbalzo o zoom della pagina
+// sulla tela il dito disegna e basta: niente scorrimento, rimbalzo o zoom della pagina
 for (const tipo of ["touchstart", "touchmove", "touchend", "gesturestart", "gesturechange"]) {
-  tela.addEventListener(tipo, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  tela.addEventListener(tipo, (e) => { if ((disegno || modo) && e.cancelable) e.preventDefault(); }, { passive: false });
 }
-document.addEventListener("touchmove", (e) => {
-  if (document.body.classList.contains("grande") && e.target === tela && e.cancelable) e.preventDefault();
-}, { passive: false });
-
 tela.addEventListener("pointerdown", (ev) => {
-  if (!url) return;
+  if (!url || !(disegno || modo)) return;
   ev.preventDefault();
   dita.set(ev.pointerId, [ev.clientX, ev.clientY]);
   try { tela.setPointerCapture(ev.pointerId); } catch (e) { /* niente */ }
   if (dita.size === 2) {                         // due dita: zoom e spostamento, niente disegno
-    bozza = null; trascina = null;
+    schizzo = null; trascina = null;
     const [a, b] = [...dita.values()], bb = tela.getBoundingClientRect();
-    pizzico = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2 - bb.left, (a[1] + b[1]) / 2 - bb.top],
-                s: vista.s, tx: vista.tx, ty: vista.ty };
+    pizzico = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2 - bb.left, (a[1] + b[1]) / 2 - bb.top], s: vista.s, tx: vista.tx, ty: vista.ty };
     disegna(); return;
   }
   if (dita.size > 2) return;
@@ -628,11 +1168,10 @@ tela.addEventListener("pointerdown", (ev) => {
   if (strumento === "gomma") { cancellaVicino(p); return; }
   if (strumento === "testo") {
     const testo = (prompt("Testo da scrivere sul video") || "").trim();
-    if (testo) { aggiungi({ tipo: "testo", colore, spessore, punti: [p], testo }); }
+    if (testo) aggiungi({ tipo: "testo", colore, spessore, punti: [p], testo });
     return;
   }
-  tela.setPointerCapture(ev.pointerId);
-  bozza = { tipo: strumento, colore, spessore, punti: [p] };
+  schizzo = { tipo: strumento, colore, spessore, punti: [p] };
   disegna();
 });
 tela.addEventListener("pointermove", (ev) => {
@@ -644,1322 +1183,54 @@ tela.addEventListener("pointermove", (ev) => {
     const cx = (pizzico.m[0] - pizzico.tx) / pizzico.s, cy = (pizzico.m[1] - pizzico.ty) / pizzico.s;
     vista = { s: s2, tx: m[0] - cx * s2, ty: m[1] - cy * s2 }; applicaVista(); return;
   }
-  if (trascina) {
-    vista.tx = trascina.tx + ev.clientX - trascina.x; vista.ty = trascina.ty + ev.clientY - trascina.y;
-    applicaVista(); return;
-  }
-  if (!bozza) return;
+  if (trascina) { vista.tx = trascina.tx + ev.clientX - trascina.x; vista.ty = trascina.ty + ev.clientY - trascina.y; applicaVista(); return; }
+  if (!schizzo) return;
   const p = normalizza(ev);
-  if (["penna", "percorso", "area"].includes(bozza.tipo)) {
-    const u = bozza.punti[bozza.punti.length - 1];
-    if (Math.hypot(p[0] - u[0], p[1] - u[1]) > 0.004) bozza.punti.push(p);
-  } else bozza.punti = [bozza.punti[0], p];
+  if (["penna", "percorso", "area"].includes(schizzo.tipo)) {
+    const u = schizzo.punti[schizzo.punti.length - 1];
+    if (Math.hypot(p[0] - u[0], p[1] - u[1]) > 0.004) schizzo.punti.push(p);
+  } else schizzo.punti = [schizzo.punti[0], p];
   disegna();
 });
-function fine() {
-  if (!bozza) return;
-  const f = bozza; bozza = null;
-  const corta = f.punti.length < 2 || Math.hypot(f.punti[f.punti.length - 1][0] - f.punti[0][0],
-                                                 f.punti[f.punti.length - 1][1] - f.punti[0][1]) < 0.006;
+function fineSchizzo() {
+  if (!schizzo) return;
+  const f = schizzo; schizzo = null;
+  const corta = f.punti.length < 2 || Math.hypot(f.punti[f.punti.length - 1][0] - f.punti[0][0], f.punti[f.punti.length - 1][1] - f.punti[0][1]) < 0.006;
   if (corta && f.tipo !== "cerchio" && f.tipo !== "riflettore") { disegna(); return; }
   if (corta) f.punti = [f.punti[0], [f.punti[0][0] + 0.03, f.punti[0][1]]];   // un tocco: cerchio standard
   aggiungi(f);
 }
-function rilascia(ev) {
-  dita.delete(ev.pointerId);
-  if (dita.size < 2) pizzico = null;
-  trascina = null;
-  fine();
-}
+function rilascia(ev) { dita.delete(ev.pointerId); if (dita.size < 2) pizzico = null; trascina = null; fineSchizzo(); }
 tela.addEventListener("pointerup", rilascia);
 tela.addEventListener("pointercancel", rilascia);
-function aggiungi(f) {
-  const m = momentoQui(true); m.forme.push(f); corrente = m; rifare = [];
-  aggiornaMomenti(); disegna();
-}
+function aggiungi(f) { const m = momentoQui(true); m.forme.push(f); corrente = m; rifare = []; aggiornaMomenti(); disegna(); }
 function cancellaVicino(p) {
   const m = corrente; if (!m) return;
   const r = rettangolo(), P = sulPalco(p, r);
   let migliore = -1, dist = 28;
-  m.forme.forEach((f, i) => {
-    for (const q of f.punti) {
-      const Q = sulPalco(q, r), d = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
-      if (d < dist) { dist = d; migliore = i; }
-    }
-  });
+  m.forme.forEach((f, i) => { for (const q of f.punti) { const Q = sulPalco(q, r), d = Math.hypot(Q[0] - P[0], Q[1] - P[1]); if (d < dist) { dist = d; migliore = i; } } });
   if (migliore >= 0) { rifare.push(m.forme.splice(migliore, 1)[0]); aggiornaMomenti(); disegna(); }
 }
-
-// ------------------------------------------------------------------ strumenti
 document.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => {
   strumento = b.dataset.t;
   document.querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
-  tela.style.cursor = strumento === "gomma" ? "cell" : strumento === "testo" ? "text" : "crosshair";
+  tela.style.cursor = strumento === "gomma" ? "cell" : strumento === "testo" ? "text" : strumento === "mano" ? "grab" : "crosshair";
 }));
-const boxColori = $("colori");
 COLORI.forEach((c, i) => {
-  const b = document.createElement("button"); b.className = "colore"; b.style.background = c; b.title = "Colore";
+  const b = document.createElement("button"); b.type = "button"; b.className = "colore"; b.style.background = c; b.title = "Colore";
   b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
-  b.addEventListener("click", () => { colore = c;
-    boxColori.querySelectorAll(".colore").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); });
-  boxColori.appendChild(b);
+  b.addEventListener("click", () => { colore = c; $("colori").querySelectorAll(".colore").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); });
+  $("colori").appendChild(b);
 });
-boxColori.style.display = "inline-flex"; boxColori.style.gap = "4px";
 document.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => {
   spessore = Number(b.dataset.s);
   document.querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
 }));
-function annulla() {
-  if (corrente && corrente.forme.length) { rifare.push(corrente.forme.pop()); aggiornaMomenti(); disegna(); }
-}
-$("annulla").addEventListener("click", annulla);
-$("ripeti").addEventListener("click", () => {
-  if (!rifare.length) return;
-  const m = corrente || momentoQui(true); m.forme.push(rifare.pop()); corrente = m; aggiornaMomenti(); disegna();
-});
-$("pulisci").addEventListener("click", () => {
-  if (corrente) { rifare = corrente.forme.slice().reverse(); corrente.forme = []; aggiornaMomenti(); disegna(); }
-});
-$("tieni").addEventListener("click", () => {
-  tieni = !tieni; $("tieni").setAttribute("aria-pressed", tieni ? "true" : "false"); disegna();
-});
-
-// ------------------------------------------------------------------ riproduzione
-function playPausa() {
-  if (!url) return;
-  if (video.paused) { video.play(); } else video.pause();
-}
-function vai(dt) {
-  if (!url) return;
-  coda = null;
-  video.pause();
-  video.currentTime = Math.max(0, Math.min((video.duration || 0), video.currentTime + dt));
-}
-$("play").addEventListener("click", playPausa);
-$("indietro5").addEventListener("click", () => vai(-5));
-$("avanti5").addEventListener("click", () => vai(5));
-$("indietro1").addEventListener("click", () => vai(-FOTOGRAMMA));
-$("avanti1").addEventListener("click", () => vai(FOTOGRAMMA));
-$("velocita").addEventListener("change", (e) => { video.playbackRate = Number(e.target.value); });
-const scorri = $("scorri");
-scorri.addEventListener("input", () => {
-  if (!video.duration) return;
-  coda = null; video.pause(); video.currentTime = video.duration * scorri.value / 1000;
-});
-function aggiornaTempo() {
-  $("tempo").textContent = `${orario(video.currentTime)} / ${orario(video.duration, false)}`;
-  if (video.duration && document.activeElement !== scorri) scorri.value = Math.round(1000 * video.currentTime / video.duration);
-}
-video.addEventListener("timeupdate", () => {
-  aggiornaTempo();
-  if (coda && !video.paused && video.currentTime >= coda.clip[coda.i].b) {
-    coda.i += 1;
-    if (coda.i < coda.clip.length) vaiClip();
-    else { coda = null; video.pause(); }
-  }
-});
-video.addEventListener("play", () => {
-  $("play").innerHTML = "❚❚ <span class='lab'>Pausa</span>";
-  if (coda) { const c = coda.clip[coda.i]; $("stato").textContent = `${coda.i + 1} di ${coda.clip.length} · ${c.lab}`; }
-  $("stato").hidden = !coda;
-  if (!tieni) corrente = null;
-  aggiornaMomenti(); disegna();
-});
-video.addEventListener("pause", () => {
-  $("play").innerHTML = "▶ <span class='lab'>Riproduci</span>"; $("stato").hidden = false;
-  $("stato").textContent = modo === "taratura" ? "Taratura: tocca l'angolo indicato" :
-    modo === "giocatori" ? "Tocca i piedi del giocatore indicato" : "In pausa · disegna sul fotogramma";
-  corrente = momentoQui(false) || (tieni ? corrente : null); aggiornaMomenti(); disegna();
-});
-video.addEventListener("seeked", () => {
-  if (video.paused) { corrente = momentoQui(false); aggiornaMomenti(); disegna(); }
-  aggiornaTempo();
-});
-video.addEventListener("ended", () => { $("play").innerHTML = "▶ <span class='lab'>Riproduci</span>"; });
-video.addEventListener("error", () => {
-  if (!url) return;
-  $("stato").hidden = false;
-  $("stato").textContent = "Questo browser non riesce a leggere il video: prova con un file MP4 (H.264) o con un altro browser.";
-});
-
-// schermo intero di tutta la lavagna (video + comandi). Dove il browser non lo permette (iPhone)
-// il riquadro della lavagna si allarga a tutta la pagina.
-let ripiego = null;
-function grande(si) {
-  document.body.classList.toggle("grande", si);
-  $("schermo").innerHTML = si ? "✕ <span class='lab'>Esci</span>" : "⤢ <span class='lab'>Schermo intero</span>";
-  setTimeout(() => { dimensiona(); altezza(); }, 80);
-}
-function esciRipiego() {
-  if (!ripiego) return;
-  const fe = window.frameElement;
-  if (fe) fe.setAttribute("style", ripiego.style || "");
-  try { window.parent.document.body.style.overflow = ripiego.overflow; } catch (e) { /* niente */ }
-  ripiego = null;
-}
-$("schermo").addEventListener("click", () => {
-  const fs = document.fullscreenElement || document.webkitFullscreenElement;
-  if (fs) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-  if (document.body.classList.contains("grande")) { esciRipiego(); grande(false); return; }
-  grande(true);
-  const el = document.documentElement;
-  // su iPad e iPhone lo schermo intero di Safari esce con il trascinamento verso il basso (una linea
-  // lunga lo fa scattare): lì la lavagna si allarga alla pagina, senza gesti di sistema
-  const req = IOS ? null : (el.requestFullscreen || el.webkitRequestFullscreen);
-  const ripiega = () => {
-    const fe = window.frameElement;
-    if (!fe) return;
-    let overflow = "";
-    try { overflow = window.parent.document.body.style.overflow; window.parent.document.body.style.overflow = "hidden"; }
-    catch (e) { /* niente */ }
-    ripiego = { style: fe.getAttribute("style"), overflow };
-    fe.setAttribute("style", "position:fixed;inset:0;width:100vw;height:100vh;z-index:999999;border:0;background:#141413");
-    setTimeout(() => { dimensiona(); }, 80);
-  };
-  if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(ripiega); } catch (e) { ripiega(); } }
-  else ripiega();
-});
-document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && !ripiego) grande(false);
-  setTimeout(dimensiona, 80);
-});
-document.addEventListener("webkitfullscreenchange", () => {
-  if (!document.webkitFullscreenElement && !ripiego) grande(false);
-});
-// nella pagina normale il video non supera l'altezza dello schermo (telefono in orizzontale)
-function altoSchermo() {
-  let h = window.innerHeight;
-  try { if (window.parent !== window) h = window.parent.innerHeight; } catch (e) { /* niente */ }
-  document.documentElement.style.setProperty("--alto", Math.max(220, Math.round(h * 0.72)) + "px");
-}
-altoSchermo();
-try { window.parent.addEventListener("resize", altoSchermo); } catch (e) { window.addEventListener("resize", altoSchermo); }
-
-// ------------------------------------------------------------------ pannelli
-let pannello = "cronaca";
-function mostraPannello(k) {
-  pannello = k;
-  document.querySelectorAll("[data-p]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.p === k ? "true" : "false"));
-  for (const p of ["cronaca", "gioco"]) $("p-" + p).hidden = !url || p !== k;
-  altezza();
-}
-document.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => mostraPannello(b.dataset.p)));
-
-// ------------------------------------------------------------------ sequenze di clip
-function unisci(clip) {          // clip che si sovrappongono diventano una sola
-  const out = [];
-  for (const c of clip.sort((x, y) => x.a - y.a)) {
-    const u = out[out.length - 1];
-    if (u && c.a <= u.b) { u.b = Math.max(u.b, c.b); u.lab = u.lab === c.lab ? u.lab : `${u.lab} + ${c.lab}`; }
-    else out.push({ ...c });
-  }
-  return out;
-}
-function riproduci(clip) {
-  if (!clip.length) return;
-  coda = { clip: unisci(clip), i: 0 }; vaiClip();
-}
-function vaiClip() {
-  const c = coda.clip[coda.i];
-  corrente = null;
-  video.currentTime = Math.max(0, c.a);
-  video.play();
-  $("stato").textContent = `${coda.i + 1} di ${coda.clip.length} · ${c.lab}`; $("stato").hidden = false;
-}
-
-// ------------------------------------------------------------------ segnalazioni dello staff
-// Situazioni di gioco segnalate durante la visione, su due livelli che non si escludono: il tipo di azione
-// (pick and roll centrale, transizione…) e lo schema con il nome scelto dal club (Horns 45…). Un tasto di
-// azione e uno di schema toccati a pochi secondi l'uno dall'altro formano la stessa situazione. Le etichette
-// sono del club; con la partita scelta le segnalazioni si salvano con la partita (tipo, schema, minuto del
-// video e tempo di gioco): del video non si salva niente. Dal tempo di gioco, in La mia squadra, la cronaca
-// dice come è finita ogni situazione.
-const UNISCI = 8;
-// durata delle clip delle segnalazioni: di base i secondi prima e dopo il tocco (scelti dallo staff, salvati per il
-// club); per ogni segnalazione si possono segnare l'inizio e la fine veri dell'azione
-let clipBase = { prima: 8, dopo: 12 };
-let inizioPendente = null;    // "Inizio azione" toccato: vale per la prossima segnalazione
-let sceltaS = null;           // segnalazione scelta nell'elenco: inizio e fine si correggono su di lei
-const PRIME = [3, 5, 8, 10, 15, 20], DOPI = [3, 5, 8, 12, 15, 20, 30];
-const clipSegn = (s, t) => ({ a: Math.max(0, t - (s.prima != null ? s.prima : clipBase.prima)),
-                              b: t + (s.dopo != null ? s.dopo : clipBase.dopo), lab: "★ " + nomeSegn(s) });
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-let etichette = { azioni: [], schemi: [] }, etichetteRicevute = false, modifica = false;
-let segnalazioni = [];        // [{id, azione, schema, t, fp, p, gs}]
-let ultima = null;            // l'ultima situazione segnalata: un tasto dell'altro livello si aggiunge a lei
-let impronta = null;          // nome e dimensione del file: la sincronizzazione vale per quel video
-let memoria = { segnalazioni: [], video: {} };
-const LIVELLI = { azione: "azioni", schema: "schemi" };
-const nomeSegn = (s) => [s.azione, s.schema].filter(Boolean).join(" · ");
-// segnalazioni salvate prima dei due livelli: l'etichetta è il tipo di azione
-const normale = (s) => s && s.et && !s.azione && !s.schema ? { ...s, azione: s.et } : s;
-const tasti = () => etichette.azioni.map((n) => ["azione", n]).concat(etichette.schemi.map((n) => ["schema", n]));
-function avviso(testo) {
-  $("stato").textContent = testo; $("stato").hidden = false;
-  clearTimeout(avviso.t);
-  avviso.t = setTimeout(() => { if (!video.paused && !coda) $("stato").hidden = true; }, 1600);
-}
-async function segnala(livello, nome) {
-  if (!url || scan || occupato.attivo) return;     // mentre ASSIST sposta il video per leggere il cronometro
-  const t = video.currentTime;
-  if (ultima && !ultima[livello] && ultima.fp === impronta && Math.abs(t - ultima.t) <= UNISCI &&
-      segnalazioni.includes(ultima)) {
-    ultima[livello] = nome;                        // stessa situazione: tipo di azione e schema insieme
-    avviso(`★ ${nomeSegn(ultima)} · ${orario(ultima.t, false)}`);
-    aggiornaTag(); aggiornaLista(); salvaPresto();
-    return;
-  }
-  const s = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), azione: null, schema: null,
-              t, fp: impronta, p: null, gs: null };
-  s[livello] = nome;
-  if (inizioPendente != null && t - inizioPendente > 0 && t - inizioPendente <= 90) s.prima = Math.round((t - inizioPendente) * 10) / 10;
-  inizioPendente = null; $("inizio-azione").classList.remove("primario");
-  segnalazioni.push(s); ultima = s; if (tolta) fineRimetti();
-  avviso(`★ ${nome} · ${orario(t, false)}`);
-  aggiornaTag(); aggiornaLista();
-  const tg = await tempoDiGioco(t);
-  if (tg) { s.p = tg.p; s.gs = tg.gs; aggiornaLista(); }
-  salvaPresto();
-}
-function aggiornaTag() {
-  let k = 0;
-  for (const [livello, id] of [["azione", "tasti-tag"], ["schema", "tasti-schemi"]]) {
-    const box = $(id); box.innerHTML = "";
-    for (const e of etichette[LIVELLI[livello]]) {
-      const n = segnalazioni.filter((x) => x[livello] === e).length, i = k++;
-      const b = document.createElement("button"); b.className = "tag" + (livello === "schema" ? " schema" : "") + (modifica ? " via" : "");
-      b.innerHTML = `${i < 9 ? `<i>${i + 1}</i> ` : ""}${esc(e)}${n ? `<i>${n}</i>` : ""}${modifica ? " <b>✕</b>" : ""}`;
-      b.title = modifica ? "Togli questo tasto (le azioni già segnalate restano)" :
-        livello === "azione" ? "Segnala questo tipo di azione in questo momento del video" :
-        "Segnala questo schema: insieme al tipo di azione toccato da poco, o da solo";
-      b.addEventListener("click", () => modifica ? togliEtichetta(livello, e) : segnala(livello, e));
-      box.appendChild(b);
-    }
-  }
-  $("vuoto-schemi").hidden = etichette.schemi.length > 0;
-  $("modifica-tag").setAttribute("aria-pressed", modifica ? "true" : "false");
-  $("modifica-tag").textContent = modifica ? "Fatto" : "Modifica";
-}
-function salvaEtichette() { invia({ azione: "etichette", etichette: { ...etichette, clip: clipBase }, t: Date.now() }); }
-function preparaClip() {
-  const opz = (v, l) => l.map((x) => `<option value="${x}"${x === v ? " selected" : ""}>${x} s</option>`).join("");
-  $("c-prima").innerHTML = opz(clipBase.prima, PRIME.includes(clipBase.prima) ? PRIME : PRIME.concat([clipBase.prima]).sort((x, y) => x - y));
-  $("c-dopo").innerHTML = opz(clipBase.dopo, DOPI.includes(clipBase.dopo) ? DOPI : DOPI.concat([clipBase.dopo]).sort((x, y) => x - y));
-}
-for (const id of ["c-prima", "c-dopo"]) $(id).addEventListener("change", () => {
-  clipBase = { prima: Number($("c-prima").value), dopo: Number($("c-dopo").value) };
-  salvaEtichette(); avviso(`Clip delle segnalazioni: ${clipBase.prima} s prima, ${clipBase.dopo} s dopo`);
-});
-preparaClip();
-// inizio e fine dell'azione: sulla segnalazione scelta nell'elenco (correzione) o mentre si guarda
-function bersaglioClip() {
-  const s = sceltaS && segnalazioni.includes(sceltaS) ? sceltaS : ultima && segnalazioni.includes(ultima) ? ultima : null;
-  return s && s.fp === impronta ? s : null;
-}
-$("inizio-azione").addEventListener("click", () => {
-  if (!url) return;
-  const t = video.currentTime, s = sceltaS && segnalazioni.includes(sceltaS) && sceltaS.fp === impronta ? sceltaS : null;
-  if (s) {
-    if (t >= s.t) { avviso("L'inizio deve essere prima del momento segnalato"); return; }
-    s.prima = Math.round((s.t - t) * 10) / 10; avviso(`Inizio: ${s.prima.toLocaleString("it-IT")} s prima · ${nomeSegn(s)}`);
-    aggiornaLista(); salvaPresto(); return;
-  }
-  inizioPendente = t; $("inizio-azione").classList.add("primario");
-  avviso("Inizio segnato: ora tocca il tipo di azione o lo schema");
-});
-$("fine-azione").addEventListener("click", () => {
-  if (!url) return;
-  const s = bersaglioClip(), t = video.currentTime;
-  if (!s) { avviso("Prima segnala l'azione, poi tocca la fine"); return; }
-  if (t <= s.t) { avviso("La fine deve essere dopo il momento segnalato"); return; }
-  s.dopo = Math.round((t - s.t) * 10) / 10; avviso(`Fine: ${s.dopo.toLocaleString("it-IT")} s dopo · ${nomeSegn(s)}`);
-  aggiornaLista(); salvaPresto();
-});
-// togliere una segnalazione fatta per sbaglio: per qualche secondo si può rimettere
-let tolta = null;
-function fineRimetti() {
-  clearTimeout(togliSegn.t); tolta = null;
-  $("togli-azione").textContent = "🗑 Togli"; $("togli-azione").classList.remove("primario");
-}
-function togliScelta() {
-  const s = sceltaS && segnalazioni.includes(sceltaS) ? sceltaS : ultima && segnalazioni.includes(ultima) ? ultima : null;
-  if (!s) { avviso("Nessuna segnalazione da togliere: scegline una nell'elenco"); return; }
-  togliSegn(s);
-}
-function togliSegn(s) {
-  const i = segnalazioni.indexOf(s);
-  if (i < 0) return;
-  segnalazioni.splice(i, 1);
-  if (ultima === s) ultima = null;
-  if (sceltaS === s) sceltaS = null;
-  clearTimeout(togliSegn.t);
-  tolta = { s, i };
-  $("togli-azione").textContent = "↶ Rimetti"; $("togli-azione").classList.add("primario");
-  togliSegn.t = setTimeout(fineRimetti, 8000);
-  avviso(`Tolta «${nomeSegn(s)}» · «↶ Rimetti» per annullare`);
-  aggiornaTag(); aggiornaLista(); salvaPresto();
-}
-$("togli-azione").addEventListener("click", () => {
-  if (tolta) {
-    const { s, i } = tolta;
-    segnalazioni.splice(Math.min(i, segnalazioni.length), 0, s); ultima = s; fineRimetti();
-    avviso(`Rimessa «${nomeSegn(s)}»`); aggiornaTag(); aggiornaLista(); salvaPresto(); return;
-  }
-  togliScelta();
-});
-function togliEtichetta(livello, e) {
-  if (!confirm(`Togliere «${e}» dai tasti? Le azioni già segnalate restano nell'elenco.`)) return;
-  const l = LIVELLI[livello];
-  etichette = { ...etichette, [l]: etichette[l].filter((x) => x !== e) };
-  salvaEtichette(); aggiornaTag(); preparaFiltri();
-}
-function nuovaEtichetta(livello) {
-  const v = (prompt(livello === "azione" ? "Nuovo tipo di azione (per esempio «Pick and roll Spain»)" :
-                    "Nome dello schema (per esempio «Horns 45»)") || "").trim().slice(0, 30);
-  if (!v) return;
-  const l = LIVELLI[livello];
-  if (!etichette[l].includes(v)) { etichette = { ...etichette, [l]: etichette[l].concat([v]) }; salvaEtichette(); }
-  modifica = false; aggiornaTag(); preparaFiltri();
-}
-$("nuovo-tag").addEventListener("click", () => nuovaEtichetta("azione"));
-$("nuovo-schema").addEventListener("click", () => nuovaEtichetta("schema"));
-$("modifica-tag").addEventListener("click", () => { modifica = !modifica; aggiornaTag(); });
-// ------------------------------------------------------------------ dettagli della segnalazione
-// Per la segnalazione scelta nell'elenco (o l'ultima fatta): lato, giocatore, difensore, assist, esito, cronometro
-// dei 24, zona del tiro e nota. Con la cronaca sincronizzata, esito e lato arrivano da soli in La mia squadra; quelli
-// scritti qui valgono quando la cronaca non c'è (o per correggerla). Tasti: Q canestro da 2, W da 3, E sbagliato,
-// R persa, T fallo con liberi, Y altro.
-const ESITI_T = [["2", "Canestro da 2", "q"], ["3", "Canestro da 3", "w"], ["x", "Tiro sbagliato", "e"],
-                 ["p", "Palla persa", "r"], ["f", "Fallo con liberi", "t"], ["o", "Altro", "y"]];
-const CRON24 = ["24-16", "15-8", "7-0"];
-const ZONE_T = ["Vicino al canestro", "Pitturato", "Media sinistra", "Media centrale", "Media destra",
-  "Angolo sinistro da 3", "45° sinistro da 3", "Frontale da 3", "45° destro da 3", "Angolo destro da 3"];
-const CBX = 150, CBY = 32, CR3 = 135;
-function zonaDi(x, y) {
-  const d = Math.hypot(x - CBX, y - CBY);
-  if (d < 25) return 0;
-  if (x > 101 && x < 199 && y < 116) return 1;
-  if ((y < 60 && x > 18 && x < 282) || (y >= 60 && d < CR3)) return x < 118 ? 2 : x > 182 ? 4 : 3;
-  if (y < 60) return x < 150 ? 5 : 9;
-  return x < 105 ? 6 : x > 195 ? 8 : 7;
-}
-(function campo() {
-  const a = Math.asin((60 - CBY) / CR3), x1 = CBX - CR3 * Math.cos(a), x2 = CBX + CR3 * Math.cos(a);
-  $("d-campo").innerHTML = `<rect width="300" height="230" fill="#efe3cc"/><g fill="none" stroke="#8a7656" stroke-width="2">
-    <rect x="1" y="1" width="298" height="228"/><rect x="101" y="1" width="98" height="115"/><circle cx="150" cy="116" r="36"/>
-    <path d="M 18 1 L 18 60 M 282 1 L 282 60 M ${x1.toFixed(1)} 60 A ${CR3} ${CR3} 0 0 0 ${x2.toFixed(1)} 60"/>
-    <path d="M 125 32 A 25 25 0 0 0 175 32"/><line x1="132" y1="22" x2="168" y2="22"/><circle cx="150" cy="32" r="4.5"/></g>
-    <g id="d-punto"></g>`;
-})();
-$("d-esiti").innerHTML = ESITI_T.map(([v, n, k]) => `<button class="btn piccolo" data-esito="${v}" aria-pressed="false">${n} <kbd>${k.toUpperCase()}</kbd></button>`).join(" ");
-$("d-cron").innerHTML = CRON24.map((c) => `<button class="btn piccolo" data-cron="${c}" aria-pressed="false">${c}</button>`).join(" ");
-function bersaglioDett() {
-  return sceltaS && segnalazioni.includes(sceltaS) ? sceltaS : ultima && segnalazioni.includes(ultima) ? ultima : null;
-}
-function aggiornaDettagli() {
-  const s = bersaglioDett();
-  $("dettagli").hidden = !s || $("segna").hidden;
-  if (!s) return;
-  $("d-nome").textContent = "★ " + nomeSegn(s);
-  $("d-info").textContent = s.p != null ? `${breveQuarto(s.p)} ${cronometro(s.p, s.gs)}` : `video ${orario(s.t, false)}`;
-  document.querySelectorAll("#dettagli [data-lato]").forEach((b) => b.setAttribute("aria-pressed", s.lato === b.dataset.lato ? "true" : "false"));
-  document.querySelectorAll("#dettagli [data-esito]").forEach((b) => b.setAttribute("aria-pressed", s.esito === b.dataset.esito ? "true" : "false"));
-  document.querySelectorAll("#dettagli [data-cron]").forEach((b) => b.setAttribute("aria-pressed", s.cron === b.dataset.cron ? "true" : "false"));
-  for (const [id, k] of [["d-gioc", "gioc"], ["d-dif", "dif"], ["d-ass", "ass"], ["d-nota", "nota"]])
-    if (document.activeElement !== $(id)) $(id).value = s[k] || "";
-  $("d-esito-auto").textContent = cronaca.eventi.length && s.p != null && !s.esito ? "dalla cronaca, se non lo scegli" : "";
-  $("d-lato-auto").textContent = cronaca.eventi.length && s.p != null && !s.lato ? "dalla cronaca, se non lo scegli" : "";
-  $("d-punto").innerHTML = s.x == null ? "" : `<circle cx="${s.x}" cy="${s.y}" r="7" fill="#e8631c" stroke="#fff" stroke-width="2"/>`;
-  $("d-zona").textContent = s.zona == null ? "Zona del tiro: tocca il campo" : "Zona del tiro: " + ZONE_T[s.zona];
-  // con il tabellino: «7 · Rossi» con la squadra, prima la squadra di riferimento; altrimenti i nomi della cronaca
-  const voci = maglie.length ? maglie.map((m) => [voceMaglia(m), m.sq || ""])
-    : [...new Set(cronaca.eventi.filter((e) => e.g).map((e) => e.g))].sort().map((n) => [n, ""]);
-  const firma = voci.map((v) => v[0]).join("|");
-  if ($("d-nomi").dataset.firma !== firma) {
-    $("d-nomi").dataset.firma = firma;
-    $("d-nomi").innerHTML = voci.map(([v, l]) => `<option value="${esc(v)}"${l ? ` label="${esc(l)}"` : ""}>`).join("");
-  }
-}
-// Numeri di maglia della partita (dal tabellino): scrivendo solo «7» il campo prende il giocatore con quel numero.
-// Se il 7 c'è in tutte e due le squadre decide il lato: in attacco giocatore e assist sono della squadra di
-// riferimento e il difensore dell'altra; in difesa il contrario (senza lato vale l'attacco).
-const voceMaglia = (m) => m.n ? `${m.n} · ${m.g}` : m.g;
-const stessoNumero = (a, b) => a === b || (a.length > 1 && b.length > 1 && a.replace(/^0+/, "") === b.replace(/^0+/, ""));
-function risolviGiocatore(v, k, s) {
-  if (!maglie.length) return v;
-  const voce = maglie.find((m) => voceMaglia(m) === v || m.g === v);
-  if (voce) return voce.g;
-  const num = (v.match(/^#?\s*(\d{1,3})$/) || [])[1];
-  if (!num) return v;
-  const cand = maglie.filter((m) => m.n && stessoNumero(m.n, num));
-  if (cand.length === 1) return cand[0].g;
-  const nostri = k === "dif" ? s.lato === "D" : s.lato !== "D";
-  const x = cand.find((m) => !!m.rif === nostri);
-  return x ? x.g : v;
-}
-function cambiaDett(k, v) {
-  const s = bersaglioDett(); if (!s) return;
-  if (v === "" || v == null || s[k] === v) delete s[k]; else s[k] = v;
-  aggiornaDettagli(); aggiornaLista(); salvaPresto();
-}
-document.querySelectorAll("#dettagli [data-lato]").forEach((b) => b.addEventListener("click", () => cambiaDett("lato", b.dataset.lato)));
-document.querySelectorAll("#dettagli [data-esito]").forEach((b) => b.addEventListener("click", () => cambiaDett("esito", b.dataset.esito)));
-document.querySelectorAll("#dettagli [data-cron]").forEach((b) => b.addEventListener("click", () => cambiaDett("cron", b.dataset.cron)));
-for (const [id, k] of [["d-gioc", "gioc"], ["d-dif", "dif"], ["d-ass", "ass"], ["d-nota", "nota"]]) {
-  $(id).addEventListener("change", () => { const s = bersaglioDett(); if (!s) return; let v = $(id).value.trim();
-    if (k !== "nota" && v) { v = risolviGiocatore(v, k, s); $(id).value = v; }
-    if (v) s[k] = v; else delete s[k]; aggiornaLista(); salvaPresto(); });
-  $(id).addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") $(id).blur(); });
-}
-$("d-campo").addEventListener("click", (e) => {
-  const s = bersaglioDett(); if (!s) return;
-  const sv = $("d-campo"), p = sv.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
-  const q = p.matrixTransform(sv.getScreenCTM().inverse());
-  s.x = Math.round(q.x * 10) / 10; s.y = Math.round(q.y * 10) / 10; s.zona = zonaDi(q.x, q.y);
-  aggiornaDettagli(); aggiornaLista(); salvaPresto();
-});
-function esitoDaTasto(k) {
-  const x = ESITI_T.find((e) => e[2] === k); if (!x || !bersaglioDett()) return false;
-  cambiaDett("esito", x[0]); avviso(`${x[1]} · ★ ${nomeSegn(bersaglioDett())}`); return true;
-}
-
-// salvataggio: segnalazioni e sincronizzazione di questo video, insieme alla partita
-let timerSalva = null;
-function statoVideo() {
-  return { zona: grafica, letture, campioni, da: Number($("da").value) || 1, inizi: cronaca.inizi, ancore, quando: Date.now() };
-}
-function salvaPresto() {
-  if (!IN_APP || !cronaca.partita) return;
-  clearTimeout(timerSalva);
-  timerSalva = setTimeout(() => {
-    const vv = { ...(memoria.video || {}) };
-    if (impronta && (grafica || Object.keys(cronaca.inizi).length || Object.keys(ancore).length)) vv[impronta] = statoVideo();
-    const tenuti = Object.entries(vv).sort((a, b) => (b[1].quando || 0) - (a[1].quando || 0)).slice(0, 3);
-    memoria = { segnalazioni, video: Object.fromEntries(tenuti) };
-    invia({ azione: "video", partita_id: cronaca.partita, memoria, t: Date.now() });
-  }, 1200);
-}
-function azzeraSync() {
-  grafica = null; letture = {}; campioni = null; ancore = {}; cronaca.inizi = {}; scelto = null; $("da").value = "1";
-}
-function ripristinaVideo() {
-  azzeraSync();
-  const m = impronta && (memoria.video || {})[impronta];
-  if (!m) return;
-  grafica = m.zona || null; campioni = m.campioni || null;
-  for (const [p, L] of Object.entries(m.letture || {})) letture[Number(p)] = L;
-  for (const [p, v] of Object.entries(m.inizi || {})) if (v != null) cronaca.inizi[Number(p)] = Number(v);
-  for (const [p, L] of Object.entries(m.ancore || {})) ancore[Number(p)] = L;
-  $("da").value = String(m.da || 1);
-}
-
-// ------------------------------------------------------------------ cronaca della partita
-// clip di un'azione della cronaca: non solo il gesto, ma l'azione che l'ha preparato. Si parte da quando
-// la squadra in attacco ha preso palla (rimbalzo difensivo, recupero, canestro o palla persa degli
-// avversari, inizio del periodo), con almeno 4 secondi e al massimo 30 prima; si chiude 3 secondi dopo.
-const DIFESA = new Set(["rimb_dif", "recupero", "stoppata", "fallo"]);
-function attacco(e) {
-  if (!e.sq) return null;
-  if (!DIFESA.has(e.tipo)) return e.sq;
-  const altra = cronaca.eventi.find((x) => x.sq && x.sq !== e.sq);
-  return altra ? altra.sq : null;
-}
-function prendePalla(x, sq) {
-  if (!x.sq) return false;
-  if (x.sq === sq) return x.tipo === "rimb_dif" || x.tipo === "recupero";
-  return x.tipo === "tiro2_fatto" || x.tipo === "tiro3_fatto" || x.tipo === "persa" || x.tipo === "tl_fatto";
-}
-function eventoInizio(e) {
-  const sq = attacco(e);
-  if (!sq || e.tipo.startsWith("tl_")) return undefined;
-  return cronaca.eventi.filter((x) => x.p === e.p && reale(x) < reale(e) - 0.01 && prendePalla(x, sq))
-    .sort((a, b) => reale(b) - reale(a))[0] || null;
-}
-function inizioAzione(e, v) {
-  const prima = eventoInizio(e);
-  if (prima === undefined) return null;
-  const t = prima ? stima(prima) : inizioStimato(e.p);
-  return t == null || t >= v ? null : t;
-}
-function clipAzione(e, v) {
-  const lab = `${e.g ? e.g + " · " : ""}${e.testo}`;
-  // i liberi cadono dentro una fermata: il momento esatto è incerto di qualche secondo
-  if (e.tipo.startsWith("tl_")) return { a: Math.max(0, v - 10), b: v + 6, lab };
-  let a = v - 4;
-  const t = inizioAzione(e, v);
-  if (t != null) a = Math.min(a, Math.max(v - 30, t - 1));
-  return { a: Math.max(0, a), b: v + 3, lab };
-}
-const GRUPPI = {
-  canestri: "Canestri", tre: "Tiri da 3", sbagliati: "Tiri sbagliati", liberi: "Tiri liberi",
-  perse: "Palle perse", recuperi: "Palle recuperate", rimb_off: "Rimbalzi offensivi", rimb_dif: "Rimbalzi difensivi",
-  falli: "Falli", stoppate: "Stoppate", assist: "Assist", timeout: "Timeout",
-};
-const IN_GRUPPO = {
-  canestri: (t) => t === "tiro2_fatto" || t === "tiro3_fatto", tre: (t) => t.startsWith("tiro3"),
-  sbagliati: (t) => t.endsWith("_sbagliato") && t.startsWith("tiro"), liberi: (t) => t.startsWith("tl_"),
-  perse: (t) => t === "persa", recuperi: (t) => t === "recupero", rimb_off: (t) => t === "rimb_off",
-  rimb_dif: (t) => t === "rimb_dif", falli: (t) => t.startsWith("fallo"), stoppate: (t) => t === "stoppata",
-  assist: (t) => t === "assist", timeout: (t) => t === "timeout",
-};
-const nomeQuarto = (p) => p <= 4 ? `${p}° quarto` : `${p - 4}° suppl.`;
-const breveQuarto = (p) => p <= 4 ? `${p}°` : `S${p - 4}`;
-const durataQuarto = (p) => p <= 4 ? 600 : 300;
-const cronometro = (p, gs) => { const r = Math.max(0, Math.round(durataQuarto(p) - gs));
-  return `${String(Math.floor(r / 60)).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}`; };
-function riceviDati(a) {
-  if (Array.isArray(a.squadre)) cronaca.squadre = a.squadre;
-  if (Array.isArray(a.giocatori)) maglie = a.giocatori.filter((m) => m && typeof m.g === "string" && m.g);
-  if (a.etichette && !etichetteRicevute) {
-    const e = Array.isArray(a.etichette) ? { azioni: a.etichette, schemi: [] } : a.etichette;
-    etichette = { azioni: (e.azioni || []).slice(), schemi: (e.schemi || []).slice() };
-    if (e.clip && e.clip.prima > 0 && e.clip.dopo > 0) clipBase = { prima: Number(e.clip.prima), dopo: Number(e.clip.dopo) };
-    etichetteRicevute = true; aggiornaTag(); preparaClip();
-  }
-  const pid = a.partita_id || null;
-  if (pid !== cronaca.partita) {
-    const daSola = cronaca.partita === null;       // segnalazioni fatte prima di scegliere la partita
-    cronaca.partita = pid; cronaca.eventi = Array.isArray(a.eventi) ? a.eventi : [];
-    cronaca.fine = {};
-    for (const [k, v] of Object.entries(a.fine || {})) if (v != null) cronaca.fine[Number(k)] = Number(v);
-    cronaca.nome = a.partita_nome || "";
-    memoria = a.memoria && typeof a.memoria === "object" ? a.memoria : { segnalazioni: [], video: {} };
-    const salvate = (Array.isArray(memoria.segnalazioni) ? memoria.segnalazioni : []).map(normale);
-    ultima = null;
-    segnalazioni = daSola && pid ? salvate.concat(segnalazioni.filter((s) => !salvate.some((x) => x.id === s.id))) : salvate;
-    ripristinaVideo();
-    preparaFiltri(); aggiornaTag();
-    if (daSola && pid && segnalazioni.length > salvate.length) salvaPresto();
-  }
-  aggiornaLista(); aggiornaDiChi();
-  if (a.esito && a.esito.t !== window.__esito) { window.__esito = a.esito.t; $("nota-gioco").textContent = a.esito.testo; }
-}
-function preparaFiltri() {
-  const ev = cronaca.eventi, sel = $("f-tipo"), prima = sel.value;
-  const usate = (l, k) => etichette[l].concat([...new Set(segnalazioni.map((s) => s[k]).filter(Boolean))]
-    .filter((e) => !etichette[l].includes(e)));
-  sel.innerHTML = '<option value="">Tutto</option><option value="*">★ Segnalazioni dello staff</option>' +
-    usate("azioni", "azione").map((e) => `<option value="★a:${esc(e)}">★ Azione · ${esc(e)}</option>`).join("") +
-    usate("schemi", "schema").map((e) => `<option value="★s:${esc(e)}">★ Schema · ${esc(e)}</option>`).join("") +
-    (ev.length ? '<option disabled>──────────</option>' + Object.entries(GRUPPI).map(([k, v]) => `<option value="${k}">${v}</option>`).join("") : "");
-  sel.value = [...sel.options].some((o) => o.value === prima) ? prima : "";
-  const sq = [...new Set(ev.map((e) => e.sq).filter(Boolean))];
-  $("f-squadra").innerHTML = '<option value="">Entrambe</option>' + sq.map((x) => `<option>${x}</option>`).join("");
-  const qs = [...new Set(ev.map((e) => e.p).concat(segnalazioni.map((s) => s.p).filter((p) => p != null)))].sort((x, y) => x - y);
-  $("f-quarto").innerHTML = '<option value="">Tutti</option>' + qs.map((p) => `<option value="${p}">${nomeQuarto(p)}</option>`).join("");
-  for (const id of ["f-squadra", "f-giocatore"]) $(id).closest("label").hidden = !ev.length;
-  preparaGiocatori();
-}
-function preparaGiocatori() {
-  const sq = $("f-squadra").value;
-  const gg = [...new Set(cronaca.eventi.filter((e) => e.g && (!sq || e.sq === sq)).map((e) => e.g))].sort();
-  $("f-giocatore").innerHTML = '<option value="">Tutti</option>' + gg.map((x) => `<option>${x}</option>`).join("");
-}
-for (const id of ["f-tipo", "f-squadra", "f-giocatore", "f-quarto"]) $(id).addEventListener("change", () => {
-  if (id === "f-squadra") preparaGiocatori();
-  aggiornaLista();
-});
-// minuto del video di un'azione. Con la grafica: dal cronometro letto nel video (tra due letture si cerca
-// il secondo esatto). Senza grafica: ogni evento ha i secondi reali stimati dall'inizio del quarto (m), cioè
-// il cronometro più le pause tipiche di timeout, falli, liberi e cambi; basta la palla a due, e le
-// correzioni ("l'azione è qui") sono punti noti: tra due si interpola, oltre l'ultimo si usa il ritmo misurato.
-function pendenza(pts) {
-  if (pts.length >= 2) {
-    const a = pts[pts.length - 2], b = pts[pts.length - 1], tratto = Math.max(1, b[0] - a[0]);
-    // il ritmo misurato conta in proporzione al tratto che lo sostiene, e al più per metà: una correzione
-    // sposta le azioni successive, ma non le dilata per tutto il quarto
-    const peso = 0.5 * Math.min(1, tratto / 400);
-    return 1 + peso * (Math.min(1.6, Math.max(0.7, (b[1] - a[1]) / tratto)) - 1);
-  }
-  return 1;
-}
-function valuta(pts, m) {
-  if (!pts.length) return null;
-  if (m <= pts[0][0]) return pts[0][1] - (pts[0][0] - m) * pendenza(pts.slice(0, 2));
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1];
-    if (m <= b[0]) return a[1] + (m - a[0]) * (b[1] - a[1]) / Math.max(1, b[0] - a[0]);
-  }
-  const u = pts[pts.length - 1];
-  return u[1] + (m - u[0]) * pendenza(pts);
-}
-const fineReale = (p) => cronaca.fine[p] != null ? cronaca.fine[p] : 1.25 * durataQuarto(p) + 500;
-const pausaDopo = (p) => p === 2 ? 900 : 120;   // intervallo lungo dopo il 2° quarto
-function inizioStimato(p, prof = 0) {
-  if (cronaca.inizi[p] != null) return cronaca.inizi[p];
-  if (p <= 1 || prof > 8) return null;
-  // fine del periodo prima dal cronometro letto, se c'è
-  const iv = intervallo(p - 1, durataQuarto(p - 1) - 0.5);
-  if (iv) return (iv.lo + iv.hi) / 2 + pausaDopo(p - 1);
-  const pts = puntiPeriodo(p - 1, prof + 1);
-  if (!pts.length) return null;
-  return valuta(pts, fineReale(p - 1)) + pausaDopo(p - 1);
-}
-function puntiPeriodo(p, prof = 0) {
-  const pts = (ancore[p] || []).slice();
-  const i0 = inizioStimato(p, prof);
-  if (i0 != null && !pts.some((x) => x[0] === 0)) pts.push([0, i0]);
-  // inizio del quarto dopo noto: fissa anche la fine reale di questo
-  const dopo = cronaca.inizi[p + 1], fine = fineReale(p);
-  if (dopo != null && i0 != null && !pts.some((x) => x[0] >= fine)) {
-    const t = dopo - pausaDopo(p);
-    if (t > i0) pts.push([fine, Math.min(i0 + 1.6 * fine, Math.max(i0 + 0.7 * fine, t))]);
-  }
-  return pts.sort((x, y) => x[0] - y[0]);
-}
-const reale = (e) => e.m != null ? e.m : e.s * 2.3;
-function stima(e) {
-  const o = stimaGrafica(e);
-  if (o) return Math.max(0, o.t);
-  const v = valuta(puntiPeriodo(e.p), reale(e));
-  return v == null ? null : Math.max(0, v);
-}
-// secondi reali dall'inizio del periodo per un secondo di gioco qualsiasi (per le segnalazioni)
-function mDaGs(p, gs) {
-  const ev = cronaca.eventi.filter((x) => x.p === p);
-  let prima = null, dopo = null;
-  for (const x of ev) {
-    if (x.s <= gs && (!prima || reale(x) > reale(prima))) prima = x;
-    if (x.s > gs && (!dopo || reale(x) < reale(dopo))) dopo = x;
-  }
-  if (dopo) return Math.max(prima ? reale(prima) : 0, reale(dopo) - 1.25 * (dopo.s - gs));
-  return prima ? reale(prima) + 1.25 * (gs - prima.s) : 1.25 * gs;
-}
-function gsDaM(p, m) {
-  const ev = cronaca.eventi.filter((x) => x.p === p).sort((a, b) => reale(a) - reale(b));
-  let prima = null, dopo = null;
-  for (const x of ev) { if (reale(x) <= m) prima = x; else { dopo = x; break; } }
-  const g = prima ? prima.s + Math.max(0, m - reale(prima)) / 1.25 : m / 1.25;
-  return Math.min(dopo ? dopo.s : durataQuarto(p), g);
-}
-const periodi = () => [...new Set(cronaca.eventi.map((e) => e.p))].sort((x, y) => x - y);
-function inizioNoto(p) {
-  if (letture[p] && letture[p].length) return Math.min(letture[p][0][1], cronaca.inizi[p] != null ? cronaca.inizi[p] : Infinity);
-  return inizioStimato(p);
-}
-function periodoA(t) {
-  let p0 = null;
-  for (const p of periodi()) { const a = inizioNoto(p); if (a != null && a <= t + 1) p0 = p; }
-  return p0;
-}
-function gsStimato(p, t) {
-  const L = letture[p];
-  if (L && L.length) {
-    let a = null, b = null;
-    for (const x of L) { if (x[1] <= t) a = x; else if (!b) b = x; }
-    if (a) return Math.min(durataQuarto(p), a[0] + Math.min(t - a[1], b ? b[0] - a[0] : Infinity));
-    return Math.max(0, b[0] - (b[1] - t));
-  }
-  const pts = puntiPeriodo(p);
-  if (!pts.length) return null;
-  let lo = 0, hi = fineReale(p);
-  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (valuta(pts, m) < t) lo = m; else hi = m; }
-  return gsDaM(p, (lo + hi) / 2);
-}
-async function tempoDiGioco(t) {
-  const p = periodoA(t);
-  if (p == null) return null;
-  if (grafica && lettore && !scan && Math.abs(video.currentTime - t) < 1.5) {
-    // il fotogramma che si vede, senza spostare il video (solo se è ancora quello della segnalazione)
-    const r = await inCoda(() => Math.abs(video.currentTime - t) < 1.5 ? leggiOra() : null);
-    if (r != null && r <= durataQuarto(p) + 0.5) return { p, gs: Math.round((durataQuarto(p) - r) * 10) / 10 };
-  }
-  const gs = gsStimato(p, t);
-  return gs == null ? null : { p, gs: Math.round(gs * 10) / 10 };
-}
-// segnalazioni fatte su questo video prima della sincronizzazione: ora hanno anche il tempo di gioco
-function completaSegnalazioni() {
-  for (const s of segnalazioni) {
-    if (s.fp !== impronta || s.p != null) continue;
-    const p = periodoA(s.t), gs = p == null ? null : gsStimato(p, s.t);
-    if (gs != null) { s.p = p; s.gs = Math.round(gs * 10) / 10; }
-  }
-}
-function stimaSegn(s) {
-  if (s.fp && s.fp === impronta) return s.t;
-  if (s.p == null || s.gs == null) return null;
-  return stima({ p: s.p, s: s.gs, m: mDaGs(s.p, s.gs) });
-}
-// voci dell'elenco: azioni della cronaca e segnalazioni dello staff, in ordine di gioco
-function voci() {
-  const t = $("f-tipo").value, sq = $("f-squadra").value, gi = $("f-giocatore").value, q = $("f-quarto").value;
-  const out = [];
-  const soloSegn = t === "*" || t.startsWith("★");
-  if (!soloSegn) for (const e of cronaca.eventi) {
-    if ((t && !IN_GRUPPO[t](e.tipo)) || (sq && e.sq !== sq) || (gi && e.g !== gi) || (q && String(e.p) !== q)) continue;
-    out.push({ e, k: [e.p, e.s, reale(e)] });
-  }
-  if (!sq && !gi && (!t || soloSegn)) for (const s of segnalazioni) {
-    if (t.startsWith("★a:") && s.azione !== t.slice(3)) continue;
-    if (t.startsWith("★s:") && s.schema !== t.slice(3)) continue;
-    if (q && String(s.p) !== q) continue;
-    out.push({ s, k: s.p != null ? [s.p, s.gs, mDaGs(s.p, s.gs)] : [99, s.t, 0] });
-  }
-  return out.sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2]);
-}
-function aggiornaLista() {
-  const c = cronaca.eventi.length > 0;
-  $("sync").hidden = !c;
-  aggiornaSync();
-  const lista = $("lista"); lista.innerHTML = "";
-  const vv = voci();
-  if (!vv.length) {
-    lista.innerHTML = `<div class="vuoto">${c ? "Nessuna azione con questi filtri." :
-      segnalazioni.length ? "Nessuna segnalazione con questi filtri." :
-      "Tocca un tasto sotto il video mentre guardi la partita: la situazione si segna in quel momento e la ritrovi qui."}</div>`;
-  }
-  for (const x of vv.slice(0, 500)) {
-    const r = document.createElement("div");
-    if (x.e) {
-      const e = x.e, t = stima(e);
-      r.className = "voce" + (t == null ? " spenta" : "");
-      r.setAttribute("aria-current", scelto === e ? "true" : "false");
-      r.innerHTML = `<span class="quando">${breveQuarto(e.p)} ${e.cron}</span>` +
-        `<span>${e.g ? `<b>${e.g}</b> · ` : ""}${e.testo}${e.sq ? ` · ${e.sq}` : ""}` +
-        `${e.pt ? ` <span class="quando">${e.pt}</span>` : ""}</span>` +
-        `<span class="quando">${t == null ? "—" : orario(t, false)}</span>`;
-      r.addEventListener("click", () => vaiAzione(e));
-    } else {
-      const s = x.s, t = stimaSegn(s);
-      r.className = "voce segn" + (t == null ? " spenta" : "");
-      r.setAttribute("aria-current", sceltaS === s ? "true" : "false");
-      r.innerHTML = `<span class="quando">${s.p != null ? `${breveQuarto(s.p)} ${cronometro(s.p, s.gs)}` : "★"}</span>` +
-        `<span><b>★ ${esc(s.azione || "")}</b>${s.azione && s.schema ? " · " : ""}${s.schema ? `<b class="sch">${esc(s.schema)}</b>` : ""}` +
-        `${[s.lato === "D" ? "difesa" : "", s.gioc, s.esito ? (ESITI_T.find((x) => x[0] === s.esito) || [])[1] : "", s.zona != null ? ZONE_T[s.zona] : ""]
-            .filter(Boolean).map((x) => ` · ${esc(x)}`).join("")}</span>` +
-        `<span class="quando">${t == null ? "—" : orario(t, false)}${s.prima != null || s.dopo != null ? " ✂" : ""}</span>`;
-      const del = document.createElement("button"); del.className = "x"; del.textContent = "×"; del.title = "Togli la segnalazione";
-      del.addEventListener("click", (ev) => { ev.stopPropagation(); togliSegn(s); });
-      r.appendChild(del);
-      r.addEventListener("click", () => {
-        if (t == null) { nota("Questa segnalazione è stata fatta su un altro video: sincronizza questo video per ritrovarla."); return; }
-        scelto = null; sceltaS = s; aggiornaLista(); riproduci([clipSegn(s, t)]);
-        if (s.fp === impronta) nota("Per correggere la clip: porta il video dove comincia o finisce l'azione e tocca «⏮ Inizio azione» o «⏹ Fine azione».");
-      });
-    }
-    lista.appendChild(r);
-  }
-  $("qui").hidden = !scelto;
-  if (sceltaS && !segnalazioni.includes(sceltaS)) sceltaS = null;
-  aggiornaDettagli();
-  altezza();
-}
-const nota = (t) => { $("nota-cronaca").textContent = t; };
-async function vaiAzione(e) {
-  if (scan || occupato.attivo) return;
-  scelto = e; sceltaS = null; aggiornaLista();
-  if (grafica && letture[e.p]) {
-    await occupato("Allineo l'azione sul cronometro…", async () => {
-      await affina(e);
-      const pr = eventoInizio(e);
-      if (pr) await affina(pr);
-    });
-    salvaPresto();
-  }
-  const v = stima(e);
-  if (v == null) {
-    nota("Prima sincronizza il video: «Sincronizza con il cronometro» o, se non c'è la grafica, «Palla a due qui».");
-    return;
-  }
-  aggiornaLista();
-  riproduci([clipAzione(e, v)]);
-}
-// correzione a mano: il video è sul momento dell'azione scelta
-$("qui").addEventListener("click", () => {
-  if (!scelto) return;
-  const e = scelto, p = e.p, t = video.currentTime;
-  if (letture[p]) {          // con la grafica: la lettura nuova vince su quelle che non tornano più
-    const L = letture[p].filter((x) => !((x[1] < t && x[0] > e.s + 0.5) || (x[1] > t && x[0] < e.s - 0.5)));
-    L.push([e.s, t]); L.sort((a, b) => a[1] - b[1]); letture[p] = L;
-  } else {
-    ancore[p] = (ancore[p] || []).filter((x) => x[0] !== reale(e));
-    ancore[p].push([reale(e), t]);
-  }
-  completaSegnalazioni();
-  nota(`Corretto: ${e.testo} del ${nomeQuarto(p)} al minuto ${orario(t, false)} del video. Le azioni vicine si sono allineate.`);
-  aggiornaLista(); salvaPresto();
-});
-$("seq").addEventListener("click", async () => {
-  if (scan || occupato.attivo) return;
-  const vv = voci().slice(0, 80);
-  const daAffinare = vv.filter((x) => x.e && grafica && letture[x.e.p]);
-  if (daAffinare.length) {
-    await occupato("Allineo le azioni sul cronometro…", async () => {
-      for (let i = 0; i < daAffinare.length; i++) {
-        $("attesa").textContent = `Allineo le azioni sul cronometro: ${i + 1} di ${daAffinare.length}…`;
-        await affina(daAffinare[i].e);
-        const pr = eventoInizio(daAffinare[i].e);
-        if (pr) await affina(pr);
-      }
-    });
-    salvaPresto();
-  }
-  const clip = [];
-  for (const x of vv) {
-    if (x.e) { const v = stima(x.e); if (v != null) clip.push(clipAzione(x.e, v)); }
-    else { const v = stimaSegn(x.s); if (v != null) clip.push(clipSegn(x.s, v)); }
-  }
-  if (!clip.length) { nota("Niente da rivedere: sincronizza prima il video con la partita."); return; }
-  aggiornaLista(); riproduci(clip);
-});
-$("palla-a-due").addEventListener("click", () => {
-  if (!url) return;
-  azzeraSync(); cronaca.inizi[1] = video.currentTime; completaSegnalazioni();
-  nota(`Palla a due al minuto ${orario(video.currentTime, false)} del video. Gli altri quarti sono stimati dai tempi morti della cronaca: se un'azione non coincide, portati sul momento giusto e tocca «📍 L'azione è qui».`);
-  aggiornaLista(); salvaPresto();
-});
-function aggiornaSync() {
-  const ps = periodi(), lett = ps.filter((p) => letture[p] && letture[p].length);
-  const st = $("sync-stato");
-  $("sincronizza").hidden = !!scan; $("ferma-sync").hidden = !scan; $("palla-a-due").hidden = !!scan || !!grafica;
-  if (scan) return;
-  $("sincronizza").textContent = grafica ? "Sincronizza di nuovo" : "Sincronizza con il cronometro";
-  $("sincronizza").classList.toggle("primario", !grafica);
-  $("da-box").hidden = !grafica || !campioni || lett.length >= ps.length;
-  if (grafica && lett.length) {
-    st.innerHTML = `<b>Sincronizzato dal cronometro</b> · ${lett.map((p) => nomeQuarto(p)).join(", ")}. Tocca un'azione: il video va al secondo giusto.`;
-  } else if (cronaca.inizi[1] != null || Object.keys(ancore).length) {
-    st.innerHTML = `<b>Sincronizzato a mano</b> · palla a due ${cronaca.inizi[1] != null ? orario(cronaca.inizi[1], false) : "—"}. I minuti sono stimati: correggi con «📍 L'azione è qui».`;
-  } else {
-    st.textContent = "Per collegare il video alla cronaca: se il video ha la grafica con il tempo, tocca «Sincronizza con il cronometro» (uno o due minuti, una volta sola per video). Altrimenti porta il video alla palla a due e tocca «Palla a due qui».";
-  }
-}
-
-// ------------------------------------------------------------------ lettura del cronometro dalla grafica
-// Il cronometro in sovrimpressione si cerca da solo: componenti dell'immagine a forma di cifra, allineate,
-// con i due punti in mezzo ("08:27", "8:27"; nell'ultimo minuto anche "45.3"). Solo quelle cifre, ripulite,
-// vanno all'OCR (Tesseract, servito dalla piattaforma e in funzione nel browser): fotogrammi e letture
-// restano sul dispositivo. Si legge il video che si vede, per funzionare anche su iPad e iPhone.
-let grafica = null;          // {x0, y0, x1, y1, h, chiaro}: riquadro del cronometro in frazioni del fotogramma
-let letture = {};            // {periodo: [[secondi di gioco, secondi del video], ...]}
-let campioni = null;         // letture della scansione, prima di dividerle nei periodi
-let lettore = null, scan = null, catena = Promise.resolve();
-const PASSO = 30;
-const inCoda = (fn) => { const p = catena.then(fn); catena = p.catch(() => {}); return p; };
-function caricaScript(src) {
-  return new Promise((ok, ko) => {
-    const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s);
-  });
-}
-async function preparaLettore() {
-  if (lettore) return lettore;
-  const base = new URL("ocr/", location.href).href;
-  if (!window.Tesseract) await caricaScript(base + "tesseract.min.js");
-  const worker = await Tesseract.createWorker("eng", 1, { workerPath: base + "worker.min.js", corePath: base,
-                                                          langPath: base.slice(0, -1), gzip: true });
-  await worker.setParameters({ tessedit_char_whitelist: "0123456789:.", tessedit_pageseg_mode: "7" });
-  const tela2 = document.createElement("canvas");
-  lettore = { worker, tela2, g2: tela2.getContext("2d", { willReadFrequently: true }) };
-  return lettore;
-}
-async function occupato(testo, fn) {
-  occupato.attivo = true; $("attesa").textContent = testo; $("attesa").hidden = false;
-  video.pause(); coda = null;
-  try { return await fn(); } finally { occupato.attivo = false; $("attesa").hidden = true; }
-}
-function cerca(v, t) {
-  return new Promise((ok) => {
-    const fatto = () => { v.removeEventListener("seeked", fatto); clearTimeout(tm); ok(); };
-    const tm = setTimeout(fatto, 3000);
-    v.addEventListener("seeked", fatto); v.currentTime = Math.max(0, Math.min(t, (v.duration || t) - 0.05));
-  });
-}
-function grigio(d, W, H) {
-  const g = new Uint8Array(W * H);
-  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (77 * d[i] + 150 * d[i + 1] + 29 * d[i + 2]) >> 8;
-  return g;
-}
-// soglia locale: testo chiaro (o scuro) rispetto alla media dei dintorni
-function soglia(g, W, H, r, C, chiaro) {
-  const I = new Float64Array((W + 1) * (H + 1)), b = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) {
-    let s = 0;
-    for (let x = 0; x < W; x++) { s += g[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + s; }
-  }
-  for (let y = 0; y < H; y++) {
-    const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
-    for (let x = 0; x < W; x++) {
-      const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
-      const m = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
-      const v = g[y * W + x];
-      b[y * W + x] = chiaro ? (v > m + C ? 1 : 0) : (v < m - C ? 1 : 0);
-    }
-  }
-  return b;
-}
-function componenti(b, W, H) {
-  const lab = new Int32Array(W * H).fill(-1), out = [], pila = new Int32Array(W * H);
-  for (let i = 0; i < b.length; i++) {
-    if (!b[i] || lab[i] >= 0) continue;
-    const id = out.length; let n = 0, sp = 0, x0 = W, y0 = H, x1 = 0, y1 = 0;
-    pila[sp++] = i; lab[i] = id;
-    while (sp) {
-      const j = pila[--sp], x = j % W, y = (j - x) / W; n++;
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (x > 0 && b[j - 1] && lab[j - 1] < 0) { lab[j - 1] = id; pila[sp++] = j - 1; }
-      if (x < W - 1 && b[j + 1] && lab[j + 1] < 0) { lab[j + 1] = id; pila[sp++] = j + 1; }
-      if (y > 0 && b[j - W] && lab[j - W] < 0) { lab[j - W] = id; pila[sp++] = j - W; }
-      if (y < H - 1 && b[j + W] && lab[j + W] < 0) { lab[j + W] = id; pila[sp++] = j + W; }
-    }
-    out.push({ id, n, x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 });
-  }
-  return { lab, cc: out };
-}
-// candidati a cronometro in un'immagine grigia: {box, h, chiaro, ids, lab, W}
-function cercaOrologi(g, W, H, opz = {}) {
-  const trovati = [];
-  for (const chiaro of [true, false]) {
-    const b = soglia(g, W, H, Math.max(6, Math.round((opz.hmin || H / 40) * (opz.hmin ? 1.2 : 1))), 18, chiaro);
-    const { lab, cc } = componenti(b, W, H);
-    const hmin = opz.hmin || Math.max(6, H * 0.012), hmax = opz.hmax || H * 0.14;
-    // cifre: una componente alta come il testo; a bassa risoluzione due cifre vicine si toccano e
-    // diventano una sola componente larga il doppio, che si divide a metà
-    const cifre = [];
-    for (const c of cc) {
-      if (c.h < hmin || c.h > hmax || c.n < 0.12 * c.w * c.h) continue;
-      const r = c.w / c.h;
-      if (r >= 0.15 && r <= 1.0) cifre.push(c);
-      else if (r > 1.0 && r <= 2.1) {
-        const m = Math.round(c.w / 2);
-        cifre.push({ ...c, x1: c.x0 + m - 1, w: m }, { ...c, x0: c.x0 + m, w: c.w - m });
-      }
-    }
-    cifre.sort((a, b) => a.x0 - b.x0);
-    const punti = cc.filter((c) => c.w <= 0.5 * hmax && c.h <= 0.5 * hmax && c.w / c.h > 0.4 && c.w / c.h < 2.5 &&
-                                   c.n >= 0.4 * c.w * c.h);
-    const tra = (xa, xb, a, cond) => punti.find((p) => p.x0 >= xa - 1 && p.x1 <= xb + 1 && p.h <= 0.35 * a.h && cond(p));
-    for (let i = 0; i < cifre.length; i++) {
-      const a = cifre[i], fila = [a];
-      for (let j = i + 1; j < cifre.length && fila.length < 4; j++) {
-        const c = cifre[j], u = fila[fila.length - 1];
-        if (c.x0 - u.x1 > 1.3 * a.h) break;
-        if (c.x0 <= u.x1 - 0.3 * c.w && c.id !== u.id) continue;
-        if (Math.abs(c.h - a.h) > 0.18 * a.h || Math.abs(c.y0 - a.y0) > 0.18 * a.h || Math.abs(c.y1 - a.y1) > 0.18 * a.h) continue;
-        fila.push(c);
-      }
-      let parti = null;
-      for (const n of [4, 3]) {                     // "08:27" e "8:27": i due punti tra minuti e secondi
-        if (parti || fila.length < n) continue;
-        const f = fila.slice(0, n), xa = f[n - 3].x1, xb = f[n - 2].x0;
-        if (xb - xa < 0.12 * a.h) continue;
-        const su = tra(xa, xb, a, (p) => p.y0 >= a.y0 - 0.1 * a.h && p.y1 <= a.y0 + 0.6 * a.h);
-        const giu = tra(xa, xb, a, (p) => p !== su && p.y0 >= a.y0 + 0.4 * a.h && p.y1 <= a.y1 + 0.1 * a.h);
-        if (su && giu) parti = [...f, su, giu];
-      }
-      for (const n of opz.decimi ? [3, 2] : []) {   // "45.3" e "8.4": il punto in basso prima dei decimi
-        if (parti || fila.length < n) continue;
-        const f = fila.slice(0, n), xa = f[n - 2].x1, xb = f[n - 1].x0;
-        if (xb - xa < 0.08 * a.h) continue;
-        const pt = tra(xa, xb, a, (p) => p.y0 >= a.y0 + 0.6 * a.h && p.y1 <= a.y1 + 0.15 * a.h);
-        if (pt) parti = [...f, pt];
-      }
-      if (!parti) continue;
-      const box = { x0: Math.min(...parti.map((p) => p.x0)), y0: Math.min(...parti.map((p) => p.y0)),
-                    x1: Math.max(...parti.map((p) => p.x1)), y1: Math.max(...parti.map((p) => p.y1)) };
-      trovati.push({ chiaro, box, h: a.h, ids: new Set(parti.map((p) => p.id)), lab, W });
-    }
-  }
-  // un riquadro dentro un altro ("3:08" dentro "03:08"): si tiene il più grande
-  return trovati.filter((t) => !trovati.some((u) => u !== t && u.box.x0 <= t.box.x0 && u.box.x1 >= t.box.x1 &&
-    u.box.y0 <= t.box.y0 + 1 && u.box.y1 >= t.box.y1 - 1 && (u.box.x1 - u.box.x0 > t.box.x1 - t.box.x0)));
-}
-// immagine pulita per l'OCR: il grigio del riquadro ingrandito (cifre alte ~48 px), soglia di Otsu, testo
-// nero su bianco; tutto ciò che non tocca le cifre trovate diventa bianco
-function ritaglioPulito(t, g) {
-  const { box, ids, lab, W } = t, H = lab.length / W, pad = 12, k = 48 / t.h, m = Math.max(1, Math.round(t.h * 0.08));
-  const bx0 = Math.max(0, box.x0 - m), by0 = Math.max(0, box.y0 - m), bx1 = Math.min(W - 1, box.x1 + m), by1 = Math.min(H - 1, box.y1 + m);
-  const w = bx1 - bx0 + 1, h = by1 - by0 + 1;
-  const s = document.createElement("canvas"); s.width = w; s.height = h;
-  const sg = s.getContext("2d"), im = sg.createImageData(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const v = g[(by0 + y) * W + bx0 + x], i = (y * w + x) * 4;
-    im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255;
-  }
-  sg.putImageData(im, 0, 0);
-  const c = document.createElement("canvas"); c.width = Math.round(w * k) + 2 * pad; c.height = Math.round(h * k) + 2 * pad;
-  const cg = c.getContext("2d", { willReadFrequently: true });
-  cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = "high";
-  cg.drawImage(s, pad, pad, c.width - 2 * pad, c.height - 2 * pad);
-  const d = cg.getImageData(0, 0, c.width, c.height), p = d.data, ist = new Array(256).fill(0);
-  const dentro = new Uint8Array(c.width * c.height);
-  for (let Y = pad; Y < c.height - pad; Y++) for (let X = pad; X < c.width - pad; X++) {
-    const x = Math.floor((X - pad) / k) + bx0, y = Math.floor((Y - pad) / k) + by0;
-    let vicino = false;
-    for (let dy = -m; dy <= m && !vicino; dy++) for (let dx = -m; dx <= m; dx++) {
-      const xx = x + dx, yy = y + dy;
-      if (xx >= 0 && yy >= 0 && xx < W && yy < H && ids.has(lab[yy * W + xx])) { vicino = true; break; }
-    }
-    if (vicino) { dentro[Y * c.width + X] = 1; ist[p[(Y * c.width + X) * 4]]++; }
-  }
-  let tot = 0, somma = 0;
-  for (let i = 0; i < 256; i++) { tot += ist[i]; somma += i * ist[i]; }
-  let sB = 0, wB = 0, sg2 = 128, meglio = -1;
-  for (let i = 0; i < 256; i++) {
-    wB += ist[i]; if (!wB || wB === tot) continue; sB += i * ist[i];
-    const v2 = wB * (tot - wB) * (sB / wB - (somma - sB) / (tot - wB)) ** 2;
-    if (v2 > meglio) { meglio = v2; sg2 = i; }
-  }
-  for (let j = 0; j < dentro.length; j++) {
-    const v = p[j * 4], testo = dentro[j] && (t.chiaro ? v > sg2 : v <= sg2);
-    p[j * 4] = p[j * 4 + 1] = p[j * 4 + 2] = testo ? 0 : 255; p[j * 4 + 3] = 255;
-  }
-  cg.putImageData(d, 0, 0);
-  return c;
-}
-// testo letto -> secondi che mancano alla fine del periodo ("08:27", "8:27", "45.3")
-function leggiTesto(t) {
-  t = (t || "").replace(/\s/g, "").replace(/,/g, ".").replace(/^[.:]+|[.:]+$/g, "");
-  let m = t.match(/^(\d{1,2}):(\d{2})$/);
-  if (m && +m[2] < 60 && +m[1] <= 12) return +m[1] * 60 + +m[2];
-  m = t.match(/^(\d{1,2})\.(\d)$/);
-  if (m && +m[1] < 60) return +m[1] + +m[2] / 10;
-  return null;
-}
-// parte del fotogramma che si vede, in grigio (frazioni del fotogramma; al massimo maxPx pixel)
-function grigioDi(x0, y0, x1, y1, maxPx) {
-  const W0 = video.videoWidth, H0 = video.videoHeight;
-  const sx = Math.max(0, Math.floor(x0 * W0)), sy = Math.max(0, Math.floor(y0 * H0));
-  const sw = Math.min(W0, Math.ceil(x1 * W0)) - sx, sh = Math.min(H0, Math.ceil(y1 * H0)) - sy;
-  if (sw < 8 || sh < 8) return null;
-  const k = Math.min(1, Math.sqrt(maxPx / (sw * sh))), W = Math.round(sw * k), H = Math.round(sh * k);
-  const { tela2, g2 } = lettore;
-  tela2.width = W; tela2.height = H;
-  g2.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
-  return { g: grigio(g2.getImageData(0, 0, W, H).data, W, H), W, H, sx, sy, k, W0, H0 };
-}
-async function leggiCandidato(fr, c) {
-  const { data } = await lettore.worker.recognize(ritaglioPulito(c, fr.g));
-  const testo = (data.text || "").trim();
-  return { r: (data.confidence || 0) >= 50 ? leggiTesto(testo) : null, testo };
-}
-// tutti i cronometri leggibili nel fotogramma
-async function trovaQui() {
-  if (!video.videoWidth) return [];
-  const fr = grigioDi(0, 0, 1, 1, 2.2e6), out = [];
-  if (!fr) return out;
-  for (const c of cercaOrologi(fr.g, fr.W, fr.H).slice(0, 8)) {
-    const { r, testo } = await leggiCandidato(fr, c);
-    if (r == null || r > 600.5 || !testo.includes(":")) continue;
-    const X = (x) => (fr.sx + x / fr.k) / fr.W0, Y = (y) => (fr.sy + y / fr.k) / fr.H0;
-    out.push({ x0: X(c.box.x0), y0: Y(c.box.y0), x1: X(c.box.x1 + 1), y1: Y(c.box.y1 + 1), h: c.h / fr.k / fr.H0, chiaro: c.chiaro, r });
-  }
-  return out;
-}
-// il cronometro nel fotogramma che si vede, nella posizione già trovata
-async function leggiOra() {
-  const z = grafica;
-  if (!z || !video.videoWidth) return null;
-  const ar = video.videoHeight / video.videoWidth, mx = 2.5 * z.h * ar, my = 1.2 * z.h;
-  const fr = grigioDi(z.x0 - mx, z.y0 - my, z.x1 + mx, z.y1 + my, 4e5);
-  if (!fr) return null;
-  const hp = z.h * fr.H0 * fr.k;
-  const cx = ((z.x0 + z.x1) / 2 * fr.W0 - fr.sx) * fr.k, cy = ((z.y0 + z.y1) / 2 * fr.H0 - fr.sy) * fr.k;
-  const cand = cercaOrologi(fr.g, fr.W, fr.H, { hmin: 0.72 * hp, hmax: 1.35 * hp, decimi: true })
-    .map((c) => ({ c, d: Math.hypot((c.box.x0 + c.box.x1) / 2 - cx, (c.box.y0 + c.box.y1) / 2 - cy) }))
-    .filter((x) => x.d < 2.2 * hp).sort((a, b) => a.d - b.d);
-  for (const { c } of cand.slice(0, 2)) {
-    const { r } = await leggiCandidato(fr, c);
-    if (r != null) return r;
-  }
-  return null;
-}
-const leggiA = (t) => inCoda(async () => { await cerca(video, t); return leggiOra(); });
-// cerca la grafica: nel fotogramma attuale, poi in altri punti del video. Un cronometro vero si conferma
-// due secondi dopo (stesso tempo o qualche secondo in meno) e cambia nel resto della partita.
-async function cercaGrafica(dur, stato) {
-  const qui = video.currentTime;
-  for (const f of [null, 0.5, 0.25, 0.75, 0.1, 0.4, 0.6, 0.9, 0.2, 0.8]) {
-    if (scan && scan.stop) return null;
-    const t = f == null ? qui : f * dur;
-    const trovati = await inCoda(async () => { await cerca(video, t); return trovaQui(); });
-    for (const c of trovati) {
-      grafica = c;
-      const r2 = await leggiA(Math.min(dur - 0.1, t + 2));
-      if (r2 == null || r2 > c.r + 0.6 || r2 < c.r - 3.5) continue;
-      let cambia = null;
-      for (const f2 of [0.3, 0.55, 0.8, 0.15]) {
-        const r3 = await leggiA((t + f2 * dur) % dur);
-        if (r3 != null) { cambia = Math.abs(r3 - c.r) > 0.5; if (cambia) break; }
-      }
-      if (cambia !== false) return c;
-    }
-    stato("Cerco la grafica con il tempo…");
-  }
-  grafica = null;
-  return null;
-}
-// periodi dalla sequenza delle letture: il cronometro scende; quando torna pieno inizia un nuovo periodo
-function assegnaPeriodi(cc, da) {
-  let p = da;
-  const buone = [];
-  for (const [t, r] of cc) {
-    if (r == null) continue;
-    const u = buone[buone.length - 1];
-    if (u && u.p === p && r > u.r + 20 && r >= durataQuarto(p + 1) - 100 && u.r <= 150) p += 1;
-    if (r > durataQuarto(p) + 0.5) continue;
-    buone.push({ t, r, p });
-  }
-  // dentro un periodo il tempo che manca non può salire: si tiene la sequenza più lunga che scende, così
-  // le letture isolate sbagliate restano fuori senza portarsi via quelle buone vicine
-  const out = {};
-  for (const q of new Set(buone.map((x) => x.p))) {
-    const L = buone.filter((x) => x.p === q), lung = L.map(() => 1), da = L.map(() => -1);
-    for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) {
-      if (L[i].r <= L[j].r + 1.5 && lung[j] + 1 > lung[i]) { lung[i] = lung[j] + 1; da[i] = j; }
-    }
-    const tenute = [];
-    for (let k = lung.indexOf(Math.max(...lung)); k >= 0; k = da[k]) tenute.unshift(L[k]);
-    out[q] = tenute.map((x) => [durataQuarto(q) - x.r, x.t]);
-  }
-  return out;
-}
-async function applicaCampioni(stato) {
-  letture = assegnaPeriodi(campioni, Number($("da").value) || 1);
-  cronaca.inizi = {}; ancore = {};
-  const ps = Object.keys(letture).map(Number).sort((a, b) => a - b);
-  if (!ps.length) { grafica = null; stato("Ho trovato la grafica ma non riesco a seguire il cronometro: porta il video alla palla a due e tocca «Palla a due qui»."); return; }
-  // inizio di ogni periodo: l'istante in cui il cronometro parte dal tempo pieno
-  for (const p of ps) {
-    if (letture[p][0][0] > PASSO + 5) continue;      // il video non contiene l'inizio di questo periodo
-    stato(`Cerco l'inizio del ${nomeQuarto(p)}…`);
-    await affinaS(p, 0.5);
-    const iv = intervallo(p, 0.5);
-    if (iv) cronaca.inizi[p] = Math.max(0, (iv.lo + iv.hi) / 2 - 0.5);
-  }
-  completaSegnalazioni();
-  stato(`Sincronizzato dal cronometro: ${ps.map((p) => nomeQuarto(p)).join(", ")}.`);
-}
-async function sincronizza() {
-  if (!url || scan || occupato.attivo) return;
-  if (!isFinite(video.duration) || !video.duration) { nota("Il video non è ancora pronto: riprova tra un attimo."); return; }
-  scan = { stop: false };
-  const prima = video.currentTime, dur = video.duration;
-  video.pause(); coda = null;
-  const stato = (t) => { $("sync-stato").textContent = t; $("attesa").textContent = t; };
-  $("attesa").hidden = false; aggiornaSync();
-  let fatto = false;
-  try {
-    stato("Preparo la lettura del cronometro…");
-    await preparaLettore();
-    stato("Cerco la grafica con il tempo…");
-    const g = await cercaGrafica(dur, stato);
-    if (!g) {
-      if (!scan.stop) stato("Non trovo il cronometro nella grafica di questo video. Se il video non ha la grafica con il tempo, porta il video alla palla a due e tocca «Palla a due qui».");
-      return;
-    }
-    grafica = g;
-    const cc = [], t0 = performance.now();
-    for (let t = 1; t < dur && !scan.stop; t += PASSO) {
-      let tt = t, r = await leggiA(t);
-      if (r == null && t + 6 < dur) { tt = t + 6; r = await leggiA(tt); }   // replay o pubblicità: poco dopo
-      cc.push([tt, r]);
-      const f = t / dur, sec = (performance.now() - t0) / 1000;
-      stato(`Leggo il cronometro: ${Math.round(100 * f)}%` + (f > 0.06 ? ` · circa ${Math.max(1, Math.ceil(sec * (1 - f) / f))} s` : ""));
-    }
-    if (scan.stop) { stato("Sincronizzazione interrotta."); grafica = null; return; }
-    campioni = cc;
-    await applicaCampioni(stato);
-    fatto = !!grafica;
-  } catch (err) {
-    grafica = null;
-    stato("Lettura del cronometro non riuscita su questo dispositivo: porta il video alla palla a due e tocca «Palla a due qui».");
-  } finally {
-    const msg = $("sync-stato").textContent;
-    scan = null; $("attesa").hidden = true;
-    await cerca(video, prima);
-    aggiornaLista(); if (!fatto) $("sync-stato").textContent = msg;
-    salvaPresto();
-  }
-}
-$("sincronizza").addEventListener("click", sincronizza);
-$("ferma-sync").addEventListener("click", () => { if (scan) scan.stop = true; });
-$("da").addEventListener("change", async () => {
-  if (!campioni || scan || occupato.attivo) return;
-  await occupato("Ricalcolo i quarti…", () => applicaCampioni((t) => { $("attesa").textContent = t; }));
-  aggiornaLista(); salvaPresto();
-});
-function inserisci(p, gs, t) {
-  const L = letture[p] || (letture[p] = []);
-  L.push([gs, t]); L.sort((a, b) => a[1] - b[1]);
-}
-// intervallo del video in cui il cronometro ha raggiunto il secondo di gioco s del periodo p
-function intervallo(p, s) {
-  const L = letture[p];
-  if (!L || L.length < 2) return null;
-  const j = L.findIndex((x) => x[0] >= s - 0.05);
-  if (j === -1) { const u = L[L.length - 1]; return { lo: u[1] + (s - u[0]), hi: u[1] + (s - u[0]), a: u[1], b: null }; }
-  if (j === 0) { const a = L[0]; return { lo: a[1] - (a[0] - s), hi: a[1], a: null, b: a[1] }; }
-  const a = L[j - 1], b = L[j];
-  return { lo: Math.min(b[1], a[1] + (s - a[0])), hi: Math.max(a[1], b[1] - (b[0] - s)), a: a[1], b: b[1] };
-}
-// azioni dello stesso secondo di gioco (fallo e liberi, tiro e rimbalzo…): i secondi reali del modello dicono
-// l'ordine e le pause relative, la grafica quando il cronometro si è fermato e quando è ripartito
-function gruppo(e) {
-  const stessi = cronaca.eventi.filter((x) => x.p === e.p && x.s === e.s).sort((a, b) => reale(a) - reale(b));
-  if (!stessi.length) return { stessi, m0: reale(e), fineModello: null };
-  const dopo = cronaca.eventi.filter((x) => x.p === e.p && x.s > e.s).sort((a, b) => a.s - b.s || reale(a) - reale(b))[0];
-  const m0 = reale(stessi[0]);
-  const fineModello = dopo ? reale(dopo) - 1.25 * (dopo.s - e.s) - m0 : null;
-  return { stessi, m0, fineModello };
-}
-// azioni dopo cui il cronometro si ferma: falli, timeout, liberi, palle perse senza recupero (fuori, infrazioni)
-// e, negli ultimi due minuti dell'ultimo quarto e dei supplementari, i canestri
-function fermaCronometro(e) {
-  const t = e.tipo || "";
-  if (t.startsWith("fallo") || t === "timeout" || t.startsWith("tl_")) return true;
-  if (t === "persa") return !cronaca.eventi.some((x) => x.p === e.p && x.s === e.s && x.tipo === "recupero");
-  return (t === "tiro2_fatto" || t === "tiro3_fatto") && e.p >= 4 && e.s >= durataQuarto(e.p) - 120;
-}
-function stimaGrafica(e) {
-  const iv = intervallo(e.p, e.s);
-  if (!iv) return null;
-  // la grafica mostra il secondo dell'azione da A (arriva) a B (passa al secondo dopo)
-  const A = (iv.lo + iv.hi) / 2, ivB = intervallo(e.p, e.s + 1), B = ivB ? (ivB.lo + ivB.hi) / 2 : null;
-  const { stessi, m0, fineModello } = gruppo(e);
-  if (B == null || B - A <= 1.6) {                 // il cronometro è passato senza fermarsi
-    return { t: B == null ? A + 0.5 : (A + B) / 2, incerto: iv.hi - iv.lo };
-  }
-  // il cronometro si è fermato in quel secondo. Se l'ha fermato una delle azioni, quelle fino a lei sono
-  // avvenute appena prima della fermata e i liberi dentro la fermata, con le pause del modello riscalate
-  // sulla sua durata vera; le altre (il rimbalzo dell'ultimo libero, la rimessa persa) alla ripresa del
-  // gioco. Se nessuna azione lo ferma, sono tutte avvenute alla ripresa.
-  const ferma = stessi.findIndex(fermaCronometro), i = Math.max(0, stessi.indexOf(e));
-  const ripresa = B - 0.5;
-  if (ferma === -1) return { t: ripresa, incerto: iv.hi - iv.lo };
-  const stop = A + 0.5;
-  if (i <= ferma) return { t: stop, incerto: iv.hi - iv.lo };
-  // a palla viva (rimbalzo, palla persa o recuperata, tiro) dopo la fermata: alla ripresa; timeout, falli e
-  // assist cadono dentro la fermata, appena dopo il fischio
-  if (/^(rimb_|persa|recupero|stoppata|tiro)/.test(e.tipo)) return { t: ripresa, incerto: iv.hi - iv.lo };
-  if (!e.tipo.startsWith("tl_")) return { t: stop, incerto: iv.hi - iv.lo };
-  const off = reale(e) - reale(stessi[ferma]);
-  const tot = fineModello != null ? fineModello - (reale(stessi[ferma]) - m0) : null;
-  const k = tot > 1 ? Math.min(3, Math.max(0.3, (ripresa - stop) / tot)) : 1;
-  return { t: Math.min(ripresa, stop + off * k), incerto: iv.hi - iv.lo };
-}
-async function affina(e) {
-  await affinaS(e.p, e.s);
-  await affinaS(e.p, e.s + 1);
-}
-async function affinaS(p, sec) {
-  if (!lettore || !grafica) return;
-  for (let k = 0; k < 8; k++) {
-    const iv = intervallo(p, sec);
-    if (!iv || iv.a == null || iv.b == null || iv.b - iv.a <= 1.2) return;
-    // grafica assente (replay, pubblicità): si provano punti vicini dentro l'intervallo
-    const meta = (iv.a + iv.b) / 2, largo = (iv.b - iv.a) / 2;
-    let letta = false;
-    for (const d of [0, 2, -3, 5, -6, 8]) {
-      if (Math.abs(d) >= largo) continue;
-      const r = await leggiA(meta + d);
-      if (r != null && r <= durataQuarto(p) + 0.5) { inserisci(p, durataQuarto(p) - r, meta + d); letta = true; break; }
-    }
-    if (!letta) return;
-    // la nuova lettura deve rispettare l'ordine, altrimenti si scarta
-    const L = letture[p];
-    letture[p] = L.filter((x, i) => !(i > 0 && x[0] < L[i - 1][0] - 1.5) && !(i < L.length - 1 && x[0] > L[i + 1][0] + 1.5));
-  }
-}
+function annullaDisegno() { if (corrente && corrente.forme.length) { rifare.push(corrente.forme.pop()); aggiornaMomenti(); disegna(); } }
+$("annulla-d").addEventListener("click", annullaDisegno);
+$("ripeti").addEventListener("click", () => { if (!rifare.length) return; const m = corrente || momentoQui(true); m.forme.push(rifare.pop()); corrente = m; aggiornaMomenti(); disegna(); });
+$("pulisci").addEventListener("click", () => { if (corrente) { rifare = corrente.forme.slice().reverse(); corrente.forme = []; aggiornaMomenti(); disegna(); } });
+$("tieni").addEventListener("click", () => { tieni = !tieni; $("tieni").setAttribute("aria-pressed", tieni ? "true" : "false"); disegna(); });
 
 // ------------------------------------------------------------------ dal video alla lavagna dei giochi
 const PUNTI_AREA = ["angolo dell'area sul fondo, lato lontano", "angolo dell'area sul fondo, lato vicino",
@@ -2016,102 +1287,121 @@ function righeCampo(r) {
   }
   g.restore();
 }
+function impostaModo(m) { modo = m; area.classList.toggle("disegno", disegno || !!modo); if (!modo) avvisoFisso(""); }
 function aggiornaPassi() {
-  const box = $("passi-gioco");
   const att = posti.filter((q) => q.id[0] === "o").length, dif = posti.length - att;
   const passi = [
     [H ? "Campo tarato ✓" : `Taratura: ${tocchiArea.length} di 4`, H ? "fatto" : modo === "taratura" ? "ora" : ""],
     [`Attaccanti: ${att} di 5`, att === 5 ? "fatto" : modo === "giocatori" && att < 5 ? "ora" : ""],
     [senzaDifesa ? "Senza difesa" : `Difensori: ${dif} di 5`, dif === 5 || senzaDifesa ? "fatto" : modo === "giocatori" && att === 5 ? "ora" : ""],
   ];
-  box.innerHTML = passi.map(([t, c]) => `<span class="${c}">${t}</span>`).join("");
-  if (modo === "taratura") $("stato").textContent = `Tocca: ${PUNTI_AREA[tocchiArea.length]}`;
+  $("passi-gioco").innerHTML = passi.map(([t, c]) => `<span class="${c}">${t}</span>`).join("");
+  if (modo === "taratura") avvisoFisso(`Tocca: ${PUNTI_AREA[tocchiArea.length]}`);
   if (modo === "giocatori") {
     const prossimo = ORDINE[posti.length];
-    $("stato").textContent = prossimo ? `Tocca i piedi ${prossimo[0] === "o" ? "dell'attaccante " + prossimo[1] : "del difensore X" + prossimo[1]}` : "Fatto";
+    avvisoFisso(prossimo ? `Tocca i piedi ${prossimo[0] === "o" ? "dell'attaccante " + prossimo[1] : "del difensore X" + prossimo[1]}` : "Fatto");
   }
-  if (modo) $("stato").hidden = false;
   $("righe").setAttribute("aria-pressed", mostraRighe ? "true" : "false");
+  altezza();
 }
 function toccoGioco(p) {
   if (modo === "taratura") {
     tocchiArea.push(p);
     if (tocchiArea.length === 4) {
-      const lato = (tocchiArea[0][0] + tocchiArea[1][0]) / 2 < (tocchiArea[2][0] + tocchiArea[3][0]) / 2 ? "sinistra" : "destra";
-      H = omografia(tocchiArea, AREA[lato]); Hinv = omografia(AREA[lato], tocchiArea);
-      modo = null; mostraRighe = !!H; tocchiArea = [];
+      const ls = (tocchiArea[0][0] + tocchiArea[1][0]) / 2 < (tocchiArea[2][0] + tocchiArea[3][0]) / 2 ? "sinistra" : "destra";
+      H = omografia(tocchiArea, AREA[ls]); Hinv = omografia(AREA[ls], tocchiArea);
+      impostaModo(null); mostraRighe = !!H; tocchiArea = [];
       $("nota-gioco").textContent = H ? "Campo tarato: le righe azzurre devono coincidere con quelle del parquet. Se non coincidono, rifai la taratura." :
         "Taratura non riuscita: tocca i 4 angoli con più precisione.";
     }
   } else if (modo === "giocatori") {
     posti.push({ id: ORDINE[posti.length], p });
-    if (posti.length === 10) modo = null;
+    if (posti.length === 10) impostaModo(null);
   }
   aggiornaPassi(); disegna();
 }
 $("tara").addEventListener("click", () => {
-  if (!url) return;
-  video.pause(); modo = "taratura"; tocchiArea = []; H = null; Hinv = null; mostraRighe = false;
+  if (!url) { lampo("Carica prima il video"); return; }
+  video.pause(); impostaModo("taratura"); tocchiArea = []; H = null; Hinv = null; mostraRighe = false;
   aggiornaPassi(); disegna();
 });
 $("righe").addEventListener("click", () => { mostraRighe = !mostraRighe && !!Hinv; aggiornaPassi(); disegna(); });
 $("posiziona").addEventListener("click", () => {
-  if (!url) return;
+  if (!url) { lampo("Carica prima il video"); return; }
   if (!H) { $("nota-gioco").textContent = "Prima tara il campo: tocca i 4 angoli dell'area."; return; }
-  video.pause(); modo = "giocatori"; posti = []; senzaDifesa = false; aggiornaPassi(); disegna();
+  video.pause(); impostaModo("giocatori"); posti = []; senzaDifesa = false; aggiornaPassi(); disegna();
 });
 $("annulla-g").addEventListener("click", () => {
   if (modo === "taratura") tocchiArea.pop();
-  else { posti.pop(); if (posti.length < 10 && H) modo = "giocatori"; senzaDifesa = false; }
+  else { posti.pop(); if (posti.length < 10 && H) impostaModo("giocatori"); senzaDifesa = false; }
   aggiornaPassi(); disegna();
 });
 $("senza-difesa").addEventListener("click", () => {
   if (posti.filter((q) => q.id[0] === "o").length < 5) { $("nota-gioco").textContent = "Tocca prima i 5 attaccanti."; return; }
-  posti = posti.filter((q) => q.id[0] === "o"); senzaDifesa = true; modo = null; aggiornaPassi(); disegna();
+  posti = posti.filter((q) => q.id[0] === "o"); senzaDifesa = true; impostaModo(null); aggiornaPassi(); disegna();
 });
 function aggiornaDiChi() {
   const sel = $("di-chi"), prima = sel.value;
-  sel.innerHTML = (cronaca.squadre || []).map((q) => `<option value="${q.id}">${q.mia ? "Nostro · " : ""}${q.nome}</option>`).join("");
+  sel.innerHTML = (cronaca.squadre || []).map((q) => `<option value="${esc(q.id)}">${q.mia ? "Nostro · " : ""}${q.nome}</option>`).join("");
   if ([...sel.options].some((o) => o.value === prima)) sel.value = prima;
   $("crea-gioco").disabled = !IN_APP || !sel.options.length;
 }
 $("crea-gioco").addEventListener("click", () => {
   const att = posti.filter((q) => q.id[0] === "o");
   if (!H || att.length < 5) { $("nota-gioco").textContent = "Servono il campo tarato e i 5 attaccanti."; return; }
-  const giocatori = posti.map((q) => {
+  const gioc = posti.map((q) => {
     let [x, y] = proietta(H, q.p);
     x = Math.round(Math.min(150, Math.max(0, x)) * 10) / 10; y = Math.round(Math.min(140, Math.max(0, y)) * 10) / 10;
     return { id: q.id, tipo: q.id[0], n: Number(q.id.slice(1)), x, y };
   });
-  const difesa = giocatori.some((q) => q.tipo === "x");
+  const difesa = gioc.some((q) => q.tipo === "x");
   const rif = $("di-chi").value, mia = (cronaca.squadre.find((q) => String(q.id) === rif) || {}).mia;
-  const palla = "o" + $("palla").value, quando = orario(video.currentTime, false);
+  const palla = "o" + $("palla").value, quando = orario(ora(), false);
   const gioco = {
     id: "v" + Date.now(), nome: $("nome-gioco").value.trim() || `Dal video · ${quando}`,
     tipo: mia ? "nostro" : "avversaria", palla, difesa, difesaTipo: difesa ? "manuale" : "nessuna",
-    fasi: [{ giocatori, linee: [], palla, nota: `Posizioni dal video al minuto ${quando}${cronaca.nome ? ` (${cronaca.nome})` : ""}.` }],
+    fasi: [{ giocatori: gioc, linee: [], palla, nota: `Posizioni dal video al minuto ${quando}${cronaca.nome ? ` (${cronaca.nome})` : ""}.` }],
   };
   invia({ azione: "gioco", riferimento: rif, gioco, t: Date.now() });
   $("nota-gioco").textContent = "Gioco inviato alla lavagna…";
 });
+$("dGioco").addEventListener("toggle", () => { if ($("dGioco").open) aggiornaPassi(); else { impostaModo(null); disegna(); } altezza(); });
+document.querySelectorAll("details").forEach((d) => d.addEventListener("toggle", altezza));
 
-// tastiera
+// ------------------------------------------------------------------ tastiera
 document.addEventListener("keydown", (e) => {
-  if (!url || e.target.tagName === "INPUT" && e.target.type !== "range") return;
-  if (e.code === "Space") { e.preventDefault(); playPausa(); }
-  else if (e.key === "ArrowLeft") { e.preventDefault(); vai(e.shiftKey ? -5 : -FOTOGRAMMA); }
-  else if (e.key === "ArrowRight") { e.preventDefault(); vai(e.shiftKey ? 5 : FOTOGRAMMA); }
-  else if (e.key.toLowerCase() === "z") { e.preventDefault(); annulla(); }
-  else if ("qwerty".includes(e.key.toLowerCase()) && e.key.length === 1 && esitoDaTasto(e.key.toLowerCase())) { e.preventDefault(); }
-  else if (e.key.toLowerCase() === "i") { e.preventDefault(); $("inizio-azione").click(); }
-  else if (e.key.toLowerCase() === "f") { e.preventDefault(); $("fine-azione").click(); }
-  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); togliScelta(); }
-  else if (/^[1-9]$/.test(e.key) && tasti()[Number(e.key) - 1]) { e.preventDefault(); segnala(...tasti()[Number(e.key) - 1]); }
-  else if (e.key === "Escape" && ripiego) { esciRipiego(); grande(false); }
+  if (e.target.closest && e.target.closest("input:not([type=range]), textarea, select")) { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toUpperCase();
+  if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); setQuarto(QUARTI[+e.key[1] - 1]); lampo(e.key === "F5" ? "Supplementare" : e.key[1] + "° quarto"); return; }
+  if (e.key === " ") { e.preventDefault(); playPausa(); return; }
+  if (e.key === "ArrowLeft") { e.preventDefault(); vai(-5); return; }
+  if (e.key === "ArrowRight") { e.preventDefault(); vai(5); return; }
+  if (e.key === ",") { vai(-FOTOGRAMMA); return; }
+  if (e.key === ".") { vai(FOTOGRAMMA); return; }
+  if (e.key === "Escape") { if (bozza) annulla(); else if (ripiego) { esciRipiego(); grande(false); } return; }
+  if (k === "I") { $("inizio-azione").click(); return; }
+  if (k === "F") { $("fine-azione").click(); return; }
+  if (k === "Z" && disegno) { annullaDisegno(); return; }
+  if (bozza) {
+    if (/^[0-9]$/.test(e.key)) {
+      const lista = giocatori(bozza.lato !== "D");
+      numero = (numero + e.key).slice(-3);
+      const trova = (n) => lista.find((x) => x.n && stessoNumero(String(x.n), n));
+      const x = trova(numero) || trova(numero.slice(-2)) || trova(e.key);
+      if (x) { bozza.gioc = x.v; numero = x.n === e.key ? e.key : numero; }
+      aggiornaScheda(); return;
+    }
+    const es = ESITI.find((x) => x.k === k); if (es) { e.preventDefault(); chiudi(es.id); }
+    return;
+  }
+  if (k === "A" || k === "D") { setLato(k); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); const u = ultima && segnalazioni.includes(ultima) ? ultima : null; if (u) elimina(u); else lampo("Per eliminare un'azione usa ✕ nell'elenco"); return; }
+  if (/^[0-9]$/.test(e.key)) { const i = e.key === "0" ? 9 : +e.key - 1; if (etichette.azioni[i]) avvia(etichette.azioni[i]); }
 });
 // alla chiusura della pagina il video e i disegni spariscono
 window.addEventListener("pagehide", () => { if (url) URL.revokeObjectURL(url); });
-altezza();
+aggiornaStato(); compilaImpostazioni(); aggiornaTutto(); aggiornaPassi(); altezza();
 })();
 </script>
 </body>

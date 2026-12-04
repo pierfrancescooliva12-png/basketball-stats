@@ -1,11 +1,11 @@
-"""Lavagna sul video (telestrator): si apre un video dal dispositivo, lo si ferma e si disegna sul
-fotogramma, come nelle trasmissioni NBA.
+"""Lavagna sul video: lo stesso banco di tagging di ASSIST offline (tipo di gioco, giocatore, esito; elenco,
+matrice, mappa dei tiri, giocatori, esportazione), più il disegno sul fotogramma e il gioco creato dal video.
 
-Il video non passa mai dal server: il componente lo apre nel browser (URL locale del file) e legge il
-cronometro della grafica sul dispositivo. Disegni e momenti vivono solo nella pagina aperta. Alla
-piattaforma tornano soltanto: le segnalazioni dello staff (etichetta, minuto del video e tempo di gioco)
-con la sincronizzazione di quel video, salvate con la partita; le etichette del club; i giochi creati
-dalle posizioni toccate sul fotogramma.
+Il video non passa mai dal server: il componente lo apre nel browser (URL locale del file). Disegni e momenti
+vivono solo nella pagina aperta. Alla piattaforma tornano soltanto: le azioni taggate (tipo di gioco, schema,
+minuto del video, quarto e tempo di gioco, lato, giocatori, esito, zona), salvate con la partita; le etichette
+del club (tipi di gioco, schemi, numeri di maglia, durata delle clip); i giochi creati dalle posizioni toccate
+sul fotogramma.
 """
 
 import json
@@ -16,38 +16,28 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from basket import tiri as T
-
 from .stato import App, partite_df
 from .ui import it, note_html
 
 _lavagna_video = components.declare_component(
     "telestrator_assist", path=str(Path(__file__).resolve().parent / "telestrator"))
 
-# azioni della cronaca mostrate nella lista (cambi e falli subiti restano fuori: sono rumore)
-TESTI = {"tiro2_fatto": "Canestro da 2", "tiro2_sbagliato": "Tiro da 2 sbagliato",
-         "tiro3_fatto": "Tripla segnata", "tiro3_sbagliato": "Tripla sbagliata",
-         "tl_fatto": "Libero segnato", "tl_sbagliato": "Libero sbagliato",
-         "persa": "Palla persa", "recupero": "Palla recuperata",
-         "rimb_off": "Rimbalzo offensivo", "rimb_dif": "Rimbalzo difensivo",
-         "assist": "Assist", "fallo": "Fallo", "fallo_tecnico": "Fallo tecnico",
-         "stoppata": "Stoppata", "timeout": "Timeout"}
-
-
-# tasti delle segnalazioni proposti a un club che non ha ancora scelto i suoi: tipi di azione; gli schemi
-# sono quelli della sua lavagna dei giochi, finché lo staff non sceglie i suoi
-AZIONI = ["Pick and roll centrale", "Pick and roll laterale", "Hand-off", "Post basso", "Isolamento",
-          "Transizione", "Rimessa", "Attacco alla zona"]
-MAX_DATI = 400_000            # byte per partita: segnalazioni e sincronizzazione di qualche video
+# tipi di gioco proposti a un club che non ha ancora scelto i suoi (come in ASSIST offline); gli schemi sono
+# quelli della sua lavagna dei giochi, finché lo staff non sceglie i suoi
+AZIONI = ["Pick and roll · palleggiatore", "Pick and roll · bloccante", "Isolamento", "Post basso", "Transizione",
+          "Tiro piazzato (spot-up)", "Consegnato (hand-off)", "Uscita dai blocchi", "Taglio", "Rimbalzo offensivo"]
+MAX_DATI = 400_000            # byte per partita: le azioni taggate
 
 
 def etichette_club(a: App) -> dict:
-    """{"azioni": [...], "schemi": [...]} del club (un elenco salvato prima dei due livelli = tipi di azione)."""
+    """{"azioni": [...], "schemi": [...], "giocatori": {"nostri", "loro"}, "clip"} del club (un elenco salvato
+    prima dei due livelli = tipi di azione)."""
     salvate = a.archivio.video_dati(a.club, "etichette")
     if isinstance(salvate, dict):
         out = {"azioni": salvate.get("azioni") or [], "schemi": salvate.get("schemi") or []}
-        if isinstance(salvate.get("clip"), dict):
-            out["clip"] = salvate["clip"]
+        for k in ("clip", "giocatori"):
+            if isinstance(salvate.get(k), dict):
+                out[k] = salvate[k]
         return out
     schemi = []
     if a.mia_squadra:
@@ -82,11 +72,24 @@ def pulisci_etichette(valori) -> dict:
                 pass
         if len(c) == 2:
             out["clip"] = c
+    gi = valori.get("giocatori")
+    if isinstance(gi, dict):
+        out["giocatori"] = {k: numeri(gi.get(k)) for k in ("nostri", "loro")}
     return out
 
 
+def numeri(valori) -> list[str]:
+    """Numeri di maglia scritti dallo staff (quando la partita non ha il tabellino): da 1 a 3 cifre, al massimo 20."""
+    out = []
+    for v in valori if isinstance(valori, list) else []:
+        v = str(v or "").strip().lstrip("#")
+        if v.isdigit() and len(v) <= 3 and v not in out:
+            out.append(v)
+    return out[:20]
+
+
 def salva_memoria(a: App, pid: str, memoria) -> bool:
-    """Segnalazioni e sincronizzazione della partita, così come le manda il componente."""
+    """Azioni taggate della partita, così come le manda il componente."""
     if not isinstance(memoria, dict) or not isinstance(memoria.get("segnalazioni", []), list):
         return False
     if len(json.dumps(memoria)) > MAX_DATI:
@@ -96,42 +99,15 @@ def salva_memoria(a: App, pid: str, memoria) -> bool:
 
 
 def _partite(a: App, sid: int) -> pd.DataFrame:
-    """Partite giocate dalla squadra di cui c'è la cronaca, dalla più recente."""
+    """Partite giocate dalla squadra, dalla più recente."""
     pg = partite_df(a.mtime, a.stagione)
     pg = pg[(pg["squadra_casa_id"] == sid) | (pg["squadra_ospite_id"] == sid)]
-    con_cronaca = set(a.ctx.ev["partita_id"]) if not a.ctx.ev.empty else set()
-    return pg[pg["partita_id"].isin(con_cronaca)].sort_values(["data", "giornata"], ascending=False)
+    return pg.sort_values(["data", "giornata"], ascending=False)
 
 
 def _etichetta(r) -> str:
     return (f"{r['giornata']}ª · {it(str(r['data'])[:10])} · {r['casa']} – {r['ospite']} "
             f"{r['punti_casa']}-{r['punti_ospite']}")
-
-
-def cronaca(a: App, pid: str) -> tuple[list[dict], dict]:
-    """Cronaca della partita nel formato del componente: periodo, secondi dall'inizio del periodo,
-    secondi reali stimati (con le pause di timeout, falli, liberi e cambi), tempo sul tabellone,
-    testo, squadra, giocatore e punteggio; più la durata reale stimata di ogni periodo."""
-    tutti = a.ctx.ev[a.ctx.ev["partita_id"] == pid].sort_values("n")
-    reali, fine = T.tempi_reali(tutti)
-    ev = tutti[tutti["tipo"].isin(TESTI)]
-    nomi_g, nomi_s = a.ctx.nomi_giocatori, a.ctx.nomi_squadre
-    out = []
-    for r in ev.itertuples():
-        p, s = int(r.periodo), float(r.secondi)
-        g = r.giocatore_id if isinstance(r.giocatore_id, str) else None
-        sq = nomi_s.get(r.squadra_id, "") if pd.notna(r.squadra_id) else ""
-        out.append({"n": int(r.n), "p": p, "s": round(s - T.inizio_periodo(p), 1), "m": float(reali[r.Index]),
-                    "cron": T.cronometro(p, s),
-                    "tipo": r.tipo, "testo": TESTI[r.tipo], "sq": escape(sq),
-                    "g": escape(nomi_g.get(g, "")) if g else "",
-                    "pt": f"{int(r.punti_casa)}-{int(r.punti_ospite)}"
-                    if pd.notna(r.punti_casa) and pd.notna(r.punti_ospite) else ""})
-    return out, {int(k): round(v, 1) for k, v in fine.items()}
-
-
-def eventi(a: App, pid: str) -> list[dict]:
-    return cronaca(a, pid)[0]
 
 
 def maglie(a: App, pid: str | None, rif: int | None) -> list[dict]:
@@ -172,12 +148,11 @@ def _squadre(a: App, sid: int | None, partita: pd.Series | None) -> list[dict]:
 
 
 def render(a: App):
-    note_html("Apri il video della partita e scegli la partita qui sotto. Con «Sincronizza con il cronometro» "
-              "ASSIST legge il tempo nella grafica del video e collega ogni azione della cronaca al suo momento: "
-              "un tocco e rivedi l'azione intera. Mentre guardi, segnala le situazioni che vuoi ritrovare (pick and "
-              "roll centrale, laterale, uno schema con il nome che decidi tu): le rivedi poi una dopo l'altra. "
-              "Puoi fermare il video e disegnare sul fotogramma. Il video non viene caricato su ASSIST: con la "
-              "partita si salvano solo le segnalazioni e la sincronizzazione.")
+    note_html("Scegli la partita qui sotto e carica il video: mentre guardi tagga ogni azione con il tipo di gioco "
+              "(tasti 1–0), il giocatore e l'esito (Q W E R T Y), come in ASSIST offline. A destra l'elenco delle "
+              "azioni, la matrice, la mappa dei tiri e l'esportazione per Sportscode ed Excel. Con «Disegna» fermi il "
+              "video e disegni sul fotogramma. Il video non viene caricato su ASSIST: con la partita si salvano solo "
+              "le azioni taggate.")
     sid = a.mia_squadra
     pid, nome, partita, chi = None, "", None, sid
     if sid:
@@ -196,22 +171,21 @@ def render(a: App):
         if not pg.empty:
             scelte = [None] + list(pg["partita_id"])
             etichette = {r["partita_id"]: _etichetta(r) for _, r in pg.iterrows()}
-            pid = st.selectbox("Partita del video (per la cronaca)", scelte, key="telestrator_partita",
-                               format_func=lambda x: "Nessuna: solo disegno e azioni marcate" if x is None
+            pid = st.selectbox("Partita del video", scelte, key="telestrator_partita",
+                               format_func=lambda x: "Nessuna: le azioni restano solo in questa pagina" if x is None
                                else etichette[x])
             if pid:
                 partita = pg[pg["partita_id"] == pid].iloc[0]
                 nome = etichette[pid]
-    ev, fine = cronaca(a, pid) if pid else ([], {})
     memoria = a.archivio.video_dati(a.club, f"partita:{pid}") if pid else None
-    valore = _lavagna_video(squadre=_squadre(a, sid, partita), partita_id=pid, partita_nome=escape(nome),
-                            eventi=ev, fine=fine, giocatori=maglie(a, pid, chi), memoria=memoria or {},
+    valore = _lavagna_video(squadre=_squadre(a, sid, partita), partita_id=pid, partita_nome=nome,
+                            giocatori=maglie(a, pid, chi), memoria=memoria or {},
                             etichette=etichette_club(a),
                             esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
     _ricevi(a, valore, pid, sid)
     _consiglio()
     if pid:
-        _esporta_e_importa(a, pid, chi, nome)
+        _importa(a, pid)
     from . import offline_ui
     offline_ui.sezione(a)
     come_si_usa()
@@ -226,30 +200,13 @@ def come_si_usa():
         st.markdown("\n".join(f"{i}. {p}" for i, p in enumerate(passi, 1)))
 
 
-def _esporta_e_importa(a: App, pid: str, sid, nome: str):
-    """Sotto la lavagna: le clip della partita per Sportscode/Nacsport e Excel, e i tag fatti con ASSIST offline."""
+def _importa(a: App, pid: str):
+    """Sotto la lavagna: i tag fatti senza rete con ASSIST offline diventano azioni di questa partita."""
     from basket import esporta_tag as ET
-    from basket import situazioni as SI
-    from basket.report_pdf import slug
     memoria = a.archivio.video_dati(a.club, f"partita:{pid}") or {}
-    with st.expander("Esporta le clip o importa i tag fatti offline", expanded=False):
-        sit = SI.situazioni({pid: memoria}, a.ctx.ev, int(sid) if str(sid).isdigit() else -1, tutte=True)
-        base = etichette_club(a).get("clip") or {"prima": 8, "dopo": 12}
-        noi = a.ctx.nomi_squadre.get(sid, "Noi") if str(sid).isdigit() else "Noi"
-        if sit.empty:
-            note_html("Ancora nessuna segnalazione in questa partita.")
-        else:
-            c1, c2 = st.columns(2)
-            c1.download_button("⬇ Clip per Sportscode / Nacsport (XML)", ET.sportscode_xml(sit, base, noi=noi),
-                               file_name=f"clip_{slug(nome or pid)}.xml", mime="application/xml", width="stretch",
-                               help="Il formato standard delle clip: si importa in Hudl Sportscode, Nacsport, LongoMatch "
-                                    "insieme allo stesso file video. Una clip per segnalazione, con tutti i dettagli.")
-            c2.download_button("⬇ Tabella per Excel (CSV)", ET.csv(sit, {pid: nome}, base, noi=noi),
-                               file_name=f"segnalazioni_{slug(nome or pid)}.csv", mime="text/csv", width="stretch")
-            note_html(f"{len(sit)} segnalazioni. I tempi delle clip sono quelli del video su cui le avete fatte.")
-        st.markdown("**Tag fatti con ASSIST offline**")
+    with st.expander("Importa i tag fatti con ASSIST offline", expanded=False):
         note_html("Se avete taggato la partita senza rete con ASSIST offline (assistscouting.com/tagging), caricate qui "
-                  "il «Pacchetto per ASSIST»: i tag diventano segnalazioni di questa partita, con lo stesso video.")
+                  "il «Pacchetto per ASSIST»: i tag diventano azioni di questa partita, con lo stesso video.")
         f = st.file_uploader("Pacchetto per ASSIST (.json)", type=["json"], key=f"tag_offline_{pid}",
                              label_visibility="collapsed")
         if f is not None and st.session_state.get(f"tag_offline_fatto_{pid}") != f.file_id:
@@ -277,9 +234,9 @@ def _esporta_e_importa(a: App, pid: str, sid, nome: str):
 
 def render_libero(a, avversarie: list[dict]):
     """Senza la cronaca della Lega (B Interregionale): disegno, segnalazioni salvate con l'avversaria, giochi."""
-    note_html("Apri il video della partita e scegli qui sotto l'avversaria: le segnalazioni (tipo di azione e schema) si "
-              "salvano con lei e si rivedono una dopo l'altra. Puoi fermare il video e disegnare sul fotogramma, o creare "
-              "un gioco della lavagna dalle posizioni dei giocatori. Il video non viene caricato su ASSIST.")
+    note_html("Scegli qui sotto l'avversaria e carica il video: le azioni taggate (tipo di gioco, giocatore, esito) si "
+              "salvano con lei. I numeri di maglia si scrivono in «Categorie, schemi e giocatori dello staff». Con "
+              "«Disegna» fermi il video e disegni sul fotogramma. Il video non viene caricato su ASSIST.")
     nomi = {x["slug"]: x["nome"] for x in avversarie}
     scelta = st.selectbox("Avversaria del video (per salvare le segnalazioni)", [None] + list(nomi), key="tele_libero",
                           format_func=lambda s: "Nessuna: le segnalazioni restano solo in questa sessione" if s is None
@@ -289,8 +246,8 @@ def render_libero(a, avversarie: list[dict]):
     club = a.utente.get("club") or ""
     squadre = [{"id": "club", "nome": escape(club), "mia": True}] + \
               [{"id": f"m:{s}", "nome": escape(n), "mia": False} for s, n in nomi.items()]
-    valore = _lavagna_video(squadre=squadre, partita_id=pid, partita_nome=escape(nomi.get(scelta, "")),
-                            eventi=[], fine={}, giocatori=[], memoria=memoria or {}, etichette=etichette_club(a),
+    valore = _lavagna_video(squadre=squadre, partita_id=pid, partita_nome=nomi.get(scelta, ""),
+                            giocatori=[], memoria=memoria or {}, etichette=etichette_club(a),
                             esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
     _ricevi(a, valore, pid, "club")
     _consiglio()
@@ -315,6 +272,6 @@ def _ricevi(a, valore, pid, sid):
 
 
 def _consiglio():
-    st.caption("Consiglio: sul telefono gira lo schermo in orizzontale; su computer usa lo schermo intero e la "
-               "tastiera (spazio, frecce, Z, numeri 1–9 per le segnalazioni; Q W E R T Y per l'esito dell'ultima). Senza "
-               "rete si tagga con ASSIST offline: assistscouting.com/tagging.")
+    st.caption("Consiglio: su computer usa la tastiera (1–0 tipo di gioco, numeri per il giocatore, Q W E R T Y per "
+               "l'esito, A/D lato, F1–F5 quarto, spazio e frecce per il video); sul tablet «Schermo intero». Senza rete si "
+               "tagga con ASSIST offline: assistscouting.com/tagging.")
