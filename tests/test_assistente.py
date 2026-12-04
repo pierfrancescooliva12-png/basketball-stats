@@ -219,7 +219,19 @@ def test_parametri_per_modello():
     assert p["fallbacks"] == "default" and p["betas"] == ["server-side-fallback-2026-07-01"]
     # schemi rigidi: niente vincoli che la modalità strict non accetta
     testo = json.dumps(AS.strumenti())
-    assert all(t.get("strict") for t in AS.strumenti()) and "minItems" not in testo and "maxItems" not in testo
+    assert "minItems" not in testo and "maxItems" not in testo
+    stretti = [t for t in AS.strumenti() if t.get("strict")]
+    assert {t["name"] for t in stretti} == AS.FUNZIONI_STRETTE
+
+    def facoltativi(sc):                    # l'API rifiuta troppi argomenti facoltativi tra le strict
+        n = 0
+        if sc.get("type") == "object":
+            n += sum(k not in sc.get("required", []) for k in sc.get("properties", {}))
+            n += sum(facoltativi(v) for v in sc.get("properties", {}).values())
+        elif sc.get("type") == "array":
+            n += facoltativi(sc.get("items", {}))
+        return n
+    assert sum(facoltativi(t["input_schema"]) for t in stretti) <= 20
 
 
 def test_riserva(monkeypatch):

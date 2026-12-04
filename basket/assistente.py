@@ -156,9 +156,15 @@ def _arr(enum: list[str], descr: str) -> dict:
     return {"type": "array", "items": {"type": "string", "enum": enum}, "description": descr}
 
 
+# Funzioni con argomenti garantiti conformi allo schema (strict). L'API accetta pochi argomenti
+# facoltativi in tutto tra le funzioni strict, quindi solo quelle che fanno azioni; le altre sono
+# controllate dal codice, che rimanda l'errore al modello perché si corregga.
+FUNZIONI_STRETTE = {"cerca", "tiri_per_zona", "insieme", "apri_pagina", "report_pdf", "crea_seduta"}
+
+
 def strumenti() -> list[dict]:
-    """Le funzioni che il modello può chiamare (schema JSON), con strict se STRETTO."""
-    return [{**t, "strict": True} for t in _strumenti()] if STRETTO else _strumenti()
+    """Le funzioni che il modello può chiamare (schema JSON)."""
+    return [{**t, "strict": True} if STRETTO and t["name"] in FUNZIONI_STRETTE else t for t in _strumenti()]
 
 
 def _strumenti() -> list[dict]:
