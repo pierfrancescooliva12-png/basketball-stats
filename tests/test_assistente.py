@@ -187,7 +187,9 @@ def test_pagine_report_e_sedute(dati):
     assert prog["sedute"][0]["blocchi"][1]["esercizio"] == ""                   # scritto dallo staff
     from basket.report_allenamento import build_programma
     assert build_programma(ctx, mia, prog)[:4] == b"%PDF"
+    n = len(esito.azioni)
     r = json.loads(d.esegui("crea_seduta", {"durata": 90, "dai_numeri": True}, esito))
+    assert len(esito.azioni) == n and esito.azioni[-1]["tipo"] == "programma"     # sostituisce la prima
     assert r["somma_minuti_blocchi"] == 90 and all(b["dalla_libreria"] for b in r["blocchi"])
     with pytest.raises(ValueError):
         AS.Dati(ctx, dati.camp).esegui("crea_seduta", {"dai_numeri": True}, esito)     # senza squadra

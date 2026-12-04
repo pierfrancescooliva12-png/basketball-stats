@@ -5,10 +5,8 @@
   "effort": [
     "medium"
   ],
-  "casi": [
-    "seduta"
-  ],
-  "ripeti": 5,
+  "casi": [],
+  "ripeti": 2,
   "riserva": "claude-sonnet-5-5",
-  "giro": 5
+  "giro": 6
 }

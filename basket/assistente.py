@@ -773,6 +773,8 @@ class Dati:
         if azione is not None:
             risultato, az = azione(**argomenti)
             if az is not None:
+                if az.get("tipo") == "programma":        # una seduta rifatta sostituisce la precedente
+                    esito.azioni = [a for a in esito.azioni if a.get("tipo") != "programma"]
                 esito.azioni.append(az)
             return json.dumps(risultato, ensure_ascii=False, default=str)
         fn = {"statistiche_squadre": self.statistiche_squadre, "statistiche_giocatori": self.statistiche_giocatori,
