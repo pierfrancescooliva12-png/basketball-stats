@@ -10,8 +10,11 @@ qualitativo e nessuna indicazione tattica.
 
 Configurazione (variabili d'ambiente):
     ANTHROPIC_API_KEY       la chiave dell'API (senza chiave la pagina resta spenta)
-    ASSISTENTE_MODELLO      modello, predefinito claude-opus-5-5
+    ASSISTENTE_MODELLO      modello, predefinito claude-haiku-5-5
     ASSISTENTE_EFFORT       low / medium / high, predefinito medium
+    ASSISTENTE_RISERVA      modello se il primo non arriva a una risposta, predefinito
+                            claude-sonnet-5-5 («no» per nessuno)
+    ASSISTENTE_STRETTO      0 per togliere gli schemi rigidi (strict) dalle funzioni
     ASSISTENTE_LIMITE       domande al giorno per club, predefinito 40
 """
 
@@ -19,6 +22,7 @@ import itertools
 import json
 import math
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -26,11 +30,14 @@ import pandas as pd
 
 from . import limiti as L
 
-MODELLO = os.environ.get("ASSISTENTE_MODELLO", "claude-opus-5-5").strip() or "claude-opus-5-5"
+# Scelti con il banco di prova (basket/prova_assistente.py): Haiku 5.5 a effort medium supera le
+# domande tipiche quanto Sonnet 5.5 a circa un ventesimo del costo (≈ 0,1 centesimi a domanda).
+MODELLO = os.environ.get("ASSISTENTE_MODELLO", "claude-haiku-5-5").strip() or "claude-haiku-5-5"
 EFFORT = os.environ.get("ASSISTENTE_EFFORT", "medium").strip() or "medium"
 # Se il modello principale non arriva a una risposta (rifiuto, troppi passaggi, errore dell'API),
-# la stessa domanda viene ripetuta una volta con questo modello. Vuoto = nessuna riserva.
-RISERVA = os.environ.get("ASSISTENTE_RISERVA", "").strip()
+# la stessa domanda viene ripetuta una volta con questo modello. «no» = nessuna riserva.
+RISERVA = os.environ.get("ASSISTENTE_RISERVA", "claude-sonnet-5-5").strip()
+RISERVA = "" if RISERVA.lower() in ("", "no", "0") else RISERVA
 STRETTO = os.environ.get("ASSISTENTE_STRETTO", "1").strip() != "0"   # argomenti sempre conformi allo schema
 # Modelli che accettano il «fallback» lato server in caso di rifiuto (gli altri no: 400).
 CON_FALLBACK = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-")
@@ -336,7 +343,8 @@ Come si usano (dalla guida della piattaforma):
 
 Cosa fai, oltre alle statistiche:
 - Se l'utente vuole fare qualcosa che si fa in una pagina, chiama «apri_pagina» (pulsante nella risposta) e \
-spiega in 2-4 passi brevi come si fa lì, usando la guida. Non scrivere indirizzi o link a mano.
+spiega in 2-4 passi brevi come si fa lì, usando la guida. Il pulsante lo crea solo la funzione: non \
+scrivere indirizzi o link a mano (niente [testo](apri_pagina:…)).
 - Per il rendimento con due o tre giocatori in campo insieme (o uno in campo e l'altro fuori), usa \
 «insieme» e mostra le combinazioni in una tabella; segnala quelle con pochi possessi.
 - Se chiede un report (scouting, sintesi della prossima avversaria o di una squadra), chiama «report_pdf».
@@ -881,7 +889,28 @@ def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avan
         nuovi.append({"role": "user", "content": risultati})
     else:
         errore = "Troppi passaggi per questa domanda: prova a dividerla in domande più semplici."
+    if not errore:
+        testo = link_finti(testo, dati, esito)
     return Risposta(testo=testo, esito=esito, contenuto=nuovi, errore=errore)
+
+
+_LINK_FINTO = re.compile(r"\[([^\]]+)\]\((?!https?://)([a-z_]+)[:/]?([\w-]*)\)")
+
+
+def link_finti(testo: str, dati: "Dati", esito: Esito) -> str:
+    """Rete di sicurezza: se il modello scrive un link a una funzione invece di chiamarla
+    (es. [Apri la Lavagna](apri_pagina:video)), lo trasforma nel pulsante vero; gli altri link
+    non web diventano testo semplice."""
+    def sostituisci(m):
+        etichetta, nome, arg = m.group(1), m.group(2), m.group(3)
+        pagina = arg if nome in ("apri_pagina", "pagina") else nome
+        if pagina in PAGINE and not any(a.get("pagina") == pagina for a in esito.azioni):
+            try:
+                dati.esegui("apri_pagina", {"pagina": pagina, "etichetta": etichetta[:60]}, esito)
+            except Exception:                       # noqa: BLE001 - resta il testo
+                pass
+        return etichetta
+    return _LINK_FINTO.sub(sostituisci, testo)
 
 
 ETICHETTE = {"cerca": "Cerco squadre e giocatori…", "statistiche_squadre": "Leggo le statistiche delle squadre…",

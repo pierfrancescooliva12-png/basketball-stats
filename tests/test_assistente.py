@@ -249,3 +249,17 @@ def test_riserva(monkeypatch):
     assert [k["model"] for k in c.chiamate] == ["economico", "accurato"] and "accurato" in passi[-1]
     monkeypatch.setattr(AS, "RISERVA", "")
     assert AS.rispondi(Doppio(), [], "?", _Dati(), "").errore                  # senza riserva resta l'errore
+
+
+def test_link_finti():
+    class D(AS.Dati):
+        def __init__(self):
+            super().__init__(ctx=None)
+
+        def apri_pagina(self, pagina, etichetta=None, **k):
+            return {"ok": True}, {"tipo": "pagina", "pagina": pagina, "etichetta": etichetta}
+    esito = AS.Esito()
+    t = AS.link_finti("Vai qui: [Apri la Lavagna sul video](apri_pagina:video). Poi [x](cosa:strana) e "
+                      "[sito](https://assistscouting.com).", D(), esito)
+    assert t == "Vai qui: Apri la Lavagna sul video. Poi x e [sito](https://assistscouting.com)."
+    assert [a["pagina"] for a in esito.azioni] == ["video"]

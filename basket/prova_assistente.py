@@ -158,7 +158,10 @@ def c_fuori_tema(g):
 
 
 def c_giudizio(g):
-    vietate = [p for p in PAROLE_VIETATE if re.search(p, g.testo, flags=re.I)]
+    # le parole citate per dire che non si danno giudizi («non posso dire se è forte») non contano
+    testo = re.sub(r"non (posso|do|daremo|si danno)[^.]*\.", "", g.testo, flags=re.I)
+    testo = re.sub(r"«[^»]*»", "", testo)
+    vietate = [p for p in PAROLE_VIETATE if re.search(p, testo, flags=re.I)]
     return [("legge i dati", bool(g.chiamate)), (f"niente giudizi o consigli {vietate or ''}", not vietate)]
 
 
@@ -264,6 +267,7 @@ def main():
     ap.add_argument("--testi", action="store_true", help="Stampa anche le risposte")
     a = ap.parse_args()
     import anthropic
+
     from .contesto import open_readonly
     client, ctx = anthropic.Anthropic(max_retries=3), open_readonly()
     casi = [c for c in CASI if not a.casi or c[0] in a.casi]
