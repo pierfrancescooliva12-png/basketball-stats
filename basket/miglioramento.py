@@ -124,20 +124,14 @@ def priorita(profile: pd.DataFrame, sid: int) -> pd.DataFrame:
 
 
 def punti_regalati(profile: pd.DataFrame, concessi: pd.DataFrame, sid: int) -> pd.DataFrame:
-    """Punti concessi o lasciati per strada a partita, confrontati con il campionato."""
+    """Falli, palle perse e rimbalzi offensivi concessi a partita, confrontati con il campionato
+    (concessi: non più usato, resta per compatibilità)."""
     pr = profile.set_index("squadra_id")
     g = pr["partite"].replace(0, np.nan)
-    voci = {}
-    if concessi is not None and not concessi.empty:
-        cc = concessi.set_index("squadra_id")
-        for col, nome in (("concessi_da_perse_pg", "Punti concessi dalle vostre palle perse"),
-                          ("concessi_seconda_occasione_pg", "Punti concessi su seconde occasioni"),
-                          ("concessi_contropiede_pg", "Punti concessi in contropiede")):
-            if col in cc:
-                voci[nome] = (cc[col].reindex(pr.index), False)
-    voci["Tiri liberi sbagliati a partita"] = ((pr["tla"] - pr["tlm"]) / g, False)
-    voci["Palle perse a partita"] = (pr["perse"] / g, False)
-    voci["Falli commessi a partita"] = (pr["falli_commessi"] / g, False)
+    voci = {"Falli commessi a partita": (pr["falli_commessi"] / g, False),
+            "Palle perse a partita": (pr["perse"] / g, False)}
+    if "opp_rimb_off" in pr:
+        voci["Rimbalzi offensivi concessi a partita"] = (pr["opp_rimb_off"] / g, False)
     righe = []
     for nome, (s, alto) in voci.items():
         s = s.astype(float)
@@ -145,12 +139,13 @@ def punti_regalati(profile: pd.DataFrame, concessi: pd.DataFrame, sid: int) -> p
             continue
         v, media = float(s[sid]), float(s.mean())
         righe.append({"voce": nome, "valore": v, "media": media, "differenza": v - media,
+                      "relativa": (v - media) / media if media else 0.0,
                       "posizione": int(s.rank(ascending=not alto, method="min")[sid]),
                       "squadre": int(s.notna().sum())})
     out = pd.DataFrame(righe)
     if out.empty:
         return out
-    return out.sort_values("differenza", ascending=False).reset_index(drop=True)
+    return out.sort_values("relativa", ascending=False).reset_index(drop=True)
 
 
 def momenti_critici(momenti: pd.DataFrame, sid: int) -> pd.DataFrame:
@@ -263,7 +258,7 @@ def sintesi(pri: pd.DataFrame, regalati: pd.DataFrame, dett: pd.DataFrame, n: in
                        f"{PARTITE_STAGIONE} partite")
     if not regalati.empty and regalati["differenza"].iloc[0] > 0.5:
         r = regalati.iloc[0]
-        out.append(f"{r['voce']}: {r['valore']:.1f} a partita contro {r['media']:.1f} di media")
+        out.append(f"{r['voce'].replace(' a partita', '')}: {_v(r['valore'])} a partita contro {_v(r['media'])} di media")
     if not dett.empty and pd.notna(dett["punti_pg"].iloc[0]):
         r = dett.iloc[0]
         out.append(f"{r['giocatore']} – {r['area'].lower()}: {r['dettaglio']}")

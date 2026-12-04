@@ -32,11 +32,14 @@ def test_priorita_ordine_e_vittorie():
 
 
 def test_punti_regalati():
-    conc = pd.DataFrame({"squadra_id": range(8), "concessi_da_perse_pg": [15.0] + [10.0] * 7})
-    rg = M.punti_regalati(_profilo(), conc, 0)
-    assert rg.iloc[0]["voce"] == "Punti concessi dalle vostre palle perse"
-    tl = rg[rg["voce"] == "Tiri liberi sbagliati a partita"].iloc[0]
-    assert tl["valore"] == pytest.approx(8.0) and tl["posizione"] == 8
+    p = _profilo()
+    p["opp_rimb_off"] = [300] + [200] * (len(p) - 1)
+    rg = M.punti_regalati(p, None, 0)
+    assert list(rg["voce"])[0] == "Rimbalzi offensivi concessi a partita"
+    assert set(rg["voce"]) == {"Falli commessi a partita", "Palle perse a partita", "Rimbalzi offensivi concessi a partita"}
+    ro = rg.iloc[0]
+    assert ro["valore"] == pytest.approx(15.0) and ro["posizione"] == len(p)
+    assert not any("Punti" in v for v in rg["voce"])
 
 
 def test_dettagli_giocatori():

@@ -2,7 +2,7 @@
 
 Una pagina A4 nello stile dei report: chi è e i suoi numeri, il profilo rispetto ai giocatori
 dello stesso ruolo del campionato (sei barre e il valore di impatto), punti di forza, dove può
-crescere, le aree di miglioramento con l'obiettivo, la soglia legata al risultato,
+crescere, le aree di miglioramento con l'obiettivo, la prestazione che sposta il risultato,
 l'andamento partita per partita, gli obiettivi in ordine e lo spazio per le note.
 
 Il tono è rivolto al giocatore: niente confronti con i compagni, solo con il ruolo."""
@@ -336,7 +336,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     el.append(affianca(chi, _carta(profilo, HW, bordo=NAVY, pad=8)))
 
     # ---------------------------------------------------------------- forza | crescita
-    bene = [tit("Dove superi la maggior parte del ruolo", NAVY)] + [
+    bene = [tit("Key stats rispetto ai pari ruolo", NAVY)] + [
         Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["forza"][:4]]
     if len(bene) == 1:
         bene.append(Paragraph("Servono ancora qualche partita.", piccolo))
@@ -377,7 +377,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
         ob = []
     if ob:
         o = ob[0]
-        aree += [Paragraph(f'<font color="#ff7a1a"><b>LA SOGLIA LEGATA AL RISULTATO</b></font> · '
+        aree += [Paragraph(f'<font color="#ff7a1a"><b>LA PRESTAZIONE CHE SPOSTA IL RISULTATO</b></font> · '
                            f"<b>{_esc(o['obiettivo'])}</b> ({_esc(I.testo_vale(o))})",
                            ParagraphStyle("rg_ob", parent=S["body"], fontSize=8, leading=10)),
                  Paragraph(_esc(tu(o["perche"][:1].upper() + o["perche"][1:])), piccolo)]

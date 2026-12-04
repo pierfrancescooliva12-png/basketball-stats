@@ -99,8 +99,8 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "mia": [
         (["sez:Aree da migliorare"], "Dove migliorare",
          "Su cosa concentrarsi, in parole: le priorità di lavoro e quante vittorie in più vale raggiungere l'obiettivo."),
-        (["sez:Falli, palle perse e punti concessi"], "Falli, perse e punti concessi",
-         "Palle perse, seconde occasioni, contropiede, liberi sbagliati, falli: i valori a partita contro il campionato."),
+        (["sez:Falli, palle perse, rimbalzi offensivi concessi"], "Falli, perse, rimbalzi",
+         "Falli, palle perse e rimbalzi offensivi concessi: i valori a partita contro il campionato."),
         (["exp:Modifica obiettivi", "sez:Obiettivi Four Factors"], "I vostri obiettivi",
          "Lo staff imposta gli obiettivi sui Four Factors: ogni partita si misura contro di essi."),
         (["sez:Situazioni segnalate sul video"], "Le situazioni segnalate sul video",
