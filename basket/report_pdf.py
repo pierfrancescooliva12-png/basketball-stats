@@ -788,7 +788,7 @@ def build_giochi(giochi: list[dict], squadra: str) -> bytes:
     el = [ST.Intestazione(W, eyebrow="Giochi disegnati dallo staff", titolo=squadra,
                           meta=f"{len(giochi)} giochi · report del {date.today().strftime('%d/%m/%Y')}",
                           marchio=config.BRAND, grande=False),
-          Paragraph("Taglio: freccia piena · passaggio: tratteggio · palleggio: zig-zag · blocco: barra finale.",
+          Paragraph("Taglio: freccia piena · passaggio: tratteggio · consegnato: doppia barra · palleggio: zig-zag · blocco: barra finale.",
                     S["small"]), Spacer(1, 4)]
     el += L.flowables(giochi, S, W, "")[1:]
 

@@ -139,3 +139,23 @@ def test_linee_si_spostano_e_si_curvano():
     for pezzo in ("data-maniglia", "function piega(", "function riaggancia(", "function seguiGiocatore(",
                   "const TIENI = ", "doppio", "Tieni premuto su una linea per curvarla"):
         assert pezzo in html, pezzo
+
+
+def test_consegnato_e_zone():
+    """Consegnato (handoff) e zone colorate: sulla lavagna e nel PDF."""
+    from reportlab.graphics.shapes import Circle, Polygon
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    for pezzo in ('data-strumento="consegnato"', 'data-strumento="forma"', 'id="forma-tipo"', "function puntiForma(",
+                  'value="triangolo"', 'value="rettangolo"', 'value="cerchio"', "forme: clona(f.forme"):
+        assert pezzo in html, pezzo
+    for colore, hex_ in L.COLORI_FORMA.items():
+        assert f'{colore}: "{hex_}"' in html                         # stessi colori nella lavagna e nel PDF
+    f = gioco_esempio()["fasi"][0]
+    prima = len(L.disegno_fase(f, True, 200).contents)
+    f["linee"].append({"id": "h", "tipo": "consegnato", "da": "o1", "a": "o3", "punti": [[75, 100], [24, 80]]})
+    f["forme"] = [{"id": "z1", "forma": "triangolo", "colore": "giallo", "punti": [[120, 110], [110, 50], [140, 50]]},
+                  {"id": "z2", "forma": "cerchio", "colore": "rosso", "punti": [[75, 40], [83, 40]]}]
+    d = L.disegno_fase(f, True, 200)
+    assert len(d.contents) == prima + 1 + 2 + 2                      # linea + due barre + due zone
+    zone = [c for c in d.contents if isinstance(c, (Polygon, Circle)) and getattr(c.fillColor, "alpha", 1) < 1]
+    assert len(zone) == 2

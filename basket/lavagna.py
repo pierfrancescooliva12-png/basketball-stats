@@ -3,8 +3,10 @@
 Un gioco è salvato come JSON dalla lavagna della dashboard (dashboard/lavagna/lavagna.html):
     {"id", "nome", "tipo": "nostro"|"avversaria", "difesa": bool,
      "fasi": [{"giocatori": [{"id", "tipo": "o"|"x", "n", "x", "y"}],
-               "linee": [{"id", "tipo": "movimento"|"passaggio"|"palleggio"|"blocco",
+               "linee": [{"id", "tipo": "movimento"|"passaggio"|"consegnato"|"palleggio"|"blocco",
                           "da", "a", "punti": [[x, y], ...]}],
+               "forme": [{"id", "forma": "triangolo"|"rettangolo"|"cerchio",
+                          "colore": "giallo"|"verde"|"rosso"|"blu", "punti": [[x, y], ...]}],
                "palla": id del portatore, "nota": testo}]}
 Coordinate in decimetri sulla metà campo FIBA (15 × 14 m): x 0-150, y 0-140, canestro in alto.
 Il disegno qui riproduce quello della lavagna, così le fasi si leggono anche su carta.
@@ -24,6 +26,8 @@ ATTACCO = colors.HexColor("#1f5fbf")
 DIFESA = colors.HexColor("#c4501a")
 PALLA = colors.HexColor("#e8701a")
 FONDO = colors.HexColor("#fbfbf7")
+COLORI_FORMA = {"giallo": "#f2c81b", "verde": "#3fb950", "rosso": "#e5484d", "blu": "#3e8ef7"}
+DI_PALLA = ("passaggio", "consegnato")      # portano la palla a un compagno
 RAGGIO = 4.2
 X0, Y0, LARG, ALT = -4, -4, 158, 148      # area visibile, come il viewBox della lavagna
 
@@ -162,7 +166,7 @@ def _linea(t: _Tela, l: dict):
     pts = [tuple(p) for p in l.get("punti", [])]
     if len(pts) < 2:
         return
-    if l.get("tipo") == "passaggio" and l.get("a"):
+    if l.get("tipo") in DI_PALLA and l.get("a"):
         pts = _accorcia(pts, RAGGIO + 1)
     tipo = l.get("tipo")
     if tipo == "palleggio":
@@ -183,10 +187,12 @@ def _linea(t: _Tela, l: dict):
         t.curva(pts, INCHIOSTRO, 0.9, tr)
     fine = pts[-1]
     prima = _campiona(pts, 1.0)[-3] if len(pts) > 2 else pts[-2]
-    if tipo == "blocco":
-        ang = math.atan2(fine[1] - prima[1], fine[0] - prima[0]) + math.pi / 2
-        dx, dy = math.cos(ang) * 3.4, math.sin(ang) * 3.4
-        t.linea((fine[0] - dx, fine[1] - dy), (fine[0] + dx, fine[1] + dy), INCHIOSTRO, 1.4)
+    if tipo in ("blocco", "consegnato"):           # consegnato: due barre parallele
+        dir_ = math.atan2(fine[1] - prima[1], fine[0] - prima[0])
+        dx, dy = math.cos(dir_ + math.pi / 2) * 3.4, math.sin(dir_ + math.pi / 2) * 3.4
+        for k in ((0,) if tipo == "blocco" else (0, 1.9)):
+            c = (fine[0] - math.cos(dir_) * k, fine[1] - math.sin(dir_) * k)
+            t.linea((c[0] - dx, c[1] - dy), (c[0] + dx, c[1] + dy), INCHIOSTRO, 1.4 if tipo == "blocco" else 1.1)
     else:
         _punta(t, fine, prima, INCHIOSTRO)
 
@@ -258,9 +264,24 @@ def _giocatore(t: _Tela, p: dict, palla: bool, fase: dict | None = None):
                        strokeWidth=t.w(0.35)))
 
 
+def _forma(t: _Tela, f: dict):
+    """Zona evidenziata: triangolo, rettangolo o cerchio colorato e trasparente."""
+    pts = [tuple(q) for q in f.get("punti") or []]
+    base = colors.HexColor(COLORI_FORMA.get(f.get("colore"), COLORI_FORMA["giallo"]))
+    riempi = colors.Color(base.red, base.green, base.blue, alpha=0.38)
+    if f.get("forma") == "cerchio" and len(pts) == 2:
+        r = max(1.0, math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]))
+        t.d.add(Circle(*t.p(*pts[0]), t.w(r), fillColor=riempi, strokeColor=base, strokeWidth=t.w(0.5)))
+    elif len(pts) >= 3:
+        t.d.add(Polygon([c for q in pts for c in t.p(*q)], fillColor=riempi, strokeColor=base,
+                        strokeWidth=t.w(0.5), strokeLineJoin=1))
+
+
 def disegno_fase(fase: dict, difesa: bool, larghezza: float) -> Drawing:
     t = _Tela(larghezza)
     _campo(t)
+    for f in fase.get("forme") or []:
+        _forma(t, f)
     for l in fase.get("linee", []):
         _linea(t, l)
     for p in fase.get("giocatori", []):

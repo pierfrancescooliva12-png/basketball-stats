@@ -145,6 +145,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
         (["frame:lavagna_assist>Sposta", "frame:lavagna_assist"], "Correggere senza cancellare",
          "Con «Sposta» trascini giocatori e linee: le linee restano attaccate al giocatore. Tieni premuto su una linea "
          "per curvarla, doppio tocco per aggiungere una piega, doppio tocco sul pallino per toglierla."),
+        (["frame:lavagna_assist>Zona", "frame:lavagna_assist"], "Consegnato e zone",
+         "«Consegnato» disegna l'handoff: la palla passa di mano al compagno. «Zona» evidenzia un'area con un "
+         "triangolo, un rettangolo o un cerchio colorato, da spostare e modificare con «Sposta»."),
         (["frame:lavagna_assist>Difesa", "frame:lavagna_assist"], "La difesa",
          "Scegli una difesa (a uomo, zone, box-and-one o manuale): i difensori, a mezzaluna rivolta verso l'uomo o la "
          "palla, si piazzano da soli a ogni fase. Nella difesa a uomo scegli anche come difendere il pick and roll."),
@@ -337,7 +340,7 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Rivedi una partita giocata»: scegli la partita e sposta il minuto, come se fosse in diretta."]),
     ("Lavagna dei giochi",
      "I vostri giochi, fase per fase, anche in 3D e nel PDF.",
-     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, palleggio, blocco) e trascina il dito dal giocatore lungo "
+     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, consegnato, palleggio, blocco) e trascina il dito dal giocatore lungo "
       "il percorso.",
       "«+ Fase successiva» per la fase dopo; le note di ogni fase finiscono nel PDF. «Salva gioco» alla fine.",
       "«Difesa»: a uomo, zone (2-3, 3-2, 1-3-1, 1-2-2), box-and-one o manuale. Le X si piazzano da sole e seguono la "
@@ -393,10 +396,10 @@ GUIDA_IR: list[tuple[str, str, list[str]]] = [
       "I dati restano privati del club: non finiscono sul sito né in altre parti della piattaforma."]),
     ("Lavagna dei giochi",
      "I vostri giochi, fase per fase, anche in 3D e nel PDF.",
-     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, palleggio, blocco) e trascina il dito dal giocatore lungo il "
+     ["«Nuovo», poi scegli lo strumento (taglio, passaggio, consegnato, palleggio, blocco) e trascina il dito dal giocatore lungo il "
       "percorso; «+ Fase successiva» per la fase dopo, «Salva gioco» alla fine.",
       "Con «Sposta» trascini giocatori e linee senza cancellarle; tieni premuto su una linea per curvarla, doppio tocco "
-      "per aggiungere una piega.",
+      "per aggiungere una piega. «Zona» evidenzia un'area con un triangolo, un rettangolo o un cerchio colorato.",
       "«Difesa» piazza i difensori a mezzaluna da soli (a uomo, zone, box-and-one o manuale); «Vista 3D» rivede il gioco animato; «Schemi "
       "pronti» ne propone 63 da adattare."]),
     ("Lavagna sul video",

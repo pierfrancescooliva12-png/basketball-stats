@@ -100,6 +100,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .scelta { height: 48px; min-width: 0; padding: 0 12px; font-weight: 500; width: 100%;
   border: 1px solid var(--bordo); border-radius: 12px; background: var(--pannello); }
 @media (max-width: 899px) { .scelta { width: auto; } }
+.opzioni-forma { display: grid; gap: 8px; }
+.opzioni-forma[hidden] { display: none; }
+.colori-forma { display: flex; gap: 8px; }
+.colori-forma button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--bordo); cursor: pointer;
+  touch-action: manipulation; }
+.colori-forma button[aria-pressed="true"] { outline: 3px solid var(--inchiostro); outline-offset: 2px; }
+.colori-forma [data-colore="giallo"] { background: #f2c81b; } .colori-forma [data-colore="verde"] { background: #3fb950; }
+.colori-forma [data-colore="rosso"] { background: #e5484d; } .colori-forma [data-colore="blu"] { background: #3e8ef7; }
 .scelta.attiva { border: 2px solid var(--difesa); }
 /* vista 3D: sola riproduzione, nella stessa tavola del campo */
 .vista3d { position: relative; }
@@ -163,8 +171,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
         <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M3 11l3-4 3 8 3-8 3 8 3-8 3 8 2-4h3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M25 5l7 6-7 6z" fill="currentColor"/></svg>Palleggio</button>
       <button class="btn" data-strumento="blocco" aria-pressed="false">
         <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M3 11H27M27 3v16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Blocco</button>
+      <button class="btn" data-strumento="consegnato" aria-pressed="false">
+        <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M3 11H24M24 4v14M30 4v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Consegnato</button>
+      <button class="btn" data-strumento="forma" aria-pressed="false">
+        <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M17 2L29 20H5z" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Zona</button>
       <button class="btn" data-strumento="gomma" aria-pressed="false">
         <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M8 18h18M10 15l9-11 7 6-8 8H12z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Cancella</button>
+      <div class="opzioni-forma" id="opzioni-forma" hidden>
+        <select id="forma-tipo" class="scelta" aria-label="Forma della zona">
+          <option value="triangolo">Triangolo</option>
+          <option value="rettangolo">Rettangolo</option>
+          <option value="cerchio">Cerchio</option>
+        </select>
+        <div class="colori-forma" role="group" aria-label="Colore della zona">
+          <button data-colore="giallo" aria-label="Giallo" aria-pressed="true"></button>
+          <button data-colore="verde" aria-label="Verde" aria-pressed="false"></button>
+          <button data-colore="rosso" aria-label="Rosso" aria-pressed="false"></button>
+          <button data-colore="blu" aria-label="Blu" aria-pressed="false"></button>
+        </div>
+      </div>
     </div>
     <div class="gruppo">
       <div class="etichetta">Difesa</div>
@@ -319,8 +344,10 @@ function annulla() {
 
 // ------------------------------------------------------------------ fasi
 function puntoFinale(l) { return l.punti[l.punti.length - 1]; }
+// passaggio e consegnato (handoff) portano la palla a un compagno: chi li fa resta dov'è
+function DI_PALLA(t) { return t === "passaggio" || t === "consegnato"; }
 function prossimaFase(f) {
-  const n = { giocatori: clona(f.giocatori), linee: [], palla: f.palla, nota: "" };
+  const n = { giocatori: clona(f.giocatori), linee: [], palla: f.palla, nota: "", forme: clona(f.forme || []) };
   for (const l of f.linee) {
     const p = n.giocatori.find(g => g.id === l.da);
     if (!p) continue;
@@ -328,7 +355,7 @@ function prossimaFase(f) {
       const [x, y] = puntoFinale(l); p.x = x; p.y = y;
     }
   }
-  for (const l of f.linee) if (l.tipo === "passaggio" && l.a) n.palla = l.a;
+  for (const l of f.linee) if (DI_PALLA(l.tipo) && l.a) n.palla = l.a;
   return n;
 }
 
@@ -398,7 +425,7 @@ function bloccoSullaPalla(f) {
   // blocco di un compagno sul portatore: vicino al punto di partenza o al percorso del palleggio
   const port = f.giocatori.find(p => p.id === f.palla && p.tipo === "o"); if (!port) return null;
   const traccia = [[port.x, port.y]];
-  for (const l of f.linee) if (l.da === port.id && l.tipo !== "passaggio") traccia.push(...l.punti);
+  for (const l of f.linee) if (l.da === port.id && !DI_PALLA(l.tipo)) traccia.push(...l.punti);
   for (const l of f.linee) {
     if (l.tipo !== "blocco" || !l.da || l.da === port.id || !l.da.startsWith("o")) continue;
     const P = puntoFinale(l);
@@ -596,7 +623,7 @@ function disegnaLinea(l, g) {
   el("path", { d: curva(l.punti), fill: "none", stroke: "transparent", "stroke-width": 7,
                "pointer-events": "stroke" }, gruppo);
   let pts = l.punti;
-  const toccaGiocatore = l.tipo === "passaggio" && l.a;
+  const toccaGiocatore = DI_PALLA(l.tipo) && l.a;
   if (toccaGiocatore) pts = accorcia(pts, RAGGIO + 1);
   const fine = pts[pts.length - 1], prima = pts[Math.max(0, pts.length - 2)];
   if (l.tipo === "palleggio") {
@@ -615,11 +642,16 @@ function disegnaLinea(l, g) {
                  "stroke-linecap": "round", "pointer-events": "none" }, gruppo);
   }
   const ang = Math.atan2(fine[1] - prima[1], fine[0] - prima[0]);
-  if (l.tipo === "blocco") {
+  if (l.tipo === "blocco" || l.tipo === "consegnato") {
+    // blocco: una barra; consegnato: due barre parallele, la palla passa di mano
     const dx = Math.cos(ang + Math.PI / 2) * 3.4, dy = Math.sin(ang + Math.PI / 2) * 3.4;
-    el("line", { x1: fine[0] - dx, y1: fine[1] - dy, x2: fine[0] + dx, y2: fine[1] + dy,
-                 stroke: colore, "stroke-width": 1.4, "stroke-linecap": "round",
-                 "pointer-events": "none" }, gruppo);
+    const barre = l.tipo === "blocco" ? [0] : [0, 1.9];
+    for (const k of barre) {
+      const c = [fine[0] - Math.cos(ang) * k, fine[1] - Math.sin(ang) * k];
+      el("line", { x1: c[0] - dx, y1: c[1] - dy, x2: c[0] + dx, y2: c[1] + dy,
+                   stroke: colore, "stroke-width": l.tipo === "blocco" ? 1.4 : 1.1, "stroke-linecap": "round",
+                   "pointer-events": "none" }, gruppo);
+    }
   } else {
     const a = 3.2, b = 1.7;
     const p1 = [fine[0] - a * Math.cos(ang) + b * Math.sin(ang), fine[1] - a * Math.sin(ang) - b * Math.cos(ang)];
@@ -688,25 +720,46 @@ function angoloDifensore(d, stato, t = tipoDifesa(), b = pallaDi(stato)) {
   if (vu && vb && a.id !== stato.palla) v = [vu[0] * 0.65 + vb[0] * 0.35, vu[1] * 0.65 + vb[1] * 0.35];
   return Math.atan2(v[1], v[0]);
 }
+const COLORI_FORMA = { giallo: "#f2c81b", verde: "#3fb950", rosso: "#e5484d", blu: "#3e8ef7" };
+function puntiForma(forma, a, b) {
+  // dal trascinamento (a → b) ai punti della zona; il cerchio è centro e un punto del bordo
+  if (forma === "cerchio") return [a, b];
+  if (forma === "rettangolo") return [a, [b[0], a[1]], b, [a[0], b[1]]];
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, m = 0.6 * l;
+  return [a, [b[0] - dy / l * m, b[1] + dx / l * m], [b[0] + dy / l * m, b[1] - dx / l * m]].map(dentro);
+}
+function disegnaForma(f, g) {
+  const colore = COLORI_FORMA[f.colore] || COLORI_FORMA.giallo;
+  const gr = el("g", { "data-forma": f.id, class: "forma" }, g);
+  const stile = { fill: colore, "fill-opacity": 0.38, stroke: colore, "stroke-width": 0.5, "stroke-linejoin": "round" };
+  if (f.forma === "cerchio") {
+    const [c, b] = f.punti;
+    el("circle", { cx: c[0], cy: c[1], r: Math.max(1, Math.hypot(b[0] - c[0], b[1] - c[1])), ...stile }, gr);
+  } else el("polygon", { points: f.punti.map(q => q.join(",")).join(" "), ...stile }, gr);
+}
 function disegna(stato = fase(), linee = true, dif = null) {
   svg.textContent = "";
   const c = el("g"); campo(c);
+  const gz = el("g");
+  for (const f of stato.forme || []) disegnaForma(f, gz);
+  if (bozzaForma) disegnaForma(bozzaForma, el("g", { opacity: 0.7 }));
   const gl = el("g");
   if (linee) for (const l of stato.linee) disegnaLinea(l, gl);
   const gg = el("g");
   for (const p of dif || difensori(stato)) disegnaGiocatore({ ...p, ang: angoloDifensore(p, stato) }, gg, false);
   for (const p of stato.giocatori) if (p.tipo === "o") disegnaGiocatore(p, gg, p.id === stato.palla);
   if (bozza) bozza.disegna();
-  const sel = linee && stato === fase() && selezione && stato.linee.find(l => l.id === selezione);
-  if (sel) maniglie(sel);
+  const sel = stato === fase() && selezione && elemento(selezione);
+  if (sel && (linee || sel.forma)) maniglie(sel);
+  $("opzioni-forma").hidden = !(strumento === "forma" || (sel && sel.forma));
 }
 function maniglie(l) {
   // pallini sui punti della linea scelta: si trascinano per piegarla o spostarne un capo
   const g = el("g");
   l.punti.forEach((q, i) => {
-    const capo = i === 0 || i === l.punti.length - 1;
+    const capo = l.forma || i === 0 || i === l.punti.length - 1;
     // il capo attaccato a un giocatore si sposta spostando il giocatore
-    if ((i === 0 && l.da) || (i === l.punti.length - 1 && i > 0 && l.tipo === "passaggio" && l.a)) return;
+    if (!l.forma && ((i === 0 && l.da) || (i === l.punti.length - 1 && i > 0 && DI_PALLA(l.tipo) && l.a))) return;
     const m = el("g", { "data-maniglia": `${l.id}:${i}`, transform: `translate(${q[0]} ${q[1]})`, style: "cursor:move" }, g);
     el("circle", { r: 3.4, fill: "transparent" }, m);
     el("circle", { r: capo ? 1.5 : 1.3, fill: capo ? "var(--lavagna)" : "var(--accento)",
@@ -730,7 +783,7 @@ function vicino(x, y, escludi, ancheArrivi = false) {
     if (d < d0) { d0 = d; best = { id: p.id, x: p.x, y: p.y }; }
   }
   if (ancheArrivi) for (const l of fase().linee) {
-    if (!l.da || l.da === escludi || l.tipo === "passaggio") continue;
+    if (!l.da || l.da === escludi || DI_PALLA(l.tipo)) continue;
     const [ex, ey] = puntoFinale(l), d = Math.hypot(ex - x, ey - y);
     if (d < d0) { d0 = d; best = { id: l.da, x: ex, y: ey }; }
   }
@@ -750,12 +803,15 @@ function semplifica(punti, eps) {           // Ramer–Douglas–Peucker
 }
 
 let trascina = null, bozza = null;
-let selezione = null;          // id della linea scelta (pallini visibili)
+let selezione = null;          // id della linea o della zona scelta (pallini visibili)
+let bozzaForma = null;         // zona che si sta disegnando
+let formaTipo = "triangolo", formaColore = "giallo";
 let pressione = null;          // timer del «tieni premuto» sulla linea
 let ultimoTocco = null;        // per riconoscere il doppio tocco (anche sul telefono)
 const TIENI = 380;             // ms: tenendo premuto su una linea la si curva in quel punto
-const lineaDi = (id) => fase().linee.find(l => l.id === id);
-const dentro = (q) => [Math.max(0, Math.min(150, q[0])), Math.max(0, Math.min(140, q[1]))];
+const elemento = (id) => fase().linee.find(l => l.id === id) || (fase().forme || []).find(f => f.id === id);
+const lineaDi = elemento;
+function dentro(q) { return [Math.max(0, Math.min(150, q[0])), Math.max(0, Math.min(140, q[1]))]; }
 function vibra() { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
 function piega(l, q) {
   // aggiunge un punto alla linea nel tratto più vicino a q; restituisce la sua posizione
@@ -777,7 +833,7 @@ function riaggancia(l, capi) {
     l.da = v ? v.id : null;
     if (v) l.punti[0] = [v.x, v.y];
   }
-  if (capi.fine && l.tipo === "passaggio") {
+  if (capi.fine && DI_PALLA(l.tipo)) {
     const u = l.punti[l.punti.length - 1], v = vicino(u[0], u[1], l.da, true);
     if (v) { l.a = v.id; l.punti[l.punti.length - 1] = [v.x, v.y]; } else delete l.a;
   }
@@ -786,7 +842,7 @@ function seguiGiocatore(id, x, y) {
   // le linee restano attaccate al giocatore che si sposta
   for (const l of fase().linee) {
     if (l.da === id) l.punti[0] = [x, y];
-    if (l.tipo === "passaggio" && l.a === id) l.punti[l.punti.length - 1] = [x, y];
+    if (DI_PALLA(l.tipo) && l.a === id) l.punti[l.punti.length - 1] = [x, y];
   }
 }
 function curvaQui(l, q) {
@@ -802,23 +858,26 @@ svg.addEventListener("pointerdown", (ev) => {
   if (animazione) return;
   const [x, y] = pt(ev);
   const gEl = ev.target.closest("[data-giocatore]"), lEl = ev.target.closest("[data-linea]");
-  const mEl = ev.target.closest("[data-maniglia]");
+  const mEl = ev.target.closest("[data-maniglia]"), fEl = ev.target.closest("[data-forma]");
   const ora = Date.now();
   const doppio = ultimoTocco && ora - ultimoTocco.t < 320 && Math.hypot(x - ultimoTocco.x, y - ultimoTocco.y) < 5;
   ultimoTocco = doppio ? null : { t: ora, x, y };
   if (strumento === "gomma") {
-    if (lEl) {
-      ricorda(); fase().linee = fase().linee.filter(l => l.id !== lEl.dataset.linea);
-      if (selezione === lEl.dataset.linea) selezione = null;
-      disegna(); salvaBozzaLocale();
-    }
+    const id = lEl ? lEl.dataset.linea : fEl ? fEl.dataset.forma : null;
+    if (id) { ricorda(); togli(id); disegna(); salvaBozzaLocale(); }
+    return;
+  }
+  if (strumento === "forma" && !mEl) {             // nuova zona: si trascina per disegnarla
+    selezione = null;
+    bozzaForma = { id: "f" + Date.now(), forma: formaTipo, colore: formaColore, da: [x, y], punti: puntiForma(formaTipo, [x, y], [x, y]) };
+    svg.setPointerCapture(ev.pointerId); disegna();
     return;
   }
   if (mEl) {                                       // pallino: sposta il punto (doppio tocco: lo toglie)
     const [lid, i] = mEl.dataset.maniglia.split(":"), l = lineaDi(lid), idx = Number(i);
     if (!l) return;
     ricorda();
-    if (doppio && idx > 0 && idx < l.punti.length - 1) {
+    if (doppio && !l.forma && idx > 0 && idx < l.punti.length - 1) {
       l.punti.splice(idx, 1); disegna(); salvaBozzaLocale(); return;
     }
     trascina = { tipo: "punto", linea: lid, idx, mosso: false };
@@ -840,6 +899,13 @@ svg.addEventListener("pointerdown", (ev) => {
       return;
     }
     selezione = null;
+    if (!gEl && fEl) {                             // zona: si trascina tutta, i vertici con i pallini
+      const f = elemento(fEl.dataset.forma);
+      ricorda(); selezione = f.id;
+      trascina = { tipo: "linea", linea: f.id, da: [x, y], orig: clona(f.punti), mosso: false };
+      svg.setPointerCapture(ev.pointerId); disegna();
+      return;
+    }
     if (!gEl) { disegna(); return; }
     ricorda();
     if (gEl.dataset.giocatore.startsWith("x") && automatica()) {
@@ -865,8 +931,9 @@ svg.addEventListener("pointerdown", (ev) => {
   svg.setPointerCapture(ev.pointerId);
 });
 svg.addEventListener("pointermove", (ev) => {
-  if (!trascina && !bozza) return;
+  if (!trascina && !bozza && !bozzaForma) return;
   const [x, y] = pt(ev);
+  if (bozzaForma) { bozzaForma.punti = puntiForma(bozzaForma.forma, bozzaForma.da, [x, y]); disegna(); return; }
   if (trascina && trascina.tipo === "giocatore") {
     const p = fase().giocatori.find(g => g.id === trascina.id);
     p.x = x; p.y = y; trascina.mosso = true;
@@ -884,7 +951,10 @@ svg.addEventListener("pointermove", (ev) => {
   }
   if (trascina && trascina.tipo === "punto") {
     const l = lineaDi(trascina.linea);
-    if (l) { l.punti[trascina.idx] = [x, y]; trascina.mosso = true; disegna(); }
+    if (l && l.forma === "cerchio" && trascina.idx === 0) {     // il centro sposta tutto il cerchio
+      const [c, b] = l.punti; l.punti = [[x, y], [b[0] + x - c[0], b[1] + y - c[1]]];
+      trascina.mosso = true; disegna();
+    } else if (l) { l.punti[trascina.idx] = [x, y]; trascina.mosso = true; disegna(); }
     return;
   }
   if (bozza) {
@@ -898,12 +968,22 @@ svg.addEventListener("pointermove", (ev) => {
 });
 function fineTocco(ev) {
   clearTimeout(pressione); pressione = null;
+  if (bozzaForma) {
+    const f = bozzaForma; bozzaForma = null;
+    const lato = f.forma === "cerchio" ? Math.hypot(f.punti[1][0] - f.punti[0][0], f.punti[1][1] - f.punti[0][1])
+      : Math.max(...f.punti.map(q => Math.hypot(q[0] - f.da[0], q[1] - f.da[1])));
+    if (lato < 4) { disegna(); suggerisci("Zona troppo piccola: trascina il dito per disegnarla."); return; }
+    delete f.da;
+    ricorda(); (fase().forme ||= []).push(f); disegna(); salvaBozzaLocale();
+    suggerisci("Zona aggiunta. Con «Sposta» la tocchi per muoverla, trascinarne i vertici o cambiarle colore.");
+    return;
+  }
   if (trascina) {
     const t = trascina; trascina = null;
     if (!t.mosso) { storia.pop(); return; }
     const l = t.linea && lineaDi(t.linea);
-    if (t.tipo === "linea" && l) riaggancia(l, { inizio: true, fine: true });
-    if (t.tipo === "punto" && l) riaggancia(l, { inizio: t.idx === 0, fine: t.idx === l.punti.length - 1 });
+    if (t.tipo === "linea" && l && !l.forma) riaggancia(l, { inizio: true, fine: true });
+    if (t.tipo === "punto" && l && !l.forma) riaggancia(l, { inizio: t.idx === 0, fine: t.idx === l.punti.length - 1 });
     disegna(); salvaBozzaLocale(); return;
   }
   if (!bozza) return;
@@ -913,7 +993,7 @@ function fineTocco(ev) {
   if (lungh < 5) { disegna(); suggerisci("Linea troppo corta: trascina il dito dal giocatore fino al punto di arrivo."); return; }
   const fine = punti[punti.length - 1];
   const linea = { id: "l" + Date.now(), tipo: b.tipo, da: b.da, punti };
-  if (b.tipo === "passaggio") {
+  if (DI_PALLA(b.tipo)) {
     const a = vicino(fine[0], fine[1], b.da, true);
     if (a) { linea.a = a.id; punti[punti.length - 1] = [a.x, a.y]; }
     linea.punti = [punti[0], punti[punti.length - 1]];            // il passaggio nasce dritto
@@ -927,22 +1007,35 @@ document.addEventListener("keydown", (ev) => {
   if (!selezione || /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) return;
   if (ev.key === "Escape") { selezione = null; disegna(); }
   if (ev.key === "Delete" || ev.key === "Backspace") {
-    ev.preventDefault(); ricorda();
-    fase().linee = fase().linee.filter(l => l.id !== selezione); selezione = null;
+    ev.preventDefault(); ricorda(); togli(selezione);
     disegna(); salvaBozzaLocale();
   }
 });
+function togli(id) {
+  fase().linee = fase().linee.filter(l => l.id !== id);
+  if (fase().forme) fase().forme = fase().forme.filter(f => f.id !== id);
+  if (selezione === id) selezione = null;
+}
+$("forma-tipo").addEventListener("change", (e) => { formaTipo = e.target.value; });
+document.querySelectorAll("[data-colore]").forEach(b => b.addEventListener("click", () => {
+  formaColore = b.dataset.colore;
+  document.querySelectorAll("[data-colore]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  const f = selezione && elemento(selezione);
+  if (f && f.forma) { ricorda(); f.colore = formaColore; disegna(); salvaBozzaLocale(); }
+}));
 
 // ------------------------------------------------------------------ strumenti
 const SUGGERIMENTI = {
   sposta: "Trascina giocatori e linee per spostarli. Tieni premuto su una linea per curvarla, doppio tocco per aggiungere una piega.",
   movimento: "Trascina dal giocatore lungo il percorso del taglio.",
   passaggio: "Trascina da chi ha la palla a chi la riceve.",
+  consegnato: "Consegnato (handoff): trascina da chi ha la palla al compagno che la prende di mano.",
+  forma: "Zona: trascina per disegnarla (triangolo: dalla punta alla base). Con «Sposta» la muovi e ne trascini i vertici.",
   palleggio: "Trascina dal portatore lungo il percorso del palleggio.",
   blocco: "Trascina dal bloccante fino al punto del blocco.",
   gomma: "Tocca una linea per cancellarla.",
 };
-for (const k of ["movimento", "passaggio", "palleggio", "blocco"]) SUGGERIMENTI[k] += " Tieni premuto su una linea per curvarla.";
+for (const k of ["movimento", "passaggio", "consegnato", "palleggio", "blocco"]) SUGGERIMENTI[k] += " Tieni premuto su una linea per curvarla.";
 function suggerisci(t) { $("suggerimento").textContent = t || SUGGERIMENTI[strumento]; }
 document.querySelectorAll("[data-strumento]").forEach(b => b.addEventListener("click", () => {
   strumento = b.dataset.strumento; selezione = null; disegna();
@@ -1030,7 +1123,7 @@ const DUR = 1300, PAUSA = 450;
 function percorsiDi(g) {
   return g.fasi.map(f => {
     const m = {};
-    for (const l of f.linee) if (l.da && l.tipo !== "passaggio") m[l.da] = campiona(l.punti, 0.8).punti;
+    for (const l of f.linee) if (l.da && !DI_PALLA(l.tipo)) m[l.da] = campiona(l.punti, 0.8).punti;
     return m;
   });
 }
@@ -1044,7 +1137,7 @@ function statoAl(percorsi, i, k, lineare = false) {
     if (c) { const q = c[Math.min(c.length - 1, Math.round(e * (c.length - 1)))]; p.x = q[0]; p.y = q[1]; }
   }
   let palla = pallaDi(stato), volo = null;
-  const pas = f.linee.find(l => l.tipo === "passaggio" && l.a);
+  const pas = f.linee.find(l => DI_PALLA(l.tipo) && l.a);
   if (pas && k > 0) {
     const a = pas.punti[0], r = stato.giocatori.find(p => p.id === pas.a);
     const b = r ? [r.x, r.y] : puntoFinale(pas);
@@ -1174,6 +1267,13 @@ function creaVista3D(T) {
   strato.rotation.x = -Math.PI / 2; strato.position.set(0, 0.004, 7); s.add(strato);
   function lineeFase(f) {
     gl.setTransform(1, 0, 0, 1, 0, 0); gl.clearRect(0, 0, 1500, 1400); gl.setTransform(10, 0, 0, 10, 0, 0);
+    if (f) for (const z of f.forme || []) {           // zone evidenziate, sul parquet
+      gl.fillStyle = (COLORI_FORMA[z.colore] || COLORI_FORMA.giallo) + "66";
+      gl.beginPath();
+      if (z.forma === "cerchio") gl.arc(z.punti[0][0], z.punti[0][1], Math.hypot(z.punti[1][0] - z.punti[0][0], z.punti[1][1] - z.punti[0][1]), 0, 2 * Math.PI);
+      else z.punti.forEach((q, i) => i ? gl.lineTo(q[0], q[1]) : gl.moveTo(q[0], q[1]));
+      gl.closePath(); gl.fill();
+    }
     if (f) for (const l of f.linee) {
       gl.strokeStyle = l.tipo === "blocco" ? "rgba(232,99,28,.9)" : "rgba(20,20,19,.62)";
       gl.lineWidth = l.tipo === "blocco" ? 0.9 : 0.6;
