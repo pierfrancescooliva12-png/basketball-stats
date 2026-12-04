@@ -209,9 +209,6 @@ def _home():
                                          nuove.note_json(a, avv), nuove.situazioni_json(a, avv),
                                          personalizza_ui.json_salvate(a, "prepartita", avv)),
                       f"scouting_{analisi.slug(pr.loc[avv, 'squadra'])}.pdf", "application/pdf", largo=True)
-            documento(f"home_docx_{avv}_{mia}", "Prepara il Word avversaria", "⬇ Word avversaria (con spazio per le note)",
-                      lambda: nuove._docx(a.ctx, a.mtime, a.stagione, avv, mia),
-                      f"scouting_{analisi.slug(pr.loc[avv, 'squadra'])}.docx", nuove.DOCX, largo=True)
     if ultima:
         with c[3]:
             documento(f"home_post_{mia}_{ultima}", "Prepara il PDF post-partita", "⬇ PDF post-partita",

@@ -229,7 +229,11 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
 
     # ---- 1. la squadra: la visione di squadra sta sempre in una pagina (si riduce se i testi sono lunghi)
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
-    el.append(KeepInFrame(W, libera, _sintesi(SI.squadra(ctx, squadra_id, mia, r), r, S, W), mode="shrink"))
+    sint = SI.squadra(ctx, squadra_id, mia, r)
+    el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
+    confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
+    if confronto:
+        el += [PageBreak(), KeepInFrame(W, A4[1] - 30 * mm, confronto, mode="shrink")]
     # ---- 2. i giocatori
     from . import impatto as I
     try:
@@ -679,6 +683,83 @@ def momenti_pdf(ctx: Contesto, squadra_id: int, S, W, n: int | None = None) -> l
                _table(rows, [56 * mm] + [10 * mm] * 2 + [resto] * len(cols)),
                Paragraph("Rating dai possessi giocati dal quintetto; le altre voci dagli eventi della cronaca. "
                          "Con pochi minuti i valori oscillano molto.", S["small"])]
+    return el
+
+
+def confronto_pdf(ctx: Contesto, squadra_id: int, S, W, n: int = 5, dove: list | None = None) -> list:
+    """Pagina di confronto tra tutte le partite e le ultime n: statistiche chiave con la posizione nel
+    campionato (ogni squadra sulle sue ultime n), dove spiccano nei due campioni, quarto per quarto."""
+    from . import spaccato as SP
+    bs = ctx.bs
+    tutte, ultime = SP.riepilogo(bs, None), SP.riepilogo(bs, n)
+    camp = tutte.loc[tutte["squadra_id"] == squadra_id, "campionato_id"]
+    if camp.empty:
+        return []
+    tutte = tutte[tutte["campionato_id"] == camp.iloc[0]].set_index("squadra_id")
+    ultime = ultime[ultime["campionato_id"] == camp.iloc[0]].set_index("squadra_id")
+    if squadra_id not in ultime.index or int(ultime.loc[squadra_id, "partite"]) < 2:
+        return []
+    a, b = tutte.loc[squadra_id], ultime.loc[squadra_id]
+    sez = ParagraphStyle("csz", parent=S["h2"], fontSize=12, leading=14, textColor=NAVY, spaceBefore=6, spaceAfter=3)
+
+    def cella(t, col, ordine, chiave):
+        p_, tot_n = SP._posizione(t[col], squadra_id, ordine)
+        return SP.testo(chiave, t.loc[squadra_id, col]) + (f"  ·  {p_}ª su {tot_n}" if p_ else "")
+    rows = [["Voce", "Tutte le partite", f"Ultime {n}", "Differenza"],
+            ["Record", f"{int(a['vinte'])}-{int(a['perse_partite'])}", f"{int(b['vinte'])}-{int(b['perse_partite'])}", ""],
+            ["Punti fatti a partita", _fmt(a["punti_pg"]), _fmt(b["punti_pg"]), _fmt(b["punti_pg"] - a["punti_pg"], signed=True)],
+            ["Punti subiti a partita", _fmt(a["punti_subiti_pg"]), _fmt(b["punti_subiti_pg"]),
+             _fmt(b["punti_subiti_pg"] - a["punti_subiti_pg"], signed=True)]]
+    for k, etichetta, d, suf, col, ordine in SP.VOCI:
+        if col not in tutte or pd.isna(a[col]) or pd.isna(b[col]):
+            continue
+        diff = (f"{b[col] - a[col]:+.{d}f}".replace(".", ",") + (" pt" if suf == "%" else ""))
+        rows.append([etichetta, cella(tutte, col, ordine, k), cella(ultime, col, ordine, k), diff])
+    el = [Paragraph(f"Tutte le partite e ultime {n} a confronto · le statistiche chiave con la posizione nel "
+                    f"campionato", sez),
+          _table(rows, [52 * mm, 46 * mm, 46 * mm, W - 144 * mm], align_left=(0,)),
+          Paragraph(f"Posizione: tra tutte le squadre del campionato, ciascuna sulle stesse partite (tutte o le sue "
+                    f"ultime {n}); 1ª = valore migliore, per Pace e 3PA rate = valore più alto. Differenza: ultime {n} "
+                    "meno tutte le partite (pt = punti percentuali).", S["small"])]
+
+    # dove spiccano nei due campioni, affiancati
+    dove_t = dove if dove is not None else SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, squadra_id,
+                                                             nomi=ctx.nomi_giocatori)
+    dove_u = SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, squadra_id, n, nomi=ctx.nomi_giocatori)
+    testa = ParagraphStyle("cdt", parent=S["h3"], fontSize=9.5, leading=11.5, textColor=NAVY, spaceBefore=0,
+                           spaceAfter=1)
+    riga = ParagraphStyle("cdr", parent=S["body"], fontSize=7.5, leading=9.4, spaceAfter=4)
+
+    def colonna(titolo, voci, w):
+        corpo = [Paragraph(f"<b>{_esc(titolo)}</b>", ParagraphStyle("cdc", parent=S["h3"], fontSize=10.5,
+                                                                    leading=13, spaceBefore=0, spaceAfter=4))]
+        for v in voci:
+            r = SP.riga_spaccato(v)
+            corpo.append(Paragraph(_esc(SP.titolo_voce(v)), testa))
+            extra = "; ".join(x for x in (r.get("estremi"), r.get("clutch")) if x)
+            corpo.append(Paragraph(_esc(extra) or "&nbsp;", riga))
+        if not voci:
+            corpo.append(Paragraph("Nessuna voce tra le prime o le ultime tre del campionato.", S["small"]))
+        return _carta(corpo, w, pad=8)
+    w2 = W / 2 - 4
+    t = Table([[colonna("Dove spiccano · tutte le partite", dove_t, w2),
+                colonna(f"Dove spiccano · ultime {n}", dove_u, w2)]], colWidths=[W / 2] * 2)
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
+    el += [Spacer(1, 6), t]
+
+    # quarto per quarto nei due campioni
+    pt, pu = SP.periodi(ctx.quarters, bs, squadra_id), SP.periodi(ctx.quarters, bs, squadra_id, n)
+    if not pt.empty and not pu.empty:
+        u = pu.set_index("Periodo")
+        rows = [["Periodo", "Fatti", "Subiti", "Diff", f"Fatti ult. {n}", f"Subiti ult. {n}", f"Diff ult. {n}"]]
+        for x in pt.itertuples():
+            y = u.loc[x.Periodo] if x.Periodo in u.index else None
+            rows.append([x.Periodo, _fmt(x.Fatti), _fmt(x.Subiti), _fmt(x.Diff, signed=True)]
+                        + ([_fmt(y["Fatti"]), _fmt(y["Subiti"]), _fmt(y["Diff"], signed=True)] if y is not None
+                           else ["–"] * 3))
+        el += [Paragraph(f"Quarto per quarto · punti medi, tutte le partite e ultime {n}", sez),
+               _table(rows, [24 * mm] + [(W - 24 * mm) / 6] * 6)]
     return el
 
 
@@ -1231,7 +1312,11 @@ def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None,
     prossima = ctx.next_game(squadra_id)
     el = [_header(r, prossima, S, W, config.STAGIONI.get(ctx.stagione, ctx.stagione)), Spacer(1, 6)]
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
-    el.append(KeepInFrame(W, libera, _sintesi(SI.squadra(ctx, squadra_id, mia, r), r, S, W), mode="shrink"))
+    sint = SI.squadra(ctx, squadra_id, mia, r)
+    el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
+    confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
+    if confronto:
+        el += [PageBreak(), KeepInFrame(W, A4[1] - 30 * mm, confronto, mode="shrink")]
     # pagina 2: i giocatori e i numeri essenziali, sempre in una pagina
     try:
         obiettivi = I.obiettivi(ctx, squadra_id)

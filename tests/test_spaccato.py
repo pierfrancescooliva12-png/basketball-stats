@@ -88,3 +88,14 @@ def test_terminologia_inglese():
     assert any(m.get("fortuna") == "Vittorie vs attese" for m in mappe)
     assert not any(m.get("fortuna") == "Fortuna" or m.get("pace") == "Ritmo" for m in mappe)
     assert glossario.G["fortuna"].titolo == "Vittorie vs attese" and glossario.G["pace"].titolo == "Pace"
+
+
+def test_pagina_di_confronto_nel_pdf(ctx, sid):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+
+    from basket import report_pdf as R
+    R._fonts()
+    el = R.confronto_pdf(ctx, sid, R._styles(), A4[0] - 24 * mm)
+    assert el and el[0].text.startswith("Tutte le partite e ultime 5 a confronto")
+    assert any(type(x).__name__ == "Table" for x in el)

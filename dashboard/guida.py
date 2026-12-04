@@ -53,7 +53,7 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "Disegna i giochi dell'avversaria sulla lavagna e guarda quanto rendono le situazioni segnate sul video: "
          "entrambi finiscono nel PDF di scouting."),
         (["btn:Prepara il report PDF"], "Il report per la riunione tecnica",
-         "PDF pronto da stampare, oppure Word da completare con le note dello staff."),
+         "PDF pronto da stampare; con «Personalizza» scegli sezioni e testi prima di scaricarlo."),
         (["sez:Note dello staff"], "Note dello staff",
          "Appunti del vostro staff su questa squadra: li vede solo il vostro club."),
     ],
@@ -303,7 +303,8 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Situazioni segnalate sul video»: se lo staff ha guardato e segnato le loro partite nella Lavagna sul video, "
       "qui vedi quanto rendono i loro tipi di azione e schemi (e cosa concede la loro difesa). La tabella del loro "
       "attacco entra nel report PDF e nell'email prima della partita.",
-      "«Prepara il report PDF» per la stampa; «Prepara il report in Word» per completarlo con le note dello staff.",
+      "«Prepara il report PDF» per la stampa; con «Personalizza il report» scegli sezioni e testi direttamente sulla "
+      "piattaforma prima di scaricarlo. La seconda pagina confronta tutte le partite con le ultime 5.",
       "«Note dello staff»: appunti privati del vostro club, visibili solo al vostro staff."]),
     ("Anteprima e scenari",
      "La probabilità di vittoria della partita e come cambia con le assenze.",

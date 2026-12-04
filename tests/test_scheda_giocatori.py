@@ -60,22 +60,15 @@ def test_azione_dal_consiglio():
         "Spaziature larghe"
 
 
-def test_report_word_e_pdf(tmp_path, monkeypatch):
-    import io
-    import zipfile
+def test_report_pdf(tmp_path, monkeypatch):
     from basket import config, db, update
     from basket.contesto import Contesto
     from basket.report_pdf import build_pdf
-    from basket.report_word import build_docx
     from tests.test_pbp import Client
     monkeypatch.setattr(config, "CRONACA_DIR", tmp_path / "cronaca")
     conn = db.connect(tmp_path / "t.sqlite")
     update.update_league(conn, Client(), "ita2", "x2627", {2})
     ctx = Contesto(conn, "x2627")
-    doc = build_docx(ctx, 10050, 100118, foto=False)
-    testo = zipfile.ZipFile(io.BytesIO(doc)).read("word/document.xml").decode()
-    assert "SCOUTING DEI GIOCATORI" in testo and "Note dello staff" in testo
-    assert "difenderlo" not in testo and "Nessuna caratteristica" not in testo
     assert build_pdf(ctx, 10050, 100118, foto=False)[:4] == b"%PDF"
 
 

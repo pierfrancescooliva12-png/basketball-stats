@@ -29,7 +29,7 @@ VOCI = [
     ("orb", "OREB%", 1, "%", "orb_pct", True),
     ("ft_rate", "FT rate", 2, "", "ft_rate", True),
     ("opp_efg", "Opp. eFG%", 1, "%", "opp_efg_pct", False),
-    ("opp_tov", "TOV% forzata", 1, "%", "opp_tov_pct", True),
+    ("opp_tov", "Opp. TOV%", 1, "%", "opp_tov_pct", True),
     ("drb", "DREB%", 1, "%", "drb_pct", True),
 ]
 V = {v[0]: v for v in VOCI}
@@ -332,7 +332,7 @@ def titolo_voce(v: dict) -> str:
 
 
 def righe_voce(v: dict) -> list[tuple[str, str]]:
-    """Lo spaccato di una voce come righe (titolo breve, testo) per PDF e Word."""
+    """Lo spaccato di una voce come righe (titolo breve, testo) per il PDF."""
     r = riga_spaccato(v)
     out = []
     for chiave, titolo in (("momenti", "Per quarto"), ("estremi", ""), ("clutch", ""), ("quintetti", "Quintetti"),

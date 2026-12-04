@@ -441,7 +441,7 @@ def render_scouting(a: App):
             + _contro_di_voi(a, sq) + '</div></div>',
             unsafe_allow_html=True)
         from . import lavagna_ui
-        from .nuove import DOCX, _docx, _pdf, note_json, situazioni_json
+        from .nuove import _pdf, note_json, situazioni_json
         from basket.report_pdf import slug
         mia = a.utente.get("squadra_id") or st.session_state.get(f"ch_mia_{sq}")
         from . import personalizza_ui as PU
@@ -460,9 +460,6 @@ def render_scouting(a: App):
                   f"scouting_sintesi_{slug(r.squadra)}.pdf", "application/pdf")
         PU.editor(a, "sintesi", sq, lambda pj: _pdf_sintesi_sez(a.ctx, a.mtime, a.stagione, sq, mia, pj),
                   f"scouting_sintesi_{slug(r.squadra)}.pdf", "la sintesi in 2 pagine")
-        documento(f"scout_docx_{sq}_{mia}", "Prepara il report in Word, da completare con le note dello staff",
-                  "⬇ Scarica il report in Word", lambda: _docx(a.ctx, a.mtime, a.stagione, sq, mia),
-                  f"scouting_{slug(r.squadra)}.docx", DOCX)
         from . import spaccato_ui as SU
         n = SU.campione(sq)
         d = SU.dati(a.ctx, a.mtime, a.stagione, sq, n)

@@ -187,7 +187,7 @@ TIPI_GRAFICO = ["barre", "barre_orizzontali", "linee", "dispersione"]
 # le pagine che l'assistente può aprire: chiave → (titolo, a cosa serve)
 PAGINE = {
     "home": ("Home", "la settimana dello staff: prossima avversaria, ultima partita, avvisi, report da scaricare"),
-    "scouting": ("Scouting", "il report completo su una squadra (di base la prossima avversaria), PDF e Word per la "
+    "scouting": ("Scouting", "il report completo su una squadra (di base la prossima avversaria), PDF personalizzabile per la "
                              "riunione tecnica, personalizzabili"),
     "lavagna_avv": ("Lavagna dell'avversaria", "i giochi dell'avversaria disegnati fase per fase"),
     "anteprima": ("Anteprima e scenari", "probabilità di vittoria della prossima partita, scenari e chiavi"),

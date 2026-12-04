@@ -87,7 +87,8 @@ def test_report_senza_istruzioni_tattiche():
     from basket.contesto import Contesto
     from pathlib import Path
     radice = Path(PP.__file__).parent
-    assert "Come stanno in campionato" not in (radice / "report_pdf.py").read_text() + (radice / "report_word.py").read_text()
+    assert "Come stanno in campionato" not in (radice / "report_pdf.py").read_text()
+    assert not (radice / "report_word.py").exists()           # il report si personalizza sulla piattaforma
     assert "Come sono posizionati in campionato" in (radice / "report_pdf.py").read_text()
     vietate = ("raddoppi", "tagliafuori", "chiusure", "pressione a tutto campo", "fallo tattico", "trappole",
                "timeout presto", "con un timeout", "mandare in lunetta", "attaccarli", "attaccare il", "correre dopo",
