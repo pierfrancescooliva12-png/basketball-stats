@@ -3,7 +3,7 @@
 Una pagina A4 nello stile dei report: chi è e i suoi numeri, il profilo rispetto ai giocatori
 dello stesso ruolo del campionato (sei barre e il valore di impatto), punti di forza, dove può
 crescere, le aree di miglioramento con l'obiettivo, la prestazione che sposta il risultato,
-l'andamento partita per partita, il piano delle prossime settimane e lo spazio per le note.
+l'andamento partita per partita, gli obiettivi in ordine e lo spazio per le note.
 
 Il tono è rivolto al giocatore: niente confronti con i compagni, solo con il ruolo."""
 
@@ -336,11 +336,11 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     el.append(affianca(chi, _carta(profilo, HW, bordo=NAVY, pad=8)))
 
     # ---------------------------------------------------------------- forza | crescita
-    bene = [tit("Le tue statistiche da tenere d'occhio", NAVY)] + [
+    bene = [tit("Key stats rispetto ai pari ruolo", NAVY)] + [
         Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["forza"][:4]]
     if len(bene) == 1:
         bene.append(Paragraph("Servono ancora qualche partita.", piccolo))
-    cresci = [tit("Altre statistiche da seguire", NAVY)] + [
+    cresci = [tit("Altre voci lontane dalla media", NAVY)] + [
         Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["deboli"][:4]]
     if len(cresci) == 1:
         cresci.append(Paragraph("Nessun'altra voce lontana dalla media del campionato.", piccolo))
@@ -389,7 +389,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
             Paragraph("Punti in ogni partita; in blu sopra la tua media (linea arancione).", piccolo), Spacer(1, 2)]
     if not log.empty:
         anda.append(Andamento(HW - 16, log.tail(12), altezza=38 * mm))
-    piano = [tit("Il piano delle prossime settimane", BLU)]
+    piano = [tit("Gli obiettivi in ordine", BLU)]
     for i, a in enumerate(g["aree"][:3], 1):
         piano.append(Paragraph(f"<b>{i}. {_esc(a['voce'])}</b>: da {_esc(a['valore'])} a "
                                f"<b>{_esc(a['obiettivo'])}</b>", voce))

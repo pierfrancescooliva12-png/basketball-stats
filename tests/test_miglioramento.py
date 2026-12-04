@@ -32,11 +32,14 @@ def test_priorita_ordine_e_vittorie():
 
 
 def test_punti_regalati():
-    conc = pd.DataFrame({"squadra_id": range(8), "concessi_da_perse_pg": [15.0] + [10.0] * 7})
-    rg = M.punti_regalati(_profilo(), conc, 0)
-    assert rg.iloc[0]["voce"] == "Punti concessi dalle vostre palle perse"
-    tl = rg[rg["voce"] == "Tiri liberi sbagliati a partita"].iloc[0]
-    assert tl["valore"] == pytest.approx(8.0) and tl["posizione"] == 8
+    p = _profilo()
+    p["opp_rimb_off"] = [300] + [200] * (len(p) - 1)
+    rg = M.punti_regalati(p, None, 0)
+    assert list(rg["voce"])[0] == "Rimbalzi offensivi concessi a partita"
+    assert set(rg["voce"]) == {"Falli commessi a partita", "Palle perse a partita", "Rimbalzi offensivi concessi a partita"}
+    ro = rg.iloc[0]
+    assert ro["valore"] == pytest.approx(15.0) and ro["posizione"] == len(p)
+    assert not any("Punti" in v for v in rg["voce"])
 
 
 def test_dettagli_giocatori():
@@ -50,7 +53,7 @@ def test_dettagli_giocatori():
                          "tl_pct": 50.0, "usg_pct": 28.0, "ts_pct": 45.0,
                          "falli_commessi_p40": 6.0})
     d = M.dettagli_giocatori(pd.DataFrame(righe), 1)
-    assert set(d["area"]) == {"Tiri liberi", "Scelta di tiro", "Falli"}
+    assert set(d["area"]) == {"Tiri liberi", "Uso e resa al tiro", "Falli"}
     tl = d[d["area"] == "Tiri liberi"].iloc[0]
     assert tl["punti_pg"] == pytest.approx((0.75 - 0.5) * 4)
     assert any("Rossi" in x for x in M.sintesi(M.priorita(_profilo(), 0), pd.DataFrame(), d))

@@ -82,9 +82,9 @@ def alerts(bs: pd.DataFrame, bg: pd.DataFrame) -> pd.DataFrame:
                         f"{older['minuti'].mean():.0f}' prima", nome)
                 dg = recent["game_score"].mean() - older["game_score"].mean()
                 if older["minuti"].mean() >= 12 and abs(dg) >= 5:
-                    add("forma", f"{'In forma' if dg > 0 else 'In calo'}: Game Score "
+                    add("forma", f"Game Score {'in aumento' if dg > 0 else 'in calo'}: "
                         f"{recent['game_score'].mean():.1f} nelle ultime 3 contro "
-                        f"{older['game_score'].mean():.1f}", nome)
+                        f"{older['game_score'].mean():.1f}".replace(".", ","), nome)
             pts = ultimo["punti"].iloc[0]
             if len(all_g) >= 4 and pts >= 15 and pts > all_g.iloc[:-1]["punti"].max():
                 add("massimo", f"Massimo stagionale: {int(pts)} punti nell'ultima partita", nome)

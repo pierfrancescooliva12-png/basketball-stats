@@ -74,7 +74,7 @@ def render(a: App, sid: int):
 
     c1, c2 = st.columns(2)
     with c1:
-        section("Punti regalati", "a partita, rispetto al campionato", key="origini")
+        section("Falli, palle perse, rimbalzi offensivi concessi", "a partita, rispetto al campionato", key="origini")
         if rg.empty:
             note_html("Dati non disponibili.")
         else:
@@ -82,7 +82,7 @@ def render(a: App, sid: int):
                                "Media": [num(v, 1) for v in rg["media"]],
                                "Posizione": [f"{p}° su {n}" for p, n in
                                              zip(rg["posizione"], rg["squadre"])]}), voci=[])
-            note_html("Posizione: 1° = chi ne concede di meno.")
+            note_html("Posizione: 1° = chi ne ha di meno.")
     with c2:
         section("Quando perdete terreno", "momenti della partita, punti a partita",
                 key="momenti")
@@ -97,8 +97,8 @@ def render(a: App, sid: int):
                                "Posizione": [f"{p}° su {n}" for p, n in
                                              zip(m["posizione"], m["squadre"])]}), voci=[])
 
-    section("Dettagli individuali", "abitudini che costano punti, con la stima dei punti a "
-            "partita in gioco rispetto alla media del campionato", key="dettagli_individuali")
+    section("Dettagli individuali", "le voci lontane dalla media del campionato, con la stima dei punti a "
+            "partita in gioco rispetto a un giocatore medio", key="dettagli_individuali")
     if dett.empty:
         note_html("Nessun dettaglio individuale marcato.")
     else:
