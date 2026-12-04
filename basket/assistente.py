@@ -50,8 +50,64 @@ def limite_giornaliero() -> int:
     return L.tetto("ASSISTENTE_LIMITE", 40)
 
 
+NOME_CHIAVE = "ANTHROPIC_API_KEY"
+
+
+def _pulita(v) -> str:
+    return str(v or "").strip().strip('"').strip("'").strip() if isinstance(v, str) else ""
+
+
+def _dai_segreti(segreti) -> str:
+    """La chiave dai secrets di Streamlit: in cima al file o in una sezione ([anthropic] api_key…)."""
+    try:
+        for k in segreti:
+            v = segreti[k]
+            if k.strip().upper() == NOME_CHIAVE and _pulita(v):
+                return _pulita(v)
+            if hasattr(v, "keys"):
+                for k2 in v:
+                    if k2.strip().upper() == NOME_CHIAVE or (
+                            k.strip().lower() in ("anthropic", "claude", "assistente")
+                            and k2.strip().lower() in ("api_key", "chiave")):
+                        if _pulita(v[k2]):
+                            return _pulita(v[k2])
+    except Exception:                                   # noqa: BLE001 - senza secrets non c'è chiave
+        return ""
+    return ""
+
+
+def prepara_chiave(segreti=None) -> bool:
+    """Trova la chiave (variabile d'ambiente, anche con spazi o virgolette in più, o secrets.toml) e
+    la mette pulita in ANTHROPIC_API_KEY, dove la legge l'SDK. Vero se c'è."""
+    v = _pulita(os.environ.get(NOME_CHIAVE))
+    if not v:
+        v = next((_pulita(x) for n, x in os.environ.items() if n.strip().upper() == NOME_CHIAVE and _pulita(x)), "")
+    if not v and segreti is not None:
+        v = _dai_segreti(segreti)
+    if v:
+        os.environ[NOME_CHIAVE] = v
+    return bool(v)
+
+
+def nomi_simili(segreti=None) -> list[str]:
+    """Solo i nomi (mai i valori) di variabili e secrets che somigliano alla chiave, per capire
+    dove è stata messa quando non viene trovata."""
+    simile = re.compile(r"anth?rop|claude|api.?key|_key$|assistente", re.I)
+    nomi = [f"variabile {n!r}" for n in os.environ if simile.search(n)]
+    try:
+        for k in segreti or []:
+            v = segreti[k]
+            if hasattr(v, "keys"):
+                nomi += [f"secrets.toml [{k}] {k2!r}" for k2 in v if simile.search(f"{k} {k2}")]
+            elif simile.search(k):
+                nomi.append(f"secrets.toml {k!r}")
+    except Exception:                                   # noqa: BLE001
+        pass
+    return sorted(nomi)
+
+
 def attivo() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+    return bool(os.environ.get(NOME_CHIAVE, "").strip())
 
 
 # ------------------------------------------------------------------ le voci che si possono chiedere

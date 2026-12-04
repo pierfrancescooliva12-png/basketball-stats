@@ -239,15 +239,31 @@ def _mostra(v: dict, n: int = 0, a: App | None = None):
                     st.dataframe(leggibile(df), hide_index=True, width="stretch", height=min(36 * (len(df) + 1) + 4, 400))
 
 
+def _segreti():
+    try:
+        return st.secrets
+    except Exception:                                   # noqa: BLE001 - nessun secrets.toml
+        return None
+
+
+def _chiave_pronta() -> bool:
+    return AS.prepara_chiave(_segreti())
+
+
 def pagina(a: App):
     titolo_pagina("Chiedi ad ASSIST",
                   "Domande sui dati, aiuto per usare la piattaforma, report e sedute di allenamento.")
     if a.utente.get("demo"):
         note_html("«Chiedi ad ASSIST» è disponibile per gli staff dei club, non nella demo.")
         return
-    if not AS.attivo():
+    if not _chiave_pronta():
         note_html("L'assistente non è ancora attivo: manca la chiave dell'API (ANTHROPIC_API_KEY) nelle "
                   "impostazioni del server.")
+        if a.utente.get("ruolo") == "admin":
+            nomi = AS.nomi_simili(_segreti())
+            st.caption("Per l'amministratore · nomi simili trovati sul server (i valori non si mostrano): "
+                       + ("; ".join(nomi) if nomi else "nessuno. La variabile non arriva al programma: "
+                          "controlla il servizio su Render e che sia ripartito dopo il salvataggio."))
         return
 
     st.session_state.setdefault(K_MSG, [])
@@ -322,7 +338,7 @@ def pagina(a: App):
 def riquadro_home(a: App):
     """Nella Home: una domanda ad ASSIST, che si apre nella pagina della chat."""
     from . import pagine as PG
-    if a.utente.get("demo") or not AS.attivo():
+    if a.utente.get("demo") or not _chiave_pronta():
         return
     with st.container(border=True, key="assistente_home"):
         st.markdown("**Chiedi ad ASSIST** · un dato, una pagina, un report o una seduta di allenamento")
