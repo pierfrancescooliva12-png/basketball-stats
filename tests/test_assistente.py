@@ -285,3 +285,27 @@ def test_prepara_chiave(monkeypatch):
     nomi = AS.nomi_simili({"claude": {"key": "segreto2"}})
     assert any("ANTROPIC_KEY" in n for n in nomi) and any("[claude]" in n for n in nomi)
     assert not any("segreto" in n for n in nomi)
+
+
+def test_scarica_i_dati_in_excel():
+    pytest.importorskip("streamlit")
+    import io
+    import pandas as pd
+    from openpyxl import load_workbook
+    from dashboard import assistente_ui as UI
+    tab = pd.DataFrame({"squadra_id": [1, 2], "squadra": ["Virtus", "Livorno"], "punti": [80.0, 77.456]})
+    barre = AS.grafico_valido({"tipo": "barre", "titolo": "Punti: per squadra?", "categorie": ["Virtus", "Livorno"],
+                               "asse_x": "Squadra", "serie": [{"nome": "punti", "valori": [80, 77.5]},
+                                                               {"nome": "punti", "valori": [70, 71]}]})
+    disp = AS.grafico_valido({"tipo": "dispersione", "titolo": "Punti: per squadra?", "categorie": ["Virtus"],
+                              "asse_x": "Attacco", "asse_y": "Difesa",
+                              "serie": [{"nome": "", "valori": [99], "valori_x": [110]}]})
+    wb = load_workbook(io.BytesIO(UI.excel([("Statistiche [squadre]", tab)], [barre, disp], "Punti delle squadre")))
+    assert wb.sheetnames == ["Statistiche squadre", "Grafico · Punti per squadra", "Grafico · Punti per squadra (2)"]
+    s = wb["Statistiche squadre"]
+    assert s["A1"].value == "Statistiche [squadre]" and s["A2"].value == "Domanda: Punti delle squadre"
+    assert [c.value for c in s[4]] == ["Squadra", "Punti"] and s["B6"].value == 77.5
+    g = wb["Grafico · Punti per squadra"]
+    assert [c.value for c in g[4]] == ["Squadra", "punti", "punti (2)"] and g["B5"].value == 80
+    d = wb["Grafico · Punti per squadra (2)"]
+    assert [c.value for c in d[4]] == ["Etichetta", "Attacco", "Difesa"] and d["C5"].value == 99
