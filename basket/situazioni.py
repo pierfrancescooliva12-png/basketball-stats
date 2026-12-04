@@ -21,7 +21,7 @@ ZONE = ["Vicino al canestro", "Pitturato", "Media sinistra", "Media centrale", "
         "Angolo sinistro da 3", "45° sinistro da 3", "Frontale da 3", "45° destro da 3", "Angolo destro da 3"]
 COLONNE = ["partita_id", "id", "azione", "schema", "con_tempo", "attacco", "esito", "punti", "tiri", "canestri",
            "fonte", "periodo", "gs", "t", "prima", "dopo", "video", "giocatore", "difensore", "assist", "cron24",
-           "zona", "x", "y", "nota"]
+           "zona", "x", "y", "nota", "sotto"]
 SBAGLIATI = {"tiro2_sbagliato", "tiro3_sbagliato"}
 PRIMA, FINESTRA = 3, 24        # secondi di gioco: la segnalazione arriva durante l'azione, il tiro entro 24"
 
@@ -96,7 +96,9 @@ def situazioni(memorie: dict, ev: pd.DataFrame, mia: int, tutte: bool = False) -
                  "video": s.get("fp"), "giocatore": _testo(s.get("gioc")), "difensore": _testo(s.get("dif")),
                  "assist": _testo(s.get("ass")), "cron24": s.get("cron") if s.get("cron") in ("24-16", "15-8", "7-0") else None,
                  "zona": ZONE[s["zona"]] if isinstance(s.get("zona"), int) and 0 <= s["zona"] < len(ZONE) else None,
-                 "x": s.get("x"), "y": s.get("y"), "nota": _testo(s.get("nota"))}
+                 "x": s.get("x"), "y": s.get("y"), "nota": _testo(s.get("nota")),
+                 "sotto": tuple(dict.fromkeys(t for t in (_testo(v) for v in (s.get("sotto") or [])
+                                                          if isinstance(s.get("sotto"), list)) if t))}
             if x is not None:
                 r.update(attacco="noi" if x["squadra"] == mia else "loro", esito=x["esito"], punti=x["punti"],
                          tiri=x["tiri"], canestri=x["canestri"], fonte="cronaca")
@@ -110,8 +112,12 @@ def situazioni(memorie: dict, ev: pd.DataFrame, mia: int, tutte: bool = False) -
 
 def riepilogo(sit: pd.DataFrame, per: list[str], attacco: str) -> pd.DataFrame:
     """Efficienza per tipo di azione, per schema o per entrambi (per = ["azione"], ["schema"] o tutti e due),
-    solo per le situazioni con un esito e chi attaccava ("noi" o "loro")."""
-    d = sit[(sit["attacco"] == attacco) & (sit["esito"] != "altro")].dropna(subset=per)
+    solo per le situazioni con un esito e chi attaccava ("noi" o "loro"). per può contenere "sotto": le
+    sotto-situazioni segnate dentro l'azione (un'azione con più sotto-situazioni conta in ognuna)."""
+    d = sit[(sit["attacco"] == attacco) & (sit["esito"] != "altro")]
+    if "sotto" in per:
+        d = d.explode("sotto")
+    d = d.dropna(subset=per)
     cols = per + ["situazioni", "punti", "punti_per_situazione", "canestri", "tiri", "perc_tiro", "perse", "liberi",
                   "partite"]
     if d.empty:

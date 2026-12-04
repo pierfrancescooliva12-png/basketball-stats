@@ -164,7 +164,8 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "Scegli la partita: le azioni taggate si salvano con lei e i giocatori arrivano dal suo tabellino."),
         (["frame:telestrator_assist>Scegli il video", "frame:telestrator_assist"], "Carica il video",
          "Il video resta sul dispositivo: non viene caricato. Poi tipo di gioco (1–0), giocatore ed esito (Q W E R T Y), "
-         "come in ASSIST offline: tutti i passi sono nella pagina Guida."),
+         "come in ASSIST offline; con «⌨ Tasti» scegli cosa fa ogni tasto, anche al 2° livello. Tutti i passi nella "
+         "pagina Guida."),
     ],
     "partite": [
         (["sel:Partita"], "Quale partita", "Box score, statistiche avanzate e andamento di ogni partita giocata."),
@@ -235,8 +236,8 @@ def tour(a: App, chiave: str):
 # Istruzioni delle parti meno intuitive, area per area: a cosa serve e come si usa, passo per passo.
 TAGGING = ("Tagging, esportazione e ASSIST offline",
            "I dettagli di ogni azione, le clip per i programmi di videoanalisi e il tagging senza rete.",
-           ["Scheda dell'azione: dopo il tipo di gioco (1–0) si apre la scheda. Giocatore (anche con il numero da "
-            "tastiera), assist, difensore, schema, cronometro dei 24 (24-16, 15-8, 7-0), tempo di gioco, zona del tiro "
+           ["Scheda dell'azione: dopo il tipo di gioco (1–0) si apre la scheda. Sotto-situazioni (2° livello dei tasti), "
+            "giocatore (anche con il numero da tastiera), assist, difensore, schema, cronometro dei 24 (24-16, 15-8, 7-0), tempo di gioco, zona del tiro "
             "toccando la metà campo e una nota sono facoltativi; l'esito la chiude.",
             "Esito con la tastiera: Q canestro da 2, W canestro da 3, E tiro sbagliato, R palla persa, T fallo con "
             "liberi, Y altro. Esc annulla l'azione aperta; «Modifica» nell'elenco la riapre.",
@@ -369,14 +370,23 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "Nel momento dell'azione tocca il tipo di gioco (tasti 1–0): si apre la scheda dell'azione. Il giocatore si "
       "sceglie con il numero di maglia (anche da tastiera); i giocatori arrivano dal tabellino della partita, divisi tra "
       "le due squadre. Poi l'esito (Q W E R T Y) chiude l'azione e la salva con la partita.",
+      "Dentro l'azione aperta i tasti con il 2° livello segnano le sotto-situazioni, anche più d'una (di base C cambio "
+      "difensivo, G raddoppio, H aiuto e recupero, B blocco rifiutato, X extra pass, S seconda opportunità); premuto di "
+      "nuovo il tasto la toglie. Un'altra situazione con l'azione aperta la salva senza esito, da completare dopo.",
+      "«⌨ Tasti»: tocca un tasto sulla tastiera disegnata (o premilo) e scegli cosa fa da solo, il 1° livello "
+      "(situazione, schema, esito, lato, quarto, comandi del video, clip) e cosa segna dentro un'azione aperta, il 2° "
+      "livello. In «Avanzato» lo stesso tasto può segnare sotto-situazioni diverse in situazioni diverse (C: «Cambio» "
+      "nel pick and roll, «Switch sul blocco» nell'Horns). La mappa è di ogni utente: si salva da sola e vale su tutti i "
+      "suoi dispositivi; «Ripristina i tasti standard» torna a quella di base.",
       "Nella scheda, prima dell'esito, si aggiungono assist, difensore, schema, cronometro dei 24, tempo di gioco, zona "
       "del tiro e una nota. Esc annulla l'azione aperta.",
       "Tipi di gioco, schemi e durata di base delle clip si cambiano in «Categorie, schemi e giocatori dello staff» "
-      "(valgono per tutto il club).",
+      "(valgono per tutto il club): i tipi di gioco vanno sui tasti 1–0 di chi non ha ancora personalizzato i suoi.",
       "Clip: «⏮ Inizio» (I) toccato prima del tipo di gioco fissa l'inizio dell'azione, «⏹ Fine» (F) la sua fine; "
       "senza, valgono i secondi di base. Le clip ritagliate hanno il segno ✂.",
       "A destra: «Azioni» è l'elenco (clic su una riga per rivedere la clip, «▶ In sequenza» per vederle tutte, "
-      "«Modifica» e ✕); «Matrice» dà punti per azione per tipo di gioco, schema, zona, cronometro dei 24 o quarto; "
+      "«Modifica» e ✕); «Matrice» dà punti per azione per tipo di gioco, sotto-situazione, schema, zona, cronometro dei 24 "
+      "o quarto; "
       "«Mappa tiri» e «Giocatori»; «Esporta» scarica l'XML per Sportscode e il CSV per Excel.",
       "«✏️ Disegna» ferma il video e apre gli strumenti (tagli, passaggi, blocchi, riflettore, zoom); i momenti "
       "disegnati si ritrovano sotto gli strumenti. In «Crea un gioco della lavagna dal video» tocchi campo e giocatori "
@@ -417,7 +427,8 @@ GUIDA_IR: list[tuple[str, str, list[str]]] = [
     ("Lavagna sul video",
      "Il video della partita resta sul dispositivo.",
      ["Scegli l'avversaria del video e apri il file (su computer puoi trascinarlo).",
-      "Come in ASSIST offline: quarto e lato, tipo di gioco (1–0), numero del giocatore ed esito (Q W E R T Y). I numeri "
+      "Come in ASSIST offline: quarto e lato, tipo di gioco (1–0), numero del giocatore ed esito (Q W E R T Y); con "
+      "«⌨ Tasti» scegli tu cosa fa ogni tasto e le sotto-situazioni del 2° livello. I numeri "
       "di maglia delle due squadre si scrivono in «Categorie, schemi e giocatori dello staff». Le azioni si salvano con "
       "l'avversaria; a destra elenco, matrice, mappa dei tiri, giocatori ed esportazione.",
       "«✏️ Disegna» per disegnare sul fotogramma; in «Crea un gioco della lavagna dal video» tocchi campo e giocatori e il "

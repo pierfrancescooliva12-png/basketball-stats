@@ -81,3 +81,25 @@ def test_righe_per_il_report():
                                            ["Schema", "Horns 45", "1", "300", "1/2", "0"]]
     # la palla persa a 0:37 è di LORO: per loro è un'azione in attacco
     assert SI.righe_report(sit, "loro") == [["Azione", "Pick and roll centrale", "1", "0", "0/0", "1"]]
+
+
+def test_sotto_situazioni():
+    """Il 2° livello dei tasti: un'azione con più sotto-situazioni conta in ognuna."""
+    from basket import esporta_tag as ET
+    mem = {"p1": {"segnalazioni": [
+        {"azione": "Pick and roll", "p": 1, "gs": 18, "sotto": ["Cambio difensivo", "Raddoppio", "Raddoppio", ""]},
+        {"azione": "Pick and roll", "p": 1, "gs": 57, "sotto": ["Raddoppio"]},
+        {"azione": "Pick and roll", "p": 1, "gs": 98},
+        {"azione": "Post basso", "p": 1, "gs": 78, "sotto": "non una lista"}]}}
+    sit = SI.situazioni(mem, EV, NOI)
+    assert list(sit["sotto"]) == [("Cambio difensivo", "Raddoppio"), ("Raddoppio",), (), ()]
+    so = SI.riepilogo(sit, ["sotto"], "noi").set_index("sotto")
+    assert so.loc["Raddoppio", "situazioni"] == 2 and so.loc["Cambio difensivo", "situazioni"] == 1
+    assert so.loc["Raddoppio", "punti"] == 6
+    insieme = SI.riepilogo(sit, ["azione", "sotto"], "noi")
+    assert set(insieme["sotto"]) == {"Cambio difensivo", "Raddoppio"}
+    assert SI.riepilogo(sit, ["azione"], "noi").set_index("azione").loc["Pick and roll", "situazioni"] == 3
+    t = ET.righe(sit, {}, {"prima": 8, "dopo": 12})
+    assert t["Sotto-situazioni"].iloc[0] == "Cambio difensivo | Raddoppio"
+    xml = ET.sportscode_xml(sit, {"prima": 8, "dopo": 12}).decode()
+    assert xml.count("<group>Sotto-situazione</group>") == 3
