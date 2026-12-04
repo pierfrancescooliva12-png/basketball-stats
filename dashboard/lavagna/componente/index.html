@@ -378,7 +378,7 @@ const SPIEGA_DIFESA = {
   "1-3-1": "Zona 1-3-1: uno in punta, tre in linea sul gomito, uno sul fondo a coprire gli angoli.",
   "1-2-2": "Zona 1-2-2: punta alta e due ali avanzate, due lunghi a protezione dell'area.",
   box1: "Box-and-one: quattro a zona in quadrato, uno a uomo sul giocatore scelto.",
-  manuale: "Difesa manuale: trascina i difensori dove vuoi, fase per fase.",
+  manuale: "Difesa manuale: trascina i difensori dove vuoi, fase per fase; toccane uno per ruotarlo.",
 };
 const tipoDifesa = (g = gioco) => g.difesaTipo || (g.difesa ? "manuale" : "nessuna");
 const automatica = () => !["nessuna", "manuale"].includes(tipoDifesa());
@@ -536,7 +536,7 @@ function materializza(g, t) {
   });
 }
 function rendiManuale(da) {
-  materializza(gioco, da);
+  materializza(gioco, da); gioco.difesaBase = da;
   gioco.difesaTipo = "manuale"; gioco.difesa = true;
   $("tipo-difesa").value = "manuale"; aggiornaDifesa();
 }
@@ -705,12 +705,15 @@ const MEZZALUNA = (() => {
 })();
 function angoloDifensore(d, stato, t = tipoDifesa(), b = pallaDi(stato)) {
   // verso dove guarda il difensore: a zona la palla; a uomo il suo attaccante (il più vicino,
-  // così dopo un cambio guarda l'uomo nuovo), tenendo d'occhio la palla se lui non ce l'ha
+  // così dopo un cambio guarda l'uomo nuovo), tenendo d'occhio la palla se lui non ce l'ha.
+  // rot: il verso scelto a mano dallo staff, che vince su tutto
+  if (d.rot != null) return d.rot;
   const att = stato.giocatori.filter(p => p.tipo === "o");
-  const zona = ZONE[t] && !(t === "box1" && d.n === Number(gioco.difesaSu || 1));
+  const base = t === "manuale" ? (gioco.difesaBase || "manuale") : t;     // da quale difesa è nata quella manuale
+  const zona = ZONE[base] && !(base === "box1" && d.n === Number(gioco.difesaSu || 1));
   let a = null;
   if (!zona) {
-    a = t === "manuale" ? att.find(p => p.n === d.n && Math.hypot(p.x - d.x, p.y - d.y) < 30) : null;
+    a = base === "manuale" ? att.find(p => p.n === d.n && Math.hypot(p.x - d.x, p.y - d.y) < 30) : null;
     let d0 = Infinity;
     if (!a) for (const p of att) { const q = Math.hypot(p.x - d.x, p.y - d.y); if (q < d0) { d0 = q; a = p; } }
   }
@@ -746,12 +749,27 @@ function disegna(stato = fase(), linee = true, dif = null) {
   const gl = el("g");
   if (linee) for (const l of stato.linee) disegnaLinea(l, gl);
   const gg = el("g");
-  for (const p of dif || difensori(stato)) disegnaGiocatore({ ...p, ang: angoloDifensore(p, stato) }, gg, false);
+  const difesa = dif || difensori(stato);
+  for (const p of difesa) disegnaGiocatore({ ...p, ang: angoloDifensore(p, stato) }, gg, false);
   for (const p of stato.giocatori) if (p.tipo === "o") disegnaGiocatore(p, gg, p.id === stato.palla);
   if (bozza) bozza.disegna();
   const sel = stato === fase() && selezione && elemento(selezione);
   if (sel && (linee || sel.forma)) maniglie(sel);
+  const dsel = stato === fase() && !animazione && selezione && difesa.find(p => p.id === selezione);
+  if (dsel) manigliaRotazione(dsel, angoloDifensore(dsel, stato));
   $("opzioni-forma").hidden = !(strumento === "forma" || (sel && sel.forma));
+}
+function manigliaRotazione(d, a) {
+  // pallino davanti al difensore: trascinandolo lo si ruota, doppio tocco torna automatico
+  const q = [d.x + Math.cos(a) * 9, d.y + Math.sin(a) * 9];
+  const g = el("g", { "data-ruota": d.id, style: "cursor:grab" });
+  el("line", { x1: d.x + Math.cos(a) * 3, y1: d.y + Math.sin(a) * 3, x2: q[0], y2: q[1], stroke: "var(--accento)", "stroke-width": 0.45,
+               "stroke-dasharray": "1.2 1", "pointer-events": "none" }, g);
+  el("circle", { cx: q[0], cy: q[1], r: 3.6, fill: "transparent" }, g);
+  el("circle", { cx: q[0], cy: q[1], r: 1.7, fill: d.rot != null ? "var(--accento)" : "var(--lavagna)",
+                 stroke: "var(--accento)", "stroke-width": 0.6 }, g);
+  el("path", { d: `M${q[0] - 0.9} ${q[1] - 0.2} a0.9 0.9 0 1 0 0.9 -0.9`, fill: "none",
+               stroke: d.rot != null ? "var(--lavagna)" : "var(--accento)", "stroke-width": 0.35, "pointer-events": "none" }, g);
 }
 function maniglie(l) {
   // pallini sui punti della linea scelta: si trascinano per piegarla o spostarne un capo
@@ -859,6 +877,7 @@ svg.addEventListener("pointerdown", (ev) => {
   const [x, y] = pt(ev);
   const gEl = ev.target.closest("[data-giocatore]"), lEl = ev.target.closest("[data-linea]");
   const mEl = ev.target.closest("[data-maniglia]"), fEl = ev.target.closest("[data-forma]");
+  const rEl = ev.target.closest("[data-ruota]");
   const ora = Date.now();
   const doppio = ultimoTocco && ora - ultimoTocco.t < 320 && Math.hypot(x - ultimoTocco.x, y - ultimoTocco.y) < 5;
   ultimoTocco = doppio ? null : { t: ora, x, y };
@@ -871,6 +890,21 @@ svg.addEventListener("pointerdown", (ev) => {
     selezione = null;
     bozzaForma = { id: "f" + Date.now(), forma: formaTipo, colore: formaColore, da: [x, y], punti: puntiForma(formaTipo, [x, y], [x, y]) };
     svg.setPointerCapture(ev.pointerId); disegna();
+    return;
+  }
+  if (rEl) {                                       // rotazione del difensore scelto
+    ricorda();
+    const convertita = automatica();
+    if (convertita) rendiManuale(tipoDifesa());
+    const d = fase().giocatori.find(p => p.id === rEl.dataset.ruota);
+    if (!d) { storia.pop(); return; }
+    if (doppio) {
+      delete d.rot; disegna(); salvaBozzaLocale();
+      suggerisci("Verso automatico: il difensore guarda di nuovo il suo uomo o la palla.");
+      return;
+    }
+    trascina = { tipo: "ruota", id: d.id, mosso: convertita };
+    svg.setPointerCapture(ev.pointerId);
     return;
   }
   if (mEl) {                                       // pallino: sposta il punto (doppio tocco: lo toglie)
@@ -908,11 +942,17 @@ svg.addEventListener("pointerdown", (ev) => {
     }
     if (!gEl) { disegna(); return; }
     ricorda();
-    if (gEl.dataset.giocatore.startsWith("x") && automatica()) {
+    const convertita = gEl.dataset.giocatore.startsWith("x") && automatica();
+    if (convertita) {
       rendiManuale(tipoDifesa());
       suggerisci("Difesa passata a manuale: ora puoi spostare i difensori fase per fase.");
     }
-    trascina = { tipo: "giocatore", id: gEl.dataset.giocatore, mosso: false };
+    trascina = { tipo: "giocatore", id: gEl.dataset.giocatore, mosso: convertita };
+    if (gEl.dataset.giocatore.startsWith("x")) {
+      selezione = gEl.dataset.giocatore;
+      suggerisci((convertita ? "Difesa passata a manuale. " : "") +
+        "Trascina il pallino davanti al difensore per ruotarlo; doppio tocco sul pallino per il verso automatico.");
+    }
     svg.setPointerCapture(ev.pointerId);
     disegna();
     return;
@@ -934,6 +974,14 @@ svg.addEventListener("pointermove", (ev) => {
   if (!trascina && !bozza && !bozzaForma) return;
   const [x, y] = pt(ev);
   if (bozzaForma) { bozzaForma.punti = puntiForma(bozzaForma.forma, bozzaForma.da, [x, y]); disegna(); return; }
+  if (trascina && trascina.tipo === "ruota") {
+    const d = fase().giocatori.find(p => p.id === trascina.id);
+    if (d && Math.hypot(x - d.x, y - d.y) > 2) {
+      d.rot = Math.round(Math.atan2(y - d.y, x - d.x) * 1000) / 1000;
+      trascina.mosso = true; disegna();
+    }
+    return;
+  }
   if (trascina && trascina.tipo === "giocatore") {
     const p = fase().giocatori.find(g => g.id === trascina.id);
     p.x = x; p.y = y; trascina.mosso = true;
@@ -1005,6 +1053,7 @@ svg.addEventListener("pointercancel", fineTocco);
 document.addEventListener("keydown", (ev) => {
   // Canc cancella la linea scelta, Esc la lascia
   if (!selezione || /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) return;
+  if (ev.key !== "Escape" && !elemento(selezione)) return;        // un difensore non si cancella
   if (ev.key === "Escape") { selezione = null; disegna(); }
   if (ev.key === "Delete" || ev.key === "Backspace") {
     ev.preventDefault(); ricorda(); togli(selezione);
@@ -1058,6 +1107,7 @@ $("tipo-difesa").addEventListener("change", (e) => {
   if (t === "manuale" && prima !== "manuale") {
     // si parte dalla difesa che si stava guardando (o da quella a uomo)
     materializza(gioco, prima === "nessuna" ? "uomo" : prima);
+    gioco.difesaBase = prima === "nessuna" ? "uomo" : prima;
   }
   gioco.difesaTipo = t; gioco.difesa = t !== "nessuna";
   aggiornaDifesa(); disegna(); salvaBozzaLocale();

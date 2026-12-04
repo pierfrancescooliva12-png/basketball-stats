@@ -217,8 +217,9 @@ MEZZALUNA = _mezzaluna()
 def angolo_difensore(p: dict, fase: dict) -> float:
     """Verso dove guarda il difensore: quello salvato dalla lavagna, altrimenti il suo
     attaccante (stesso numero, o il più vicino) tenendo d'occhio la palla."""
-    if p.get("ang") is not None:
-        return float(p["ang"])
+    for k in ("rot", "ang"):              # rot: ruotato a mano sulla lavagna
+        if p.get(k) is not None:
+            return float(p[k])
     att = [q for q in fase.get("giocatori", []) if q.get("tipo") == "o"]
     a = next((q for q in att if q.get("n") == p.get("n")), None) or \
         min(att, key=lambda q: math.hypot(q["x"] - p["x"], q["y"] - p["y"]), default=None)

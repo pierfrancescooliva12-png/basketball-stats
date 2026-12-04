@@ -159,3 +159,13 @@ def test_consegnato_e_zone():
     assert len(d.contents) == prima + 1 + 2 + 2                      # linea + due barre + due zone
     zone = [c for c in d.contents if isinstance(c, (Polygon, Circle)) and getattr(c.fillColor, "alpha", 1) < 1]
     assert len(zone) == 2
+
+
+def test_difensori_ruotati_a_mano():
+    """Il verso scelto a mano (rot) vince su quello calcolato, sulla lavagna e nel PDF."""
+    html = (Path(__file__).resolve().parent.parent / "dashboard" / "lavagna" / "lavagna.html").read_text()
+    for pezzo in ("function manigliaRotazione(", "data-ruota", "if (d.rot != null) return d.rot;", "difesaBase"):
+        assert pezzo in html, pezzo
+    f = gioco_esempio()["fasi"][0]
+    x4 = next(p for p in f["giocatori"] if p["id"] == "x4")
+    assert L.angolo_difensore({**x4, "rot": -2.0, "ang": 1.0}, f) == -2.0

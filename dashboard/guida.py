@@ -149,8 +149,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "«Consegnato» disegna l'handoff: la palla passa di mano al compagno. «Zona» evidenzia un'area con un "
          "triangolo, un rettangolo o un cerchio colorato, da spostare e modificare con «Sposta»."),
         (["frame:lavagna_assist>Difesa", "frame:lavagna_assist"], "La difesa",
-         "Scegli una difesa (a uomo, zone, box-and-one o manuale): i difensori, a mezzaluna rivolta verso l'uomo o la "
-         "palla, si piazzano da soli a ogni fase. Nella difesa a uomo scegli anche come difendere il pick and roll."),
+         "Scegli una difesa (a uomo, zone, box-and-one o manuale): i difensori a mezzaluna si piazzano da soli a ogni "
+         "fase. A uomo scegli come difendere il pick and roll. Con «Sposta» tocca un difensore e trascina il pallino per "
+         "ruotarlo."),
         (["frame:lavagna_assist>Vista 3D", "frame:lavagna_assist"], "Vista 3D",
          "Rivedi il gioco animato da quattro telecamere: dall'alto, tribuna, dietro il canestro, occhi del portatore."),
         (["frame:lavagna_assist>Schemi pronti", "frame:lavagna_assist"], "Schemi pronti",
