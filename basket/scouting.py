@@ -17,21 +17,21 @@ from . import numeri as N
 
 # metrica -> (etichetta, True se "più alto è meglio")
 FACTORS = {
-    "ortg": ("Rating offensivo (ORtg)", True),
-    "drtg": ("Rating difensivo (DRtg)", False),
+    "ortg": ("Offensive rating (ORtg)", True),
+    "drtg": ("Defensive rating (DRtg)", False),
     "net_rtg": ("Net rating", True),
-    "pace": ("Ritmo (possessi/40')", None),
-    "efg_pct": ("eFG% in attacco", True),
-    "tov_pct": ("Palle perse % in attacco", False),
-    "orb_pct": ("Rimbalzi offensivi %", True),
-    "ft_rate": ("Liberi segnati / tiri dal campo", True),
-    "opp_efg_pct": ("eFG% concessa", False),
-    "opp_tov_pct": ("Palle perse forzate %", True),
-    "drb_pct": ("Rimbalzi difensivi %", True),
-    "opp_ft_rate": ("Liberi concessi / tiri avversari", False),
-    "t3_pct": ("% da 3", True),
-    "quota_tiri_3": ("Quota tiri da 3 su tiri dal campo", None),
-    "ast_ratio": ("Assist ratio", True),
+    "pace": ("Pace (possessi/40')", None),
+    "efg_pct": ("eFG%", True),
+    "tov_pct": ("TOV%", False),
+    "orb_pct": ("OREB%", True),
+    "ft_rate": ("FT rate", True),
+    "opp_efg_pct": ("Opp. eFG%", False),
+    "opp_tov_pct": ("Opp. TOV%", True),
+    "drb_pct": ("DREB%", True),
+    "opp_ft_rate": ("Opp. FT rate", False),
+    "t3_pct": ("3P%", True),
+    "quota_tiri_3": ("3PA rate (% tiri da 3)", None),
+    "ast_ratio": ("AST ratio", True),
 }
 
 
@@ -61,44 +61,9 @@ def build_report(conn, squadra_id: int, stagione: str = config.STAGIONE) -> Scou
     bs_c = bs[bs["campionato_id"] == camp]
 
     tot = A.team_summary(bs_c)
-    tot["quota_tiri_3"] = 100 * tot["t3a"] / (tot["t2a"] + tot["t3a"])
     me = tot[tot["squadra_id"] == squadra_id].iloc[0]
-    n = len(tot)
-
-    rows, forza, deboli = [], [], []
-    for col, (label, higher_better) in FACTORS.items():
-        val, media = me[col], tot[col].mean()
-        asc = False if higher_better is None else not higher_better
-        r = tot[col].rank(ascending=asc, method="min")[me.name]
-        rank = int(r) if pd.notna(r) else None
-        conta = N.a_partita(me, col)
-        media_conta = (tot.apply(lambda x: N.a_partita(x, col), axis=1).astype(float).mean()
-                       if conta is not None else None)
-        rows.append({"Metrica": label, "Valore": val, "Media campionato": media,
-                     "Posizione": f"{rank}/{n}" if rank else "-",
-                     "A partita": conta, "Media a partita": media_conta, "Colonna": col})
-        if higher_better is not None and n >= 4 and rank:
-            fmt = ".2f" if col.endswith("ft_rate") else ".1f"
-            if conta is not None:     # percentuale con il numero a partita tra parentesi
-                testo = (f"{label}: {N.it(val)}% ({N.it(conta)} a partita) · {rank}° su {n}, "
-                         f"media {N.it(media)}% ({N.it(media_conta)})")
-            else:
-                testo = f"{label}: {val:{fmt}} ({rank}° su {n}, media {media:{fmt}})"
-            if rank <= max(1, round(n * 0.25)):
-                forza.append(testo)
-            elif rank > n - max(1, round(n * 0.25)):
-                deboli.append(testo)
-    profilo = pd.DataFrame(rows)
-
-    pl = A.player_summary(bg[bg["squadra_id"] == squadra_id], bs)
-    pl = pl.sort_values("minuti", ascending=False)
-    giocatori = pl[["giocatore", "partite", "quintetti", "minuti_pg", "punti_pg", "rimb_tot_pg",
-                    "assist_pg", "perse_pg", "t3m_pg", "t3_pct", "ts_pct", "usg_pct",
-                    "valutazione_pg"]].rename(columns={
-        "giocatore": "Giocatore", "partite": "PG", "quintetti": "Quint.", "minuti_pg": "Min",
-        "punti_pg": "Punti", "rimb_tot_pg": "Rimb", "assist_pg": "Ass", "perse_pg": "Perse",
-        "t3m_pg": "3PM", "t3_pct": "3P%", "ts_pct": "TS%", "usg_pct": "USG%",
-        "valutazione_pg": "Val"})
+    profilo, forza, deboli = profilo_squadra(tot, squadra_id)
+    giocatori = tabella_giocatori(bg, bs, squadra_id)
 
     last = A.team_ratings(team_rows.tail(5).copy())
     ultime = pd.DataFrame({
@@ -133,6 +98,55 @@ def build_report(conn, squadra_id: int, stagione: str = config.STAGIONE) -> Scou
         periodi=periodi, punti_forza=forza, punti_deboli=deboli,
         prossima=_next_game(conn, squadra_id, stagione),
     )
+
+
+def profilo_squadra(tot: pd.DataFrame, squadra_id: int) -> tuple[pd.DataFrame, list[str], list[str]]:
+    """Profilo della squadra (ogni metrica con media e posizione nel campionato) e voci tra le prime o
+    le ultime del campionato. tot: team_summary delle squadre del campionato, su qualsiasi campione."""
+    tot = tot.copy()
+    tot["quota_tiri_3"] = 100 * tot["t3a"] / (tot["t2a"] + tot["t3a"])
+    tot = tot.reset_index(drop=True)
+    me = tot[tot["squadra_id"] == squadra_id].iloc[0]
+    n = len(tot)
+    rows, forza, deboli = [], [], []
+    for col, (label, higher_better) in FACTORS.items():
+        val, media = me[col], tot[col].mean()
+        asc = False if higher_better is None else not higher_better
+        r = tot[col].rank(ascending=asc, method="min")[me.name]
+        rank = int(r) if pd.notna(r) else None
+        conta = N.a_partita(me, col)
+        media_conta = (tot.apply(lambda x: N.a_partita(x, col), axis=1).astype(float).mean()
+                       if conta is not None else None)
+        rows.append({"Metrica": label, "Valore": val, "Media campionato": media,
+                     "Posizione": f"{rank}/{n}" if rank else "-",
+                     "A partita": conta, "Media a partita": media_conta, "Colonna": col})
+        if higher_better is not None and n >= 4 and rank:
+            fmt = ".2f" if col.endswith("ft_rate") else ".1f"
+            if conta is not None:     # percentuale con il numero a partita tra parentesi
+                testo = (f"{label}: {N.it(val)}% ({N.it(conta)} a partita) · {rank}° su {n}, "
+                         f"media {N.it(media)}% ({N.it(media_conta)})")
+            else:
+                testo = f"{label}: {val:{fmt}} ({rank}° su {n}, media {media:{fmt}})"
+            if rank <= max(1, round(n * 0.25)):
+                forza.append(testo)
+            elif rank > n - max(1, round(n * 0.25)):
+                deboli.append(testo)
+    return pd.DataFrame(rows), forza, deboli
+
+
+def tabella_giocatori(bg: pd.DataFrame, bs: pd.DataFrame, squadra_id: int) -> pd.DataFrame:
+    """I giocatori della squadra per minuti giocati, sul campione di partite di bg."""
+    pl = A.player_summary(bg[bg["squadra_id"] == squadra_id], bs)
+    if pl.empty:
+        return pd.DataFrame(columns=["Giocatore"])
+    pl = pl.sort_values("minuti", ascending=False)
+    return pl[["giocatore", "partite", "quintetti", "minuti_pg", "punti_pg", "rimb_tot_pg",
+               "assist_pg", "perse_pg", "t3m_pg", "t3_pct", "ts_pct", "usg_pct",
+               "valutazione_pg"]].rename(columns={
+        "giocatore": "Giocatore", "partite": "PG", "quintetti": "Quint.", "minuti_pg": "Min",
+        "punti_pg": "Punti", "rimb_tot_pg": "Rimb", "assist_pg": "Ass", "perse_pg": "Perse",
+        "t3m_pg": "3PM", "t3_pct": "3P%", "ts_pct": "TS%", "usg_pct": "USG%",
+        "valutazione_pg": "Val"})
 
 
 def _periods(conn, squadra_id: int, stagione: str) -> pd.DataFrame:
@@ -178,7 +192,7 @@ def profilo_leggibile(profilo: pd.DataFrame) -> pd.DataFrame:
         return N.it(v, d)
     righe = []
     for _, x in profilo.iterrows():
-        d = 2 if "Liberi" in x["Metrica"] else 1
+        d = 2 if "FT rate" in x["Metrica"] else 1
         righe.append({"Metrica": x["Metrica"], "Squadra": testo(x["Valore"], x.get("A partita"), d),
                       "Media campionato": testo(x["Media campionato"], x.get("Media a partita"), d),
                       "Posizione": str(x["Posizione"])})

@@ -124,6 +124,13 @@ def build_docx(ctx, squadra_id: int, mia: int | None = None, foto: bool = True) 
     _titolo(doc, "La squadra in numeri")
     p = doc.add_paragraph()
     _testo(p, s["sintesi"], size=11)
+    if s.get("dove"):
+        from . import spaccato as SP
+        _titolo(doc, "Dove spiccano · per quarto, quintetto e giocatore", 2)
+        for v in s["dove"][:4]:
+            p = doc.add_paragraph()
+            _testo(p, SP.titolo_voce(v), size=10.5, bold=True)
+            _elenco(doc, [(f"{t}: " if t else "") + x for t, x in SP.righe_voce(v)], "•", GRIGIO)
     _titolo(doc, "Come sono posizionati in campionato", 2)
     voci = SI.semaforo(r.profilo, s.get("riga"))
     tab = doc.add_table(rows=1, cols=3)
@@ -137,7 +144,7 @@ def build_docx(ctx, squadra_id: int, mia: int | None = None, foto: bool = True) 
         c[2].text = f"{v['posizione']}° su {v['squadre']}"
     for titolo, chiave, colore in (("Il loro attacco · statistiche a cui prestare attenzione", "in_difesa", BLU),
                                    ("La loro difesa · statistiche a cui prestare attenzione", "in_attacco", ARANCIO),
-                                   ("Ritmo, saldo e finali", "ritmo", GRIGIO)):
+                                   ("Pace, saldo e finali", "ritmo", GRIGIO)):
         _titolo(doc, titolo, 2)
         _elenco(doc, s[chiave] or ["Nessuna voce tra le prime o le ultime tre del campionato."], "•", colore)
     if s["attenzione"]:

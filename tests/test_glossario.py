@@ -15,7 +15,7 @@ def test_colonne_avanzate_delle_tabelle_sono_spiegate():
     for mapping in (V.TEAM_AVANZATE, V.TEAM_PROFILO, V.PLAYER_AVANZATE, V.PLAYER_RUOLO):
         etichette = set(mapping.values())
         for col in ("ORtg", "DRtg", "Net Rtg", "eFG%", "TS%", "USG%", "AST%", "REB%",
-                    "Fortuna", "V% attesa", "Game Score"):
+                    "Vittorie vs attese", "V% attesa", "Game Score"):
             if col in etichette:
                 assert col in COLONNE, col
     voci = voci_per_colonne(["eFG%", "eFG% avv.", "Squadra"])

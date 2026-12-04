@@ -60,7 +60,7 @@ PLAYER_RUOLO = PLAYER_BASE | {
     "punti_basso": "Punti: partite basse", "punti_alto": "Punti: partite alte", "punti_cv": "Variabilità punti",
 }
 TEAM_PROFILO = TEAM_BASE | {
-    "pyth_pct": "V% attesa", "vinte_attese": "V attese", "fortuna": "Fortuna",
+    "pyth_pct": "V% attesa", "vinte_attese": "V attese", "fortuna": "Vittorie vs attese",
     "record_pp": "Punto a punto", "sos": "Forza calendario", "quota_punti_2": "% punti da 2",
     "quota_punti_3": "% punti da 3", "quota_punti_tl": "% punti TL",
     "ast_su_canestri": "% canestri assistiti", "quota_punti_panchina": "% punti panchina",
@@ -85,8 +85,8 @@ PLAYER_AVANZATE_ESS = {
 TEAM_ESSENZIALE = {
     "campionato": "Campionato", "squadra": "Squadra", "partite": "Partite", "vinte": "Vinte",
     "perse_partite": "Perse", "punti_pg": "Punti fatti", "punti_subiti_pg": "Punti subiti",
-    "pace": "Ritmo", "ortg": "Attacco (ORtg)", "drtg": "Difesa (DRtg)", "net_rtg": "Net rating",
-    "efg_pct": "Tiro (eFG%)", "tov_pct": "Palle perse %", "orb_pct": "Rimb. offensivi %",
+    "pace": "Pace", "ortg": "Offensive rating", "drtg": "Defensive rating", "net_rtg": "Net rating",
+    "efg_pct": "eFG%", "tov_pct": "TOV%", "orb_pct": "OREB%",
 }
 TREND = {
     "campionato": "Campionato", "giocatore": "Giocatore", "squadra": "Squadra", "partite": "PG",

@@ -15,7 +15,7 @@ from basket.glossario import G
 
 from .stato import App, partite_df, report
 from .ui import (ACQUA, ARANCIO, BLU, COURT_SVG, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
-                 badge_pos, documento, esc, frase, it, kpis, leader_cards, note_html, num, pills, plot, section,
+                 documento, esc, frase, it, kpis, leader_cards, note_html, num, pills, plot, section,
                  short, show, tip)
 
 
@@ -32,8 +32,8 @@ def render_panoramica(a: App):
     best = profile.sort_values("net_rtg", ascending=False).iloc[0]
     kpis([
         ("Punti a partita", f"{bs_c['punti'].mean():.1f}", "media per squadra"),
-        ("Ritmo", f"{lg['pace']:.1f}", "possessi per 40'"),
-        ("Rating offensivo", f"{lg['ortg']:.1f}", "punti per 100 possessi"),
+        ("Pace", f"{lg['pace']:.1f}", "possessi per 40'"),
+        ("Offensive rating", f"{lg['ortg']:.1f}", "punti per 100 possessi"),
         ("% da 3", f"{lg['t3_pct']:.1f}", f"{lg['t3a'] / len(rel):.1f} tentativi a squadra"),
         ("Vittorie in casa", f"{100 * casa['vinta'].mean():.0f}%",
          f"{int(casa['vinta'].sum())} su {len(casa)}"),
@@ -98,7 +98,7 @@ def render_classifica(a: App):
     cl = classifica(a)
     cols = {"pos": "Pos", "squadra": "Squadra", "punti_classifica": "Pt", "vinte": "V",
             "perse_partite": "P", "forma": "Ultime 5", "diff": "Diff", "net_rtg": "Net Rtg",
-            "pyth_pct": "V% attesa", "fortuna": "Fortuna", "record_pp": "Punto a punto",
+            "pyth_pct": "V% attesa", "fortuna": "Vittorie vs attese", "record_pp": "Punto a punto",
             "sos": "Calendario", "punti": "PF", "punti_subiti": "PS", "ortg": "ORtg",
             "drtg": "DRtg", "partite": "PG"}
     show(V.select(cl, cols), height=36 * (len(cl) + 1) + 4,
@@ -160,8 +160,8 @@ def render_squadre(a: App):
             mapping = V.TEAM_ESSENZIALE
         show(V.select(src.sort_values("net_rtg", ascending=False), mapping)
              .drop(columns="Campionato", errors="ignore"),
-             colori={"Net rating": True, "Net Rtg": True, "Attacco (ORtg)": True,
-                     "ORtg": True, "Difesa (DRtg)": False, "DRtg": False})
+             colori={"Net rating": True, "Net Rtg": True, "Offensive rating": True,
+                     "ORtg": True, "Defensive rating": False, "DRtg": False})
 
 
 COLORI_GIOCATORI = {"Punti": True, "Rimbalzi": True, "Assist": True, "Palle perse": False,
@@ -440,7 +440,6 @@ def render_scouting(a: App):
             + (f' · prossima: {esc(it(r.prossima))}' if r.prossima else "")
             + _contro_di_voi(a, sq) + '</div></div>',
             unsafe_allow_html=True)
-        frase("In una frase", X.frase_squadra(profile, sq))
         from . import lavagna_ui
         from .nuove import DOCX, _docx, _pdf, note_json, situazioni_json
         from basket.report_pdf import slug
@@ -464,27 +463,22 @@ def render_scouting(a: App):
         documento(f"scout_docx_{sq}_{mia}", "Prepara il report in Word, da completare con le note dello staff",
                   "⬇ Scarica il report in Word", lambda: _docx(a.ctx, a.mtime, a.stagione, sq, mia),
                   f"scouting_{slug(r.squadra)}.docx", DOCX)
-        pr = profile.set_index("squadra_id")
-        kpis([
-            ("Net rating", f"{pf['net_rtg']:+.1f}", badge_pos(X.posizione(pr["net_rtg"], sq))),
-            ("Rating offensivo", f"{pf['ortg']:.1f}", badge_pos(X.posizione(pr["ortg"], sq))),
-            ("Rating difensivo", f"{pf['drtg']:.1f}",
-             badge_pos(X.posizione(pr["drtg"], sq, piu_alto_meglio=False))),
-            ("Ritmo", f"{pf['pace']:.1f}", "possessi per 40'"),
-            ("Punto a punto", pf["record_pp"], f"partite con margine ≤ {A.CLOSE_MARGIN}"),
-            ("Fortuna", f"{pf['fortuna']:+.1f}", f"vittorie attese {pf['vinte_attese']:.1f}"),
-            ("Punti panchina", f"{pf['quota_punti_panchina']:.0f}%", "sul totale di squadra"),
-            ("Top 2 realizzatori", f"{pf['quota_top2']:.0f}%", "dei punti di squadra"),
-        ])
+        from . import spaccato_ui as SU
+        n = SU.campione(sq)
+        d = SU.dati(a.ctx, a.mtime, a.stagione, sq, n)
+        SU.kpi_squadra(d, sq, n, pf)
+        SU.dove_spiccano(d, n)
+        SU.tabella_momenti(d, n)
+        SU.tabella_quintetti(d, n)
         from . import ultime_ui
         ultime_ui.squadra(a, sq)
         col_f, col_d = st.columns(2)
         with col_f:
-            section("Punti di forza")
-            pills(r.punti_forza, "pos", "Nessuno marcato (servono più partite)")
+            section("Punti di forza", SU.etichetta(n))
+            pills(d["forza"], "pos", "Nessuno marcato (servono più partite)")
         with col_d:
-            section("Punti deboli")
-            pills(r.punti_deboli, "neg", "Nessuno marcato")
+            section("Punti deboli", SU.etichetta(n))
+            pills(d["deboli"], "neg", "Nessuno marcato")
 
         obiettivi_singoli(a, sq)
 
@@ -496,10 +490,11 @@ def render_scouting(a: App):
 
         c1, c2 = st.columns(2)
         with c1:
-            section("Four Factors", "squadra vs media campionato")
-            ff = r.profilo[r.profilo["Metrica"].isin([
-                "eFG% in attacco", "Palle perse % in attacco", "Rimbalzi offensivi %",
-                "eFG% concessa", "Palle perse forzate %", "Rimbalzi difensivi %"])]
+            section("Four Factors", f"squadra vs media campionato · {SU.etichetta(n)}")
+            prof = d["profilo"] if not d["profilo"].empty else r.profilo
+            ff = prof[prof["Metrica"].isin([
+                "eFG%", "TOV%", "OREB%",
+                "Opp. eFG%", "Opp. TOV%", "DREB%"])]
             testi = scouting.profilo_leggibile(ff)
             fig = go.Figure()
             fig.add_bar(y=ff["Metrica"], x=ff["Valore"], name=short(r.squadra), orientation="h",
@@ -511,8 +506,8 @@ def render_scouting(a: App):
             fig.update_yaxes(autorange="reversed", showgrid=False)
             plot(fig, 400, barmode="group", bargap=0.3, bargroupgap=0.08)
         with c2:
-            section("Quarto per quarto", "punti medi fatti − subiti")
-            per = r.periodi
+            section("Quarto per quarto", f"punti medi fatti − subiti · {SU.etichetta(n)}")
+            per = d["periodi"]
             fig = go.Figure(go.Bar(
                 x=per["Periodo"], y=per["Diff"],
                 marker=dict(color=[BLU if v >= 0 else ARANCIO for v in per["Diff"]],
@@ -526,12 +521,13 @@ def render_scouting(a: App):
             fig.update_yaxes(range=[-lim, lim])
             plot(fig, 400, bargap=0.45)
 
-        section("Giocatori chiave", "ordinati per minuti")
+        section("Giocatori chiave", f"ordinati per minuti · {SU.etichetta(n)}")
         lega = a.players[(a.players["campionato_id"] == a.camp) & (a.players["minuti_pg"] >= 10)]
-        show(r.giocatori, progress={"Punti": (0, None)},
+        show(d["giocatori"], progress={"Punti": (0, None)},
              colori={"Punti": True, "TS%": True, "Val": True, "USG%": True},
              rif={"Punti": lega["punti_pg"], "TS%": lega["ts_pct"], "Val": lega["valutazione_pg"],
                   "USG%": lega["usg_pct"]})
+        SU.andamento_giocatori(a, sq)
         from . import figurine_ui
         from .stato import tema_squadra
         figurine_ui.render(a, sq, "I giocatori in figurine", "rotazione per minuti · confronto con il ruolo",

@@ -13,7 +13,7 @@ from basket import config
 
 from . import analisi, chiavi_ui, lavagna_ui, nuove, personalizza_ui, previsioni_ui, schede
 from .stato import App
-from .ui import (badge_pos, brand_hero, documento, esc, frase, it, kpis, note_html, num, pills, quadrante, section,
+from .ui import (badge_pos, brand_hero, documento, esc, it, kpis, note_html, num, pills, quadrante, section,
                  short, titolo_pagina)
 
 APP: App | None = None
@@ -219,8 +219,8 @@ def _home():
                       f"post_partita_{analisi.slug(me['squadra'])}.pdf", "application/pdf", largo=True)
 
     if avv is not None:
-        frase(f"La prossima avversaria in una frase · {short(pr.loc[avv, 'squadra'])}",
-              X.frase_squadra(a.profile, avv))
+        from . import spaccato_ui
+        spaccato_ui.dove_breve(a, avv, f"La prossima avversaria · {short(pr.loc[avv, 'squadra'])}")
     al = a.ctx.alerts
     if al is not None and not al.empty:
         mine = al[al["squadra_id"].isin([mia, avv])]

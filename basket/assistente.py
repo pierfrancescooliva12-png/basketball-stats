@@ -116,7 +116,7 @@ VOCI_SQUADRA = {
     "vittorie_pct": "% vittorie", "vinte": "vittorie", "perse_partite": "sconfitte", "partite": "partite",
     "punti_pg": "punti fatti a partita", "punti_subiti_pg": "punti subiti a partita",
     "ortg": "rating offensivo (punti ogni 100 possessi)", "drtg": "rating difensivo (punti subiti ogni 100 possessi)",
-    "net_rtg": "net rating", "pace": "ritmo (possessi ogni 40')",
+    "net_rtg": "net rating", "pace": "pace (possessi ogni 40')",
     "efg_pct": "% tiro effettivo (triple pesate)", "ts_pct": "% tiro reale (liberi compresi)",
     "fg_pct": "% dal campo", "t2_pct": "% da 2", "t3_pct": "% da 3", "tl_pct": "% ai liberi",
     "t2m_pg": "tiri da 2 segnati a partita", "t2a_pg": "tiri da 2 tentati a partita",

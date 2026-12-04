@@ -39,6 +39,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "scouting": [
         (["sel:Avversaria", "sel:Squadra"], "Quale squadra",
          "La pagina si apre sulla vostra prossima avversaria. Da qui puoi sceglierne un'altra."),
+        (["sez:Dove spiccano", "sez:Momenti della partita"], "Dove spiccano e quando",
+         "Scegli il campione (tutte le partite, ultime 5 o 3): le voci tra le prime o le ultime del campionato, "
+         "con lo spaccato per quarto, clutch, quintetto e giocatore."),
         (["sez:Chiavi per vincere"], "Su cosa lavorare in settimana",
          "Le leve dei Four Factors: l'obiettivo da tenere e quanto vale, in probabilità di vittoria, raggiungerlo."),
         (["sez:Giocatori chiave di"], "I giocatori che spostano la partita",
@@ -46,11 +49,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
         (["sez:Quintetti più usati", "sez:+/- e On-Off"], "Quintetti e On-Off",
          "Ricostruiti dalla cronaca di ogni partita: quanto rende ogni quintetto e cosa cambia con un giocatore in "
          "campo o fuori."),
-        (["sez:Giochi dell'avversaria"], "I loro giochi sulla lavagna",
-         "Apri la lavagna e disegna i giochi dell'avversaria: finiscono nel PDF di scouting, fase per fase."),
-        (["sez:Situazioni segnalate sul video"], "Le loro situazioni sul video",
-         "I tipi di azione e gli schemi che lo staff ha segnato guardando le loro partite: quanto rendono. La "
-         "tabella entra anche nel report PDF."),
+        (["sez:Giochi dell'avversaria", "sez:Situazioni segnalate sul video"], "I loro giochi e le situazioni",
+         "Disegna i giochi dell'avversaria sulla lavagna e guarda quanto rendono le situazioni segnate sul video: "
+         "entrambi finiscono nel PDF di scouting."),
         (["btn:Prepara il report PDF"], "Il report per la riunione tecnica",
          "PDF pronto da stampare, oppure Word da completare con le note dello staff."),
         (["sez:Note dello staff"], "Note dello staff",
@@ -285,6 +286,15 @@ GUIDA: list[tuple[str, str, list[str]]] = [
      "Il report completo sulla squadra da affrontare, pronto per la riunione tecnica.",
      ["La pagina si apre sulla vostra prossima avversaria; il campo «Avversaria» in alto permette di sceglierne "
       "un'altra.",
+      "«Campione di partite»: tutte le partite, le ultime 5 o le ultime 3. Vale per KPI, «Dove spiccano», «Momenti "
+      "della partita», «Quintetti», Four Factors, quarti e giocatori; medie e posizioni sono calcolate su tutte le "
+      "squadre del campionato, ciascuna sulle sue ultime partite.",
+      "«Dove spiccano»: le voci in cui la squadra è tra le prime o le ultime tre del campionato, con lo spaccato per "
+      "quarto, nel clutch, per quintetto e per giocatore (chi produce il numero).",
+      "«I giocatori: andamento, vittorie e sconfitte»: per ogni giocatore la media della stagione, delle sue ultime 5 "
+      "e 3 partite e nelle vittorie e nelle sconfitte. La stessa tabella è nelle schede giocatori del PDF.",
+      "Terminologia: Pace, Offensive/Defensive rating, eFG%, TOV%, OREB%, DREB%, FT rate; «Vittorie vs attese» è la "
+      "differenza tra vittorie reali e attese (Pythagorean).",
       "«Chiavi per vincere»: le leve dei Four Factors con l'obiettivo da tenere e quanto vale in probabilità di "
       "vittoria. Sono le stesse del PDF.",
       "«Quintetti più usati», «+/- e On-Off», «Finali punto a punto» e «Chi serve chi» sono ricostruiti dalla cronaca "

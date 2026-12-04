@@ -524,13 +524,14 @@ def esc(x) -> str:
 
 # Etichette mostrate in dashboard -> voce del glossario (per il pulsante "?")
 TIPS = {
-    "Ritmo": "pace", "Rating offensivo": "ortg", "Miglior Net Rtg": "net_rtg",
+    "Pace": "pace", "Offensive rating": "ortg", "Defensive rating": "drtg", "TOV%": "tov", "OREB%": "orb",
+    "Miglior Net Rtg": "net_rtg",
     "Net rating": "net_rtg", "Leader": "leader", "Mappa del campionato": "mappa",
     "Da dove arrivano i punti": "distribuzione", "Differenza punti per quarto": "quarti",
     "Quarto per quarto": "quarti", "Game Score": "game_score",
     "True shooting % (≥ 6 tiri)": "ts", "True shooting": "ts", "Usage %": "usg",
     "Usage": "usg", "Valutazione": "valutazione", "Profilo": "percentili",
-    "Punto a punto": "punto_a_punto", "Fortuna": "fortuna", "Punti panchina": "panchina",
+    "Punto a punto": "punto_a_punto", "Vittorie vs attese": "fortuna", "Punti panchina": "panchina",
     "Top 2 realizzatori": "top2", "Four Factors": "four_factors", "Possessi": "possessi",
     "ORtg": "ortg", "eFG%": "efg", "Palle perse %": "tov", "Rimb. offensivi %": "orb",
     "+/-": "plus_minus", "On-Off": "on_off", "Quintetti più usati": "quintetti",
@@ -655,15 +656,11 @@ def _colori(df: pd.DataFrame, colori: dict) -> pd.DataFrame:
 TABELLA_MAX = 800          # fino a qui la tabella del sito (dashboard/tabella.py), oltre la griglia
 
 
-# Nella vista Essenziale le sigle inglesi diventano nomi italiani (con la sigla tra parentesi dove
-# aiuta a ritrovarla); nella vista Esperto restano le sigle, più compatte.
+# Nella vista Essenziale alcune sigle diventano il nome inglese per esteso (la terminologia usata dagli
+# staff); nella vista Esperto restano le sigle, più compatte.
 NOMI_ITALIANI = {
-    "TS%": "Tiro (TS%)", "USG%": "Possessi usati (USG%)", "eFG%": "Tiro (eFG%)", "eFG% avv.": "Tiro avv. (eFG%)",
-    "ORtg": "Attacco (ORtg)", "DRtg": "Difesa (DRtg)", "Net Rtg": "Net rating", "GmSc": "Game Score",
-    "AST%": "Assist % (AST%)", "REB%": "Rimbalzi % (REB%)", "TOV%": "Palle perse %",
-    "TOV% avv.": "Palle perse avv. %", "OREB%": "Rimb. offensivi %", "DREB%": "Rimb. difensivi %",
-    "Pace": "Ritmo", "AST ratio": "Assist ogni 100 azioni", "FT rate": "Liberi / tiri",
-    "FT rate avv.": "Liberi / tiri avv.", "Net on": "Saldo in campo", "Net off": "Saldo fuori",
+    "ORtg": "Offensive rating", "DRtg": "Defensive rating", "Net Rtg": "Net rating", "GmSc": "Game Score",
+    "eFG% avv.": "Opp. eFG%", "TOV% avv.": "Opp. TOV%", "FT rate avv.": "Opp. FT rate",
 }
 
 

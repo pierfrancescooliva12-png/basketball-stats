@@ -15,7 +15,7 @@ VOCI_SQUADRA = [
     ("net_rtg", "Saldo ogni 100 possessi", 1, "", True, 2.0),
     ("ortg", "Punti segnati ogni 100 possessi", 1, "", True, 2.0),
     ("drtg", "Punti subiti ogni 100 possessi", 1, "", False, 2.0),
-    ("pace", "Ritmo (possessi per partita)", 1, "", None, 1.5),
+    ("pace", "Pace (possessi per partita)", 1, "", None, 1.5),
     ("efg_pct", "Tiro effettivo (eFG%)", 1, "%", True, 1.5),
     ("opp_efg_pct", "Tiro effettivo concesso", 1, "%", False, 1.5),
     ("t3_pct", "% da 3", 1, "%", True, 2.0),

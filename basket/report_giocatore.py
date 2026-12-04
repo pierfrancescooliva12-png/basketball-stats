@@ -140,7 +140,7 @@ def pagina_avanzate(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stag
         el += [_carta([tit(g["titolo"]), Paragraph(_esc(g["sotto"].capitalize()), piccolo), Spacer(1, 2), t],
                       W - 4, pad=8), Spacer(1, 5)]
     el += _con_senza_pdf(sch, W, tit, piccolo, nome_v)
-    el.append(Paragraph("Rating con lui in campo: dalla cronaca, solo partite con i quintetti verificati. Ritmo: "
+    el.append(Paragraph("Rating con lui in campo: dalla cronaca, solo partite con i quintetti verificati. Pace: "
                         "possessi ogni 40 minuti (campionati FIBA). PIE: la parte del giocatore su punti, canestri, "
                         "rimbalzi, assist, recuperi, stoppate, errori al tiro, falli e palle perse delle due squadre "
                         "nelle partite giocate. Le percentuali di rimbalzo e di assist tengono conto dei minuti "

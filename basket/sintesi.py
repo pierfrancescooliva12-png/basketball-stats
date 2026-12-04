@@ -24,7 +24,7 @@ def azione(consiglio: str) -> str:
 
 
 def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
-    """{sintesi, in_difesa, in_attacco, ritmo, da_ricordare, attenzione}."""
+    """{sintesi, dove, in_difesa, in_attacco, ritmo, da_ricordare, attenzione}: dove = spaccato.dove_spiccano."""
     from . import scouting
     r = report or scouting.build_report(ctx.conn, sid, ctx.stagione)
     prof = ctx.profile.set_index("squadra_id")
@@ -42,26 +42,31 @@ def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
         voci["ritmo"].append(f"Finali punto a punto (ultimi 5' con scarto entro 5): {c['record_clutch']} in "
                              f"{int(c['partite_clutch'])} partite")
     partite = int(prof.loc[sid, "partite"])
-    return {"riga": prof.loc[sid].to_dict(), "sintesi": chi + ".", "in_difesa": voci["attacco"][:5],
+    from . import spaccato as SP
+    try:
+        dove = SP.dove_spiccano(ctx.bs, ctx.bg, ctx.ev, ctx.stints, sid, nomi=ctx.nomi_giocatori)
+    except Exception:
+        dove = []
+    return {"riga": prof.loc[sid].to_dict(), "sintesi": chi + ".", "dove": dove, "in_difesa": voci["attacco"][:5],
             "in_attacco": voci["difesa"][:5], "ritmo": voci["ritmo"][:4], "da_ricordare": [],
             "attenzione": "Inizio stagione: valori su poche partite, da confermare." if partite < 6 else ""}
 
 
-VOCI_SEMAFORO = [("Attacco", "Rating offensivo (ORtg)", "punti ogni 100 possessi"),
-                 ("Difesa", "Rating difensivo (DRtg)", "punti subiti ogni 100 possessi"),
-                 ("Tiro", "eFG% in attacco", "% al tiro, triple pesate"),
-                 ("Tiro da 3", "% da 3", "percentuale da 3"),
-                 ("Palle perse", "Palle perse % in attacco", "a partita"),
-                 ("Rimbalzi in attacco", "Rimbalzi offensivi %", "a partita"),
-                 ("Rimbalzi in difesa", "Rimbalzi difensivi %", "a partita"),
-                 ("Ritmo", "Ritmo (possessi/40')", "possessi per 40'")]
+VOCI_SEMAFORO = [("Offensive rating", "Offensive rating (ORtg)", "punti ogni 100 possessi"),
+                 ("Defensive rating", "Defensive rating (DRtg)", "punti subiti ogni 100 possessi"),
+                 ("eFG%", "eFG%", "% al tiro, triple pesate"),
+                 ("3P%", "3P%", "percentuale da 3"),
+                 ("TOV%", "TOV%", "a partita"),
+                 ("OREB%", "OREB%", "a partita"),
+                 ("DREB%", "DREB%", "a partita"),
+                 ("Pace", "Pace (possessi/40')", "possessi per 40'")]
 
 # Valore mostrato da allenatore (a partita) al posto della percentuale; la posizione in
 # campionato resta quella della voce avanzata, che tiene conto del numero di possessi.
-A_PARTITA = {"Palle perse % in attacco": lambda f: f.get("perse_pg"),
-             "Rimbalzi offensivi %": lambda f: f.get("rimb_off_pg"),
-             "Rimbalzi difensivi %": lambda f: f.get("rimb_dif_pg"),
-             "eFG% in attacco": lambda f: 100 * (f["t2m_pg"] + f["t3m_pg"]) / (f["t2a_pg"] + f["t3a_pg"])
+A_PARTITA = {"TOV%": lambda f: f.get("perse_pg"),
+             "OREB%": lambda f: f.get("rimb_off_pg"),
+             "DREB%": lambda f: f.get("rimb_dif_pg"),
+             "eFG%": lambda f: 100 * (f["t2m_pg"] + f["t3m_pg"]) / (f["t2a_pg"] + f["t3a_pg"])
              if f.get("t2a_pg") else None}
 
 
@@ -80,7 +85,7 @@ def semaforo(profilo, squadra=None) -> list[dict]:
             continue
         giudizio, tipo = "", "neutro"          # solo la posizione: nessun giudizio
         valore = x["Valore"]
-        if squadra is not None and metrica in A_PARTITA and metrica != "eFG% in attacco":
+        if squadra is not None and metrica in A_PARTITA and metrica != "eFG%":
             try:
                 v = A_PARTITA[metrica](squadra)
                 if v is not None and v == v:
