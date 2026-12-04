@@ -1,7 +1,13 @@
 {
-  "modelli": ["claude-haiku-5-5"],
-  "effort": ["low", "medium"],
+  "modelli": [
+    "claude-haiku-5-5"
+  ],
+  "effort": [
+    "low",
+    "medium"
+  ],
   "casi": [],
   "ripeti": 1,
-  "riserva": ""
+  "riserva": "",
+  "giro": 2
 }
