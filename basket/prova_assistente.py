@@ -132,7 +132,9 @@ def c_seduta(g):
     s = _input(g, "crea_seduta")
     minuti = [[b.get("minuti") for b in i.get("blocchi", [])] for i in s]
     az = [a for a in (g.esito.azioni if g.esito else []) if a.get("tipo") == "programma"]
-    return [("crea la seduta", bool(s)), ("blocchi 15-30-25-20", [15, 30, 25, 20] in minuti),
+    esatti = [15, 30, 25, 20] in minuti
+    return [("crea la seduta", bool(s)), ("un blocco per parte: 15-30-25-20", esatti),
+            ("non dice che è già salvata", not re.search(r"\b(è|ho) salvat", g.testo, flags=re.I)),
             ("durata 90", any(i.get("durata") in (None, 90) for i in s) and bool(az))]
 
 
@@ -214,10 +216,12 @@ def prova(client, ctx, modello: str, effort: str, casi=CASI, riserva: str = "") 
         rec = Registra(client)
         messaggi, g, t0 = [], Giro(), time.time()
         errore_api = ""
+        letti = []                                    # dati letti nelle domande precedenti
         for domanda in domande:
             dati = AS.Dati(ctx, "ita3_b", None, None, VIRTUS)
             orig = dati.esegui
-            g = Giro()
+            letti += g.risultati
+            g = Giro(risultati=list(letti))
 
             def esegui(n, i, e, g=g, orig=orig):
                 g.chiamate.append((n, i))

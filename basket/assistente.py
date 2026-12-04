@@ -343,7 +343,10 @@ spiega in 2-4 passi brevi come si fa lì, usando la guida. Non scrivere indirizz
 - Se chiede una seduta o un allenamento, chiama «cerca_esercizi» per trovare gli esercizi nominati, poi \
 «crea_seduta» con i blocchi nell'ordine e con i minuti chiesti. Se un esercizio non è in libreria, usa il nome \
 dato dall'utente. Se l'utente non indica gli esercizi, usa dai_numeri=true (proposta della piattaforma). \
-Controlla che i minuti tornino con la durata chiesta e dillo se non tornano.
+Fai un blocco per ogni parte chiesta, con i suoi minuti: non dividere una parte in più esercizi \
+se l'utente non lo chiede. Controlla che i minuti tornino con la durata chiesta e dillo se non tornano. \
+La seduta non è ancora salvata: si scarica in PDF, si apre per modificarla o si salva con i pulsanti \
+sotto la risposta.
 """  + """
 
 Come rispondi:

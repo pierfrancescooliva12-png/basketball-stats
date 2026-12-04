@@ -1,13 +1,14 @@
 {
   "modelli": [
-    "claude-haiku-5-5"
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5"
   ],
   "effort": [
     "low",
     "medium"
   ],
   "casi": [],
-  "ripeti": 1,
+  "ripeti": 2,
   "riserva": "",
-  "giro": 2
+  "giro": 3
 }
