@@ -9,8 +9,9 @@ Dove vengono salvati:
   a ogni riavvio dell'app: va bene solo per provare.
 """
 
-import time
 import json
+import re
+import time
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -110,6 +111,35 @@ class Archivio:
                     stmt = stmt.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
                 c.execute(text(stmt))
         self._aggiungi_colonne()
+        if self.permanente:
+            self._proteggi()
+
+    TABELLE = [re.search(r"CREATE TABLE IF NOT EXISTS (\w+)", s).group(1) for s in SCHEMA]
+
+    def _proteggi(self):
+        """Su PostgreSQL le tabelle si leggono solo dal server della piattaforma.
+
+        Supabase pubblica in automatico ogni tabella con un'API web (ruoli «anon» e «authenticated»,
+        chiave pubblica): con la Row Level Security attiva e senza regole quei ruoli non leggono né
+        scrivono niente, e si tolgono loro anche i permessi. La piattaforma si collega come
+        proprietaria delle tabelle, che la RLS non blocca. Su Neon e sugli altri PostgreSQL non
+        cambia nulla. Ogni passo è facoltativo: se non riesce (permessi), l'archivio funziona lo stesso."""
+        def prova(sql):
+            try:
+                with self.engine.begin() as c:
+                    c.execute(text(sql))
+            except Exception:
+                pass
+        try:
+            with self.engine.connect() as c:
+                ruoli = {r[0] for r in c.execute(text(
+                    "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')"))}
+        except Exception:
+            ruoli = set()
+        for t in self.TABELLE:
+            prova(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
+            if ruoli:
+                prova(f"REVOKE ALL ON TABLE {t} FROM {', '.join(sorted(ruoli))}")
 
     # colonne arrivate dopo la prima versione delle tabelle (le tabelle esistenti non si ricreano)
     COLONNE_NUOVE = {"email_report": {"settimanale": "INTEGER NOT NULL DEFAULT 1", "inserita_da": "TEXT"}}

@@ -22,7 +22,7 @@ NAVY = "#141413"
 def inject_css():
     st.markdown("""
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&family=Barlow:wght@400;500;600;700&display=swap');
+    @import url('/app/static/fonts/fonts.css');
 
     /* ------------------------------------------------------------ token (stile "Match day" dei PDF) */
     :root {
@@ -365,7 +365,7 @@ def inject_css():
     /* ================================================================ stile editoriale
        (fondo crema, caratteri Instrument Sans e Newsreader, linee sottili, pulsanti a pillola):
        ridefinisce i token e i componenti dello stile "Match day" qui sopra */
-    @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap');
+    /* caratteri: già importati in testa (static/fonts) */
     :root {
       --bg: #faf9f5; --surface: #fffefb; --surface-2: #fffefb; --surface-3: #f0eee6; --carta: #f3f1ea;
       --line: #e3e0d4; --line-2: #d6d2c4; --text: #141413; --text-2: #3d3d3a; --muted: #6f6d66;
@@ -727,10 +727,10 @@ def show(df: pd.DataFrame, height: int | None = None, progress: dict | None = No
                  height=height or min(36 * (len(df) + 1) + 4, 640))
 
 
-def plot(fig, height=380, **layout):
+def plot(fig, height=380, key=None, **layout):
     fig.update_layout(height=height, paper_bgcolor="rgba(0,0,0,0)",
                       plot_bgcolor="rgba(0,0,0,0)", separators=",.", **layout)
-    st.plotly_chart(fig, width="stretch", theme=None,
+    st.plotly_chart(fig, width="stretch", theme=None, key=key,
                     config={"displayModeBar": False})
 
 

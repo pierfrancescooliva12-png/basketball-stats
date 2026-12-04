@@ -1,0 +1,12 @@
+{
+  "modelli": [
+    "claude-haiku-5-5"
+  ],
+  "effort": [
+    "medium"
+  ],
+  "casi": [],
+  "ripeti": 2,
+  "riserva": "claude-sonnet-5-5",
+  "giro": 6
+}

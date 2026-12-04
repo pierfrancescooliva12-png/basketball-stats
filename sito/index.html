@@ -14,10 +14,8 @@
 <script>document.documentElement.className = "js";</script>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="icona-512.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://app.assistscouting.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<link href="fonts/fonts.css" rel="stylesheet">
 <style>
 :root {
   --bg: #faf9f5; --pannello: #f3f1ea; --carta: #f5f4ed; --pill: #f0eee6; --linea: #e3e0d4; --linea-2: #d6d2c4;
@@ -99,7 +97,7 @@ section.blocco {padding: 72px 0 0;}
 .elenco li {display: grid; grid-template-columns: 110px 1fr 1.4fr; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--linea);
   align-items: baseline;}
 .elenco .g {font: 500 14px var(--sans); color: var(--accent); letter-spacing: .08em;}
-.elenco h4 {margin: 0; font: 400 26px/1.2 var(--serif);}
+.elenco h3 {margin: 0; font: 400 26px/1.2 var(--serif);}
 .elenco p {margin: 0; color: var(--ink-2);}
 @media (max-width: 760px) {.elenco li {grid-template-columns: 1fr; gap: 4px; padding: 18px 0;}}
 
@@ -119,7 +117,7 @@ section.blocco {padding: 72px 0 0;}
 .club h2 {margin: 0; font: 400 clamp(28px, 2.8vw, 38px)/1.2 var(--serif); letter-spacing: -.01em;}
 .club h2 b {font: 600 1em/1.15 var(--sans); letter-spacing: -.02em;}
 .club .elenco li {grid-template-columns: 1fr 1.3fr;}
-.club .elenco h4 {font: 600 17px/1.3 var(--sans);}
+.club .elenco h3 {font: 600 17px/1.3 var(--sans);}
 @media (max-width: 900px) {.club {grid-template-columns: 1fr; gap: 28px;}}
 
 /* passi */
@@ -148,7 +146,7 @@ footer li a {display: flex; justify-content: space-between; padding: 13px 0; bor
   color: #cfcdc4;}
 footer li a:hover {color: #fff;}
 footer .basso {display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; margin-top: 64px; align-items: end;}
-footer .basso h5 {margin: 0 0 4px; color: var(--bg); font: 500 14px var(--sans);}
+footer .basso h2 {margin: 0 0 4px; color: var(--bg); font: 500 14px var(--sans);}
 footer .basso p {margin: 0; line-height: 1.5;}
 footer .basso a {display: block; color: #cfcdc4; text-decoration: none; margin-top: 4px;}
 footer .basso a:hover {color: #fff;}
@@ -159,9 +157,15 @@ footer .basso a:hover {color: #fff;}
 .js .appare.visto {opacity: 1; transform: none;}
 @media (prefers-reduced-motion: reduce) {html {scroll-behavior: auto;} .js .appare {opacity: 1; transform: none; transition: none;}
   .scena.attiva {animation: none;}}
+/* accessibilità: titolo solo per i lettori di schermo, salto al contenuto con la tastiera */
+.nascosto {position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;}
+.salta {position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--bg); text-decoration: none;}
+.salta:focus {top: 12px;}
+main:focus {outline: none;}
 </style>
 </head>
 <body>
+<a class="salta" href="#contenuto">Vai al contenuto</a>
 
 <header class="nav">
   <div class="wrap">
@@ -178,7 +182,7 @@ footer .basso a:hover {color: #fff;}
   </div>
 </header>
 
-<main>
+<main id="contenuto" tabindex="-1">
 <section class="apertura">
   <div class="wrap">
     <h1><b>Scouting e analisi per gli staff tecnici di Serie A2 e B Nazionale.</b> ASSIST prepara la partita con
@@ -250,13 +254,14 @@ footer .basso a:hover {color: #fff;}
       </svg></div>
       <div class="didascalia"><small><b>Funzione 4</b>Costruire la squadra</small><div>Il mercato con i numeri</div></div>
     </div>
-    <div class="puntini" role="tablist" aria-label="Scegli la funzione"></div>
+    <div class="puntini" role="group" aria-label="Scegli la funzione"></div>
   </div>
   <button class="pausa" id="pausa" aria-label="Metti in pausa"><svg viewBox="0 0 12 12"><path d="M3.5 2v8M8.5 2v8" stroke="#141413" stroke-width="1.6"/></svg></button>
 </section>
 
 <section class="blocco" id="cosa-fa">
   <div class="wrap">
+    <h2 class="nascosto">Cosa fa ASSIST</h2>
     <div class="schede">
       <article class="scheda appare"><div class="tag"><i>···</i>Prima della gara</div>
         <h3>Preparare la partita</h3>
@@ -284,12 +289,12 @@ footer .basso a:hover {color: #fff;}
   <div class="wrap">
     <h2 class="titoletto">La settimana tipo</h2>
     <ul class="elenco">
-      <li class="appare"><span class="g">LUNEDÌ</span><h4>Post-partita</h4><p>Report della gara e verifica delle chiavi della vigilia.</p></li>
-      <li class="appare"><span class="g">MARTEDÌ</span><h4>Sviluppo</h4><p>Aree di miglioramento e obiettivi individuali per l'allenamento.</p></li>
-      <li class="appare"><span class="g">MERCOLEDÌ</span><h4>Scouting</h4><p>La prossima avversaria in 30 secondi, PDF e Word per la riunione tecnica.</p></li>
-      <li class="appare"><span class="g">GIOVEDÌ</span><h4>Lavagna</h4><p>I giochi dell'avversaria e i vostri, fase per fase, anche in 3D.</p></li>
-      <li class="appare"><span class="g">VENERDÌ</span><h4>Anteprima</h4><p>Probabilità di vittoria e le chiavi da portare nello spogliatoio.</p></li>
-      <li class="appare"><span class="g">GARA</span><h4>Live</h4><p>Punteggio, falli, bonus e suggerimenti in diretta per lo staff.</p></li>
+      <li class="appare"><span class="g">LUNEDÌ</span><h3>Post-partita</h3><p>Report della gara e verifica delle chiavi della vigilia.</p></li>
+      <li class="appare"><span class="g">MARTEDÌ</span><h3>Sviluppo</h3><p>Aree di miglioramento e obiettivi individuali per l'allenamento.</p></li>
+      <li class="appare"><span class="g">MERCOLEDÌ</span><h3>Scouting</h3><p>La prossima avversaria in 30 secondi, PDF e Word per la riunione tecnica.</p></li>
+      <li class="appare"><span class="g">GIOVEDÌ</span><h3>Lavagna</h3><p>I giochi dell'avversaria e i vostri, fase per fase, anche in 3D.</p></li>
+      <li class="appare"><span class="g">VENERDÌ</span><h3>Anteprima</h3><p>Probabilità di vittoria e le chiavi da portare nello spogliatoio.</p></li>
+      <li class="appare"><span class="g">GARA</span><h3>Live</h3><p>Punteggio, falli, bonus e suggerimenti in diretta per lo staff.</p></li>
     </ul>
   </div>
 </section>
@@ -312,10 +317,10 @@ footer .basso a:hover {color: #fff;}
     <h2 class="appare"><b>Su misura per il vostro club.</b> Ogni staff entra dal proprio link, con il logo e i colori della squadra.
       Le indicazioni le decide lo staff: ASSIST dà i dati, non istruzioni preconfezionate.</h2>
     <ul class="elenco">
-      <li class="appare"><h4>Accesso riservato</h4><p>Ogni membro dello staff con la sua password.</p></li>
-      <li class="appare"><h4>Logo e colori del club</h4><p>La piattaforma, la pagina di accesso e l'icona sul telefono con il vostro brand.</p></li>
-      <li class="appare"><h4>Dati privati</h4><p>Note, obiettivi, osservati e giochi li vede solo il vostro club.</p></li>
-      <li class="appare"><h4>Ovunque</h4><p>iPad in panchina, computer in ufficio, telefono in trasferta.</p></li>
+      <li class="appare"><h3>Accesso riservato</h3><p>Ogni membro dello staff con la sua password.</p></li>
+      <li class="appare"><h3>Logo e colori del club</h3><p>La piattaforma, la pagina di accesso e l'icona sul telefono con il vostro brand.</p></li>
+      <li class="appare"><h3>Dati privati</h3><p>Note, obiettivi, osservati e giochi li vede solo il vostro club.</p></li>
+      <li class="appare"><h3>Ovunque</h3><p>iPad in panchina, computer in ufficio, telefono in trasferta.</p></li>
     </ul>
   </div>
 </section>
@@ -352,9 +357,9 @@ footer .basso a:hover {color: #fff;}
     </div>
     <div class="basso">
       <div>© 2026 ASSIST</div>
-      <div><h5>Analisi Statistica e Scouting Integrato per Staff Tecnici</h5><p>Scouting, post-partita, sviluppo dei giocatori e mercato per
+      <div><h2>Analisi Statistica e Scouting Integrato per Staff Tecnici</h2><p>Scouting, post-partita, sviluppo dei giocatori e mercato per
         gli staff di Serie A2 e B Nazionale, aggiornati ogni giorno.</p></div>
-      <div><h5>Accedi</h5><a href="https://app.assistscouting.com" rel="noopener">Area staff ↗</a><a href="mailto:info@assistscouting.com">info@assistscouting.com</a></div>
+      <div><h2>Accedi</h2><a href="https://app.assistscouting.com" rel="noopener">Area staff ↗</a><a href="mailto:info@assistscouting.com">info@assistscouting.com</a></div>
     </div>
   </div>
 </footer>

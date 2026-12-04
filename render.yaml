@@ -18,3 +18,14 @@ services:
         value: "3.12.7"
       - key: APP_URL
         value: https://app.assistscouting.com
+      # «Chiedi ad ASSIST»: la chiave dell'API di Claude si inserisce nel pannello di Render
+      # (Environment), mai nel repository. Senza chiave la funzione resta spenta.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Modello e riserva scelti con il banco di prova (basket/prova_assistente.py)
+      - key: ASSISTENTE_MODELLO
+        value: claude-haiku-5-5
+      - key: ASSISTENTE_EFFORT
+        value: medium
+      - key: ASSISTENTE_RISERVA
+        value: claude-sonnet-5-5

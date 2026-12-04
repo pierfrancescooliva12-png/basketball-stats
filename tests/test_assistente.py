@@ -1,0 +1,267 @@
+"""«Chiedi ad ASSIST»: funzioni sui dati, controllo dei grafici e ciclo con il modello (finto)."""
+
+import json
+from types import SimpleNamespace as NS
+
+import pytest
+
+from basket import assistente as AS
+
+
+# ------------------------------------------------------------------ grafici
+
+def test_grafico_valido_controlla_le_serie():
+    g = AS.grafico_valido({"tipo": "barre", "titolo": "Punti", "categorie": ["A", "B"],
+                           "serie": [{"nome": "punti", "valori": [80.456, float("nan")]}],
+                           "riferimento": {"valore": 75, "etichetta": "media"}})
+    assert g["serie"][0]["valori"] == [80.46, None] and g["riferimento"]["valore"] == 75
+    with pytest.raises(ValueError):
+        AS.grafico_valido({"tipo": "barre", "titolo": "x", "categorie": ["A", "B"], "serie": [{"nome": "s", "valori": [1]}]})
+    with pytest.raises(ValueError):
+        AS.grafico_valido({"tipo": "torta", "titolo": "x", "categorie": ["A"], "serie": [{"nome": "s", "valori": [1]}]})
+    with pytest.raises(ValueError):
+        AS.grafico_valido({"tipo": "dispersione", "titolo": "x", "categorie": ["A"],
+                           "serie": [{"nome": "s", "valori": [1, 2], "valori_x": [1]}]})
+
+
+def test_strumenti_e_sistema():
+    nomi = [t["name"] for t in AS.strumenti()]
+    assert nomi == ["cerca", "statistiche_squadre", "statistiche_giocatori", "partite", "tiri_per_zona",
+                    "quintetti", "insieme", "situazioni_video", "grafico", "apri_pagina", "report_pdf", "cerca_esercizi",
+                    "crea_seduta"]
+    s = AS.sistema("Stagione: 2025-26.", "## Scouting: come si usa")
+    assert "Stagione: 2025-26." in s and "niente giudizi qualitativi" in s and "## Scouting" in s
+    assert "- video: Lavagna sul video" in s
+
+
+def test_pagine_esistono():
+    pytest.importorskip("streamlit")
+    import re
+    from pathlib import Path
+    from dashboard import pagine
+    chiavi = set(re.findall(r'P\(\w+,\s*[^,]+?,\s*"[\w-]+",\s*"(\w+)"', Path(pagine.__file__).read_text(), flags=re.S))
+    assert set(AS.PAGINE) - {"tagging_offline"} <= chiavi
+
+
+# ------------------------------------------------------------------ ciclo con un modello finto
+
+def _blocco(tipo, **k):
+    return NS(type=tipo, **k)
+
+
+class _Client:
+    """Prima risposta: chiede cerca e un grafico sbagliato; seconda: risponde con il testo."""
+
+    def __init__(self):
+        self.chiamate = []
+        self.beta = NS(messages=NS(create=self._create))
+
+    def _create(self, **k):
+        self.chiamate.append(k)
+        if len(self.chiamate) == 1:
+            return NS(stop_reason="tool_use", content=[
+                _blocco("text", text="Cerco."),
+                _blocco("tool_use", id="t1", name="cerca", input={"testo": "Alfa"}),
+                _blocco("tool_use", id="t2", name="grafico", input={"tipo": "barre", "titolo": "x",
+                                                                   "categorie": ["A"], "serie": []})])
+        return NS(stop_reason="end_turn", content=[_blocco("text", text="Alfa segna 80,5 punti a partita.")])
+
+
+class _Dati(AS.Dati):
+    def __init__(self):
+        super().__init__(ctx=None)
+
+    def cerca(self, testo):
+        return {"squadre": [{"squadra_id": 1, "squadra": "Alfa"}], "giocatori": []}
+
+
+def test_ciclo_funzioni_e_risultati():
+    c, passi = _Client(), []
+    r = AS.chiedi(c, [], "Quanti punti fa Alfa?", _Dati(), "contesto", avanzamento=passi.append)
+    assert r.testo == "Alfa segna 80,5 punti a partita." and not r.errore
+    assert passi == [AS.ETICHETTE["cerca"], AS.ETICHETTE["grafico"]]
+    # domanda, risposta con le funzioni, risultati, risposta finale
+    assert [m["role"] for m in r.contenuto] == ["user", "assistant", "user", "assistant"]
+    risultati = r.contenuto[2]["content"]
+    assert [x["tool_use_id"] for x in risultati] == ["t1", "t2"]
+    assert json.loads(risultati[0]["content"])["squadre"][0]["squadra"] == "Alfa"
+    assert risultati[1]["is_error"] and "serie" in risultati[1]["content"]
+    k = c.chiamate[1]
+    assert k["model"] == AS.MODELLO and k["output_config"] == {"effort": AS.EFFORT}
+    assert "thinking" not in k and "tool_choice" not in k
+    assert k["messages"][-1]["role"] == "user"                  # i risultati tornano al modello
+
+
+def test_rifiuto_e_limite_di_passi():
+    class Rifiuto(_Client):
+        def _create(self, **k):
+            return NS(stop_reason="refusal", content=[])
+    assert AS.chiedi(Rifiuto(), [], "?", _Dati(), "").errore
+
+    class Infinito(_Client):
+        def _create(self, **k):
+            return NS(stop_reason="tool_use", content=[_blocco("tool_use", id="t", name="cerca", input={"testo": "Al"})])
+    r = AS.chiedi(Infinito(), [], "?", _Dati(), "")
+    assert "passaggi" in r.errore
+
+
+def test_limite_giornaliero():
+    class Ar(dict):
+        def video_dati(self, club, k):
+            return self.get((club, k))
+
+        def set_video_dati(self, club, k, v):
+            self[(club, k)] = v
+    ar = Ar()
+    assert AS.domande_oggi(ar, "c") == 0
+    AS.conta_domanda(ar, "c")
+    AS.conta_domanda(ar, "c")
+    assert AS.domande_oggi(ar, "c") == 2 and AS.domande_oggi(ar, "altro") == 0
+    assert AS.domande_oggi(None, "c") == 0
+
+
+# ------------------------------------------------------------------ funzioni sui dati reali
+
+@pytest.fixture(scope="module")
+def dati():
+    from basket.contesto import open_readonly
+    ctx = open_readonly()
+    if ctx.profile.empty or ctx.players.empty:
+        pytest.skip("dati non disponibili")
+    camp = ctx.profile["campionato_id"].value_counts().idxmax()
+    return AS.Dati(ctx, camp)
+
+
+def test_funzioni_sui_dati(dati):
+    ctx, esito = dati.ctx, AS.Esito()
+    sq = ctx.profile[ctx.profile["campionato_id"] == dati.camp].iloc[0]
+    trovate = json.loads(dati.esegui("cerca", {"testo": sq["squadra"][:6]}, esito))
+    assert int(sq["squadra_id"]) in [s["squadra_id"] for s in trovate["squadre"]]
+
+    r = json.loads(dati.esegui("statistiche_squadre", {"voci": ["drtg", "punti_pg"], "ordina_per": "drtg",
+                                                       "crescente": True, "n": 5}, esito))
+    assert len(r["righe"]) == 5 and r["righe"][0]["drtg_posizione"] == 1      # difesa: più basso = 1°
+    with pytest.raises(ValueError):
+        dati.esegui("statistiche_squadre", {"voci": ["inventata"]}, esito)
+
+    r = json.loads(dati.esegui("statistiche_giocatori", {"voci": ["punti_pg"], "squadra_id": int(sq["squadra_id"])}, esito))
+    assert r["righe"] and "punti_pg" in r["media_giocatori_di_rotazione"]
+
+    r = json.loads(dati.esegui("partite", {"squadra_id": int(sq["squadra_id"]), "voci": ["punti", "margine", "t3_pct"],
+                                           "ultime": 3}, esito))
+    assert r["partite"] <= 3 and all("-" in x["risultato"] for x in r["righe"])
+    gid = ctx.players[ctx.players["squadra_id"] == sq["squadra_id"]].sort_values("minuti").iloc[-1]["giocatore_id"]
+    r = json.loads(dati.esegui("partite", {"giocatore_id": str(gid), "voci": ["punti", "minuti"]}, esito))
+    assert r["partite"] >= 1
+    assert len(esito.dati) == 4 and esito.dati[0][0] == "Statistiche delle squadre"
+
+
+def test_pagine_report_e_sedute(dati):
+    ctx = dati.ctx
+    mia = next(int(s) for s in ctx.profile[ctx.profile["campionato_id"] == dati.camp]["squadra_id"]
+               if ctx.next_game(int(s)))
+    d, esito = AS.Dati(ctx, dati.camp, mia=mia), AS.Esito()
+    # pagina con la squadra già impostata; pagina inesistente → errore per il modello
+    json.loads(d.esegui("apri_pagina", {"pagina": "scouting", "squadra_id": mia}, esito))
+    assert esito.azioni[-1] == {"tipo": "pagina", "pagina": "scouting", "titolo": "Scouting",
+                                "etichetta": "Apri «Scouting»", "squadra_id": mia,
+                                "squadra": ctx.profile.set_index("squadra_id").loc[mia, "squadra"]}
+    with pytest.raises(ValueError):
+        d.esegui("apri_pagina", {"pagina": "inventata"}, esito)
+    d.esegui("apri_pagina", {"pagina": "tagging_offline"}, esito)
+    assert esito.azioni[-1]["url"].startswith("https://assistscouting.com/")
+    # report: senza squadra la prossima avversaria
+    r = json.loads(d.esegui("report_pdf", {"tipo": "scouting"}, esito))
+    assert esito.azioni[-1]["squadra_id"] == d.prossima()["squadra_id"] != mia and r["partita"]
+    # esercizi e seduta nel formato della piattaforma
+    es = json.loads(d.esegui("cerca_esercizi", {"fase": "riscaldamento"}, esito))["esercizi"]
+    assert es and all(e["fase"] == "riscaldamento" for e in es)
+    r = json.loads(d.esegui("crea_seduta", {"giorno": "2026-12-04", "inizio": "17:30", "durata": 90, "blocchi": [
+        {"esercizio_id": es[0]["id"], "minuti": 15}, {"nome": "Tiro dopo blocco", "fase": "tecnica", "minuti": 25},
+        {"nome": "5 contro 5", "fase": "collettivo", "minuti": 30}]}, esito))
+    assert r["somma_minuti_blocchi"] == 70 and "70 minuti su 90" in r["attenzione"]
+    assert [b["orario"] for b in r["blocchi"]] == ["17:30–17:45", "17:45–18:10", "18:10–18:40"]
+    prog = esito.azioni[-1]["programma"]
+    assert prog["squadra_id"] == mia and len(prog["sedute"]) == 1
+    assert prog["sedute"][0]["blocchi"][0]["esercizio"] == es[0]["id"]          # dalla libreria
+    assert prog["sedute"][0]["blocchi"][1]["esercizio"] == ""                   # scritto dallo staff
+    from basket.report_allenamento import build_programma
+    assert build_programma(ctx, mia, prog)[:4] == b"%PDF"
+    n = len(esito.azioni)
+    r = json.loads(d.esegui("crea_seduta", {"durata": 90, "dai_numeri": True}, esito))
+    assert len(esito.azioni) == n and esito.azioni[-1]["tipo"] == "programma"     # sostituisce la prima
+    assert r["somma_minuti_blocchi"] == 90 and all(b["dalla_libreria"] for b in r["blocchi"])
+    with pytest.raises(ValueError):
+        AS.Dati(ctx, dati.camp).esegui("crea_seduta", {"dai_numeri": True}, esito)     # senza squadra
+
+
+def test_insieme(dati):
+    ctx = dati.ctx
+    if getattr(ctx, "stints", None) is None or ctx.stints.empty:
+        pytest.skip("cronaca non disponibile")
+    sid = int(ctx.stints["squadra_id"].value_counts().index[0])
+    ids = ctx.players[ctx.players["squadra_id"] == sid].sort_values("minuti_pg")["giocatore_id"].tail(3).tolist()
+    esito = AS.Esito()
+    r = json.loads(dati.esegui("insieme", {"squadra_id": sid, "giocatori_ids": ids}, esito))
+    df = esito.dati[-1][1]
+    assert len(r["righe"]) == 8 and esito.dati[-1][0].startswith("In campo insieme")
+    assert " e " in r["righe"][0]["combinazione"] and "fuori" in r["righe"][-1]["combinazione"]
+    # le combinazioni coprono tutti i minuti della squadra con la cronaca
+    st = ctx.stints[ctx.stints["squadra_id"] == sid]
+    assert abs(df["minuti"].sum() - st["secondi"].sum() / 60) < 0.01
+    assert abs(df["plus_minus"].sum() - (st["punti_fatti"].sum() - st["punti_subiti"].sum())) < 0.01
+    with pytest.raises(ValueError):
+        dati.esegui("insieme", {"squadra_id": sid, "giocatori_ids": ["inventato"]}, esito)
+
+
+def test_parametri_per_modello():
+    p = AS.parametri("claude-haiku-5-5", "low")
+    assert p == {"model": "claude-haiku-5-5", "output_config": {"effort": "low"}}     # niente fallback su Haiku
+    p = AS.parametri("claude-sonnet-5-5", "medium")
+    assert p["fallbacks"] == "default" and p["betas"] == ["server-side-fallback-2026-07-01"]
+    # schemi rigidi: niente vincoli che la modalità strict non accetta
+    testo = json.dumps(AS.strumenti())
+    assert "minItems" not in testo and "maxItems" not in testo
+    stretti = [t for t in AS.strumenti() if t.get("strict")]
+    assert {t["name"] for t in stretti} == AS.FUNZIONI_STRETTE
+
+    def facoltativi(sc):                    # l'API rifiuta troppi argomenti facoltativi tra le strict
+        n = 0
+        if sc.get("type") == "object":
+            n += sum(k not in sc.get("required", []) for k in sc.get("properties", {}))
+            n += sum(facoltativi(v) for v in sc.get("properties", {}).values())
+        elif sc.get("type") == "array":
+            n += facoltativi(sc.get("items", {}))
+        return n
+    assert sum(facoltativi(t["input_schema"]) for t in stretti) <= 20
+
+
+def test_riserva(monkeypatch):
+    class Doppio(_Client):
+        def _create(self, **k):
+            self.chiamate.append(k)
+            if k["model"] == "economico":
+                return NS(stop_reason="refusal", content=[])
+            return NS(stop_reason="end_turn", content=[_blocco("text", text="Risposta.")])
+    monkeypatch.setattr(AS, "MODELLO", "economico")
+    monkeypatch.setattr(AS, "RISERVA", "accurato")
+    c, passi = Doppio(), []
+    r = AS.rispondi(c, [], "?", _Dati(), "", avanzamento=passi.append)
+    assert r.testo == "Risposta." and not r.errore
+    assert [k["model"] for k in c.chiamate] == ["economico", "accurato"] and "accurato" in passi[-1]
+    monkeypatch.setattr(AS, "RISERVA", "")
+    assert AS.rispondi(Doppio(), [], "?", _Dati(), "").errore                  # senza riserva resta l'errore
+
+
+def test_link_finti():
+    class D(AS.Dati):
+        def __init__(self):
+            super().__init__(ctx=None)
+
+        def apri_pagina(self, pagina, etichetta=None, **k):
+            return {"ok": True}, {"tipo": "pagina", "pagina": pagina, "etichetta": etichetta}
+    esito = AS.Esito()
+    t = AS.link_finti("Vai qui: [Apri la Lavagna sul video](apri_pagina:video). Poi [x](cosa:strana) e "
+                      "[sito](https://assistscouting.com).", D(), esito)
+    assert t == "Vai qui: Apri la Lavagna sul video. Poi x e [sito](https://assistscouting.com)."
+    assert [a["pagina"] for a in esito.azioni] == ["video"]
