@@ -1,5 +1,6 @@
+import pytest
+
 from basket.note import Archivio
-from dashboard.admin_ui import ora_italiana
 
 
 def test_registro_attivita(tmp_path):
@@ -17,6 +18,8 @@ def test_registro_attivita(tmp_path):
 
 
 def test_ora_italiana():
+    pytest.importorskip("streamlit")                     # l'aggiornamento notturno non installa Streamlit
+    from dashboard.admin_ui import ora_italiana
     assert ora_italiana("2026-11-17T14:30:00+00:00") == "17/11/2026 15:30"     # ora solare
     assert ora_italiana("2026-07-01T14:30:00+00:00") == "01/07/2026 16:30"     # ora legale
     assert ora_italiana(None) == "–"

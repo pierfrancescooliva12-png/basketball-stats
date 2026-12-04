@@ -265,3 +265,23 @@ def test_link_finti():
                       "[sito](https://assistscouting.com).", D(), esito)
     assert t == "Vai qui: Apri la Lavagna sul video. Poi x e [sito](https://assistscouting.com)."
     assert [a["pagina"] for a in esito.azioni] == ["video"]
+
+
+def test_prepara_chiave(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert not AS.prepara_chiave(None) and not AS.attivo()
+    # spazi, a capo e virgolette in più vengono tolti
+    monkeypatch.setenv("ANTHROPIC_API_KEY", ' "sk-ant-prova"\n')
+    assert AS.prepara_chiave(None) and AS.os.environ["ANTHROPIC_API_KEY"] == "sk-ant-prova"
+    # dai secrets: in cima o in una sezione
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert AS.prepara_chiave({"anthropic": {"api_key": "sk-ant-sezione"}})
+    assert AS.os.environ["ANTHROPIC_API_KEY"] == "sk-ant-sezione"
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert AS.prepara_chiave({"utenti": {"x": "y"}, "ANTHROPIC_API_KEY": "sk-ant-cima"})
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    # solo nomi, mai valori
+    monkeypatch.setenv("ANTROPIC_KEY", "segreto")
+    nomi = AS.nomi_simili({"claude": {"key": "segreto2"}})
+    assert any("ANTROPIC_KEY" in n for n in nomi) and any("[claude]" in n for n in nomi)
+    assert not any("segreto" in n for n in nomi)
