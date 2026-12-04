@@ -461,7 +461,7 @@ G = {
         "priorità, non una promessa di risultato."),
     "dettagli_individuali": Voce(
         "Dettagli individuali",
-        "Abitudini dei singoli giocatori che costano punti alla squadra.",
+        "Voci dei singoli giocatori lontane dalla media del campionato, con i punti a partita in gioco.",
         "Si segnalano: liberi sotto la media di 8 punti percentuali con almeno 2 tentativi a "
         "partita; tiro da 3 sotto la media di 5 punti con almeno 3 tentativi; palle perse nel "
         "quarto peggiore del campionato; molti possessi usati (USG% 22+) con tiro reale sotto la "

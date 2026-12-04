@@ -7,7 +7,7 @@
   lasciati ai liberi, rispetto al campionato;
 - momenti_critici(): i momenti della partita in cui la squadra perde terreno;
 - quintetti_estremi(): i quintetti migliori e peggiori, con la soglia di minuti adatta;
-- dettagli_giocatori(): abitudini individuali che costano punti (liberi, palle perse, scelta
+- dettagli_giocatori(): voci individuali lontane dalla media (liberi, palle perse, uso e resa
   di tiro, tiro da 3, falli), con la stima dei punti a partita in gioco.
 """
 
@@ -189,10 +189,14 @@ def quintetti_estremi(lineups: pd.DataFrame, sid: int, n: int = 3,
     return migliori.reset_index(drop=True), peggiori.reset_index(drop=True), soglia
 
 
+def _v(x, d=1) -> str:
+    return f"{x:.{d}f}".replace(".", ",")
+
+
 def dettagli_giocatori(players: pd.DataFrame, sid: int, minuti_min: float = 10.0
                        ) -> pd.DataFrame:
-    """Abitudini individuali che costano punti, con la stima dei punti a partita in gioco
-    rispetto alla media del campionato."""
+    """Voci individuali lontane dalla media del campionato, con la stima dei punti a partita in gioco
+    rispetto a un giocatore medio sugli stessi tentativi."""
     lega = players[players["minuti_pg"] >= minuti_min]
     p = lega[lega["squadra_id"] == sid]
     if p.empty:
@@ -208,24 +212,25 @@ def dettagli_giocatori(players: pd.DataFrame, sid: int, minuti_min: float = 10.0
                           "area": area, "dettaglio": testo, "punti_pg": punti,
                           "minuti_pg": r.minuti_pg})
         if r.tla_pg >= 2 and r.tl_pct < 100 * tl - 8:
-            add("Tiri liberi", f"{r.tl_pct:.0f}% su {r.tla_pg:.1f} tentativi a partita "
+            add("Tiri liberi", f"{r.tl_pct:.0f}% su {_v(r.tla_pg)} tentativi a partita "
                 f"(media del campionato {100 * tl:.0f}%)", (tl - r.tl_pct / 100) * r.tla_pg)
         if r.t3a_pg >= 3 and r.t3_pct < 100 * t3 - 5:
-            add("Tiro da 3", f"{r.t3_pct:.0f}% su {r.t3a_pg:.1f} tentativi a partita "
+            add("Tiro da 3", f"{r.t3_pct:.0f}% su {_v(r.t3a_pg)} tentativi a partita "
                 f"(media {100 * t3:.0f}%)", 3 * (t3 - r.t3_pct / 100) * r.t3a_pg)
         usg = getattr(r, "usg_pct", np.nan)
         tov = getattr(r, "tov_pct", np.nan)
         if pd.notna(tov) and pd.notna(tov75) and tov > tov75 and r.perse_pg >= 1.5:
-            add("Palle perse", f"{r.perse_pg:.1f} a partita: perde 1 pallone ogni {100 / tov:.1f} azioni", (tov - lega["tov_pct"].median()) / 100 *
+            add("Palle perse", f"{_v(r.perse_pg)} a partita: 1 ogni {_v(100 / tov)} azioni", (tov - lega["tov_pct"].median()) / 100 *
                 (r.fga_pg + 0.44 * r.tla_pg + r.perse_pg) * 1.05)
         ts = getattr(r, "ts_pct", np.nan)
         if pd.notna(ts) and pd.notna(usg) and usg >= 22 and ts < ts_med - 4:
             tiri = r.fga_pg + 0.44 * r.tla_pg
-            add("Scelta di tiro", f"conclude molte azioni ({tiri + r.perse_pg:.1f} a partita) con "
-                f"{2 * ts / 100:.2f} punti per tiro (normale {2 * ts_med / 100:.2f})", 2 * (ts_med - ts) / 100 * tiri)
+            add("Uso e resa al tiro", f"USG% {_v(usg)}: {_v(tiri + r.perse_pg)} azioni concluse a partita con "
+                f"{_v(2 * ts / 100, 2)} punti per tiro (mediana del campionato {_v(2 * ts_med / 100, 2)})",
+                2 * (ts_med - ts) / 100 * tiri)
         if r.falli_commessi_p40 >= 5.5 and r.minuti_pg >= 15:
-            add("Falli", f"{r.falli_commessi_p40:.1f} falli ogni 40 minuti: rischia di uscire "
-                "presto o di mandare in bonus gli avversari", np.nan)
+            add("Falli", f"{_v(r.falli_commessi_p40)} falli ogni 40 minuti "
+                f"(mediana del campionato {_v(lega['falli_commessi_p40'].median())})", np.nan)
     out = pd.DataFrame(righe)
     if out.empty:
         return out

@@ -146,14 +146,14 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
         rows = [["Voce", "Voi", "Media", "Posizione"]] + [
             [x.voce, _fmt(x.valore), _fmt(x.media), f"{x.posizione}° su {x.squadre}"]
             for x in rg.itertuples()]
-        el += [_titolo("Punti regalati · a partita", S),
+        el += [_titolo("Falli, palle perse e punti concessi · a partita", S),
                _table(rows, [80 * mm] + [(W - 80 * mm) / 3] * 3),
                Paragraph("Posizione: 1° = chi ne concede di meno.", S["small"])]
     if not dett.empty:
         rows = [["Giocatore", "Area", "Dettaglio", "Punti/partita"]] + [
             [x.giocatore, x.area, Paragraph(x.dettaglio, S["cell"]),
              _fmt(x.punti_pg, 1) if pd.notna(x.punti_pg) else "–"] for x in dett.itertuples()]
-        el += [_titolo("Dettagli individuali · abitudini che costano punti", S),
+        el += [_titolo("Dettagli individuali · le voci lontane dalla media del campionato", S),
                _table(rows, [38 * mm, 26 * mm, W - 88 * mm, 24 * mm], align_left=(1, 2))]
 
     # ---- quintetti

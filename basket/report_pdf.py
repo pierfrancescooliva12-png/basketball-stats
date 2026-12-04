@@ -627,7 +627,7 @@ def _scheda(g: dict, S, w):
               Spacer(1, 3), numeri, Paragraph(_esc(g["tiro"]), S["small"]), Spacer(1, 3)]
     destra += [Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(c)}', voce) for c in g["forza"] + g["deboli"]]
     if g.get("obiettivo"):
-        destra.append(Paragraph(f'<font color="#141413"><b>Sposta il risultato</b></font> · {_esc(g["obiettivo"]["obiettivo"])}',
+        destra.append(Paragraph(f'<font color="#141413"><b>Soglia legata al risultato</b></font> · {_esc(g["obiettivo"]["obiettivo"])}',
                                 voce))
     interno = Table([[ST.FotoMaglia(g.get("foto"), g["nome"], g.get("maglia")), destra]],
                     colWidths=[27 * mm, wd])

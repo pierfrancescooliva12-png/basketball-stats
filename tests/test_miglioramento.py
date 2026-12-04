@@ -50,7 +50,7 @@ def test_dettagli_giocatori():
                          "tl_pct": 50.0, "usg_pct": 28.0, "ts_pct": 45.0,
                          "falli_commessi_p40": 6.0})
     d = M.dettagli_giocatori(pd.DataFrame(righe), 1)
-    assert set(d["area"]) == {"Tiri liberi", "Scelta di tiro", "Falli"}
+    assert set(d["area"]) == {"Tiri liberi", "Uso e resa al tiro", "Falli"}
     tl = d[d["area"] == "Tiri liberi"].iloc[0]
     assert tl["punti_pg"] == pytest.approx((0.75 - 0.5) * 4)
     assert any("Rossi" in x for x in M.sintesi(M.priorita(_profilo(), 0), pd.DataFrame(), d))
