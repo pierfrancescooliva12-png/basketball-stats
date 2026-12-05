@@ -11,6 +11,7 @@ Dove vengono salvati:
 
 import json
 import re
+import secrets
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -43,6 +44,16 @@ SCHEMA = [
         club TEXT NOT NULL, esercizio_id TEXT NOT NULL, nome TEXT, dati TEXT NOT NULL,
         autore TEXT, aggiornato_il TEXT NOT NULL,
         PRIMARY KEY (club, esercizio_id))""",
+    # playbook: elenchi ordinati di giochi della lavagna (solo gli id dei giochi, in "dati")
+    """CREATE TABLE IF NOT EXISTS playbook (
+        club TEXT NOT NULL, playbook_id TEXT NOT NULL, nome TEXT, dati TEXT NOT NULL,
+        autore TEXT, aggiornato_il TEXT NOT NULL,
+        PRIMARY KEY (club, playbook_id))""",
+    # giochi e playbook mandati da un allenatore all'utente di un altro club (casella «Ricevuti»)
+    """CREATE TABLE IF NOT EXISTS giochi_ricevuti (
+        invio_id TEXT PRIMARY KEY, club TEXT NOT NULL, destinatario TEXT NOT NULL,
+        mittente TEXT, mittente_club TEXT, nome TEXT, dati TEXT NOT NULL,
+        inviato_il TEXT NOT NULL, aperti TEXT)""",
     """CREATE TABLE IF NOT EXISTS video_sync (
         club TEXT NOT NULL, partita_id TEXT NOT NULL, inizi TEXT NOT NULL,
         PRIMARY KEY (club, partita_id))""",
@@ -486,3 +497,74 @@ class Archivio:
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM giochi WHERE club = :c AND gioco_id = :g"),
                       {"c": club, "g": str(gioco_id)})
+
+    def all_plays(self, club: str) -> list[dict]:
+        """Tutti i giochi del club (propri e delle avversarie), con la squadra a cui appartengono
+        in "_riferimento"."""
+        with self.engine.connect() as c:
+            rows = c.execute(text("SELECT riferimento, dati FROM giochi WHERE club = :c ORDER BY nome"),
+                             {"c": club}).fetchall()
+        return [{**json.loads(d), "_riferimento": r} for r, d in rows]
+
+    # ------------------------------------------------------------ playbook
+    def save_playbook(self, club: str, playbook: dict, autore: str):
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM playbook WHERE club = :c AND playbook_id = :p"),
+                      {"c": club, "p": str(playbook["id"])})
+            c.execute(text("INSERT INTO playbook VALUES (:c, :p, :n, :d, :a, :t)"),
+                      {"c": club, "p": str(playbook["id"]), "n": playbook.get("nome", ""),
+                       "d": json.dumps(playbook), "a": autore, "t": _now()})
+
+    def playbooks(self, club: str) -> list[dict]:
+        with self.engine.connect() as c:
+            rows = c.execute(text("SELECT dati FROM playbook WHERE club = :c ORDER BY nome"),
+                             {"c": club}).fetchall()
+        return [json.loads(r[0]) for r in rows]
+
+    def delete_playbook(self, club: str, playbook_id: str):
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM playbook WHERE club = :c AND playbook_id = :p"),
+                      {"c": club, "p": str(playbook_id)})
+
+    # ------------------------------------------------------------ giochi ricevuti
+    def send_plays(self, club: str, destinatario: str, mittente: str, mittente_club: str,
+                   pacchetto: dict) -> str:
+        """Mette il pacchetto (basket.playbook.pacchetto) nella casella del club destinatario."""
+        invio = "i" + secrets.token_hex(8)
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO giochi_ricevuti VALUES (:i, :c, :d, :m, :mc, :n, :x, :t, NULL)"),
+                      {"i": invio, "c": club, "d": destinatario, "m": mittente, "mc": mittente_club,
+                       "n": pacchetto.get("nome", ""),
+                       "x": json.dumps(pacchetto), "t": _now()})
+        return invio
+
+    def sent_today(self, mittente_club: str) -> int:
+        da = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="seconds")
+        with self.engine.connect() as c:
+            return c.execute(text("SELECT COUNT(*) FROM giochi_ricevuti WHERE mittente_club = :m "
+                                  "AND inviato_il >= :d"), {"m": mittente_club, "d": da}).scalar() or 0
+
+    def received(self, club: str) -> list[dict]:
+        """Casella del club, il più recente prima: {invio_id, mittente, mittente_club, nome,
+        pacchetto, inviato_il, aperti (id delle copie salvate, se già aperto)}."""
+        with self.engine.connect() as c:
+            rows = c.execute(text("SELECT * FROM giochi_ricevuti WHERE club = :c "
+                                  "ORDER BY inviato_il DESC"), {"c": club}).mappings().all()
+        out = []
+        for r in rows:
+            out.append({"invio_id": r["invio_id"], "destinatario": r["destinatario"],
+                        "mittente": r["mittente"], "mittente_club": r["mittente_club"],
+                        "nome": r["nome"], "pacchetto": json.loads(r["dati"]),
+                        "inviato_il": r["inviato_il"],
+                        "aperti": json.loads(r["aperti"]) if r["aperti"] else None})
+        return out
+
+    def mark_opened(self, club: str, invio_id: str, aperti: list[str]):
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE giochi_ricevuti SET aperti = :a WHERE club = :c AND invio_id = :i"),
+                      {"a": json.dumps(aperti), "c": club, "i": invio_id})
+
+    def delete_received(self, club: str, invio_id: str):
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM giochi_ricevuti WHERE club = :c AND invio_id = :i"),
+                      {"c": club, "i": invio_id})

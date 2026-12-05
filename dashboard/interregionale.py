@@ -227,6 +227,7 @@ def p_lavagna():
     titolo_pagina("Lavagna", "i vostri giochi, fase per fase")
     from . import lavagna_ui
     lavagna_ui.render(a, "club", "nostro", f"Giochi di {a.utente.get('club')}", a.utente.get("club") or "")
+    lavagna_ui.render_condivisione(a, "club", "nostro")
 
 
 def p_video():
