@@ -954,20 +954,31 @@ def _esc(s) -> str:
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def build_giochi(giochi: list[dict], squadra: str) -> bytes:
-    """PDF con i giochi disegnati sulla lavagna (il playbook della squadra), fase per fase."""
+def build_giochi(giochi: list[dict], squadra: str, eyebrow: str = "Giochi disegnati dallo staff",
+                 modificabile: bool = False) -> bytes:
+    """PDF con i giochi disegnati sulla lavagna (il playbook della squadra), fase per fase.
+    modificabile: il PDF porta con sé anche i disegni (basket.playbook), così chi lo riceve e usa
+    ASSIST lo carica sulla piattaforma e riapre i giochi sulla lavagna."""
     _fonts()
     S = _styles()
     buf = io.BytesIO()
     W = A4[0] - 24 * mm
+    extra = {}
+    if modificabile:
+        from . import playbook as PB
+        extra["keywords"] = PB.codifica(PB.pacchetto(squadra, PB.da_spedire(giochi)))
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm,
                             topMargin=12 * mm, bottomMargin=14 * mm,
-                            title=f"Giochi {squadra}", author=config.BRAND)
-    el = [ST.Intestazione(W, eyebrow="Giochi disegnati dallo staff", titolo=squadra,
+                            title=f"Giochi {squadra}", author=config.BRAND, **extra)
+    el = [ST.Intestazione(W, eyebrow=eyebrow, titolo=squadra,
                           meta=f"{len(giochi)} giochi · report del {date.today().strftime('%d/%m/%Y')}",
                           marchio=config.BRAND, grande=False),
           Paragraph("Taglio: freccia piena · passaggio: tratteggio · consegnato: doppia barra · palleggio: zig-zag · blocco: barra finale.",
                     S["small"]), Spacer(1, 4)]
+    if modificabile:
+        el[-1:-1] = [Paragraph("Chi usa ASSIST può caricare questo PDF nella pagina Lavagna "
+                               "(Playbook e condivisione → Ricevuti) e riaprire i giochi per modificarli.",
+                               S["small"])]
     el += L.flowables(giochi, S, W, "")[1:]
 
     footer = ST.piede(f"Giochi · {squadra}")

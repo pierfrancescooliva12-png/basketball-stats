@@ -158,6 +158,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
         (["frame:lavagna_assist>Schemi pronti", "frame:lavagna_assist"], "Schemi pronti",
          "63 schemi in 12 categorie da caricare e adattare."),
         (["btn:Archivio degli schemi"], "Tutto in PDF", "L'archivio degli schemi pronti, da stampare."),
+        (["sez:Playbook e condivisione"], "Playbook e altri allenatori",
+         "Raccogli i giochi salvati in playbook e scaricali in PDF. Mandali a un altro utente ASSIST o col PDF: "
+         "chi lo carica su ASSIST li riapre sulla lavagna e li modifica."),
     ],
     "video": [
         (["sel:Partita del video"], "La partita del video",
