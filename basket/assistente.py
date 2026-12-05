@@ -209,6 +209,12 @@ PAGINE = {
     "tagging_offline": ("ASSIST offline", "il tagging del video senza rete, da installare sul dispositivo "
                                           "(assistscouting.com/tagging)"),
 }
+# pagine che vede solo l'amministratore: agli altri l'assistente non le propone e non le apre
+SOLO_ADMIN = {"anteprima", "proiezione"}
+
+
+def pagine(admin: bool = False) -> dict:
+    return PAGINE if admin else {k: v for k, v in PAGINE.items() if k not in SOLO_ADMIN}
 TAGGING_OFFLINE = "https://assistscouting.com/tagging/"
 REPORT = {"scouting": "report di scouting completo (PDF)", "sintesi": "sintesi di scouting in 2 pagine (PDF)"}
 
@@ -225,12 +231,12 @@ def _arr(enum: list[str], descr: str) -> dict:
 FUNZIONI_STRETTE = {"cerca", "tiri_per_zona", "insieme", "apri_pagina", "report_pdf", "crea_seduta"}
 
 
-def strumenti() -> list[dict]:
+def strumenti(admin: bool = False) -> list[dict]:
     """Le funzioni che il modello può chiamare (schema JSON)."""
-    return [{**t, "strict": True} if STRETTO and t["name"] in FUNZIONI_STRETTE else t for t in _strumenti()]
+    return [{**t, "strict": True} if STRETTO and t["name"] in FUNZIONI_STRETTE else t for t in _strumenti(admin)]
 
 
-def _strumenti() -> list[dict]:
+def _strumenti(admin: bool = False) -> list[dict]:
     return [
         {"name": "cerca",
          "description": "Trova squadre e giocatori per nome (anche parziale) e restituisce gli id da usare nelle "
@@ -332,7 +338,7 @@ def _strumenti() -> list[dict]:
                         "che si fa in una pagina (taggare un video, disegnare un gioco, vedere lo scouting…), e "
                         "spiega in breve i passi da fare lì.",
          "input_schema": {"type": "object", "properties": {
-             "pagina": {"type": "string", "enum": list(PAGINE)},
+             "pagina": {"type": "string", "enum": list(pagine(admin))},
              "squadra_id": {"type": "integer", "description": "Squadra su cui aprire la pagina (da cerca)"},
              "giocatore_id": {"type": "string", "description": "Per la scheda giocatore (da cerca)"},
              "etichetta": {"type": "string", "description": "Testo del pulsante, breve"}},
@@ -386,9 +392,9 @@ def _strumenti() -> list[dict]:
     ]
 
 
-def sistema(contesto: str, guida: str = "") -> str:
+def sistema(contesto: str, guida: str = "", admin: bool = False) -> str:
     """Istruzioni del modello (stabili per club e stagione, così restano in cache)."""
-    pagine = "\n".join(f"- {k}: {t} — {d}" for k, (t, d) in PAGINE.items())
+    elenco = "\n".join(f"- {k}: {t} — {d}" for k, (t, d) in pagine(admin).items())
     return f"""Sei «Chiedi ad ASSIST», l'assistente della piattaforma di scouting ASSIST per lo staff tecnico di \
 una squadra di basket italiana (Serie A2, Serie B Nazionale). Rispondi sulle statistiche, aiuti a usare la \
 piattaforma e prepari report e sedute di allenamento con gli strumenti della piattaforma.
@@ -396,7 +402,7 @@ piattaforma e prepari report e sedute di allenamento con gli strumenti della pia
 {contesto}
 
 Le pagine della piattaforma (chiave: titolo — a cosa serve):
-{pagine}
+{elenco}
 
 Come si usano (dalla guida della piattaforma):
 {guida or "(guida non disponibile)"}
@@ -474,8 +480,9 @@ class Dati:
     """Le funzioni sui dati della stagione (ctx), con l'archivio del club per le situazioni sul video."""
 
     def __init__(self, ctx, campionato: str | None = None, archivio=None, club: str | None = None,
-                 mia: int | None = None):
+                 mia: int | None = None, admin: bool = False):
         self.ctx, self.camp, self.archivio, self.club, self.mia = ctx, campionato, archivio, club, mia
+        self.admin = admin          # l'amministratore vede anche le pagine delle previsioni
 
     # ------------------------------------------------------------ singole funzioni
     def cerca(self, testo: str) -> dict:
@@ -702,8 +709,9 @@ class Dati:
                 "dove": "casa" if ng["casa_id"] == self.mia else "trasferta"}
 
     def apri_pagina(self, pagina, squadra_id=None, giocatore_id=None, etichetta=None):
-        if pagina not in PAGINE:
-            raise ValueError(f"Pagina sconosciuta: scegli tra {', '.join(PAGINE)}")
+        visibili = pagine(self.admin)
+        if pagina not in visibili:
+            raise ValueError(f"Pagina sconosciuta: scegli tra {', '.join(visibili)}")
         az = {"tipo": "pagina", "pagina": pagina, "titolo": PAGINE[pagina][0],
               "etichetta": (etichetta or f"Apri «{PAGINE[pagina][0]}»")[:60]}
         if squadra_id is not None:
@@ -924,7 +932,7 @@ def chiedi(client, messaggi: list, domanda: str, dati: Dati, contesto: str, avan
     testo, errore = "", ""
     for _ in range(MAX_PASSI):
         r = client.beta.messages.create(
-            max_tokens=16000, system=sistema(contesto, guida), tools=strumenti(),
+            max_tokens=16000, system=sistema(contesto, guida, dati.admin), tools=strumenti(dati.admin),
             messages=messaggi + nuovi, cache_control={"type": "ephemeral"},
             **parametri(modello or MODELLO, effort or EFFORT))
         nuovi.append({"role": "assistant", "content": r.content})
@@ -966,7 +974,7 @@ def link_finti(testo: str, dati: "Dati", esito: Esito) -> str:
     def sostituisci(m):
         etichetta, nome, arg = m.group(1), m.group(2), m.group(3)
         pagina = arg if nome in ("apri_pagina", "pagina") else nome
-        if pagina in PAGINE and not any(a.get("pagina") == pagina for a in esito.azioni):
+        if pagina in pagine(dati.admin) and not any(a.get("pagina") == pagina for a in esito.azioni):
             try:
                 dati.esegui("apri_pagina", {"pagina": pagina, "etichetta": etichetta[:60]}, esito)
             except Exception:                       # noqa: BLE001 - resta il testo

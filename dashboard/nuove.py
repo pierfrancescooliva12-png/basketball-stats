@@ -979,7 +979,7 @@ def render_mia_squadra(a: App):
         avv = ng["ospite"] if ng["casa_id"] == sid else ng["casa"]
         note_html(f"Prossima partita: {ng['giornata']}ª giornata, "
                   f"{pd.Timestamp(ng['data']).strftime('%d/%m/%Y')} contro {avv}. Lo scouting "
-                  "dell'avversaria e l'anteprima sono nella Home e nell'area Avversaria.")
+                  "dell'avversaria è nella Home e nell'area Avversaria.")
 
 
 # ------------------------------------------------------------------ fabbisogni della squadra

@@ -180,11 +180,11 @@ def grafico(spec: dict, key: str | None = None):
         st.caption(spec["nota"])
 
 
-def guida_testo() -> str:
+def guida_testo(admin: bool = False) -> str:
     """La guida della piattaforma (dashboard/guida.py) in testo, per le istruzioni del modello."""
     from . import guida
     righe = []
-    for titolo, descr, passi in guida.GUIDA:
+    for titolo, descr, passi in guida.sezioni(admin):
         righe.append(f"## {titolo}: {descr}")
         righe += [f"- {p}" for p in passi]
     return "\n".join(righe)
@@ -210,7 +210,8 @@ def _vai(a: App, az: dict, chiave: str):
         stato["f_g"] = (az["giocatore_id"], az["squadra_id"])
     if st.button(az["etichetta"], key=chiave, icon=":material/arrow_forward:", type="primary",
                  on_click=PG.imposta, kwargs=stato):
-        st.switch_page(PG.PAGINE[az["pagina"]])
+        if PG.disponibile(az["pagina"]):
+            st.switch_page(PG.PAGINE[az["pagina"]])
 
 
 def _report(a: App, az: dict, chiave: str):
@@ -375,14 +376,17 @@ def pagina(a: App):
     vista.append(utente)
     _mostra(utente, len(vista) - 1)
     import anthropic
+
+    from . import pagine as PG
+    admin = PG.admin_vero(a.utente)
     with st.chat_message("assistant", avatar=":material/sports_basketball:"):
         with st.status("Leggo i dati…", expanded=False) as stato:
             def avanzamento(t):
                 stato.update(label=t)
             try:
                 r = AS.rispondi(anthropic.Anthropic(max_retries=3), messaggi, domanda,
-                                AS.Dati(a.ctx, a.camp, a.archivio, a.club, a.mia_squadra), _contesto(a),
-                                avanzamento, guida=guida_testo())
+                                AS.Dati(a.ctx, a.camp, a.archivio, a.club, a.mia_squadra, admin=admin), _contesto(a),
+                                avanzamento, guida=guida_testo(admin))
             except anthropic.RateLimitError:
                 r, err = None, "Troppe richieste in questo momento: riprova tra un minuto."
             except anthropic.AuthenticationError:

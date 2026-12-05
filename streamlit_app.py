@@ -59,8 +59,8 @@ if utente.get("ruolo") == "interregionale":
 
 # ------------------------------------------------------------------ filtri (dall'indirizzo)
 
-# l'area Amministrazione c'è solo per gli admin veri (non in modalità demo)
-nav = st.navigation(pagine.mappa(admin=utente.get("ruolo") == "admin" and not utente.get("demo"),
+# l'area Amministrazione e le Previsioni ci sono solo per gli admin veri (non in modalità demo)
+nav = st.navigation(pagine.mappa(admin=pagine.admin_vero(utente),
                                  club=bool(utente.get("club")) and not utente.get("demo")),
                     position="top")
 qp = st.query_params

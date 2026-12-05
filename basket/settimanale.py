@@ -37,8 +37,6 @@ FUNZIONI = [
      "report di scouting", "lavagna"),
     ("Lavagna sul video", "la cronaca della partita agganciata al vostro video, con le vostre segnalazioni: "
      "il video resta sul vostro dispositivo", "video"),
-    ("Anteprima e scenari", "come si incastrano le vostre statistiche con quelle della prossima avversaria e "
-     "quali voci pesano di più sul risultato", "anteprima"),
     ("Mercato", "giocatori del campionato confrontati per ruolo e caratteristiche, per individuare i profili "
      "che servono alla squadra", "mercato"),
     ("Partite", "box score, statistiche avanzate e andamento del punteggio di ogni partita del campionato",

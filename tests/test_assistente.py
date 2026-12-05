@@ -34,6 +34,22 @@ def test_strumenti_e_sistema():
     assert "- video: Lavagna sul video" in s
 
 
+def test_previsioni_solo_per_admin():
+    # anteprima e proiezione: l'assistente le propone e le apre solo all'amministratore
+    def enum(admin):
+        t = next(t for t in AS.strumenti(admin) if t["name"] == "apri_pagina")
+        return set(t["input_schema"]["properties"]["pagina"]["enum"])
+    assert not AS.SOLO_ADMIN & enum(False) and AS.SOLO_ADMIN <= enum(True)
+    assert "- anteprima:" not in AS.sistema("x") and "- anteprima:" in AS.sistema("x", admin=True)
+    with pytest.raises(ValueError):
+        AS.Dati(ctx=None).esegui("apri_pagina", {"pagina": "proiezione"}, AS.Esito())
+    esito = AS.Esito()
+    AS.Dati(ctx=None, admin=True).esegui("apri_pagina", {"pagina": "proiezione"}, esito)
+    assert esito.azioni[-1]["pagina"] == "proiezione"
+    t = AS.link_finti("[Pronostici](apri_pagina:anteprima)", AS.Dati(ctx=None), esito := AS.Esito())
+    assert t == "Pronostici" and esito.azioni == []
+
+
 def test_pagine_esistono():
     pytest.importorskip("streamlit")
     import re
