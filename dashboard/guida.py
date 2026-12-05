@@ -22,15 +22,15 @@ _guida = components.declare_component("guida_assist", path=str(Path(__file__).re
 TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "home": [
         (["nav"], "Le aree della piattaforma",
-         "In alto ci sono le aree: Avversaria, Previsioni, Giocatori, La mia squadra, Campionato. Tocca un'area per "
+         "In alto ci sono le aree: Avversaria, Giocatori, La mia squadra, Campionato. Tocca un'area per "
          "vederne le pagine. In «Guida» trovi le istruzioni delle parti più complesse."),
         (["filtri"], "Stagione, campionato, squadra, giocatore",
          "Questi filtri valgono per tutte le pagine. L'indirizzo della pagina li conserva: se lo mandi a un collega, "
          "vede esattamente quello che vedi tu."),
         (["esperto"], "Essenziale o Esperto",
          "Spento: solo le voci essenziali, con i nomi per esteso. Acceso: tutte le colonne e le metriche avanzate."),
-        (["btn:Scouting dell'avversaria", "btn:Anteprima della partita"], "La settimana in un tocco",
-         "La prossima avversaria è già pronta: scouting, anteprima della partita e report da portare in riunione."),
+        (["btn:Scouting dell'avversaria"], "La settimana in un tocco",
+         "La prossima avversaria è già pronta: scouting e report da portare in riunione."),
         (["btn:Prepara il PDF avversaria"], "Report da stampare",
          "Il report si prepara con un tocco e poi si scarica. Lo stesso PDF arriva anche per email prima di ogni partita."),
         (["tip"], "Il pulsante «?»",
@@ -272,7 +272,7 @@ TAGGING = ("Tagging, esportazione e ASSIST offline",
 GUIDA: list[tuple[str, str, list[str]]] = [
     ("Primi passi",
      "Come è fatta la piattaforma e gli strumenti che valgono ovunque.",
-     ["In alto ci sono le aree (Avversaria, Previsioni, Giocatori, La mia squadra, Campionato): tocca un'area per "
+     ["In alto ci sono le aree (Avversaria, Giocatori, La mia squadra, Campionato): tocca un'area per "
       "vederne le pagine.",
       "«Email», in alto a destra: lascia la tua email per ricevere da solo il report post-partita, appena arrivano "
       "i dati della vostra partita, e lo scouting della prossima avversaria, appena lei ha giocato. Si può "
@@ -404,6 +404,20 @@ GUIDA: list[tuple[str, str, list[str]]] = [
 ]
 
 
+# sezioni della guida che riguardano pagine solo dell'amministratore (le previsioni)
+SOLO_ADMIN = {"Anteprima e scenari"}
+
+
+def sezioni(admin: bool = False) -> list:
+    """Le sezioni della guida per chi sta usando la piattaforma."""
+    return GUIDA if admin else [x for x in GUIDA if x[0] not in SOLO_ADMIN]
+
+
+def _sezioni_per(a: App) -> list:
+    from .pagine import admin_vero
+    return sezioni(admin_vero(a.utente))
+
+
 GUIDA_IR: list[tuple[str, str, list[str]]] = [
     ("Scouting delle avversarie con Excel",
      "Per la B Interregionale le statistiche arrivano dallo staff, con il template di ASSIST.",
@@ -455,7 +469,7 @@ def pagina(a: App, sezioni=None):
         else:
             st.info("La demo parte da sola solo con gli accessi dello staff dei club: qui usa «? Guida della pagina» "
                     "in basso a destra.")
-    for titolo, desc, passi in (sezioni or GUIDA):
+    for titolo, desc, passi in (sezioni or _sezioni_per(a)):
         section(titolo, desc)
         st.markdown('<ol class="guida">' + "".join(f"<li>{esc(p)}</li>" for p in passi) + "</ol>",
                     unsafe_allow_html=True)

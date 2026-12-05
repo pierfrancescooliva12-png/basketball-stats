@@ -72,7 +72,7 @@ def _scritta(altezza: int = 20) -> str:
 PUNTI = ["Scouting dell'avversaria e report pre-partita in PDF personalizzabile",
          "Chiavi della partita e verifica dopo la gara",
          "Sviluppo dei tuoi giocatori, obiettivi e mercato",
-         "Previsioni e dati di Serie A2 e B Nazionale aggiornati ogni giorno"]
+         "Dati di Serie A2 e B Nazionale aggiornati ogni giorno"]
 
 
 def _barra(tema=None):

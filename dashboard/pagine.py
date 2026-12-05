@@ -23,6 +23,19 @@ PAGINE: dict = {}
 MIE = {"mia-squadra", "sviluppo", "allenamento", "live", "lavagna", "avvisi", "anteprima", "mercato"}
 # pagine sull'avversaria: entrandoci si aprono sulla prossima avversaria
 AVVERSARIA = {"scouting", "lavagna-avversaria"}
+# previsioni (anteprima con le probabilità, pronostici e proiezione): solo per l'amministratore
+SOLO_ADMIN = {"anteprima", "proiezione"}
+
+
+def admin_vero(utente: dict | None) -> bool:
+    """Amministratore della piattaforma (non la demo, che ha il ruolo admin ma non i suoi permessi)."""
+    u = utente or {}
+    return u.get("ruolo") == "admin" and not u.get("demo")
+
+
+def disponibile(chiave: str) -> bool:
+    """La pagina c'è nel menu di chi sta usando la piattaforma."""
+    return chiave not in SOLO_ADMIN or admin_vero(APP.utente if APP else None)
 
 
 def data_it(d) -> str:
@@ -199,18 +212,20 @@ def _home():
                          locandina.info_partita(ng))
     st.markdown(f'<div class="cards tre">{"".join(cards)}</div>', unsafe_allow_html=True)
 
-    c = st.columns(4)
+    anteprima = disponibile("anteprima")
+    c = st.columns(4 if anteprima else 3)
     if avv is not None:
         pulsante(c[0], "Scouting dell'avversaria", "scouting", primary=True, f_sq=avv)
-        pulsante(c[1], "Anteprima della partita", "anteprima", f_sq=mia)
-        with c[2]:
+        if anteprima:
+            pulsante(c[1], "Anteprima della partita", "anteprima", f_sq=mia)
+        with c[-2]:
             documento(f"home_pdf_{avv}_{mia}", "Prepara il PDF avversaria", "⬇ PDF avversaria",
                       lambda: nuove._pdf(a.ctx, a.mtime, a.stagione, avv, mia, lavagna_ui.giochi_json(a, avv),
                                          nuove.note_json(a, avv), nuove.situazioni_json(a, avv),
                                          personalizza_ui.json_salvate(a, "prepartita", avv)),
                       f"scouting_{analisi.slug(pr.loc[avv, 'squadra'])}.pdf", "application/pdf", largo=True)
     if ultima:
-        with c[3]:
+        with c[-1]:
             documento(f"home_post_{mia}_{ultima}", "Prepara il PDF post-partita", "⬇ PDF post-partita",
                       lambda: analisi.pdf_post_partita(a, mia, ultima),
                       f"post_partita_{analisi.slug(me['squadra'])}.pdf", "application/pdf", largo=True)
@@ -423,9 +438,6 @@ def mappa(admin: bool = False, club: bool = False) -> dict:
         "Avversaria": [P(p_scouting, "Scouting", "scouting", "scouting"),
                        P(p_lavagna_avv, "Lavagna dell'avversaria", "lavagna-avversaria",
                          "lavagna_avv")],
-        "Previsioni": [P(p_anteprima, "Anteprima e scenari", "anteprima", "anteprima"),
-                       P(p_proiezione, "Proiezione della classifica" if club else "Pronostici e classifica",
-                         "proiezione", "proiezione")],
         "Giocatori": [P(p_giocatori, "Elenco giocatori", "giocatori", "giocatori"),
                       P(p_giocatore, "Scheda giocatore", "giocatore", "giocatore"),
                       P(p_mercato, "Mercato", "mercato", "mercato")],
@@ -441,6 +453,12 @@ def mappa(admin: bool = False, club: bool = False) -> dict:
                        P(p_partite, "Partite", "partite", "partite")],
     }
     if admin:
+        # le previsioni restano solo all'amministratore: per gli altri le pagine non esistono (nemmeno da URL)
+        previsioni = [P(p_anteprima, "Anteprima e scenari", "anteprima", "anteprima"),
+                      P(p_proiezione, "Proiezione della classifica" if club else "Pronostici e classifica",
+                        "proiezione", "proiezione")]
+        pagine = {**{k: v for k, v in pagine.items() if k in ("", "Avversaria")}, "Previsioni": previsioni,
+                  **{k: v for k, v in pagine.items() if k not in ("", "Avversaria")}}
         pagine["Admin"] = [P(p_admin, "Amministrazione", "amministrazione", "admin",
                              icona=":material/admin_panel_settings:")]
     return pagine

@@ -47,6 +47,9 @@ def test_passi_della_demo():
             assert dove and all(d.split(":")[0] in tipi for d in dove), (k, dove)
             assert titolo and len(titolo) <= 60 and 20 <= len(testo) <= 260, (k, titolo)
     assert {t for t, _, _ in guida.GUIDA} >= {"Primi passi", "Lavagna sul video", "Lavagna dei giochi", "Mercato"}
+    # la parte sulle previsioni solo nella guida dell'amministratore
+    assert "Anteprima e scenari" not in {t for t, _, _ in guida.sezioni(False)}
+    assert "Anteprima e scenari" in {t for t, _, _ in guida.sezioni(True)}
 
 
 def test_componente_della_demo():
