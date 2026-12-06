@@ -60,6 +60,9 @@ def test_password_generata_e_nomi_utente():
     assert accesso.errore_nome("forli-staff", ["pier"]) is None
     assert accesso.errore_nome("Pier", ["pier"]) == "esiste già"
     assert accesso.errore_nome("forli.staff", []) is not None     # il punto rompe i Secrets
+    assert accesso.errore_nome("nome.cognome@gmail.com", []) is not None          # nei Secrets no
+    assert accesso.errore_nome("nome.cognome@gmail.com", [], email=True) is None  # nell'archivio sì
+    assert accesso.errore_nome("nome@gmail", [], email=True) is not None
     assert accesso.errore_nome("ab", []) is not None
 
 

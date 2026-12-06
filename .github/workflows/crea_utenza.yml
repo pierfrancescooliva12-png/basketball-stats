@@ -10,14 +10,14 @@ on:
   workflow_dispatch:
     inputs:
       utente:
-        description: "Nome utente (es. ferrarastaff)"
+        description: "Nome utente (es. ferrarastaff, oppure l'email della persona)"
         required: true
       club:
         description: "Squadra come nell'elenco del campionato; vuoto o «tutte» per l'accesso generico"
         required: false
         default: ""
       ruolo:
-        description: "staff (A2 e B Nazionale) o interregionale"
+        description: "staff (A2 e B Nazionale), interregionale o admin (club vuoto)"
         required: false
         default: "staff"
       hash:

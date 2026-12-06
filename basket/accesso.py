@@ -122,11 +122,23 @@ def genera_password(gruppi: int = 3, lunghezza: int = 4) -> str:
                     for _ in range(gruppi))
 
 
-def errore_nome(utente: str, esistenti) -> str | None:
-    """Motivo per cui il nome utente non va bene (None se va bene)."""
+_EMAIL = re.compile(r"[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}")
+
+
+def nome_email(utente: str) -> bool:
+    """Il nome utente è un indirizzo email."""
     u = (utente or "").strip().lower()
-    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,31}", u):
-        return "da 3 a 32 caratteri: lettere minuscole, numeri, trattino o trattino basso"
+    return len(u) <= 100 and bool(_EMAIL.fullmatch(u))
+
+
+def errore_nome(utente: str, esistenti, email: bool = False) -> str | None:
+    """Motivo per cui il nome utente non va bene (None se va bene).
+    email=True: va bene anche un indirizzo email (solo per le utenze nell'archivio: nei Secrets il
+    punto romperebbe il file)."""
+    u = (utente or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,31}", u) and not (email and nome_email(u)):
+        return ("da 3 a 32 caratteri: lettere minuscole, numeri, trattino o trattino basso"
+                + (", oppure un indirizzo email" if email else ""))
     if u in {e.lower() for e in esistenti}:
         return "esiste già"
     return None

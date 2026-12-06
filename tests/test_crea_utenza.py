@@ -27,7 +27,30 @@ def test_prepara_regole_admin():
     with pytest.raises(ValueError, match="impronta"):
         CU.prepara("nuovo", "", "staff", "abcd-efgh-ijkl", [], NOMI)
     with pytest.raises(ValueError, match="ruolo"):
-        CU.prepara("nuovo", "", "admin", H, [], NOMI)
+        CU.prepara("nuovo", "", "superuser", H, [], NOMI)
+    # amministratore: senza club; il nome può essere l'email della persona
+    assert CU.prepara("Nome.Cognome@Esempio.it", "", "admin", H, [], NOMI) == ("nome.cognome@esempio.it", None, "admin")
+    with pytest.raises(ValueError, match="club"):
+        CU.prepara("nuovoadmin", "Ferrara", "admin", H, [], NOMI)
+    with pytest.raises(ValueError, match="nome utente"):
+        CU.prepara("nome@", "", "admin", H, [], NOMI)
+
+
+def test_admin_con_email_non_finisce_nel_log(tmp_path, monkeypatch, capsys):
+    url = f"sqlite:///{tmp_path / 'a.sqlite'}"
+    evento = tmp_path / "evento.json"
+    evento.write_text(json.dumps({"inputs": {"utente": "mario.rossi@esempio.it", "club": "", "ruolo": "admin",
+                                             "hash": H, "email": "mario.rossi@esempio.it"}}))
+    monkeypatch.setenv("ARCHIVIO_URL", url)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(evento))
+    monkeypatch.setattr(CU, "squadre", lambda: NOMI)
+    assert CU.main() == 0
+    utenti = Archivio(url).users(anche_disattivi=True)
+    assert utenti["mario.rossi@esempio.it"]["ruolo"] == "admin" and utenti["mario.rossi@esempio.it"]["club"] is None
+    ok = accesso.authenticate(utenti, " Mario.Rossi@esempio.it ", "abcd-efgh-ijkl")
+    assert ok["ruolo"] == "admin" and ok["username"] == "mario.rossi@esempio.it"
+    out = capsys.readouterr().out
+    assert "creata" in out and "mario.rossi" not in out and "m***@esempio.it" in out
 
 
 def test_crea_da_evento_github(tmp_path, monkeypatch, capsys):

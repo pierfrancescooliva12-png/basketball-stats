@@ -177,7 +177,7 @@ def _nuovo_accesso(a: App, esistenti: dict):
                                      type="primary")
     if not crea:
         return
-    errore = accesso.errore_nome(nome, esistenti)
+    errore = accesso.errore_nome(nome, esistenti, email=a.archivio.permanente)
     if squadra is None:
         st.error("Scegli la squadra del club.")
         return
@@ -213,7 +213,7 @@ def _nuovo_interregionale(a: App, esistenti: dict):
         crea = st.form_submit_button("Crea l'accesso" if a.archivio.permanente else "Prepara l'accesso", type="primary")
     if not crea:
         return
-    errore = accesso.errore_nome(nome, esistenti)
+    errore = accesso.errore_nome(nome, esistenti, email=a.archivio.permanente)
     club = (club or "").strip()[:60]
     if not club:
         st.error("Scrivi il nome del club.")
