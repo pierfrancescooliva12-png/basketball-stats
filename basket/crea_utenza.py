@@ -6,6 +6,9 @@ password (pbkdf2, come la pagina Admin): la password in chiaro non passa mai di 
 quelle della pagina Admin: nome valido e non già usato, squadra presa dall'elenco del campionato (o
 nessuna, per l'accesso generico a tutte le squadre), cambio della password al primo accesso.
 
+Il nome utente può essere anche l'email della persona; il ruolo può essere staff, interregionale o
+admin (senza club).
+
 Uso locale:  python -m basket.crea_utenza --utente ferrarastaff --club "Adamant Ferrara" --hash "pbkdf2_sha256$..."
 Su GitHub i dati arrivano dal file dell'evento (GITHUB_EVENT_PATH), così non compaiono nel log.
 """
@@ -21,7 +24,7 @@ from . import accesso, config
 
 AUTORE = "ASSIST (automatico)"
 TUTTE = {"", "tutte", "tutte le squadre", "-", "nessuna"}
-RUOLI = ("staff", "interregionale")
+RUOLI = ("staff", "interregionale", "admin")
 _HASH = re.compile(r"pbkdf2_sha256\$\d+\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+")
 
 
@@ -50,21 +53,31 @@ def trova_squadra(testo: str, nomi: list[str]) -> str:
 def prepara(utente: str, club: str | None, ruolo: str, impronta: str, esistenti,
             nomi: list[str]) -> tuple[str, str | None, str]:
     """Controlla i dati e li restituisce puliti (utente, club, ruolo); ValueError se qualcosa non va."""
-    errore = accesso.errore_nome(utente, esistenti)
+    errore = accesso.errore_nome(utente, esistenti, email=True)
     if errore:
-        raise ValueError(f"nome utente «{utente}»: {errore}")
+        raise ValueError(f"nome utente «{_per_log(utente)}»: {errore}")
     if ruolo not in RUOLI:
         raise ValueError(f"ruolo «{ruolo}» non previsto (solo {', '.join(RUOLI)})")
     if not _HASH.fullmatch((impronta or "").strip()):
         raise ValueError("impronta della password non valida: serve quella pbkdf2_sha256 della pagina Admin")
     club = (club or "").strip()
-    if ruolo == "interregionale":
+    if ruolo == "admin":
+        if club and club.lower() not in TUTTE:
+            raise ValueError("l'amministratore vede tutte le squadre: lascia vuoto il club")
+        club = None
+    elif ruolo == "interregionale":
         if not club:
             raise ValueError("per la B Interregionale serve il nome del club")
         club = club[:60]
     else:
         club = None if club.lower() in TUTTE else trova_squadra(club, nomi)
     return utente.strip().lower(), club, ruolo
+
+
+def _per_log(utente: str) -> str:
+    """Il nome utente da stampare (i log su GitHub sono pubblici): un'email resta nascosta."""
+    from .invio_email import nascondi
+    return nascondi(utente.strip().lower()) if "@" in (utente or "") else (utente or "").strip().lower()
 
 
 def _dati() -> dict:
@@ -109,9 +122,9 @@ def main() -> int:
         archivio.set_email_report(utente, club, email, inserita_da=AUTORE)
     creato = archivio.users(anche_disattivi=True).get(utente)
     if not creato or not accesso.dati_utente({utente: creato}, utente):
-        print(f"Utenza «{utente}» non trovata dopo la creazione: controllare la pagina Admin.")
+        print(f"Utenza «{_per_log(utente)}» non trovata dopo la creazione: controllare la pagina Admin.")
         return 1
-    print(f"Utenza «{utente}» creata · club: {club or 'tutte le squadre'} · ruolo: {ruolo} · "
+    print(f"Utenza «{_per_log(utente)}» creata · club: {club or 'tutte le squadre'} · ruolo: {ruolo} · "
           "cambio password al primo accesso" + (f" · email {nascondi(email)}" if email else ""))
     return 0
 
