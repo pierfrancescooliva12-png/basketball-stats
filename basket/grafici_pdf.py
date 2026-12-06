@@ -4,9 +4,14 @@
 - quarti: punti fatti e subiti in ogni periodo, barre affiancate
 - composizione_punti: da dove arrivano i punti (da 2, da 3, liberi), barre al 100%
 - margini: il margine di ogni partita, barre sopra e sotto lo zero
+- confronto_squadre: le due squadre a specchio voce per voce (post-partita)
+- ciambelle: punti da seconda occasione, contropiede, palle perse, in area (post-partita)
+- fasi_partita: il tiro nelle fasi dell'azione, partita contro media stagionale
 Colori: squadra blu, avversari grigio; margine positivo blu, negativo arancio-rosso.
 Ogni grafico ha etichette di testo: il colore non è mai l'unica informazione.
 """
+
+import math
 
 from reportlab.graphics.shapes import Drawing, Line, PolyLine, Polygon, Rect, String
 from reportlab.lib import colors
@@ -213,3 +218,113 @@ def pdf_squadra(ctx, sid: int, camp: str, S, W, nome: str, periodi=None) -> list
                              quarti([(str(r.Periodo), float(r.Fatti), float(r.Subiti)) for r in periodi.itertuples()],
                                     W * 0.7, nome=nome, avversario="avversari", decimali=1)])]
     return el + [Spacer(1, 6)]
+
+
+# ------------------------------------------------------------------ post-partita: confronto di squadra
+
+MEDIA_CHIARA = colors.HexColor("#9dbfea")      # la media stagionale accanto al blu della partita
+
+
+def confronto_squadre(righe: list[tuple[str, float, float, str, str]], larghezza, nome: str, avversario: str,
+                      riga_h=5.6 * mm):
+    """Le due squadre a specchio, una voce per riga: [(voce, valore squadra, valore avversario, testo
+    squadra, testo avversario)]. Ogni riga ha la sua scala (la barra più lunga arriva in fondo): si
+    confrontano le due squadre voce per voce. Squadra a sinistra in blu, avversario a destra in grigio."""
+    alto = 7 * mm + len(righe) * riga_h
+    dw = Drawing(larghezza, alto)
+    centro = 24 * mm                                    # colonna delle voci
+    cx = larghezza / 2
+    testo_w = 19 * mm                                   # spazio per i numeri fuori dalle barre
+    mezza = cx - centro / 2 - testo_w
+    _testo(dw, cx - centro / 2 - 1.5 * mm, alto - 5, nome, 8, ST.BLU, "Sans-Semi", "end")
+    _testo(dw, cx + centro / 2 + 1.5 * mm, alto - 5, avversario, 8, GRIGIO_T, "Sans-Semi")
+    for i, (voce, a, b, ta, tb) in enumerate(righe):
+        y = alto - 7 * mm - (i + 1) * riga_h + 0.8 * mm
+        h = riga_h - 1.6 * mm
+        mx = max(a or 0, b or 0) or 1
+        wa, wb = mezza * (a or 0) / mx, mezza * (b or 0) / mx
+        xa = cx - centro / 2 - 1.5 * mm
+        xb = cx + centro / 2 + 1.5 * mm
+        dw.add(Rect(xa - max(0.6, wa), y, max(0.6, wa), h, rx=1, ry=1, fillColor=ST.BLU, strokeColor=None))
+        dw.add(Rect(xb, y, max(0.6, wb), h, rx=1, ry=1, fillColor=AVV, strokeColor=None))
+        _testo(dw, xa - max(0.6, wa) - 1.5, y + h / 2 - 2.3, ta, 7, ST.BLU, "Sans-Semi", "end")
+        _testo(dw, xb + max(0.6, wb) + 1.5, y + h / 2 - 2.3, tb, 7, ST.INK, "Sans-Semi")
+        _testo(dw, cx, y + h / 2 - 2.3, voce, 6.8, GRIGIO_T, ancora="middle")
+    return dw
+
+
+def ciambelle(voci: list[tuple[str, float, float]], larghezza, nome: str, avversario: str, colonne: int = 1,
+              cella_h=24 * mm):
+    """Una ciambella per voce [(titolo, squadra, avversario)]: le due parti della stessa voce, con i numeri
+    sulle due metà e il punteggio al centro. Squadra in blu (da ore 12 verso sinistra), avversario in grigio.
+    In alto la legenda delle due squadre."""
+    from reportlab.graphics.shapes import Circle, Wedge
+    righe = (len(voci) + colonne - 1) // colonne
+    legenda = 7 * mm
+    dw = Drawing(larghezza, righe * cella_h + legenda)
+    cw = larghezza / colonne
+    r = min(cella_h * 0.34, cw * 0.2)
+    r1 = r * 0.6
+    y_leg = dw.height - 5
+    dw.add(Rect(larghezza / 2 - 30 * mm, y_leg - 0.5, 5, 5, fillColor=ST.BLU, strokeColor=None))
+    _testo(dw, larghezza / 2 - 30 * mm + 7, y_leg, nome, 6.8, ST.BLU, "Sans-Semi")
+    dw.add(Rect(larghezza / 2 + 4 * mm, y_leg - 0.5, 5, 5, fillColor=AVV, strokeColor=None))
+    _testo(dw, larghezza / 2 + 4 * mm + 7, y_leg, avversario, 6.8, GRIGIO_T, "Sans-Semi")
+    for k, (titolo, a, b) in enumerate(voci):
+        col, rig = k % colonne, k // colonne
+        x0, y0 = col * cw, (righe - rig - 1) * cella_h
+        cx, cy = x0 + cw * 0.62, y0 + cella_h / 2
+        _testo(dw, x0 + 2 * mm, cy + 1, titolo.upper(), 6.3, ST.INK, "Sans-Semi")
+        _testo(dw, x0 + 2 * mm, cy - 7, f"{_it(a)} – {_it(b)}", 9, ST.INK, "Sans-Semi")
+        tot = (a or 0) + (b or 0)
+        if tot <= 0:
+            dw.add(Wedge(cx, cy, r, 0, 360, radius1=r1, fillColor=ST.LINEA, strokeColor=None))
+            continue
+        quota_a = 360 * a / tot
+        if a > 0:
+            dw.add(Wedge(cx, cy, r, 90, 90 + quota_a, radius1=r1, fillColor=ST.BLU, strokeColor=ST.SFONDO,
+                         strokeWidth=0.8))
+        if b > 0:
+            dw.add(Wedge(cx, cy, r, 90 + quota_a, 450, radius1=r1, fillColor=AVV, strokeColor=ST.SFONDO,
+                         strokeWidth=0.8))
+        # i numeri sulle due metà, in un tondo bianco
+        for v, ang, colore in ((a, 90 + quota_a / 2, ST.BLU), (b, 90 + quota_a + (360 - quota_a) / 2, GRIGIO_T)):
+            if v <= 0:
+                continue
+            px, py = cx + r * math.cos(math.radians(ang)), cy + r * math.sin(math.radians(ang))
+            dw.add(Circle(px, py, 2.6 * mm, fillColor=colors.white, strokeColor=colore, strokeWidth=0.6))
+            _testo(dw, px, py - 2.1, _it(v), 6.3, colore, "Sans-Semi", "middle")
+    return dw
+
+
+def fasi_partita(righe: list[tuple[str, str, float, float]], larghezza, titolo: str, decimali=0, suffisso="",
+                 altezza=40 * mm):
+    """Partita contro media stagionale per fase dell'azione: [(fase, sotto, partita, media)], due barre
+    affiancate per fase (partita in blu, media in azzurro chiaro) con il valore sopra."""
+    dw = Drawing(larghezza, altezza)
+    sx, dx, top, bot = 2 * mm, larghezza - 2 * mm, altezza - 13 * mm, 9 * mm
+    vals = [v for _, _, p, m in righe for v in (p, m) if v is not None and v == v]
+    mx = (max(vals) if vals else 1) * 1.15 or 1
+    n = max(len(righe), 1)
+    passo = (dx - sx) / n
+    bw = min(8 * mm, passo * 0.3)
+    _testo(dw, sx, altezza - 4, titolo, 7.2, ST.INK, "Sans-Semi")
+    dw.add(Rect(sx, altezza - 10.5, 5, 5, fillColor=ST.BLU, strokeColor=None))
+    _testo(dw, sx + 7, altezza - 10, "partita", 6.5)
+    dw.add(Rect(sx + 32, altezza - 10.5, 5, 5, fillColor=MEDIA_CHIARA, strokeColor=None))
+    _testo(dw, sx + 39, altezza - 10, "media stagionale", 6.5)
+    dw.add(Line(sx, bot, dx, bot, strokeColor=ST.INK, strokeWidth=0.6))
+    for i, (fase, sotto, p, m) in enumerate(righe):
+        cx = sx + passo * (i + 0.5)
+        for k, (v, col) in enumerate(((p, ST.BLU), (m, MEDIA_CHIARA))):
+            x = cx - bw - 0.6 + k * (bw + 1.2)
+            if v is None or v != v:
+                _testo(dw, x + bw / 2, bot + 1.5, "–", 6.5, GRIGIO_T, ancora="middle")
+                continue
+            h = (top - bot) * v / mx
+            dw.add(Rect(x, bot, bw, max(0.5, h), rx=1, ry=1, fillColor=col, strokeColor=None))
+            _testo(dw, x + bw / 2, bot + h + 1.5, _it(v, decimali) + suffisso, 6.3,
+                   ST.INK if k == 0 else GRIGIO_T, "Sans-Semi" if k == 0 else "Sans", "middle")
+        _testo(dw, cx, bot - 3.6 * mm, fase, 6.5, ST.INK, "Sans-Semi", "middle")
+        _testo(dw, cx, bot - 6.8 * mm, sotto, 5.8, GRIGIO_T, ancora="middle")
+    return dw
