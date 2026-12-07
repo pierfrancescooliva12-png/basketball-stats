@@ -58,6 +58,31 @@ def test_quando_perdono():
     qp = C.quando_perdono(pd.DataFrame(righe), 5)
     assert qp.iloc[0]["voce"] == "Tiro dal campo (triple pesate)" and qp.iloc[0]["differenza"] == pytest.approx(-10)
     assert C.quando_perdono(pd.DataFrame(righe[:4]), 5).empty
+    assert C.testi_quando(qp, "Avv")["titolo"] == "Quando Avv perde"
+
+
+def test_quando_perdono_squadra_che_perde_sempre():
+    """Con 1 vittoria su 10 il confronto è tra partite sopra e sotto il margine previsto."""
+    righe, bt = [], []
+    for k in range(10):
+        sopra = k % 2 == 0
+        righe.append({"squadra_id": 5, "partita_id": f"p{k}", "vinta": int(k == 0),
+                      "efg_pct": 52.0 if sopra else 44.0, "opp_efg_pct": 50.0, "tov_pct": 14.0,
+                      "opp_tov_pct": 14.0, "orb_pct": 28.0, "drb_pct": 72.0, "ft_rate": 0.2,
+                      "opp_ft_rate": 0.2, "pace": 70.0, "t2a": 40, "t3a": 25})
+        # in casa nelle pari, in trasferta nelle dispari: lo scarto si legge dal lato giusto
+        casa = k % 4 < 2
+        scarto = 6.0 if sopra else -6.0
+        bt.append({"partita_id": f"p{k}", "casa_id": 5 if casa else 7, "ospite_id": 7 if casa else 5,
+                   "margine_previsto": -10.0, "margine_reale": -10.0 + (scarto if casa else -scarto)})
+    bs = pd.DataFrame(righe)
+    assert C.quando_perdono(bs, 5).empty                        # senza previsioni: niente
+    qp = C.quando_perdono(bs, 5, pd.DataFrame(bt))
+    assert set(qp["criterio"]) == {"previsto"} and qp.iloc[0]["vinte"] == 5 and qp.iloc[0]["perse"] == 5
+    assert qp.iloc[0]["voce"] == "Tiro dal campo (triple pesate)" and qp.iloc[0]["differenza"] == pytest.approx(-8)
+    t = C.testi_quando(qp, "Avv")
+    assert t["titolo"] == "Quando Avv rende meno del previsto" and t["cattiva"] == "Sotto il previsto"
+    assert C.testi_quando(qp, "Noi", propria=True)["titolo"] == "Quando rendete meno del previsto (Noi)"
 
 
 def _partite(n=16, effetto=8.0):

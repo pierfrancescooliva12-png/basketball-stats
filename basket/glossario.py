@@ -430,7 +430,9 @@ G = {
         "Quando perdono",
         "In cosa cambia la squadra tra le partite vinte e quelle perse.",
         "Media di ogni voce nelle vittorie e nelle sconfitte; ordinate per quanto la differenza "
-        "pesa sul Net rating.",
+        "pesa sul Net rating. Se le vittorie o le sconfitte sono meno di 3, il confronto è tra "
+        "le partite sopra e sotto il margine previsto prima della partita, che tiene conto "
+        "della forza dell'avversario.",
         "È un'associazione: nelle sconfitte possono pesare anche avversari più forti. Con meno "
         "di 5 vittorie o sconfitte le differenze sono poco affidabili."),
     "giocatori_chiave": Voce(

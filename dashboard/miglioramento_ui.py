@@ -6,6 +6,7 @@ import streamlit as st
 
 from basket import chiavi as C
 from basket import miglioramento as M
+from basket import validazione as V
 from basket.glossario import G
 
 from .stato import App
@@ -110,18 +111,24 @@ def render(a: App, sid: int):
 
     render_quintetti(ctx, sid, noi=True)
 
-    qp = C.quando_perdono(ctx.bs, sid)
-    section("Cosa cambia quando perdete", "vittorie contro sconfitte", key="quando_perdono")
+    qp = C.quando_perdono(ctx.bs, sid, V.carica())
+    t = C.testi_quando(qp, "", True)
+    if t["previsto"]:
+        section("Cosa cambia quando rendete meno del previsto", t["sottotitolo"], key="quando_perdono")
+    else:
+        section("Cosa cambia quando perdete", t["sottotitolo"], key="quando_perdono")
     if qp.empty:
-        note_html("Servono almeno 3 vittorie e 3 sconfitte.")
+        note_html("Servono almeno 3 vittorie e 3 sconfitte (o 3 partite sopra e 3 sotto il previsto).")
     else:
         qp = qp.head(5)
         f2 = qp["colonna"].isin(["ft_rate", "opp_ft_rate"])
         show(pd.DataFrame({
             "Voce": qp["voce"],
-            "Nelle vittorie": [num(v, 2 if f else 1) for v, f in zip(qp["vittorie"], f2)],
-            "Nelle sconfitte": [num(v, 2 if f else 1) for v, f in zip(qp["sconfitte"], f2)]}),
+            t["buona"]: [num(v, 2 if f else 1) for v, f in zip(qp["vittorie"], f2)],
+            t["cattiva"]: [num(v, 2 if f else 1) for v, f in zip(qp["sconfitte"], f2)]}),
             voci=[G["quando_perdono"]])
+        if t["previsto"]:
+            note_html(t["nota"])
 
 
 def render_quintetti(ctx, sid: int, noi: bool = False):

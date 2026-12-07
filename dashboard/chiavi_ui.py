@@ -133,21 +133,20 @@ def _grafico_leve(lv: pd.DataFrame):
 
 
 def _quando_perdono(a: App, sid: int, nomi: dict, propria: bool = False):
-    qp = C.quando_perdono(a.ctx.bs, sid)
-    titolo = f"Quando {short(nomi[sid])} perde" if not propria else \
-        f"Quando perdete voi ({short(nomi[sid])})"
-    section(titolo, "vittorie contro sconfitte", key="quando_perdono")
+    qp = C.quando_perdono(a.ctx.bs, sid, _scarti_stagione(a.ctx.conn, a.mtime, a.stagione))
+    t = C.testi_quando(qp, short(nomi[sid]), propria)
+    section(t["titolo"], t["sottotitolo"], key="quando_perdono")
     if qp.empty:
-        note_html("Servono almeno 3 vittorie e 3 sconfitte.")
+        note_html("Servono almeno 3 vittorie e 3 sconfitte (o 3 partite sopra e 3 sotto il previsto).")
         return
     qp = qp.head(5)
     fmt2 = qp["colonna"].isin(["ft_rate", "opp_ft_rate"])
     show(pd.DataFrame({
         "Voce": qp["voce"],
-        "Nelle vittorie": [num(v, 2 if f else 1) for v, f in zip(qp["vittorie"], fmt2)],
-        "Nelle sconfitte": [num(v, 2 if f else 1) for v, f in zip(qp["sconfitte"], fmt2)]}),
+        t["buona"]: [num(v, 2 if f else 1) for v, f in zip(qp["vittorie"], fmt2)],
+        t["cattiva"]: [num(v, 2 if f else 1) for v, f in zip(qp["sconfitte"], fmt2)]}),
         voci=[G["quando_perdono"]])
-    note_html(f"{int(qp['vinte'].iloc[0])} vittorie e {int(qp['perse'].iloc[0])} sconfitte.")
+    note_html(t["nota"])
 
 
 def _giocatori(a: App, sid: int, m0: float | None, nomi: dict, avversario: bool):

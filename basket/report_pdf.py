@@ -1103,18 +1103,23 @@ def _piano(ctx: Contesto, avv: int, mia: int | None, S, W) -> tuple[list, list]:
                          f"{_fmt(veloce['prob'], 0)}%.", S["small"]))
 
     blocchi = []
-    for sid, titolo in ((avv, f"Quando {nome_breve(nome_avv)} perde"),
-                        (mia, f"Quando perdete voi ({nome_breve(nome_mia)})")):
-        qp = C.quando_perdono(ctx.bs, sid)
-        corpo = [Paragraph(titolo, S["h3"])]
+    for sid, nome, propria in ((avv, nome_breve(nome_avv), False), (mia, nome_breve(nome_mia), True)):
+        qp = C.quando_perdono(ctx.bs, sid, bt)
+        t = C.testi_quando(qp, nome, propria)
+        corpo = [Paragraph(t["titolo"], S["h3"])]
         if qp.empty:
-            corpo.append(Paragraph("Servono almeno 3 vittorie e 3 sconfitte.", S["small"]))
+            corpo.append(Paragraph("Servono almeno 3 vittorie e 3 sconfitte (o 3 partite sopra e 3 "
+                                   "sotto il previsto).", S["small"]))
         else:
-            rr = [["Voce", "Vittorie", "Sconfitte"]]
+            rr = [["Voce", t["buona_breve"], t["cattiva_breve"]]]
             for x in qp.head(5).itertuples():
                 d = 2 if x.colonna in ("ft_rate", "opp_ft_rate") else 1
                 rr.append([x.voce, _fmt(x.vittorie, d), _fmt(x.sconfitte, d)])
             corpo.append(_table(rr, [W / 2 - 40 * mm, 17 * mm, 17 * mm]))
+            if t["previsto"]:
+                corpo.append(Paragraph(f"{int(qp['vinte'].iloc[0])} partite sopra e "
+                                       f"{int(qp['perse'].iloc[0])} sotto il margine previsto "
+                                       "(tiene conto della forza dell'avversario).", S["small"]))
         blocchi.append(corpo)
     tq = Table([blocchi], colWidths=[W / 2, W / 2])
     tq.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
