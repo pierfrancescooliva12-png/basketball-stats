@@ -129,7 +129,7 @@ def obiettivi(ctx, sid: int, n: int = 5, st: pd.DataFrame | None = None, avversa
         col, soglia = v["colonna"], v["soglia"]
         nome = NOMI[col]
         # solo la statistica e la soglia: nessuna indicazione su come difenderlo
-        obiettivo = f"{nome}: soglia {soglia:.0f} (media {_it(v['media'])})"
+        obiettivo = f"{nome}: target {soglia:.0f} (media {_it(v['media'])})"
         if prova:
             perche = (f"con almeno {soglia:.0f} {nome} la sua squadra è andata {_seg(v['scarto_sopra'])} punti "
                       f"rispetto al previsto ({v['partite_sopra']} partite), sotto i {soglia:.0f} "

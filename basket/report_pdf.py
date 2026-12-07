@@ -786,7 +786,7 @@ def _obiettivi_singoli(obiettivi: list[dict], S, W,
     from . import impatto as I
     if not obiettivi:
         return []
-    rows = [["Giocatore", "Statistica e soglia", "Vale", "I dati"]]
+    rows = [["Giocatore", "Statistica e target", "Vale", "I dati"]]
     for o in obiettivi:
         rows.append([Paragraph(f"<b>{_esc(o['giocatore'])}</b>", S["cell"]), Paragraph(_esc(o["obiettivo"]), S["cell"]),
                      Paragraph(_esc(I.testo_vale(o)), S["cell"]), Paragraph(_esc(o["perche"]), S["cell"])])
@@ -1126,13 +1126,13 @@ def _piano(ctx: Contesto, avv: int, mia: int | None, S, W) -> tuple[list, list]:
         nome = nome_avv if avversario else nome_mia
         det.append(Paragraph(
             f"Giocatori chiave di {nome} · " + (
-                "quando restano sotto la soglia" if avversario else "quando vanno sopra la "
-                                                                   "soglia"), S["h3"]))
+                "quando restano sotto il target" if avversario else "quando vanno sopra il "
+                                                                   "target"), S["h3"]))
         if g.empty:
             det.append(Paragraph("Nessun giocatore con un effetto marcato (servono almeno 4 "
-                                 "partite sotto e 4 sopra la soglia).", S["small"]))
+                                 "partite sotto e 4 sopra il target).", S["small"]))
             continue
-        rows = [["Giocatore", "Soglia", "Sotto/sopra", "Scarto sotto", "Scarto sopra",
+        rows = [["Giocatore", "Target", "Sotto/sopra", "Scarto sotto", "Scarto sopra",
                  "Probabilità", "Senza di lui"]]
         for x in g.head(5).itertuples():
             senza = f"{_fmt(x.scarto_assente, 1, signed=True)} ({int(x.partite_assente)})" \

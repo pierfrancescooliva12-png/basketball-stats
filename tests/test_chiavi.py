@@ -116,7 +116,7 @@ def test_chiavi_tutte_insieme_e_frasi():
     c = C.combinata(lv, pd.DataFrame())
     assert c["chiavi"] == 3 and c["prob_tutte"] >= lv.head(3)["prob_obiettivo"].max()
     assert c["punti"] == pytest.approx(lv.head(3)["d_margine"].sum())
-    assert "tutte e 3 le soglie" in C.frase_combinata(c)
+    assert "tutti e 3 i target" in C.frase_combinata(c)
     r = lv[(lv["chiave"] == "tov") & (lv["lato"] == "In difesa")].iloc[0]
     assert "Palle perse di Avv: attese" in C.frase_leva(r, "Avv")
     # solo dati: nessuna indicazione su come arrivare alla soglia

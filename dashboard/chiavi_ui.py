@@ -44,7 +44,7 @@ def _avversario(a: App, avv: int) -> tuple[int | None, bool, dict]:
 
 def render(a: App, avv: int):
     section("Chiavi della partita", "i dati che spostano di più la probabilità di vittoria, "
-            "con la soglia di ognuno", key="leve")
+            "con il target di ognuno", key="leve")
     mia, casa_mia, nomi = _avversario(a, avv)
     if mia is None:
         note_html("Scegli la vostra squadra per vedere le chiavi della partita.")
@@ -128,8 +128,8 @@ def _grafico_leve(lv: pd.DataFrame):
                      title="punti di probabilità guadagnati raggiungendo l'obiettivo")
     fig.update_yaxes(showgrid=False)
     plot(fig, 70 + 40 * len(d), bargap=0.35)
-    note_html("Arancio: fattore oggi a vostro sfavore (soglia: la media del campionato). "
-              "Blu: già a vostro favore (soglia: oltre il valore atteso).")
+    note_html("Arancio: fattore oggi a vostro sfavore (target: la media del campionato). "
+              "Blu: già a vostro favore (target: oltre il valore atteso).")
 
 
 def _quando_perdono(a: App, sid: int, nomi: dict, propria: bool = False):
@@ -155,12 +155,12 @@ def _giocatori(a: App, sid: int, m0: float | None, nomi: dict, avversario: bool)
     gc = C.giocatori_chiave(a.ctx.bg, bt, sid, a.ctx.nomi_giocatori)
     if avversario:
         section(f"Giocatori chiave di {short(nomi[sid])}", "come rendono rispetto al previsto "
-                "quando il giocatore resta sotto la sua soglia", key="giocatori_chiave")
+                "quando il giocatore resta sotto il suo target", key="giocatori_chiave")
     else:
-        section(f"I vostri giocatori chiave ({short(nomi[sid])})", "quando vanno sopra la loro "
-                "soglia", key="giocatori_chiave")
+        section(f"I vostri giocatori chiave ({short(nomi[sid])})", "quando vanno sopra il loro "
+                "target", key="giocatori_chiave")
     if gc.empty:
-        note_html("Servono più partite di questa stagione (almeno 4 sotto e 4 sopra la soglia). Gli obiettivi sui singoli qui sopra usano anche la stagione precedente.")
+        note_html("Servono più partite di questa stagione (almeno 4 sotto e 4 sopra il target). Gli obiettivi sui singoli qui sopra usano anche la stagione precedente.")
         return
     gc = gc[gc["effetto"] >= 0.5]
     if m0 is not None:
@@ -173,7 +173,7 @@ def _giocatori(a: App, sid: int, m0: float | None, nomi: dict, avversario: bool)
     prob_col = "Probabilità se resta sotto" if avversario else "Probabilità se va sopra"
     df = pd.DataFrame({
         "Giocatore": gc["giocatore"],
-        "Soglia": [f"{'meno di ' if avversario else 'almeno '}{num(s, 0)} {st_}"
+        "Target": [f"{'meno di ' if avversario else 'almeno '}{num(s, 0)} {st_}"
                    for s, st_ in zip(gc["soglia"], gc["statistica"])],
         "Partite sotto/sopra": [f"{int(x)}/{int(y)}" for x, y in
                                 zip(gc["partite_sotto"], gc["partite_sopra"])],

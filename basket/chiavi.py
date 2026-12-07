@@ -337,18 +337,18 @@ def _f(chiave: str, v: float) -> str:
 # per ogni fattore e lato: il dato atteso e la soglia della chiave, senza indicazioni su come
 # arrivarci (come farlo lo decide lo staff)
 AZIONI = {
-    ("efg", "In attacco"): "Vostro tiro dal campo (triple pesate): atteso {a}%, soglia {o}%",
-    ("tov", "In attacco"): "Vostre palle perse: attese {an} a partita, soglia {on} ({o}% delle "
+    ("efg", "In attacco"): "Vostro tiro dal campo (triple pesate): atteso {a}%, target {o}%",
+    ("tov", "In attacco"): "Vostre palle perse: attese {an} a partita, target {on} ({o}% delle "
                            "azioni)",
-    ("orb", "In attacco"): "Vostri rimbalzi offensivi: attesi {an} a partita, soglia {on} ({o}% dei "
+    ("orb", "In attacco"): "Vostri rimbalzi offensivi: attesi {an} a partita, target {on} ({o}% dei "
                            "vostri tiri sbagliati)",
-    ("ftr", "In attacco"): "Vostri tiri liberi segnati: attesi {an} a partita, soglia {on}",
-    ("efg", "In difesa"): "Tiro dal campo di {avv} (triple pesate): atteso {a}%, soglia {o}%",
-    ("tov", "In difesa"): "Palle perse di {avv}: attese {an} a partita, soglia {on} "
+    ("ftr", "In attacco"): "Vostri tiri liberi segnati: attesi {an} a partita, target {on}",
+    ("efg", "In difesa"): "Tiro dal campo di {avv} (triple pesate): atteso {a}%, target {o}%",
+    ("tov", "In difesa"): "Palle perse di {avv}: attese {an} a partita, target {on} "
                           "({o}% delle loro azioni)",
-    ("orb", "In difesa"): "Rimbalzi offensivi di {avv}: attesi {an} a partita, soglia {on} "
+    ("orb", "In difesa"): "Rimbalzi offensivi di {avv}: attesi {an} a partita, target {on} "
                           "({o}% dei loro tiri sbagliati)",
-    ("ftr", "In difesa"): "Tiri liberi segnati da {avv}: attesi {an} a partita, soglia {on}",
+    ("ftr", "In difesa"): "Tiri liberi segnati da {avv}: attesi {an} a partita, target {on}",
 }
 
 
@@ -358,9 +358,9 @@ def frase_leva(r, avv: str) -> str:
     testo = AZIONI[(r["chiave"], r["lato"])].format(
         a=_f(r["chiave"], r["atteso"]), o=_f(r["chiave"], r["obiettivo"]), avv=avv,
         an=numero(an, on) if pd.notna(an) else "–", on=numero(on, an) if pd.notna(on) else "–")
-    rif = "soglia = media del campionato" if r["situazione"] == "a vostro sfavore" else \
+    rif = "target = media del campionato" if r["situazione"] == "a vostro sfavore" else \
         "dato già a vostro favore"
-    return f"{testo} · {rif} → con la soglia probabilità dal {r['prob_ora']:.0f}% al " \
+    return f"{testo} · {rif} → con il target probabilità dal {r['prob_ora']:.0f}% al " \
            f"{r['prob_obiettivo']:.0f}%"
 
 
@@ -403,7 +403,7 @@ def combinata(lv: pd.DataFrame, gc_avv: pd.DataFrame, n: int = 3) -> dict:
 def frase_combinata(c: dict) -> str:
     if not c:
         return ""
-    return (f"Con tutte e {c['chiavi']} le soglie insieme (scenario migliore): "
+    return (f"Con tutti e {c['chiavi']} i target insieme (scenario migliore): "
             f"probabilità dal {c['prob_ora']:.0f}% al {c['prob_tutte']:.0f}%, circa "
             f"{c['punti']:+.1f} punti di margine").replace(".", ",")
 

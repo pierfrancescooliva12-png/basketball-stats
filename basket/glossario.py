@@ -419,7 +419,7 @@ G = {
         "I Four Factors della partita: dove l'incrocio tra il vostro attacco e la loro difesa "
         "(e viceversa) vi è favorevole o sfavorevole, e quanto vale in probabilità di vittoria.",
         "Valore atteso = media del campionato + scostamento dell'attacco + scostamento della "
-        "difesa che lo affronta. Soglia: se il fattore è a sfavore, la media del campionato; "
+        "difesa che lo affronta. Target: se il fattore è a sfavore, la media del campionato; "
         "se è a favore, mezza deviazione tra squadre oltre l'atteso. Il "
         "guadagno usa il peso di ogni fattore sul Net rating, misurato su oltre 4.000 partite "
         "di A2 e B (un punto di eFG% vale 1,5 punti ogni 100 possessi, uno di palle perse 1,4, "
@@ -435,15 +435,15 @@ G = {
         "di 5 vittorie o sconfitte le differenze sono poco affidabili."),
     "giocatori_chiave": Voce(
         "Giocatori chiave",
-        "Come rende la squadra quando un giocatore resta sotto (o va sopra) la sua soglia "
+        "Come rende la squadra quando un giocatore resta sotto (o va sopra) il suo target "
         "abituale.",
         "Per ogni partita si calcola lo scarto tra il margine reale e quello previsto prima "
         "della partita, così conta anche la forza dell'avversario. Si confronta lo scarto medio "
-        "nelle partite sotto e sopra la soglia (la mediana del giocatore). L'effetto è ristretto "
+        "nelle partite sotto e sopra il target (la mediana del giocatore). L'effetto è ristretto "
         "verso zero quando le partite sono poche; servono almeno 4 partite per lato.",
         "Associazioni osservate, non cause: un giocatore può segnare poco anche perché la "
         "squadra gioca male. \"Chi compensa\" è il compagno che segna di più quando lui resta "
-        "sotto soglia; \"Senza di lui\" è lo scarto medio nelle partite in cui non ha giocato."),
+        "sotto il target; \"Senza di lui\" è lo scarto medio nelle partite in cui non ha giocato."),
     "ritmo_varianza": Voce(
         "Ritmo e sorpresa",
         "Come cambia la probabilità con una partita più lenta o più veloce.",
