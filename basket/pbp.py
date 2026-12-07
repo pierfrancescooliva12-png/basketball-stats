@@ -621,13 +621,19 @@ def align_ids(eventi: list[dict], box: dict, nomi_pbp: dict) -> int:
 # Il possesso parte da rimbalzo difensivo, recupero, palla persa avversaria, rimessa dopo un canestro
 # subito o inizio del periodo. I tiri dopo un rimbalzo offensivo (24" che ripartono da 14) sono una
 # fase a parte: sono quasi sempre tiri immediati e falserebbero le altre fasce.
-# tre blocchi di 8 secondi, come li conta lo staff sul cronometro dei 24 (24-16, 15-8, 7-0)
-FASI_TIRO = [("0-8", "Inizio azione", "24–16 sul cronometro"),
-             ("8-16", "Metà azione", "15–8 sul cronometro"),
-             ("16-24", "Fine azione", "7–0 sul cronometro"),
+# Il cronometro di gioco non è quello dei 24: dopo un canestro dal campo il tempo di gioco corre durante la
+# rimessa (tranne negli ultimi 2' del 4° quarto e dei supplementari), mentre i 24 partono solo quando la palla
+# tocca un giocatore in campo. Quei secondi si tolgono (RITARDO_RIMESSA, stima). I 24 che ripartono da 14 per
+# palla fuori toccata dalla difesa o altre violazioni difensive non sono nella cronaca: i tiri che risultano
+# oltre i 24 secondi dall'inizio dell'azione hanno un tempo non attendibile e non si classificano.
+# tre blocchi di 8 secondi, come li conta lo staff sul cronometro dei 24 (24-16, 15-8, 7-0): stimati
+FASI_TIRO = [("0-8", "Inizio azione", "24–16 (stima)"),
+             ("8-16", "Metà azione", "15–8 (stima)"),
+             ("16-24", "Fine azione", "7–0 (stima)"),
              ("seconda", "Dopo rimbalzo offensivo", "seconda occasione")]
-SECONDI_AZIONE = 24        # vista secondo per secondo: 0..23 (24 raccoglie i tiri oltre, a cronometro stimato)
-_LIMITE_FASE = 30          # oltre: tempo non attendibile (falli, rimesse laterali): il tiro non si classifica
+SECONDI_AZIONE = 24        # vista secondo per secondo: 0..24 secondi dall'inizio dell'azione
+_LIMITE_FASE = 24          # oltre: tempo non attendibile (24 ripartiti senza traccia nella cronaca)
+RITARDO_RIMESSA = 3        # secondi di rimessa dopo un canestro dal campo, a cronometro di gioco che corre
 
 
 def _inizio_periodo(p: int) -> int:
@@ -679,8 +685,20 @@ def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
                 if t - t0 > 10:
                     start[opp] = (tipo0, t - 10)
             if e.punti:
-                start[opp] = ("rimessa", t)
+                start[opp] = ("rimessa", t + (RITARDO_RIMESSA if _cronometro_corre(e) else 0))
     return pd.DataFrame(righe, columns=colonne)
+
+
+def _cronometro_corre(e) -> bool:
+    """Dopo questo canestro il cronometro di gioco continua a correre durante la rimessa: canestro dal campo,
+    non negli ultimi 2' del 4° quarto o di un supplementare."""
+    if e.tipo not in ("tiro2_fatto", "tiro3_fatto"):
+        return False                                  # dopo i liberi il cronometro è fermo fino alla rimessa
+    p = int(e.periodo)
+    if p < 4:
+        return True
+    fine = _inizio_periodo(p) + (600 if p == 4 else 300)
+    return fine - (e.secondi or 0) > 120
 
 
 def tiro_fasi(tiri: pd.DataFrame, chi: str = "squadra_id") -> pd.DataFrame:

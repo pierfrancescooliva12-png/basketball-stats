@@ -469,7 +469,7 @@ def tiri_con_senza(a: App, sid: int, gid: str):
     show(pd.DataFrame(TO.righe(c)), voci=[])
     nota = (f"Con lui in campo prende il {c['quota_sua']:.0f}% dei tiri della squadra. Ogni tiro va al quintetto in "
             "campo in quell'istante (solo partite con i quintetti verificati); fasi come nella sezione del tiro della "
-            "squadra (24-16, 15-8, 7-0 sul cronometro e seconde occasioni).")
+            "squadra (24-16, 15-8, 7-0 stimati sul cronometro e seconde occasioni).")
     if c["pochi_senza"]:
         nota += f" Solo {c['tiri_senza']} tiri della squadra senza di lui: confronto da prendere con cautela."
     note_html(nota)

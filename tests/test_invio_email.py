@@ -147,7 +147,9 @@ def test_stato_squadra_e_controllo_orario():
     assert not I.serve_aggiornare(ctx, sub, g["inizio"] + timedelta(minutes=30))
     assert I.serve_aggiornare(ctx, sub, g["inizio"] + timedelta(hours=2))
     # dopo tre giorni senza dati la partita si considera rinviata: non blocca più
-    assert I.stato_squadra(ctx, sid, g["inizio"] + timedelta(days=5))["in_attesa"] is None
+    # (se nel frattempo è cominciata la partita dopo, ad esempio in un turno infrasettimanale, si aspetta quella)
+    dopo = I.stato_squadra(ctx, sid, g["inizio"] + timedelta(days=5))["in_attesa"]
+    assert dopo is None or dopo["partita_id"] != g["partita_id"]
     assert not I.serve_aggiornare(ctx, [], g["inizio"] + timedelta(hours=2))
 
 

@@ -94,7 +94,7 @@ def righe(c: dict) -> list[dict]:
         voci = [("Tiri dal campo", "tiri", lambda v: "–" if v is None else str(int(v))),
                 ("Punti per tiro", "punti_tiro", num), ("eFG%", "efg", pct), ("Quota di tiri da 3", "quota_3", pct),
                 ("% da 3", "pct_3", pct)]
-        voci += [(f"Quota: {n.lower()} ({s.replace(' sul cronometro', '')})", "fase_" + f, pct) for f, n, s in FASI]
+        voci += [(f"Quota: {n.lower()} ({s.replace(' (stima)', '')})", "fase_" + f, pct) for f, n, s in FASI]
         for nome, k, fmt in voci:
             a, b = con.get(k), senza.get(k)
             out.append({"Lato": titolo, "Voce": nome, "Con lui": fmt(a), "Senza di lui": fmt(b),

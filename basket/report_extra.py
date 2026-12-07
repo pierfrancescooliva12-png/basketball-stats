@@ -282,7 +282,7 @@ def fasi_righe(ctx, sid: int, pid: str) -> tuple[list, list] | None:
     quota, punti = [], []
     for fase in FT.ORDINE:
         nome = FT.NOMI[fase].replace(" azione", "").replace("Dopo rimbalzo offensivo", "2ª occasione")
-        sotto = FT.SOTTO[fase].replace(" sul cronometro", "\"").replace("seconda occasione", "rimb. off.")
+        sotto = FT.SOTTO[fase].replace(" (stima)", "\"").replace("seconda occasione", "rimb. off.")
         def val(df, c):
             return float(df.loc[fase, c]) if fase in df.index else None
         quota.append((nome, sotto, val(partita, "quota") or 0.0, val(media, "quota")))
@@ -377,9 +377,10 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
                _affianca(GR.fasi_partita(quota, W * 0.5 - 2 * mm, "Quota dei tiri", suffisso="%", altezza=36 * mm),
                          GR.fasi_partita(punti, W * 0.5 - 2 * mm, "Punti per tiro", decimali=2, altezza=36 * mm),
                          W, 0.5),
-               Paragraph("Tre blocchi di 8 secondi come sul cronometro dei 24 (24-16, 15-8, 7-0) e i tiri dopo un "
-                         "rimbalzo offensivo. Secondi dall'inizio del possesso ricostruiti dalla cronaca: valori "
-                         "stimati. Quota: parte dei tiri dal campo presi in quella fase.", S["small"])]
+               Paragraph("Tre blocchi di 8 secondi (24-16, 15-8, 7-0) e i tiri dopo un rimbalzo offensivo. Il "
+                         "cronometro dei 24 non è registrato: i secondi sono stimati dalla cronaca, dall'inizio del "
+                         "possesso (tolta la rimessa dopo un canestro); i tiri oltre i 24 secondi stimati sono "
+                         "esclusi. Quota: parte dei tiri dal campo presi in quella fase.", S["small"])]
 
     if r["affidabile"]:
         def tabella_ff(fattori, titolo):

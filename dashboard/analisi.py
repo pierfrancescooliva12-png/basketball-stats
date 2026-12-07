@@ -246,7 +246,8 @@ def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):
     t = FT.tabella(a.ctx, sid, a.camp)
     if t.empty:
         return
-    section("Il tiro nelle fasi dell'azione", "tre blocchi di 8 secondi sul cronometro dei 24 (24-16, 15-8, 7-0) "
+    section("Il tiro nelle fasi dell'azione", "tre blocchi di 8 secondi stimati sul cronometro dei 24 "
+            "(24-16, 15-8, 7-0) "
             "e seconde occasioni, rispetto alla media del campionato", key="fasi_tiro")
     c1, c2 = st.columns(2)
     lato = c1.radio("Tiri", ["Tirati", "Concessi agli avversari"], horizontal=True, key=f"fasi_tiro_lato_{sid}",
@@ -293,7 +294,10 @@ def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):
          voci=[])
     note_html("Secondi dall'inizio del possesso (rimbalzo difensivo, recupero, rimessa dopo un canestro o dopo un "
               "fallo), ricostruiti dalla cronaca: il cronometro dei 24 secondi non è registrato, quindi i valori sono una "
-              "stima e il confronto con la media del campionato è la lettura più solida. Barre più chiare: sotto "
+              "stima. Dopo un canestro subito si tolgono i secondi della rimessa (il cronometro di gioco corre, i 24 "
+              "no); i tiri oltre i 24 secondi stimati (24 ripartiti per una violazione della difesa che la "
+              "cronaca non registra) sono esclusi. Il confronto con la media del campionato è la lettura più "
+              "solida. Barre più chiare: sotto "
               "la media del campionato in punti per tiro (sopra, per i tiri concessi).")
 
 
@@ -342,7 +346,8 @@ def _fasi_tiro_secondi(a: App, sid: int, concessi: bool):
     note_html(("Tiri concessi agli avversari" if concessi else "Tiri della squadra") + " nella prima occasione "
               "di ogni azione (le seconde occasioni sono nella vista standard), secondo per secondo dall'inizio del "
               "possesso ricostruito dalla cronaca: il cronometro dei 24 secondi non è registrato, quindi i secondi "
-              "sono una stima. Lo 0 raccoglie anche i tiri oltre i 24 secondi stimati. Con pochi tiri il singolo "
+              "sono una stima (tolta la rimessa dopo un canestro subito; esclusi i tiri oltre i 24 secondi "
+              "stimati). Con pochi tiri il singolo "
               "secondo oscilla molto: il grafico in basso usa la media su 3 secondi, la tabella i valori esatti. "
               "Le linee tratteggiate separano i tre blocchi: 24-16, 15-8 e 7-0.")
 
