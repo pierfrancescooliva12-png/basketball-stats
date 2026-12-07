@@ -122,6 +122,25 @@ def test_report_post_partita_e_giocatore(ctx):
     assert r["frasi"] and len(r["fattori"]) == 8
     pdf = R.build_post_partita(ctx, 10050)
     assert pdf[:4] == b"%PDF" and len(pdf) > 10_000
+    # confronto di squadra a specchio: punti, rimbalzi… e le percentuali con fatti/tentati
+    righe = R.confronto_righe(r["riga"])
+    voci = [x[0] for x in righe]
+    assert voci[0] == "Punti" and righe[0][1] == 80 and "Tiri liberi %" in voci and "Tiro da 3 %" in voci
+    tl = righe[voci.index("Tiri liberi %")]
+    assert "/" in tl[3] and 0 <= tl[1] <= 100
+    # punti da seconda occasione, contropiede e palle perse (dalla cronaca), coerenti con i punti
+    cic = dict((t, (a, b)) for t, a, b in R.ciambelle_voci(ctx, 10050, pid))
+    if cic:
+        assert {"Seconda occasione", "Contropiede", "Da palle perse"} <= set(cic)
+        assert all(0 <= a <= 80 for a, _ in cic.values())
+    # tiro nelle fasi dell'azione: partita e media stagionale per le 4 fasi
+    fasi = R.fasi_righe(ctx, 10050, pid)
+    if fasi:
+        quota, punti = fasi
+        assert len(quota) == len(punti) == 4
+        assert abs(sum(q[2] for q in quota) - 100) < 0.5
+    pdf = R.build_post_sintesi(ctx, 10050)
+    assert pdf[:4] == b"%PDF"
     gid = ctx.players[ctx.players["squadra_id"] == 10050].sort_values("minuti").iloc[-1]
     pdf = R.build_giocatore(ctx, gid["giocatore_id"], 10050)
     assert pdf[:4] == b"%PDF"
