@@ -264,6 +264,10 @@ def main(argv=None) -> int:
                           with_pbp=not args.senza_cronaca)
         log.info("%s: %d giornate, %d partite nuove, %d errori",
                  league, s["giornate"], s["nuove"], len(s["errori"]))
+        doppie = db.togli_doppioni_calendario(conn, league, args.stagione)
+        if doppie:
+            log.info("%s: tolte dal calendario %d partite doppie (stessa partita con un altro codice)",
+                     league, doppie)
         errori += s["errori"]
         if not args.senza_cronaca and args.recupero_cronaca:
             n = backfill_pbp(conn, client, league, args.stagione, args.recupero_cronaca)
