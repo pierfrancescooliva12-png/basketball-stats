@@ -392,11 +392,11 @@ def obiettivi_singoli(a: App, sid: int, avversaria: bool = True):
     ob = _obiettivi(a.ctx, a.mtime, a.stagione, sid, avversaria)
     section("Obiettivi sui singoli" if avversaria else "Le prestazioni che spostano il risultato",
             "le statistiche che spostano il risultato della loro squadra" if avversaria else
-            "le soglie oltre le quali la squadra rende meglio del previsto", key=None)
+            "i target oltre i quali la squadra rende meglio del previsto", key=None)
     if not ob:
         note_html("Nessun giocatore con dati sufficienti per un obiettivo.")
         return
-    show(pd.DataFrame([{"Giocatore": o["giocatore"], "Statistica e soglia": o["obiettivo"], "Vale": I.testo_vale(o),
+    show(pd.DataFrame([{"Giocatore": o["giocatore"], "Statistica e target": o["obiettivo"], "Vale": I.testo_vale(o),
                         "I dati": o["perche"]} for o in ob]), voci=[])
     note_html("Margine: punti di differenza nel risultato. Dai dati delle sue partite (questa stagione e la precedente, "
               "anche con un'altra squadra) rispetto a quanto la sua squadra rende di solito; quando le partite non "

@@ -19,6 +19,7 @@ from . import chiavi as C
 from . import config
 from . import lavagna as L
 from . import miglioramento as M
+from . import validazione as V
 from .contesto import Contesto, open_readonly
 from . import pdf_stile as ST
 from .report_extra import _data_it, _documento, _piede, _testata
@@ -180,15 +181,19 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
         if not usati.empty:
             el += [_titolo("Quintetti più usati", S)] + _quintetti(usati, S, W)
 
-    qp = C.quando_perdono(ctx.bs, sid)
+    qp = C.quando_perdono(ctx.bs, sid, V.carica())
     if not qp.empty:
+        t = C.testi_quando(qp, "", True)
         qp = qp.head(6)
-        rows = [["Voce", "Nelle vittorie", "Nelle sconfitte"]]
+        rows = [["Voce", t["buona"], t["cattiva"]]]
         for x in qp.itertuples():
             d = 2 if x.colonna in ("ft_rate", "opp_ft_rate") else 1
             rows.append([x.voce, _fmt(x.vittorie, d), _fmt(x.sconfitte, d)])
-        el += [_titolo("Cosa cambia quando perdete", S),
+        el += [_titolo("Cosa cambia quando rendete meno del previsto" if t["previsto"]
+                       else "Cosa cambia quando perdete", S),
                _table(rows, [90 * mm] + [(W - 90 * mm) / 2] * 2)]
+        if t["previsto"]:
+            el.append(Paragraph(t["nota"], S["small"]))
 
     # ---- obiettivi, andamento, avversarie
     el += [PageBreak()] + cap("Come sta andando", "Gli obiettivi dello staff, l'andamento partita per partita, "

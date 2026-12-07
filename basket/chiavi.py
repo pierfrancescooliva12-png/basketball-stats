@@ -7,7 +7,7 @@ squadra secondo il modello di previsione):
 
 - leve(): i Four Factors della partita (attacco di una squadra contro la difesa dell'altra),
   con l'obiettivo realistico e quanto vale in probabilità raggiungerlo;
-- quando_perdono(): in cosa cambia la squadra tra vittorie e sconfitte;
+- quando_perdono(): in cosa cambia la squadra tra vittorie e sconfitte (o sopra/sotto il previsto);
 - ritmo(): effetto di una partita più lenta o più veloce;
 - giocatori_chiave(): "quando X segna meno di Y punti", misurato come scarto rispetto al
   margine previsto prima di ogni partita (così conta anche la forza dell'avversario), con
@@ -197,17 +197,32 @@ def ritmo(forze: pd.DataFrame, mia: int, avv: int, casa_mia: bool, hca: float,
     return pd.DataFrame(righe)
 
 
-def quando_perdono(bs: pd.DataFrame, squadra_id: int) -> pd.DataFrame:
+MIN_PARTITE_QUANDO = 3     # partite minime per lato nel confronto di quando_perdono
+
+
+def quando_perdono(bs: pd.DataFrame, squadra_id: int, bt: pd.DataFrame | None = None) -> pd.DataFrame:
     """Four Factors, ritmo e tiro da 3 nelle vittorie e nelle sconfitte della squadra,
-    ordinati per quanto la differenza pesa sul Net rating."""
+    ordinati per quanto la differenza pesa sul Net rating.
+
+    Se le vittorie o le sconfitte sono meno di 3 (squadra che vince o perde quasi sempre) e
+    c'è il margine previsto delle partite (bt, validazione), il confronto è tra le partite
+    sopra e sotto il previsto: colonna "criterio" = "previsto" invece di "risultato". Le
+    colonne "vittorie"/"sconfitte" restano il lato buono e quello cattivo."""
     g = bs[bs["squadra_id"] == squadra_id]
     if "efg_pct" not in g:
         from . import analysis as A
         g = A.team_ratings(g)
-    v, p = g[g["vinta"] == 1], g[g["vinta"] == 0]
-    if len(v) < 3 or len(p) < 3:
-        return pd.DataFrame()
-    g = g.assign(t3a_rate=100 * g["t3a"] / (g["t2a"] + g["t3a"]),
+    buona, criterio = g["vinta"] == 1, "risultato"
+    if min(int(buona.sum()), int((~buona).sum())) < MIN_PARTITE_QUANDO:
+        if bt is None or bt.empty:
+            return pd.DataFrame()
+        sc = _scarti(bt, squadra_id)
+        sc = sc[~sc.index.duplicated()]
+        g = g[g["partita_id"].isin(sc.index)]
+        buona, criterio = g["partita_id"].map(sc) >= 0, "previsto"
+        if min(int(buona.sum()), int((~buona).sum())) < MIN_PARTITE_QUANDO:
+            return pd.DataFrame()
+    g = g.assign(vinta=buona.astype(int), t3a_rate=100 * g["t3a"] / (g["t2a"] + g["t3a"]),
                  drb_conc=100 - g["drb_pct"])
     voci = [("Tiro dal campo (triple pesate)", "efg_pct", PESI["efg"]),
             ("Palle perse", "tov_pct", PESI["tov"]),
@@ -225,10 +240,33 @@ def quando_perdono(bs: pd.DataFrame, squadra_id: int) -> pd.DataFrame:
         a, b = float(vv[col].mean()), float(pp[col].mean())
         righe.append({"voce": nome, "colonna": col, "vittorie": a, "sconfitte": b,
                       "differenza": b - a, "peso_net": w * (b - a),
-                      "vinte": len(vv), "perse": len(pp)})
+                      "vinte": len(vv), "perse": len(pp), "criterio": criterio})
     out = pd.DataFrame(righe)
     out["ordine"] = out["peso_net"].abs()
     return out.sort_values("ordine", ascending=False).drop(columns="ordine").reset_index(drop=True)
+
+
+def testi_quando(qp: pd.DataFrame, nome: str, propria: bool = False) -> dict:
+    """Titolo, sottotitolo, intestazioni e nota della sezione «Quando perde», secondo il
+    criterio usato da quando_perdono (vittorie/sconfitte oppure sopra/sotto il previsto)."""
+    previsto = not qp.empty and qp["criterio"].iloc[0] == "previsto"
+    if not previsto:
+        return {"titolo": f"Quando perdete voi ({nome})" if propria else f"Quando {nome} perde",
+                "sottotitolo": "vittorie contro sconfitte", "buona": "Nelle vittorie",
+                "cattiva": "Nelle sconfitte", "buona_breve": "Vittorie", "cattiva_breve": "Sconfitte",
+                "nota": (f"{int(qp['vinte'].iloc[0])} vittorie e {int(qp['perse'].iloc[0])} sconfitte."
+                         if not qp.empty else "Servono almeno 3 vittorie e 3 sconfitte."),
+                "previsto": False}
+    sopra, sotto = int(qp["vinte"].iloc[0]), int(qp["perse"].iloc[0])
+    return {"titolo": (f"Quando rendete meno del previsto ({nome})" if propria
+                       else f"Quando {nome} rende meno del previsto"),
+            "sottotitolo": "partite sopra e sotto il margine previsto",
+            "buona": "Sopra il previsto", "cattiva": "Sotto il previsto",
+            "buona_breve": "Sopra", "cattiva_breve": "Sotto",
+            "nota": (f"{sopra} partite sopra e {sotto} sotto il margine previsto prima della partita, "
+                     "che tiene conto della forza dell'avversario. Si usa al posto di vittorie e "
+                     "sconfitte perché queste sono meno di 3."),
+            "previsto": True}
 
 
 # ------------------------------------------------------------------ giocatori chiave
@@ -337,18 +375,18 @@ def _f(chiave: str, v: float) -> str:
 # per ogni fattore e lato: il dato atteso e la soglia della chiave, senza indicazioni su come
 # arrivarci (come farlo lo decide lo staff)
 AZIONI = {
-    ("efg", "In attacco"): "Vostro tiro dal campo (triple pesate): atteso {a}%, soglia {o}%",
-    ("tov", "In attacco"): "Vostre palle perse: attese {an} a partita, soglia {on} ({o}% delle "
+    ("efg", "In attacco"): "Vostro tiro dal campo (triple pesate): atteso {a}%, target {o}%",
+    ("tov", "In attacco"): "Vostre palle perse: attese {an} a partita, target {on} ({o}% delle "
                            "azioni)",
-    ("orb", "In attacco"): "Vostri rimbalzi offensivi: attesi {an} a partita, soglia {on} ({o}% dei "
+    ("orb", "In attacco"): "Vostri rimbalzi offensivi: attesi {an} a partita, target {on} ({o}% dei "
                            "vostri tiri sbagliati)",
-    ("ftr", "In attacco"): "Vostri tiri liberi segnati: attesi {an} a partita, soglia {on}",
-    ("efg", "In difesa"): "Tiro dal campo di {avv} (triple pesate): atteso {a}%, soglia {o}%",
-    ("tov", "In difesa"): "Palle perse di {avv}: attese {an} a partita, soglia {on} "
+    ("ftr", "In attacco"): "Vostri tiri liberi segnati: attesi {an} a partita, target {on}",
+    ("efg", "In difesa"): "Tiro dal campo di {avv} (triple pesate): atteso {a}%, target {o}%",
+    ("tov", "In difesa"): "Palle perse di {avv}: attese {an} a partita, target {on} "
                           "({o}% delle loro azioni)",
-    ("orb", "In difesa"): "Rimbalzi offensivi di {avv}: attesi {an} a partita, soglia {on} "
+    ("orb", "In difesa"): "Rimbalzi offensivi di {avv}: attesi {an} a partita, target {on} "
                           "({o}% dei loro tiri sbagliati)",
-    ("ftr", "In difesa"): "Tiri liberi segnati da {avv}: attesi {an} a partita, soglia {on}",
+    ("ftr", "In difesa"): "Tiri liberi segnati da {avv}: attesi {an} a partita, target {on}",
 }
 
 
@@ -358,9 +396,9 @@ def frase_leva(r, avv: str) -> str:
     testo = AZIONI[(r["chiave"], r["lato"])].format(
         a=_f(r["chiave"], r["atteso"]), o=_f(r["chiave"], r["obiettivo"]), avv=avv,
         an=numero(an, on) if pd.notna(an) else "–", on=numero(on, an) if pd.notna(on) else "–")
-    rif = "soglia = media del campionato" if r["situazione"] == "a vostro sfavore" else \
+    rif = "target = media del campionato" if r["situazione"] == "a vostro sfavore" else \
         "dato già a vostro favore"
-    return f"{testo} · {rif} → con la soglia probabilità dal {r['prob_ora']:.0f}% al " \
+    return f"{testo} · {rif} → con il target probabilità dal {r['prob_ora']:.0f}% al " \
            f"{r['prob_obiettivo']:.0f}%"
 
 
@@ -403,7 +441,7 @@ def combinata(lv: pd.DataFrame, gc_avv: pd.DataFrame, n: int = 3) -> dict:
 def frase_combinata(c: dict) -> str:
     if not c:
         return ""
-    return (f"Con tutte e {c['chiavi']} le soglie insieme (scenario migliore): "
+    return (f"Con tutti e {c['chiavi']} i target insieme (scenario migliore): "
             f"probabilità dal {c['prob_ora']:.0f}% al {c['prob_tutte']:.0f}%, circa "
             f"{c['punti']:+.1f} punti di margine").replace(".", ",")
 
