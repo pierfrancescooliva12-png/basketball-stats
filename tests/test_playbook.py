@@ -4,6 +4,7 @@ import base64
 import json
 import zlib
 
+import pytest
 from test_lavagna import gioco_esempio
 
 from basket import playbook as PB
@@ -31,6 +32,7 @@ def test_pulizia_dei_giochi():
 
 
 def test_pdf_modificabile_andata_e_ritorno():
+    pytest.importorskip("pypdfium2")                     # l'aggiornamento notturno non lo installa
     giochi = [gioco_esempio("g1", "Pick and roll centrale"), {**gioco_esempio("g2", "Horns"), "_riferimento": "10"}]
     pdf = build_giochi(giochi, "Attacco a metà campo", eyebrow="Playbook", modificabile=True)
     pac = PB.leggi_file(pdf)

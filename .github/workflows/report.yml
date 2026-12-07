@@ -50,11 +50,12 @@ jobs:
         id: controllo
         run: python -m basket.invio_email --controlla
 
+      # lanciato a mano (Actions → Run workflow) invia comunque i report pronti non ancora inviati
       - name: Scarica le partite appena finite
         if: steps.controllo.outputs.aggiorna == 'si'
         continue-on-error: true
         run: python -m basket.update --anagrafica 0 --recupero-cronaca 30
 
       - name: Invia i report pronti
-        if: steps.controllo.outputs.aggiorna == 'si'
+        if: steps.controllo.outputs.aggiorna == 'si' || github.event_name == 'workflow_dispatch'
         run: python -m basket.invio_email

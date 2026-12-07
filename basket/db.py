@@ -202,6 +202,33 @@ def save_calendario(conn, games: list[dict]):
         )
 
 
+def togli_doppioni_calendario(conn, campionato: str, stagione: str) -> int:
+    """La Lega a volte ripubblica le stesse partite con un codice nuovo e quello vecchio resta in
+    calendario (dicembre 2026, Serie B: tutte le partite dalla 12ª giornata in poi due volte). Per
+    ogni partita (giornata, data, casa, ospite) se ne tiene una sola: quella scaricata se c'è,
+    altrimenti quella col codice più basso. Toglie anche le previsioni delle copie. Righe tolte."""
+    rows = conn.execute(
+        "SELECT c.partita_id, c.giornata, c.data, c.squadra_casa_id, c.squadra_ospite_id, "
+        "p.partita_id IS NOT NULL FROM calendario c LEFT JOIN partite p USING (partita_id) "
+        "WHERE c.campionato_id = ? AND c.stagione = ?", (campionato, stagione)).fetchall()
+
+    def ordine(r):                    # prima le scaricate, poi il codice numerico più basso
+        coda = str(r[0]).rsplit("_", 1)[-1]
+        return (not r[5], int(coda) if coda.isdigit() else float("inf"), str(r[0]))
+
+    gruppi: dict[tuple, list] = {}
+    for r in rows:
+        gruppi.setdefault((r[1], r[2], r[3], r[4]), []).append(r)
+    via = [r[0] for g in gruppi.values() if len(g) > 1 for r in sorted(g, key=ordine)[1:] if not r[5]]
+    if not via:
+        return 0
+    conn.executemany("DELETE FROM calendario WHERE partita_id = ?", [(x,) for x in via])
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'previsioni'").fetchone():
+        conn.executemany("DELETE FROM previsioni WHERE partita_id = ?", [(x,) for x in via])
+    conn.commit()
+    return len(via)
+
+
 def downloaded_ids(conn) -> set[str]:
     return {r[0] for r in conn.execute("SELECT partita_id FROM partite")}
 

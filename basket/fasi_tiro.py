@@ -1,7 +1,8 @@
 """Tiro per fase dell'azione in tre blocchi di 8 secondi, come sul cronometro dei 24 (24-16, 15-8, 7-0), e dopo un
 rimbalzo offensivo, per una squadra rispetto al campionato (i suoi tiri e quelli concessi).
 
-I secondi si contano dall'inizio del possesso ricostruito dalla cronaca (il cronometro dei 24"
+I secondi si contano dall'inizio del possesso ricostruito dalla cronaca, tolta la rimessa dopo un
+canestro (vedi pbp.RITARDO_RIMESSA), e i tiri oltre i 24 secondi stimati non si classificano (il cronometro dei 24"
 non è registrato): i valori assoluti sono una stima, il confronto con la media del campionato
 nella stessa fase è la lettura più solida.
 """

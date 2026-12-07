@@ -25,7 +25,7 @@ def test_fasi_3x8(ctx):
     t = FT.tabella(ctx, sid, camp)
     assert list(t["fase"]) == ["0-8", "8-16", "16-24", "seconda"]
     assert t["quota"].sum() == pytest.approx(100, abs=0.5)
-    assert t["sotto"].iloc[0] == "24–16 sul cronometro"
+    assert t["sotto"].iloc[0] == "24–16 (stima)"
 
 
 def test_secondo_per_secondo(ctx):

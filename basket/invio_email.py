@@ -199,14 +199,31 @@ ROMA = ZoneInfo("Europe/Rome")
 RECENTE_GIORNI = 3            # una partita non in archivio dopo 3 giorni si considera rinviata
 
 
+def _senza_doppioni(rows: list[tuple], giocate: set) -> list[tuple]:
+    """La stessa partita può comparire in calendario con due codici (la Lega a volte la ripubblica con un
+    codice nuovo, e quello vecchio resta): se ne tiene una sola, quella con i dati se c'è, altrimenti
+    quella col codice più basso (la scelta è la stessa per le due squadre, così lo scouting le abbina)."""
+    def numero(pid):
+        coda = str(pid).rsplit("_", 1)[-1]
+        return (0, int(coda), str(pid)) if coda.isdigit() else (1, 0, str(pid))
+    scelte = {}
+    for r in rows:
+        chiave = (r[1], r[2], r[4], r[5])          # giornata, data, casa, ospite
+        prima = scelte.get(chiave)
+        if prima is None or ((r[0] in giocate, numero(prima[0])) > (prima[0] in giocate, numero(r[0]))):
+            scelte[chiave] = r
+    tenute = {id(r) for r in scelte.values()}
+    return [r for r in rows if id(r) in tenute]
+
+
 def _calendario(ctx, sid: int) -> list[dict]:
     """Le partite in calendario della squadra, in ordine, con l'ora d'inizio (ora italiana)."""
     rows = ctx.conn.execute(
         "SELECT partita_id, giornata, data, ora, squadra_casa_id, squadra_ospite_id FROM calendario "
-        "WHERE stagione = ? AND (squadra_casa_id = ? OR squadra_ospite_id = ?) ORDER BY data, ora",
+        "WHERE stagione = ? AND (squadra_casa_id = ? OR squadra_ospite_id = ?) ORDER BY data, ora, partita_id",
         (ctx.stagione, sid, sid)).fetchall()
     out = []
-    for pid, giornata, data, ora, casa, osp in rows:
+    for pid, giornata, data, ora, casa, osp in _senza_doppioni(rows, set(ctx.bs["partita_id"])):
         try:
             inizio = datetime.fromisoformat(f"{data} {ora or '23:59'}")
         except ValueError:

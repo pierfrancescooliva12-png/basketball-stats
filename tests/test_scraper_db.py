@@ -141,3 +141,24 @@ def test_calendario_illeggibile_non_ferma_il_campionato(monkeypatch, tmp_path):
     client = _Client([""] * 3 + ['{"error": "no"}'])
     s = update.update_league(conn, client, "ita2", "x2627", {1, 2, 3}, with_pbp=False)
     assert s["errori"] == ["ita2 giornata 1: calendario non disponibile"]
+
+
+def test_partite_doppie_tolte_dal_calendario(tmp_path):
+    """La stessa partita ripubblicata con un codice nuovo: resta quella scaricata (o il codice più basso)."""
+    conn = db.connect(tmp_path / "t.sqlite")
+
+    def riga(gameid, giornata, data, stato):
+        return {"gameid": gameid, "campionato": "ita3_b", "stagione": "x2627", "giornata": giornata,
+                "data": data, "ora": "18:00", "squadra_casa_id": 1, "squadra_casa": "Casa",
+                "squadra_ospite_id": 2, "squadra_ospite": "Ospite", "punti_casa": None, "punti_ospite": None,
+                "palazzetto": "", "stato": stato}
+    db.save_calendario(conn, [riga("ita3_b_501", 12, "2026-12-06", "finished"), riga("ita3_b_809", 12, "2026-12-06", "ready"),
+                              riga("ita3_b_816", 13, "2026-12-13", "ready"), riga("ita3_b_512", 13, "2026-12-13", "ready"),
+                              riga("ita3_b_530", 14, "2026-12-20", "ready")])
+    conn.execute("INSERT INTO partite (partita_id, gameid, campionato_id, stagione, giornata, squadra_casa_id, "
+                 "squadra_ospite_id, punti_casa, punti_ospite) "
+                 "VALUES ('x2627_ita3_b_501', 'ita3_b_501', 'ita3_b', 'x2627', 12, 1, 2, 75, 80)")
+    assert db.togli_doppioni_calendario(conn, "ita3_b", "x2627") == 2
+    rimaste = [r[0] for r in conn.execute("SELECT partita_id FROM calendario ORDER BY partita_id")]
+    assert rimaste == ["x2627_ita3_b_501", "x2627_ita3_b_512", "x2627_ita3_b_530"]
+    assert db.togli_doppioni_calendario(conn, "ita3_b", "x2627") == 0

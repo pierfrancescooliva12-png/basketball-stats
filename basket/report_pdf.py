@@ -1263,7 +1263,8 @@ def fasi_tiro_pdf(ctx, sid: int, camp: str, S, W, nome: str = "", propria: bool 
                      _fmt(r.conc_quota, 0) + "%" if pd.notna(r.conc_quota) else "–",
                      _fmt(r.conc_punti_tiro, 2) if pd.notna(r.conc_punti_tiro) else "–"])
     el += [Spacer(1, 3), _table(rows, [48 * mm] + [(W - 48 * mm - 24 * mm) / 6] * 6 + [24 * mm]),
-           Paragraph("Secondi dall'inizio del possesso ricostruiti dalla cronaca (il cronometro dei 24 secondi non è "
+           Paragraph("Secondi dall'inizio del possesso stimati dalla cronaca, tolta la rimessa dopo un canestro; "
+                     "tiri oltre i 24 secondi stimati esclusi (il cronometro dei 24 secondi non è "
                      "registrato): valori stimati, il confronto con il campionato è la lettura più solida.", S["small"])]
     return [KeepTogether(el)]
 
