@@ -167,3 +167,14 @@ def test_colonne_nuove_su_archivio_vecchio(tmp_path):
     assert r["email"] == "mario@club.it" and r["settimanale"] and r["inserita_da"] is None and not r["scouting"]
     a.set_email_report("anna", "Rimini", "anna@club.it", settimanale=False, inserita_da="admin")
     assert a.email_report("anna")["inserita_da"] == "admin" and not a.email_report("anna")["settimanale"]
+
+
+def test_partite_doppie_in_calendario():
+    """Una partita ripubblicata dalla Lega con un codice nuovo non blocca lo scouting."""
+    from basket import invio_email as I
+    righe = [("x_ita3_b_809", 12, "2026-12-06", "18:00", 1, 2), ("x_ita3_b_501", 12, "2026-12-06", "18:00", 1, 2),
+             ("x_ita3_b_816", 13, "2026-12-12", "19:00", 3, 1), ("x_ita3_b_512", 13, "2026-12-12", "19:00", 3, 1)]
+    # giocata: si tiene quella con i dati; da giocare: quella col codice più basso (uguale per le due squadre)
+    assert [r[0] for r in I._senza_doppioni(righe, {"x_ita3_b_501"})] == ["x_ita3_b_501", "x_ita3_b_512"]
+    assert [r[0] for r in I._senza_doppioni(righe, {"x_ita3_b_809"})] == ["x_ita3_b_809", "x_ita3_b_512"]
+    assert [r[0] for r in I._senza_doppioni(righe[2:], {"x_ita3_b_816"})] == ["x_ita3_b_816"]
