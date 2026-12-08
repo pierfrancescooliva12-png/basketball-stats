@@ -572,7 +572,8 @@ def _sintesi(s: dict, r, S, W) -> list:
     tre.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
                              ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
     el += [Spacer(1, 6), tre,
-           Paragraph("Le voci in cui sono tra le prime o le ultime tre del campionato, con la media del campionato.",
+           Paragraph("Le voci in cui sono tra le prime o le ultime tre del campionato, con la media del campionato. "
+                     "Se nessuna è agli estremi, la voce con la posizione migliore e quella con la peggiore.",
                      S["small"])]
     if False:                   # «Da ricordare» tolto: nei report solo statistiche, senza giudizi
         num = ParagraphStyle("num", parent=S["h1"], fontSize=24, leading=26, textColor=ARANCIO)
