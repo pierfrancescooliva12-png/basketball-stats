@@ -8,6 +8,7 @@ import pandas as pd
 ESTREMI = 3                 # le prime e le ultime tre posizioni
 DIFESA = {"drtg", "opp_efg_pct", "opp_tov_pct", "drb_pct", "opp_ft_rate"}
 RITMO = {"pace", "net_rtg"}
+NEUTRE = {"quota_tiri_3"}   # posizione senza meglio o peggio
 PERCENTUALI = {"efg_pct", "tov_pct", "orb_pct", "opp_efg_pct", "opp_tov_pct", "drb_pct", "t3_pct", "quota_tiri_3"}
 NOMI = {"tov_pct": "TOV% (palle perse)", "opp_tov_pct": "Opp. TOV% (palle perse provocate)",
         "orb_pct": "OREB% (rimbalzi offensivi)", "drb_pct": "DREB% (rimbalzi difensivi)",
@@ -47,8 +48,11 @@ def voce(x) -> str:
 
 
 def squadra(profilo: pd.DataFrame) -> dict:
-    """{attacco, difesa, ritmo}: le voci tra le prime o le ultime ESTREMI posizioni (ritmo e saldo sempre)."""
+    """{attacco, difesa, ritmo}: le voci tra le prime o le ultime ESTREMI posizioni (ritmo e saldo sempre).
+    Se in attacco o in difesa nessuna voce è agli estremi, la voce con la posizione migliore e quella con la
+    peggiore del gruppo (3PA rate esclusa: lì la posizione non dice meglio o peggio)."""
     out = {"attacco": [], "difesa": [], "ritmo": []}
+    tutte = {"attacco": [], "difesa": []}
     for _, x in profilo.iterrows():
         try:
             pos, n = (int(v) for v in str(x["Posizione"]).split("/"))
@@ -58,6 +62,16 @@ def squadra(profilo: pd.DataFrame) -> dict:
         gruppo = "ritmo" if col in RITMO else "difesa" if col in DIFESA else "attacco"
         if gruppo == "ritmo" or pos <= ESTREMI or pos > n - ESTREMI:
             out[gruppo].append(voce(x))
+        if gruppo != "ritmo" and col not in NEUTRE:
+            tutte[gruppo].append((pos, x))
+    for gruppo, cand in tutte.items():
+        if out[gruppo] or len(cand) < 2:
+            continue
+        alta = min(cand, key=lambda c: c[0])
+        bassa = max(cand, key=lambda c: c[0])
+        if alta[0] == bassa[0]:
+            continue
+        out[gruppo] += [f"Posizione migliore · {voce(alta[1])}", f"Posizione peggiore · {voce(bassa[1])}"]
     return out
 
 
