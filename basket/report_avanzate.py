@@ -98,7 +98,7 @@ def _quintetti(ctx, sid, pid, S, W, nome) -> list:
     q = PA.quintetti(ctx, sid, pid)
     if q.empty:
         return []
-    testa = ["Min", "Punti", "Da 2", "Da 3", "Liberi", "R.off", "R.dif", "Ass", "Perse", "Rec", "Stop",
+    testa = ["Min", "Punti", "+/-", "Da 2", "Da 3", "Liberi", "R.off", "R.dif", "Ass", "Perse", "Rec", "Stop",
              "Poss.", "Off", "Def", "Net", "eFG%", "TS%", "TOV%", "OREB%", "DREB%", "×3"]
     w = [W / len(testa)] * len(testa)
     righe, stile = [testa], []
@@ -108,7 +108,8 @@ def _quintetti(ctx, sid, pid, S, W, nome) -> list:
         stile += [("SPAN", (0, r), (-1, r)), ("ALIGN", (0, r), (-1, r), "LEFT"), ("FONTNAME", (0, r), (-1, r), "Sans-Semi"),
                   ("BACKGROUND", (0, r), (-1, r), colors.HexColor("#f1efe7")), ("TOPPADDING", (0, r), (-1, r), 2.5),
                   ("BOTTOMPADDING", (0, r), (-1, r), 1)]
-        righe.append([_it(x.minuti, 1), f"{x.punti_fatti}-{x.punti_subiti}", f"{x.t2m}/{x.t2a}", f"{x.t3m}/{x.t3a}",
+        righe.append([_it(x.minuti, 1), f"{x.punti_fatti}-{x.punti_subiti}",
+                      f"{x.piu_meno:+d}" if x.piu_meno else "0", f"{x.t2m}/{x.t2a}", f"{x.t3m}/{x.t3a}",
                       f"{x.tlm}/{x.tla}", str(x.rimb_off), str(x.rimb_dif), str(x.assist), str(x.perse), str(x.recuperi),
                       str(x.stoppate), _it(x.possessi, 0), _it(x.ortg, 0), _it(x.drtg, 0), _it(x.net, 0, segno=True),
                       _it(x.efg_pct, 0), _it(x.ts_pct, 0), _it(x.tov_pct, 0), _it(x.orb_pct, 0), _it(x.drb_pct, 0),
@@ -119,7 +120,8 @@ def _quintetti(ctx, sid, pid, S, W, nome) -> list:
     t.setStyle(TableStyle([("FONTSIZE", (0, 1), (-1, -1), 6.6), ("FONTSIZE", (0, 0), (-1, 0), 6.2)] + stile))
     tot = PA.stop_totali(ctx, sid, pid)
     return [Paragraph(f"I quintetti della partita · {nome}", S["h2"]), t,
-            Paragraph(f"Tutti i quintetti schierati, per minuti giocati. Punti: fatti-subiti con il quintetto in campo. "
+            Paragraph(f"Tutti i quintetti schierati, per minuti giocati. Punti: fatti-subiti con il quintetto in campo; "
+                      "+/-: la differenza. "
                       "Da 2, Da 3, Liberi: segnati/tentati. R.off e R.dif: rimbalzi offensivi e difensivi; Rec: recuperi; "
                       "Stop: stoppate. Poss.: possessi giocati; Off e Def: punti segnati e subiti ogni 100 possessi; "
                       "Net: la differenza. OREB% e DREB%: rimbalzi presi su quelli disponibili. ×3: tre difese di fila "

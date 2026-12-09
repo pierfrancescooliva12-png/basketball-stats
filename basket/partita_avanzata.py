@@ -191,7 +191,7 @@ def quintetti(ctx, sid: int, pid: str, minuti_min: float = 0.0) -> pd.DataFrame:
         d_r = 100 * ps / pos if pos > 0 else None
         orb_c, drb_c = v["rimb_off"] + v["opp_rimb_dif"], v["rimb_dif"] + v["opp_rimb_off"]
         righe.append({"quintetto": q, "giocatori": " · ".join(nomi.get(g, g).split()[-1] for g in str(q).split(",")),
-                      "minuti": sec / 60, "punti_fatti": pf, "punti_subiti": ps, **v,
+                      "minuti": sec / 60, "punti_fatti": pf, "punti_subiti": ps, "piu_meno": pf - ps, **v,
                       "possessi": (pof + pos) / 2, "ortg": o_r, "drtg": d_r,
                       "net": o_r - d_r if o_r is not None and d_r is not None else None,
                       "efg_pct": 100 * (fgm + 0.5 * v["t3m"]) / fga if fga else None,

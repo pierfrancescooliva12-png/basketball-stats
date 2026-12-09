@@ -87,14 +87,14 @@ def _quintetti(a, sid, pid, nome):
                  da2=lambda d: d["t2m"].astype(str) + "/" + d["t2a"].astype(str),
                  da3=lambda d: d["t3m"].astype(str) + "/" + d["t3a"].astype(str),
                  liberi=lambda d: d["tlm"].astype(str) + "/" + d["tla"].astype(str))
-    show(q[["giocatori", "minuti", "punti", "da2", "da3", "liberi", "rimb_off", "rimb_dif", "assist", "perse",
+    show(q[["giocatori", "minuti", "punti", "piu_meno", "da2", "da3", "liberi", "rimb_off", "rimb_dif", "assist", "perse",
             "recuperi", "stoppate", "possessi", "ortg", "drtg", "net", "efg_pct", "ts_pct", "tov_pct", "orb_pct",
             "drb_pct", "stop3"]].rename(columns={
-        "giocatori": "Quintetto", "minuti": "Min", "punti": "Punti", "da2": "Da 2", "da3": "Da 3", "liberi": "Liberi",
+        "giocatori": "Quintetto", "minuti": "Min", "punti": "Punti", "piu_meno": "+/-", "da2": "Da 2", "da3": "Da 3", "liberi": "Liberi",
         "rimb_off": "Rimb. off", "rimb_dif": "Rimb. dif", "assist": "Assist", "perse": "Perse", "recuperi": "Recuperi",
         "stoppate": "Stoppate", "possessi": "Possessi", "ortg": "Off rtg", "drtg": "Def rtg", "net": "Net",
         "efg_pct": "eFG%", "ts_pct": "TS%", "tov_pct": "TOV%", "orb_pct": "OREB%", "drb_pct": "DREB%",
-        "stop3": "Stop ×3"}), colori={"Net": True}, voci=[])
+        "stop3": "Stop ×3"}), colori={"+/-": True, "Net": True}, voci=[])
     note_html(f"Tutti i quintetti schierati. Stop ×3: tre difese di fila senza subire punti (in tutta la partita "
               f"{nome} {PA.stop_totali(a.ctx, sid, pid)}). Con pochi possessi i valori oscillano molto.")
 
