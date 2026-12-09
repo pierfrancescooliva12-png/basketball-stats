@@ -15,7 +15,7 @@ from basket.report_pdf import build_pdf, slug
 
 from . import analisi
 from .stato import App, partite_df, storico
-from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, documento, esc, hero, kpis, note_html, pills, quadrante,
+from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, documento, esc, hero, kpis, note_html, num, pills, quadrante,
                  plot, section, short, show)
 
 
@@ -470,6 +470,7 @@ def giocatore_extra(a: App):
     mine = hist[hist["giocatore_id"] == gid] if not hist.empty else hist
 
     avanzate_giocatore(a, gsq, gid)
+    rendimento_situazione(a, gsq, gid)
 
     from . import tiri_ui
     tiri_ui.render_giocatore(a, gid, gsq)
@@ -1054,3 +1055,55 @@ def fabbisogni(a: App, hist: pd.DataFrame):
             a.archivio.watch(a.club, f"Fabbisogno: {s['nome']}", scelto, nome_g, a.autore)
             st.toast(f"{nome_g} aggiunto agli osservati ({s['nome']})")
     st.markdown("<br>", unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ rendimento per situazione
+
+def rendimento_situazione(a: App, sid: int, gid: str):
+    """Il rendimento del giocatore (e dei compagni) in una situazione scelta: scarto, quarti, minuti della
+    partita e compagni in campo con o senza."""
+    from basket import rendimento as RE
+    tr, _ = RE.tratti(a.ctx, sid)
+    if tr.empty:
+        return
+    section("Rendimento per situazione", "scarto, quarti, minuti della partita e compagni in campo",
+            key="rendimento_situazione")
+    nomi = a.ctx.nomi_giocatori
+    compagni = sorted((g for g in set().union(*tr["quintetto"]) if g != gid), key=lambda g: nomi.get(g, g))
+    c1, c2, c3 = st.columns(3)
+    scarto = c1.selectbox("Scarto nel punteggio", list(RE.SCARTI), key=f"rend_scarto_{gid}")
+    quarti = c2.multiselect("Quarti", list(RE.QUARTI), default=list(RE.QUARTI), key=f"rend_quarti_{gid}")
+    minuti = c3.slider("Minuti della partita", 0, 40, (0, 40), key=f"rend_minuti_{gid}")
+    c4, c5 = st.columns(2)
+    con = c4.multiselect("Con in campo", compagni, format_func=lambda g: nomi.get(g, g), key=f"rend_con_{gid}")
+    senza = c5.multiselect("Senza in campo", [g for g in compagni if g not in con],
+                           format_func=lambda g: nomi.get(g, g), key=f"rend_senza_{gid}")
+    out, r = RE.rendimento(a.ctx, sid, scarto=RE.SCARTI[scarto] if RE.SCARTI[scarto] else None,
+                           quarti=[RE.QUARTI[q] for q in quarti] if len(quarti) < len(RE.QUARTI) else None,
+                           minuti=minuti, con=con, senza=senza)
+    if out.empty:
+        note_html("Nessun minuto giocato in questa situazione (o mancano i quintetti verificati).")
+        return
+    tutto, _ = RE.rendimento(a.ctx, sid)
+    me = out[out["giocatore_id"] == gid]
+    base = tutto[tutto["giocatore_id"] == gid]
+    if not me.empty:
+        x = me.iloc[0]
+        b = base.iloc[0] if not base.empty else None
+        kpis([("Minuti", num(x["minuti"], 0), f"in {r['partite']} partite"),
+              ("Punti per 40'", num(x["punti_40"]), f"in tutte le situazioni {num(b['punti_40'])}" if b is not None else ""),
+              ("Più/meno", f"{int(x['piu_meno']):+d}", "punti della squadra con lui in campo"),
+              ("Net rating con lui", num(x["net"], 1, signed=True),
+               f"in tutte le situazioni {num(b['net'], 1, signed=True)}" if b is not None else "")])
+    else:
+        note_html("Il giocatore non è in campo in questa situazione: sotto i compagni.")
+    t = pd.concat([me, out[out["giocatore_id"] != gid]])
+    show(t[["giocatore", "minuti", "punti", "punti_40", "t2", "t3", "tl", "rimbalzi", "assist", "perse", "recuperi",
+            "piu_meno", "net"]].rename(columns={
+                "giocatore": "Giocatore", "minuti": "Minuti", "punti": "Punti", "punti_40": "Punti per 40'",
+                "t2": "Da 2", "t3": "Da 3", "tl": "Liberi", "rimbalzi": "Rimbalzi", "assist": "Assist",
+                "perse": "Perse", "recuperi": "Recuperi", "piu_meno": "Più/meno", "net": "Net rating"}), voci=[])
+    note_html(f"Squadra nella situazione: {num(r['minuti'], 0)} minuti in {r['partite']} partite, punti "
+              f"{r['punti_fatti']}-{r['punti_subiti']}, net rating {num(r['net'], 1, signed=True)}. Dalla cronaca e "
+              "dai quintetti ricostruiti (solo partite con i quintetti verificati); lo scarto è quello prima di ogni "
+              "azione. Con pochi minuti i valori oscillano molto.")
