@@ -67,6 +67,23 @@ class Contesto:
     def stints(self) -> pd.DataFrame:
         return P.load_stints(self.conn, self.stagione)
 
+    def stints_partita(self, pid: str) -> pd.DataFrame:
+        """I quintetti di una partita: quelli verificati o, se lo scarto sui minuti supera la tolleranza,
+        quelli ricostruiti comunque (solo per i grafici e le tabelle di quella partita)."""
+        return self._stints_partita(pid)[0]
+
+    def scarto_quintetti(self, pid: str) -> float | None:
+        """Lo scarto massimo sui minuti dei quintetti di una partita non verificata (None se verificata)."""
+        return self._stints_partita(pid)[1]
+
+    def _stints_partita(self, pid: str):
+        cache = self.__dict__.setdefault("_cache_stints_partita", {})
+        if pid not in cache:
+            st = self.stints
+            s = st[st["partita_id"] == pid] if st is not None and not st.empty else pd.DataFrame()
+            cache[pid] = (s, None) if not s.empty else P.stints_partita(self.conn, pid)
+        return cache[pid]
+
     @cached_property
     def copertura(self) -> pd.DataFrame:
         return P.coverage(self.conn, self.stagione)

@@ -97,7 +97,7 @@ def mostra_partita(ctx, sid: int, avv: int, pid: str, nome: str, avversario: str
     note_html(f"Sopra lo zero avanti {nome}, sotto avanti {avversario}. Ogni barra è un turno in campo con il suo "
               "più/meno: blu positivo, arancio negativo, grigio pari. Accanto al nome minuti, più/meno con il "
               "giocatore in campo (On) e differenza con la squadra senza di lui (Net). La riga in grassetto divide "
-              "la partita per quintetto.")
+              "la partita per quintetto." + RP.nota_scarto(ctx, pid))
     plot(fig, h)
 
 

@@ -80,17 +80,25 @@ def _box(a, sid, pid):
 
 
 def _quintetti(a, sid, pid, nome):
-    q = PA.quintetti(a.ctx, sid, pid)
+    q, esclusi = PA.quintetti_analizzati(a.ctx, sid, pid)
     if q.empty:
+        if esclusi:
+            note_html(esclusi)
         return
-    show(q.drop(columns=["quintetto"]).assign(punti=lambda d: d["punti_fatti"].astype(str) + "-" +
-                                              d["punti_subiti"].astype(str))[
-        ["giocatori", "minuti", "punti", "possessi", "ortg", "drtg", "net", "efg_pct", "tov_pct", "stop3"]].rename(
-        columns={"giocatori": "Quintetto", "minuti": "Min", "punti": "Punti", "possessi": "Possessi",
-                 "ortg": "Off rtg", "drtg": "Def rtg", "net": "Net", "efg_pct": "eFG%", "tov_pct": "TOV%",
-                 "stop3": "Stop ×3"}), colori={"Net": True}, voci=[])
-    note_html(f"Stop ×3: tre difese di fila senza subire punti (in tutta la partita {nome} "
-              f"{PA.stop_totali(a.ctx, sid, pid)}). Con pochi possessi i ratings oscillano molto.")
+    q = q.assign(punti=lambda d: d["punti_fatti"].astype(str) + "-" + d["punti_subiti"].astype(str),
+                 da2=lambda d: d["t2m"].astype(str) + "/" + d["t2a"].astype(str),
+                 da3=lambda d: d["t3m"].astype(str) + "/" + d["t3a"].astype(str),
+                 liberi=lambda d: d["tlm"].astype(str) + "/" + d["tla"].astype(str))
+    show(q[["giocatori", "minuti", "punti", "piu_meno", "da2", "da3", "liberi", "rimb_off", "rimb_dif", "assist", "perse",
+            "recuperi", "stoppate", "possessi", "ortg", "drtg", "net", "efg_pct", "ts_pct", "tov_pct", "orb_pct",
+            "drb_pct", "stop3"]].rename(columns={
+        "giocatori": "Quintetto", "minuti": "Min", "punti": "Punti", "piu_meno": "+/-", "da2": "Da 2", "da3": "Da 3", "liberi": "Liberi",
+        "rimb_off": "Rimb. off", "rimb_dif": "Rimb. dif", "assist": "Assist", "perse": "Perse", "recuperi": "Recuperi",
+        "stoppate": "Stoppate", "possessi": "Possessi", "ortg": "Off rtg", "drtg": "Def rtg", "net": "Net",
+        "efg_pct": "eFG%", "ts_pct": "TS%", "tov_pct": "TOV%", "orb_pct": "OREB%", "drb_pct": "DREB%",
+        "stop3": "Stop ×3"}), colori={"+/-": True, "Net": True}, voci=[])
+    note_html(f"I quintetti con almeno un minuto in campo. {esclusi + ' ' if esclusi else ''}Stop ×3: tre difese di fila senza subire punti (in tutta la partita "
+              f"{nome} {PA.stop_totali(a.ctx, sid, pid)}). Con pochi possessi i valori oscillano molto.")
 
 
 def render(a, sid: int, avv: int, pid: str, nome: str, avversario: str):

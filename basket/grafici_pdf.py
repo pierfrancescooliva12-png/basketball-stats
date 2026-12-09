@@ -592,7 +592,7 @@ def pdf_rotazioni(ctx, sid: int, avv: int, pid: str, S, W, nome: str, avversario
                   "punti di quanti ne ha subiti, rosso se meno, grigio in parità. La riga «Squadra» divide la "
                   "partita per quintetto. A destra minuti giocati, più/meno con il giocatore in campo (On), "
                   "della squadra senza di lui (Off) e la differenza tra i due (Net). Dai quintetti ricostruiti "
-                  "dalla cronaca.", S["small"]), Spacer(1, 4)])]
+                  "dalla cronaca." + RP.nota_scarto(ctx, pid), S["small"]), Spacer(1, 4)])]
 
 
 def punti_attesi(serie: list[tuple[str, object, list[float], list[float], list[float]]], fine: float, larghezza,

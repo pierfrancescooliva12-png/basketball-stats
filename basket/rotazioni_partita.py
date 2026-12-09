@@ -11,6 +11,27 @@ import numpy as np
 import pandas as pd
 
 
+def stints_partita(ctx, pid: str) -> pd.DataFrame:
+    """I quintetti della partita (anche non verificati, con lo scarto dichiarato nei report)."""
+    f = getattr(ctx, "stints_partita", None)
+    if f is not None:
+        return f(pid)
+    st = ctx.stints
+    return st[st["partita_id"] == pid] if st is not None and not st.empty else pd.DataFrame()
+
+
+def nota_scarto(ctx, pid: str) -> str:
+    """La frase da aggiungere sotto grafici e tabelle quando i quintetti della partita non sono verificati."""
+    f = getattr(ctx, "scarto_quintetti", None)
+    e = f(pid) if f is not None else None
+    if e is None:
+        return ""
+    if e < 1:
+        return " In questa partita i quintetti ricostruiti non sono verificati: i valori sono indicativi."
+    return (f" In questa partita i quintetti ricostruiti si discostano fino a {e:.0f}' dai minuti del tabellino "
+            "per almeno un giocatore: i valori sono indicativi.")
+
+
 def _fine(periodi: int) -> int:
     return 2400 + 300 * max(0, periodi - 4)
 
@@ -18,7 +39,7 @@ def _fine(periodi: int) -> int:
 def turni(ctx, sid: int, pid: str) -> list[dict]:
     """[{giocatore_id, giocatore, intervalli [(inizio, fine) in secondi], minuti, piu_meno, titolare}]:
     prima il quintetto iniziale, poi gli altri nell'ordine in cui entrano."""
-    st = ctx.stints
+    st = stints_partita(ctx, pid)
     if st is None or st.empty:
         return []
     s = st[(st["squadra_id"] == sid) & (st["partita_id"] == pid)].sort_values("inizio")
@@ -56,7 +77,7 @@ def turni(ctx, sid: int, pid: str) -> list[dict]:
 
 def segmenti_squadra(ctx, sid: int, pid: str) -> list[tuple[float, float, int]]:
     """I tratti della squadra con lo stesso quintetto in campo: (inizio, fine, più/meno)."""
-    st = ctx.stints
+    st = stints_partita(ctx, pid)
     if st is None or st.empty:
         return []
     s = st[(st["squadra_id"] == sid) & (st["partita_id"] == pid)].sort_values("inizio")
