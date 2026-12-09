@@ -363,6 +363,8 @@ def render_giocatore(a: App):
                             hovertemplate="Media ult. 5: %{y:.1f}<extra></extra>")
             plot(fig, 390, bargap=0.4 if len(log) > 3 else 0.7)
 
+        from . import analisi
+        analisi.sezione_tiro_giocatore(a, gid, gsq)
         section("Game log")
         cols = {"giornata": "G.", "data": "Data", "avversario": "Avversario", "casa": "Casa",
                 "quintetto": "Q", "minuti": "Min", "punti": "Pt", "t2m": "2PM", "t2a": "2PA",

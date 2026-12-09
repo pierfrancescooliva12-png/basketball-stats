@@ -582,6 +582,8 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
                          S["small"])])]
     from . import mappa_tiro as MT
     el += MT.pdf_partita(ctx, partita_id, squadra_id, avv_id, S, W, noi, loro)
+    from . import azioni_report as AR
+    el += AR.pdf_partita(ctx, partita_id, squadra_id, avv_id, S, W, noi, loro)
 
     # 5. la partita: sintesi, confronto, andamento, quarti
     el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"]]

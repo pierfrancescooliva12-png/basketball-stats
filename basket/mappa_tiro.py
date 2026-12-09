@@ -28,6 +28,23 @@ ZONE = [("ferro", "Al ferro"), ("area", "Resto dell'area"), ("media", "Media dis
 NOMI_ZONE = dict(ZONE)
 MIN_TIRI = 8                        # sotto questi tiri la zona resta grigia (troppo pochi per un confronto)
 
+# Fasce disegnate sul campo (più fini delle zone delle tabelle): ferro, resto dell'area, cinque settori di
+# media distanza e cinque da tre. Sinistra/destra come si vede il campo nel disegno (canestro in basso).
+FASCE = [("ferro", "Al ferro"), ("area", "Resto dell'area"),
+         ("media_fsx", "Media · fondo sinistra"), ("media_sx", "Media · 45° sinistra"), ("media_c", "Media · centro"),
+         ("media_dx", "Media · 45° destra"), ("media_fdx", "Media · fondo destra"),
+         ("angolo_sx", "Tre · angolo sinistro"), ("tre_sx", "Tre · 45° sinistra"), ("tre_c", "Tre · centrale"),
+         ("tre_dx", "Tre · 45° destra"), ("angolo_dx", "Tre · angolo destro")]
+NOTA_FASCE = ("Fasce: al ferro (entro 1,8 m dal canestro), resto dell'area, cinque settori di media distanza e "
+              "cinque da tre (centro entro 22,5° dall'asse del canestro, fondo oltre 60°). Su ogni fascia: "
+              "segnati/tentati e %, quota dei tiri da quella fascia e quota media del campionato.")
+A_CENTRO, A_FONDO = 22.5, 60.0      # gradi dall'asse del canestro: centro entro 22,5°, fondo oltre 60°
+SOGLIE = (2.5, 7.5)                 # punti di % rispetto alla media: grigio entro 2,5, colore pieno oltre 7,5
+# dove scrivere le statistiche di ogni fascia (metri: X dalla linea di fondo, Y dalla laterale)
+POS_FASCE = {"ferro": (2.25, 7.5), "area": (4.65, 7.5), "media_c": (7.15, 7.5), "tre_c": (9.75, 7.5),
+             "media_sx": (5.3, 4.1), "media_dx": (5.3, 10.9), "media_fsx": (2.75, 3.0), "media_fdx": (2.75, 12.0),
+             "tre_sx": (7.6, 1.75), "tre_dx": (7.6, 13.25), "angolo_sx": (1.45, 1.3), "angolo_dx": (1.45, 13.7)}
+
 
 # ------------------------------------------------------------------ dati
 
@@ -48,7 +65,19 @@ def tiri(ev: pd.DataFrame) -> pd.DataFrame:
     t["segnato"] = t["tipo"].str.endswith("fatto")
     t["punti_tiro"] = np.where(t["segnato"], np.where(t["da3"], 3, 2), 0)
     t["zona_tiro"] = _zona(t["X"].to_numpy(), t["Y"].to_numpy(), t["da3"].to_numpy())
+    t["fascia"] = _fascia(t["X"].to_numpy(), t["Y"].to_numpy(), t["da3"].to_numpy())
     return t
+
+
+def _fascia(X, Y, da3) -> np.ndarray:
+    zona = _zona(X, Y, da3)
+    ang = np.degrees(np.arctan2(np.abs(Y - CANESTRO[1]), X - CANESTRO[0]))   # 0 = di fronte, 90 = sul fondo
+    lato = np.where(Y < CANESTRO[1], "sx", "dx")
+    media = np.where(ang <= A_CENTRO, "media_c",
+                     np.char.add(np.where(ang >= A_FONDO, "media_f", "media_"), lato))
+    tre = np.where(ang <= A_CENTRO, "tre_c", np.char.add("tre_", lato))
+    return np.select([zona == "ferro", zona == "area", zona == "media", zona == "angolo"],
+                     [zona, zona, media, np.char.add("angolo_", lato)], tre)
 
 
 def _zona(X, Y, da3) -> np.ndarray:
@@ -84,6 +113,24 @@ def per_zona(t: pd.DataFrame, rif: pd.DataFrame | None = None) -> pd.DataFrame:
     return pd.DataFrame(righe)
 
 
+def per_fascia(t: pd.DataFrame, rif: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Per fascia: tiri, segnati, %, quota dei tiri e (con rif) % e quota del campionato e la differenza
+    di % rispetto al campionato (in punti)."""
+    righe = []
+    n_tot = max(len(t), 1)
+    for f, nome in FASCE:
+        g = t[t["fascia"] == f] if not t.empty else t
+        r = {"fascia": f, "Fascia": nome, "tiri": len(g), "segnati": int(g["segnato"].sum()) if len(g) else 0,
+             "pct": 100 * g["segnato"].mean() if len(g) else np.nan, "quota": 100 * len(g) / n_tot}
+        if rif is not None and not rif.empty:
+            gr = rif[rif["fascia"] == f]
+            r["pct_lega"] = 100 * gr["segnato"].mean() if len(gr) else np.nan
+            r["quota_lega"] = 100 * len(gr) / max(len(rif), 1)
+            r["diff_pct"] = r["pct"] - r["pct_lega"]
+        righe.append(r)
+    return pd.DataFrame(righe)
+
+
 def stagione(ctx, sid: int, concessi: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(tiri della squadra, o delle avversarie se concessi; tiri di tutto il campionato)."""
     ev = ctx.ev
@@ -106,6 +153,17 @@ def partita(ctx, pid: str) -> pd.DataFrame:
     return tiri(ev[ev["partita_id"] == pid])
 
 
+def giocatore(ctx, gid: str, sid: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(tiri del giocatore con la squadra, tiri di tutto il campionato)."""
+    _, lega = stagione(ctx, sid)
+    if lega.empty:
+        return lega, lega
+    return lega[(lega["giocatore_id"] == gid) & (lega["squadra_id"] == sid)], lega
+
+
+MIN_TIRI_GIOCATORE = 5              # fasce colorate da 5 tiri in su nella mappa di un giocatore
+
+
 def disponibile(ctx, sid: int) -> bool:
     t, _ = stagione(ctx, sid)
     return len(t) >= 30
@@ -113,47 +171,85 @@ def disponibile(ctx, sid: int) -> bool:
 
 # ------------------------------------------------------------------ disegno
 
-def _colore(diff: float, n: int, meglio_alto: bool = True):
-    """Blu se la zona rende più della media (o, per i tiri concessi, se concede meno), arancio se il
-    contrario; più intenso quanto più è lontana. Grigio con pochi tiri."""
-    if n < MIN_TIRI or diff is None or (isinstance(diff, float) and math.isnan(diff)):
-        return colors.HexColor("#ebe8df")
-    v = diff if meglio_alto else -diff
-    k = min(abs(v) / 0.25, 1.0)
-    base = ST.BLU if v > 0 else ST.ARANCIO
+_GRIGIO_ZONA = colors.HexColor("#ebe8df")
+_NEUTRO = colors.HexColor("#cfccc2")
+
+
+def _mescola(base, k: float):
     chiaro = colors.HexColor("#f4f2eb")
-    return colors.Color(chiaro.red + (base.red - chiaro.red) * (0.15 + 0.6 * k),
-                        chiaro.green + (base.green - chiaro.green) * (0.15 + 0.6 * k),
-                        chiaro.blue + (base.blue - chiaro.blue) * (0.15 + 0.6 * k))
+    return colors.Color(*(c0 + (c1 - c0) * k for c0, c1 in ((chiaro.red, base.red), (chiaro.green, base.green),
+                                                             (chiaro.blue, base.blue))))
 
 
-def campo(larghezza: float, zone: pd.DataFrame | None = None, punti: pd.DataFrame | None = None,
-          titolo: str = "", meglio_alto: bool = True, colore_punti=None) -> Drawing:
-    """Metà campo con il canestro in basso: zone colorate rispetto al campionato (zone da per_zona
-    con diff_ppt), etichette «% · tiri» per zona, e i tiri uno per uno (punti: segnati pieni, sbagliati
-    vuoti)."""
+# le cinque classi della legenda, da molto peggio a molto meglio della media
+CLASSI = [(_mescola(ST.ARANCIO, 0.95), "−7,5 e oltre"), (_mescola(ST.ARANCIO, 0.45), "−5"), (_NEUTRO, "0"),
+          (_mescola(ST.BLU, 0.45), "+5"), (_mescola(ST.BLU, 0.95), "+7,5 e oltre")]
+
+
+def classe(diff: float, meglio_alto: bool = True) -> int:
+    """0-4: in quale classe della legenda cade una differenza di % rispetto alla media del campionato."""
+    v = diff if meglio_alto else -diff
+    if abs(v) < SOGLIE[0]:
+        return 2
+    forte = abs(v) >= SOGLIE[1]
+    return (4 if forte else 3) if v > 0 else (0 if forte else 1)
+
+
+def _colore(diff, n: int, meglio_alto: bool = True, min_tiri: int = MIN_TIRI):
+    """Colore della fascia: blu se la % è sopra la media del campionato nella stessa fascia (nei tiri
+    concessi: se è sotto), arancio se il contrario, a due intensità; grigio con troppo pochi tiri."""
+    if n < max(min_tiri, 1) or diff is None or (isinstance(diff, float) and math.isnan(diff)):
+        return _GRIGIO_ZONA
+    return CLASSI[classe(diff, meglio_alto)][0]
+
+
+def _f(v, suf="%"):
+    return "–" if v is None or (isinstance(v, float) and math.isnan(v)) else f"{v:.0f}{suf}"
+
+
+def campo(larghezza: float, fasce: pd.DataFrame | None = None, punti: pd.DataFrame | None = None,
+          titolo: str = "", meglio_alto: bool = True, colore_punti=None, min_tiri: int = MIN_TIRI) -> Drawing:
+    """Metà campo con il canestro in basso. Le fasce (da per_fascia) sono colorate secondo la % rispetto
+    alla media del campionato nella stessa fascia e portano le loro statistiche (segnati/tentati, %, quota
+    dei tiri della squadra e quota media del campionato); sopra, i tiri uno per uno (punti: segnati pieni,
+    sbagliati vuoti)."""
     scala = larghezza / LARGO
     alt_campo = VISTA_X * scala
     testa = 5 * mm if titolo else 0
     dw = Drawing(larghezza, alt_campo + testa)
     P = lambda X, Y: (Y * scala, X * scala)  # noqa: E731  (metri -> punti del disegno)
 
-    # zone colorate, a strisce orizzontali di 10 cm (ogni striscia divisa nei tratti della stessa zona)
-    if zone is not None and not zone.empty and "diff_ppt" in zone.columns:
-        col = {r.zona: _colore(r.diff_ppt, r.tiri, meglio_alto) for r in zone.itertuples()}
+    # fasce colorate, a strisce orizzontali di 10 cm (ogni striscia divisa nei tratti della stessa fascia)
+    if fasce is not None and not fasce.empty:
+        col = {r.fascia: _colore(getattr(r, "diff_pct", np.nan), r.tiri, meglio_alto, min_tiri)
+               for r in fasce.itertuples()}
         passo = 0.1
         for X in np.arange(0, VISTA_X, passo):
             Ys = np.arange(0, LARGO, passo) + passo / 2
             Xs = np.full_like(Ys, X + passo / 2)
-            oltre = _oltre_arco(Xs, Ys)
-            z = _zona(Xs, Ys, oltre)
+            z = _fascia(Xs, Ys, _oltre_arco(Xs, Ys))
             inizio = 0
             for i in range(1, len(Ys) + 1):
                 if i == len(Ys) or z[i] != z[inizio]:
                     x0, y0 = P(X, inizio * passo)
                     dw.add(Rect(x0, y0, (i - inizio) * passo * scala + 0.2, passo * scala + 0.2,
-                                fillColor=col.get(z[inizio]), strokeColor=None))
+                                fillColor=col.get(z[inizio], _GRIGIO_ZONA), strokeColor=None))
                     inizio = i
+        # confini tra le fasce, tratteggiati in bianco
+        bordo = {"strokeColor": colors.white, "strokeWidth": 0.6, "strokeDashArray": [1.5, 1.5]}
+        for segno in (-1, 1):
+            for gradi, fino in ((A_CENTRO, 99.0), (A_FONDO, R_TRE)):
+                a = math.radians(gradi)
+                dx, dy = math.cos(a), segno * math.sin(a)
+                # dal bordo dell'area (fuori dall'area) fino all'arco, o fino al bordo del disegno
+                d0 = min((AREA_X - CANESTRO[0]) / dx, AREA_Y / abs(dy))
+                d1 = min(fino, (VISTA_X - CANESTRO[0]) / dx, (CANESTRO[1] - ANGOLO_Y + 0.9) / abs(dy))
+                dw.add(Line(*P(CANESTRO[0] + d0 * dx, CANESTRO[1] + d0 * dy),
+                            *P(CANESTRO[0] + d1 * dx, CANESTRO[1] + d1 * dy), **bordo))
+            dw.add(Line(*P(ANGOLO_X, CANESTRO[1] + segno * 7.5), *P(ANGOLO_X, CANESTRO[1] + segno * (7.5 - ANGOLO_Y)),
+                        **bordo))
+        fx, fy = P(*CANESTRO)
+        dw.add(Circle(fx, fy, R_FERRO * scala, fillColor=None, **bordo))
 
     linea = dict(strokeColor=ST.INK, strokeWidth=0.7)
     dw.add(Rect(0, 0, LARGO * scala, alt_campo, fillColor=None, **linea))
@@ -177,7 +273,7 @@ def campo(larghezza: float, zone: pd.DataFrame | None = None, punti: pd.DataFram
     dw.add(Line(*P(1.2, CANESTRO[1] - 0.9), *P(1.2, CANESTRO[1] + 0.9), strokeColor=ST.INK, strokeWidth=1.2))
 
     if punti is not None and not punti.empty:
-        c = colore_punti or ST.INK      # pieno e scuro: si legge su ogni colore di zona
+        c = colore_punti or ST.INK      # pieno e scuro: si legge su ogni colore di fascia
         for r in punti[punti["X"] <= VISTA_X].itertuples():
             x, y = P(r.X, r.Y)
             if r.segnato:
@@ -185,21 +281,42 @@ def campo(larghezza: float, zone: pd.DataFrame | None = None, punti: pd.DataFram
             else:
                 dw.add(Circle(x, y, 1.5, fillColor=colors.white, strokeColor=ST.INK, strokeWidth=0.5))
 
-    if zone is not None and not zone.empty:
-        posizioni = {"ferro": (0.6, 7.5), "area": (4.3, 7.5), "media": (4.5, 2.6), "angolo": (1.3, 0.25),
-                     "tre": (9.0, 7.5)}
-        for r in zone.itertuples():
-            if r.zona not in posizioni or not r.tiri:
+    # statistiche di ogni fascia in un riquadro scuro: segnati/tentati e %, quota dei tiri, quota media
+    if fasce is not None and not fasce.empty:
+        corpo = max(4.0, min(5.4, larghezza / 46))
+        for r in fasce.itertuples():
+            if r.fascia not in POS_FASCE or not r.tiri:
                 continue
-            X, Y = posizioni[r.zona]
-            x, y = P(X, Y)
-            ancora = "start" if r.zona == "angolo" else "middle"
-            pct = f"{r.pct:.0f}%".replace(".", ",")
-            dw.add(String(x, y + 1, pct, fontName="Sans-Semi", fontSize=7.5, fillColor=ST.INK, textAnchor=ancora))
-            dw.add(String(x, y - 6, f"{r.tiri} tiri", fontName="Sans", fontSize=5.8, fillColor=ST.GRIGIO,
-                          textAnchor=ancora))
+            x, y = P(*POS_FASCE[r.fascia])
+            righe = [(f"{r.segnati}/{r.tiri} · {_f(r.pct)}", "Sans-Semi"), (f"quota {_f(r.quota)}", "Sans")]
+            if not math.isnan(getattr(r, "quota_lega", np.nan)):
+                righe.append((f"media {_f(r.quota_lega)}", "Sans"))
+            lw = corpo * 0.56 * max(len(t) for t, _ in righe) + 3
+            lh = corpo * 1.15 * len(righe) + 2
+            dw.add(Rect(x - lw / 2, y - lh / 2, lw, lh, rx=1.2, ry=1.2, fillColor=ST.INK, strokeColor=None,
+                        fillOpacity=0.82))
+            for k, (testo, font) in enumerate(righe):
+                yy = y + lh / 2 - 1 - corpo * (k + 0.92) * 1.15 + corpo * 0.2
+                dw.add(String(x, yy, testo, fontName=font, fontSize=corpo, fillColor=colors.white,
+                              textAnchor="middle"))
     if titolo:
         dw.add(String(0, alt_campo + 1.5 * mm, titolo, fontName="Sans-Semi", fontSize=8.5, fillColor=ST.INK))
+    return dw
+
+
+def legenda(larghezza: float, meglio_alto: bool = True) -> Drawing:
+    """Le cinque classi di colore: % della fascia rispetto alla media del campionato, in punti."""
+    dw = Drawing(larghezza, 9.5 * mm)
+    testo = ("% della fascia rispetto alla media del campionato, in punti" if meglio_alto else
+             "% concessa nella fascia rispetto alla media del campionato, in punti (meno è meglio)")
+    dw.add(String(0, 6.6 * mm, testo, fontName="Sans", fontSize=6.3, fillColor=ST.GRIGIO))
+    classi = CLASSI if meglio_alto else CLASSI[::-1]
+    etichette = [e for _, e in CLASSI]
+    passo = min(17 * mm, larghezza / 5)
+    for k, (c, _) in enumerate(classi):
+        dw.add(Rect(k * passo, 1 * mm, passo - 1 * mm, 4 * mm, rx=1.5, ry=1.5, fillColor=c, strokeColor=None))
+        dw.add(String(k * passo + (passo - 1 * mm) / 2, 2.25 * mm, etichette[k], fontName="Sans", fontSize=5.8,
+                      fillColor=colors.white if k in (0, 4) else ST.INK, textAnchor="middle"))
     return dw
 
 
@@ -238,8 +355,9 @@ def pdf_stagione(ctx, sid: int, S, W, nome: str) -> list:
         return []
     zn, zl = per_zona(noi, lega), per_zona(loro, lega)
     w = (W - 8 * mm) / 2
-    disegni = Table([[campo(w, zn, titolo=f"I tiri di {nome}"),
-                      campo(w, zl, titolo="I tiri concessi alle avversarie", meglio_alto=False)]],
+    disegni = Table([[campo(w, per_fascia(noi, lega), titolo=f"I tiri di {nome}"),
+                      campo(w, per_fascia(loro, lega), titolo="I tiri concessi alle avversarie", meglio_alto=False)],
+                     [legenda(w), legenda(w, meglio_alto=False)]],
                     colWidths=[w + 4 * mm, w + 4 * mm])
     disegni.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     return [KeepTogether([
@@ -250,11 +368,40 @@ def pdf_stagione(ctx, sid: int, S, W, nome: str) -> list:
         Spacer(1, 3),
         Paragraph("I tiri concessi", S["h3"]) if "h3" in S else Spacer(1, 1),
         _tabella(zl, S, W, meglio_alto=False),
-        Paragraph(f"Su ogni zona la % realizzata e i tiri tentati, in {len(noi)} tiri con la posizione registrata. "
-                  "Colore rispetto ai punti per tiro della media del campionato nella stessa zona: blu se la "
-                  "squadra rende di più (nei tiri concessi: se concede di meno), arancio se il contrario; grigio "
-                  f"con meno di {MIN_TIRI} tiri. Quota: quanti dei tiri arrivano da quella zona. «Al ferro» entro "
-                  "1,8 m dal canestro.", S["small"]), Spacer(1, 4)])]
+        Paragraph(f"{len(noi)} tiri con la posizione registrata. {NOTA_FASCE} Colore della fascia: % rispetto "
+                  "alla media del campionato nella stessa fascia, blu se la squadra tira meglio (nei tiri concessi: "
+                  f"se concede di meno), arancio se il contrario, grigio con meno di {MIN_TIRI} tiri. Nelle tabelle "
+                  "le zone, con i punti per tiro.", S["small"]), Spacer(1, 4)])]
+
+
+def pdf_giocatori(ctx, sid: int, S, W, n: int = 4, min_tiri: int = 40) -> list:
+    """Scouting: le mappe a fasce dei giocatori che tirano di più (fino a n), due per riga."""
+    from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
+    noi, lega = stagione(ctx, sid)
+    if noi.empty:
+        return []
+    conta = noi["giocatore_id"].value_counts()
+    scelti = [g for g, k in conta.items() if g and k >= min_tiri][:n]
+    if not scelti:
+        return []
+    w = (W - 8 * mm) / 2
+    celle = []
+    for g in scelti:
+        t = noi[noi["giocatore_id"] == g]
+        celle.append(campo(w, per_fascia(t, lega), punti=None,
+                           titolo=f"{ctx.nomi_giocatori.get(g, g)} · {int(t['segnato'].sum())}/{len(t)}",
+                           min_tiri=MIN_TIRI_GIOCATORE))
+    if len(celle) % 2:
+        celle.append(Spacer(1, 1))
+    righe = [celle[i:i + 2] for i in range(0, len(celle), 2)] + [[legenda(w), Spacer(1, 1)]]
+    tab = Table(righe, colWidths=[w + 4 * mm, w + 4 * mm])
+    tab.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                             ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    return [KeepTogether([
+        Paragraph("Mappe di tiro dei giocatori · chi tira di più", S["h2"]), tab,
+        Paragraph(f"I giocatori con più tiri dal campo in stagione (almeno {min_tiri}). {NOTA_FASCE} Colore della "
+                  "fascia: % del giocatore rispetto alla media del campionato nella stessa fascia (blu meglio, "
+                  f"arancio peggio), da {MIN_TIRI_GIOCATORE} tiri in su.", S["small"]), Spacer(1, 4)])]
 
 
 def pdf_partita(ctx, pid: str, sid: int, avv: int, S, W, nome: str, avversario: str) -> list:
@@ -268,15 +415,16 @@ def pdf_partita(ctx, pid: str, sid: int, avv: int, S, W, nome: str, avversario: 
     celle = []
     for s, n in ((sid, nome), (avv, avversario)):
         ts = t[t["squadra_id"] == s]
-        celle.append(campo(w, per_zona(ts, lega), punti=ts, titolo=f"{n} · {int(ts['segnato'].sum())}/{len(ts)}"))
-    disegni = Table([celle], colWidths=[w + 4 * mm, w + 4 * mm])
+        celle.append(campo(w, per_fascia(ts, lega), punti=ts, titolo=f"{n} · {int(ts['segnato'].sum())}/{len(ts)}",
+                           min_tiri=1))
+    disegni = Table([celle, [legenda(w), legenda(w)]], colWidths=[w + 4 * mm, w + 4 * mm])
     disegni.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     return [KeepTogether([
         Paragraph("Mappa di tiro · i tiri della partita", S["h2"]), disegni,
-        Paragraph("Ogni punto è un tiro dal campo: pieno se segnato, vuoto se sbagliato. Su ogni zona la % "
-                  "realizzata e i tiri tentati; il colore della zona confronta i punti per tiro della partita "
-                  "con la media del campionato nella stessa zona (blu meglio, arancio peggio, grigio con meno di "
-                  f"{MIN_TIRI} tiri).", S["small"]), Spacer(1, 4)])]
+        Paragraph(f"Ogni punto è un tiro dal campo: pieno se segnato, vuoto se sbagliato. {NOTA_FASCE} Il colore "
+                  "confronta la % della partita con la media del campionato nella stessa fascia (blu meglio, "
+                  "arancio peggio, grigio senza tiri): con pochi tiri per fascia il colore oscilla molto.",
+                  S["small"]), Spacer(1, 4)])]
 
 
 def svg(drawing: Drawing) -> str:

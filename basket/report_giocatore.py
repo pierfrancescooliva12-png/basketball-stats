@@ -442,6 +442,13 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     if av:
         _, h2 = av[0].wrap(W, A4[1])
         storia += [PageBreak(), av[0], KeepInFrame(W, A4[1] - 12 * mm - 14 * mm - 12 - h2, av[1:], mode="shrink")]
+    try:                                    # terza pagina (Serie A e femminile): mappa di tiro e tiro per tipo
+        from . import azioni_report as AR
+        tiro = AR.pdf_giocatore(ctx, sid, gid, S, W, nome, squadra, stagione)
+    except Exception:  # noqa: BLE001
+        tiro = []
+    if tiro:
+        storia += [PageBreak()] + tiro
     doc.build(storia, onFirstPage=pagina, onLaterPages=pagina)
     return buf.getvalue()
 

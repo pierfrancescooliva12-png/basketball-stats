@@ -1,6 +1,7 @@
 """Post-partita sulla piattaforma: statistiche per quarto, punti reali e attesi, box score avanzato e
 quintetti della partita."""
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -110,22 +111,54 @@ def _mappa(a, sid, avv, pid, nome, avversario):
     c1, c2 = st.columns(2)
     for col, s, n in ((c1, sid, nome), (c2, avv, avversario)):
         ts = t[t["squadra_id"] == s]
-        col.markdown(MT.svg(MT.campo(300, MT.per_zona(ts, lega), punti=ts,
+        col.markdown(MT.svg(MT.campo(300, MT.per_fascia(ts, lega), punti=ts, min_tiri=1,
                                      titolo=f"{n} · {int(ts['segnato'].sum())}/{len(ts)}")), unsafe_allow_html=True)
-    note_html("Ogni punto è un tiro dal campo: pieno se segnato, vuoto se sbagliato. Su ogni zona la % realizzata e "
-              "i tiri tentati; il colore confronta i punti per tiro della partita con la media del campionato nella "
-              f"stessa zona (blu meglio, arancio peggio, grigio con meno di {MT.MIN_TIRI} tiri).")
+        col.markdown(MT.svg(MT.legenda(300)), unsafe_allow_html=True)
+    note_html(f"Ogni punto è un tiro dal campo: pieno se segnato, vuoto se sbagliato. {MT.NOTA_FASCE} Il colore "
+              "confronta la % della partita con la media del campionato nella stessa fascia (blu meglio, arancio "
+              "peggio, grigio senza tiri): con pochi tiri per fascia il colore oscilla molto.")
+
+
+def _per_tipo(e, sid, avv, nome, avversario):
+    from basket import azioni as AZ
+    t = e[e["tipo"].isin(AZ.TIRI_CAMPO)]
+    righe = []
+    for k, tipo in AZ.TIPI_TIRO:
+        x, y = t[(t["tipo_tiro"] == k) & (t["squadra_id"] == sid)], t[(t["tipo_tiro"] == k) & (t["squadra_id"] == avv)]
+        if len(x) or len(y):
+            righe.append({"Tipo di tiro": tipo, f"{nome} segnati": int(x["segnato"].sum()), f"{nome} tiri": len(x),
+                          f"{nome} assistiti": int(x["assistito"].sum()),
+                          f"{avversario} segnati": int(y["segnato"].sum()), f"{avversario} tiri": len(y),
+                          f"{avversario} assistiti": int(y["assistito"].sum())})
+    show(pd.DataFrame(righe), voci=[])
+    p = e[e["tipo"] == "persa"]
+    righe = []
+    for k, tipo in AZ.TIPI_PERSA:
+        x, y = p[(p["tipo_persa"] == k) & (p["squadra_id"] == sid)], p[(p["tipo_persa"] == k) & (p["squadra_id"] == avv)]
+        if len(x) or len(y):
+            righe.append({"Palla persa": tipo, f"{nome}": len(x), f"{nome} recuperate dagli avversari":
+                          int(x["rubata_da"].notna().sum()), f"{avversario}": len(y),
+                          f"{avversario} recuperate dagli avversari": int(y["rubata_da"].notna().sum())})
+    if righe:
+        show(pd.DataFrame(righe), voci=[])
+    note_html("Tipo di tiro e di palla persa come li registra la cronaca. Assistiti: canestri arrivati da un assist.")
 
 
 def render(a, sid: int, avv: int, pid: str, nome: str, avversario: str):
+    from basket import azioni as AZ
     from basket import mappa_tiro as MT
+    extra = []
     if len(MT.partita(a.ctx, pid)) >= 20:
-        t1, t2, t3, t4, t5 = st.tabs(["Quarto per quarto", "Punti reali e attesi", "Box score avanzato", "Quintetti",
-                                      "Mappa di tiro"])
-        with t5:
-            _mappa(a, sid, avv, pid, nome, avversario)
-    else:
-        t1, t2, t3, t4 = st.tabs(["Quarto per quarto", "Punti reali e attesi", "Box score avanzato", "Quintetti"])
+        extra.append(("Mappa di tiro", lambda: _mappa(a, sid, avv, pid, nome, avversario)))
+    e = AZ.partita(a.ctx, pid)
+    if not e.empty:
+        extra.append(("Tiri e perse per tipo", lambda: _per_tipo(e, sid, avv, nome, avversario)))
+    schede = st.tabs(["Quarto per quarto", "Punti reali e attesi", "Box score avanzato", "Quintetti"]
+                     + [t for t, _ in extra])
+    t1, t2, t3, t4 = schede[:4]
+    for scheda, (_, fn) in zip(schede[4:], extra):
+        with scheda:
+            fn()
     with t1:
         _quarti(a, sid, avv, pid, nome, avversario)
     with t2:

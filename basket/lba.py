@@ -138,6 +138,7 @@ TIPI = {"2 punti segnato": "tiro2_fatto", "2 punti sbagliato": "tiro2_sbagliato"
         "Rimbalzo offensivo": "rimb_off", "Rimbalzo difensivo": "rimb_dif",
         "Rimbalzi offensivi di squadra": "rimb_off", "Rimbalzi difensivi di squadra": "rimb_dif",
         "Assist": "assist", "Palla persa": "persa", "Palla persa di squadra": "persa",
+        "Palle perse di squadra": "persa",
         "Palla recuperata": "recupero", "Stoppata": "stoppata", "Stoppata subita": "stoppata_subita",
         "Fallo commesso": "fallo", "Fallo Subito": "fallo_subito", "Ingresso": "cambio", "Uscita": "uscita",
         "Time Out": "timeout"}
