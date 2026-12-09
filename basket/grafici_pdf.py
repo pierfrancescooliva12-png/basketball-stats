@@ -7,15 +7,17 @@
 - confronto_squadre: le due squadre a specchio voce per voce (post-partita)
 - ciambelle: punti da seconda occasione, contropiede, palle perse, in area (post-partita)
 - fasi_partita: il tiro nelle fasi dell'azione, partita contro media stagionale
+- percentili: la partita rispetto a tutte le partite del campionato (0-100), squadra e avversario
 Colori: squadra blu, avversari grigio; margine positivo blu, negativo arancio-rosso.
 Ogni grafico ha etichette di testo: il colore non è mai l'unica informazione.
 """
 
 import math
 
-from reportlab.graphics.shapes import Drawing, Line, PolyLine, Polygon, Rect, String
+from reportlab.graphics.shapes import Drawing, Line, Polygon, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.units import mm
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from . import pdf_stile as ST
 
@@ -39,13 +41,15 @@ def andamento_partita(punti: list[tuple[float, int]], periodi: int, larghezza, a
     dw = Drawing(larghezza, altezza)
     sx, dx, top, bot = 12 * mm, larghezza - 4 * mm, altezza - 8 * mm, 7 * mm
     fine = 2400 + 300 * max(0, periodi - 4)
-    mx = max(8, max(abs(m) for _, m in punti) if punti else 8)
-    mx = (int(mx / 5) + 1) * 5
+    picco = max(abs(m) for _, m in punti) if punti else 0
+    passo_y = 5 if picco <= 20 else 10                  # tacche a passo tondo
+    mx = max(10, passo_y * math.ceil((picco + 1) / passo_y))
     X = lambda t: sx + (dx - sx) * t / fine  # noqa: E731
     Y = lambda m: bot + (top - bot) * (m + mx) / (2 * mx)  # noqa: E731
     y0 = Y(0)
-    for v in (mx, mx // 2, -mx // 2, -mx):              # griglia leggera
-        dw.add(Line(sx, Y(v), dx, Y(v), strokeColor=ST.LINEA, strokeWidth=0.3))
+    for v in range(-mx, mx + 1, passo_y if mx <= 20 else 2 * passo_y):     # griglia leggera
+        if v:
+            dw.add(Line(sx, Y(v), dx, Y(v), strokeColor=ST.LINEA, strokeWidth=0.3))
         _testo(dw, sx - 2 * mm, Y(v) - 2, f"{'+' if v > 0 else ''}{v}", 6, GRIGIO_T, ancora="end")
     for k in range(1, periodi):                         # separatori dei periodi
         t = 600 * k if k <= 4 else 2400 + 300 * (k - 4)
@@ -102,7 +106,7 @@ def quarti(righe: list[tuple[str, float, float]], larghezza, altezza=40 * mm, no
         _testo(dw, cx, bot - 4.5 * mm, q, 6.5, GRIGIO_T, ancora="middle")
     dw.add(Rect(sx, altezza - 5, 5, 5, fillColor=ST.BLU, strokeColor=None))
     _testo(dw, sx + 7, altezza - 4.6, nome, 6.5)
-    off = sx + 12 + len(nome) * 3.4
+    off = sx + 7 + stringWidth(nome, "Sans", 6.5) + 4 * mm
     dw.add(Rect(off, altezza - 5, 5, 5, fillColor=AVV, strokeColor=None))
     _testo(dw, off + 7, altezza - 4.6, avversario, 6.5)
     return dw
@@ -127,8 +131,9 @@ def composizione_punti(righe: list[tuple[str, float, float, float]], larghezza, 
         for (col, testo_col, _), v in zip(colori, (p2, p3, tl)):
             w = (dx - etich) * v / tot
             dw.add(Rect(x, y, max(0.3, w - 1), 5.5 * mm, fillColor=col, strokeColor=None))
-            if w > 9 * mm:
-                _testo(dw, x + w / 2, y + 1.9 * mm, f"{_it(100 * v / tot)}%", 6.5, testo_col, "Sans-Semi", "middle")
+            if v and w > 5.5 * mm:
+                _testo(dw, x + w / 2, y + 1.9 * mm, f"{_it(100 * v / tot)}%", 6.5 if w > 9 * mm else 5.6,
+                       testo_col, "Sans-Semi", "middle")
             x += w
     return dw
 
@@ -228,8 +233,8 @@ MEDIA_CHIARA = colors.HexColor("#9dbfea")      # la media stagionale accanto al 
 def confronto_squadre(righe: list[tuple[str, float, float, str, str]], larghezza, nome: str, avversario: str,
                       riga_h=5.6 * mm):
     """Le due squadre a specchio, una voce per riga: [(voce, valore squadra, valore avversario, testo
-    squadra, testo avversario)]. Ogni riga ha la sua scala (la barra più lunga arriva in fondo): si
-    confrontano le due squadre voce per voce. Squadra a sinistra in blu, avversario a destra in grigio."""
+    squadra, testo avversario)]. Le voci in % (nome che finisce con «%») hanno la stessa scala 0-100,
+    le altre la loro scala (la barra più lunga arriva in fondo): si confrontano le due squadre voce per voce. Squadra a sinistra in blu, avversario a destra in grigio."""
     alto = 7 * mm + len(righe) * riga_h
     dw = Drawing(larghezza, alto)
     centro = 24 * mm                                    # colonna delle voci
@@ -241,7 +246,7 @@ def confronto_squadre(righe: list[tuple[str, float, float, str, str]], larghezza
     for i, (voce, a, b, ta, tb) in enumerate(righe):
         y = alto - 7 * mm - (i + 1) * riga_h + 0.8 * mm
         h = riga_h - 1.6 * mm
-        mx = max(a or 0, b or 0) or 1
+        mx = 100 if voce.endswith("%") else (max(a or 0, b or 0) or 1)
         wa, wb = mezza * (a or 0) / mx, mezza * (b or 0) / mx
         xa = cx - centro / 2 - 1.5 * mm
         xb = cx + centro / 2 + 1.5 * mm
@@ -327,4 +332,41 @@ def fasi_partita(righe: list[tuple[str, str, float, float]], larghezza, titolo: 
                    ST.INK if k == 0 else GRIGIO_T, "Sans-Semi" if k == 0 else "Sans", "middle")
         _testo(dw, cx, bot - 3.6 * mm, fase, 6.5, ST.INK, "Sans-Semi", "middle")
         _testo(dw, cx, bot - 6.8 * mm, sotto, 5.8, GRIGIO_T, ancora="middle")
+    return dw
+
+
+def percentili(righe: list[tuple[str, float | None, float | None, str, str]], larghezza, nome: str,
+               avversario: str, riga_h=6.2 * mm):
+    """righe: [(voce, percentile squadra, percentile avversario, valore squadra, valore avversario)]:
+    dove si colloca la partita tra tutte quelle del campionato (0 = la più bassa, 100 = la più alta),
+    due barre sottili per voce su una scala comune 0-100 con le tacche a 25, 50 e 75."""
+    alto = 12 * mm + len(righe) * riga_h
+    dw = Drawing(larghezza, alto)
+    etich, val_w = 30 * mm, 30 * mm
+    sx, dx = etich, larghezza - val_w
+    top, bot = alto - 9 * mm, 4 * mm
+    def X(p):
+        return sx + (dx - sx) * p / 100
+    dw.add(Rect(sx, alto - 5, 5, 5, fillColor=ST.BLU, strokeColor=None))
+    _testo(dw, sx + 7, alto - 4.6, nome, 6.5)
+    off = sx + 7 + stringWidth(nome, "Sans", 6.5) + 4 * mm
+    dw.add(Rect(off, alto - 5, 5, 5, fillColor=AVV, strokeColor=None))
+    _testo(dw, off + 7, alto - 4.6, avversario, 6.5)
+    _testo(dw, dx + 2 * mm, alto - 4.6, "percentile · valore", 6.2, GRIGIO_T)
+    for p in (0, 25, 50, 75, 100):
+        dw.add(Line(X(p), bot, X(p), top, strokeColor=ST.INK if p == 50 else ST.LINEA,
+                    strokeWidth=0.6 if p == 50 else 0.3, strokeDashArray=None if p in (0, 50) else [1.5, 1.5]))
+        _testo(dw, X(p), bot - 3.2 * mm, f"{p}°" if p else "0", 5.8, GRIGIO_T, ancora="middle")
+    h = (riga_h - 2 * mm) / 2
+    for i, (voce, pa, pb, ta, tb) in enumerate(righe):
+        y = top - (i + 1) * riga_h + 1 * mm
+        _testo(dw, 0, y + h - 1.8, voce, 6.8, ST.INK)
+        for k, (p, col, t) in enumerate(((pa, ST.BLU, ta), (pb, AVV, tb))):
+            yy = y + h - k * (h + 0.6)
+            if p is None or math.isnan(p):
+                _testo(dw, sx + 1, yy + 0.4, "–", 6, GRIGIO_T)
+                continue
+            dw.add(Rect(sx, yy, max(0.6, X(p) - sx), h, rx=1, ry=1, fillColor=col, strokeColor=None))
+            _testo(dw, dx + 2 * mm, yy + 0.4, f"{int(round(p))}° · {t}", 6.2, ST.BLU if k == 0 else GRIGIO_T,
+                   "Sans-Semi" if k == 0 else "Sans")
     return dw

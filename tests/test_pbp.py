@@ -149,3 +149,23 @@ def test_iterative_reconstruction_improves_old_season_game():
     assert best["errore_minuti"] <= base["errore_minuti"]
     assert best["quintetti_ok"]
     assert sum(s["punti_fatti"] for s in st if s["lato"] == "casa") == 83
+
+
+def test_tiri_per_fase_fasce_e_di_cui():
+    import pandas as pd
+
+    from basket import pbp as P
+    base = {"campionato_id": "c", "partita_id": "p", "periodo": 1, "giocatore_id": "g", "punti": 0}
+    ev = pd.DataFrame([
+        {**base, "squadra_id": 1, "avversario_id": 2, "tipo": "rimb_dif", "secondi": 10},
+        {**base, "squadra_id": 1, "avversario_id": 2, "tipo": "tiro2_sbagliato", "secondi": 32},  # 22": ultimi
+        {**base, "squadra_id": 1, "avversario_id": 2, "tipo": "rimb_off", "secondi": 33},
+        {**base, "squadra_id": 1, "avversario_id": 2, "tipo": "tiro2_sbagliato", "secondi": 35},  # 2ª, 0-8
+        {**base, "squadra_id": 1, "avversario_id": 2, "tipo": "rimb_off", "secondi": 36},
+        {**base, "squadra_id": 1, "avversario_id": 2, "tipo": "tiro3_sbagliato", "secondi": 47},  # 2ª, 11": ultimi
+    ])
+    t = P.tiri_per_fase(ev)
+    assert list(t["fase"]) == ["16-24", "seconda", "seconda"]
+    assert list(t["fascia"]) == ["16-24", "0-8", "8-16"]
+    assert list(t["seconda"]) == [False, True, True]
+    assert list(t["ultimi"]) == [True, False, True]
