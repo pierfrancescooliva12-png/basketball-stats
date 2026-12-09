@@ -188,7 +188,10 @@ def dati_andamento(ctx, sid: int, pid: str) -> tuple[list[tuple[float, int]], in
         t_max = max(t_max, float(t))                    # qualche evento ha il tempo fuori ordine
         v = int(v)
         if v != ultimo:
-            punti.append((t_max, v))
+            if punti and punti[-1][0] == t_max:         # più canestri nello stesso istante: conta l'ultimo
+                punti.pop()
+            if not punti or punti[-1][1] != v:
+                punti.append((t_max, v))
             ultimo = v
     return punti, max(4, int(e["periodo"].max()))
 
@@ -452,3 +455,109 @@ def rotazione(righe: list[tuple[str, list[float]]], larghezza, riga_h=4.6 * mm):
         _testo(dw, x + 6.5, alto - 4, f"{q}%", 5.8, GRIGIO_T)
     _testo(dw, sx + 5 * 13 * mm, alto - 4, "delle partite in campo in quel minuto", 5.8, GRIGIO_T)
     return dw
+
+
+def rotazioni_andamento(punti: list[tuple[float, int]], periodi: int, blocchi: list, larghezza,
+                        nome="", avversario="", alto_linea=34 * mm, riga_h=4.3 * mm):
+    """In alto il vantaggio della squadra minuto per minuto; sotto, per ogni blocco (squadra), chi era in
+    campo: una barra per ogni turno. blocchi: [(titolo, colore, [(giocatore, [(inizio, fine)], più/meno,
+    minuti)])]. A destra minuti e più/meno di ogni giocatore. Stesso asse del tempo per tutto."""
+    etich, destra = 30 * mm, 17 * mm
+    righe = sum(len(b[2]) + 1 for b in blocchi)
+    alto = alto_linea + righe * riga_h + 14 * mm
+    dw = Drawing(larghezza, alto)
+    sx, dx = etich, larghezza - destra
+    fine = 2400 + 300 * max(0, periodi - 4)
+    X = lambda t: sx + (dx - sx) * min(max(t, 0), fine) / fine  # noqa: E731
+    # ---- vantaggio
+    top, bot = alto - 6 * mm, alto - 6 * mm - alto_linea + 4 * mm
+    picco = max(abs(m) for _, m in punti) if punti else 0
+    passo_y = 5 if picco <= 20 else 10
+    mx = max(10, passo_y * math.ceil((picco + 1) / passo_y))
+    Y = lambda m: bot + (top - bot) * (m + mx) / (2 * mx)  # noqa: E731
+    y0 = Y(0)
+    for v in range(-mx, mx + 1, passo_y if mx <= 20 else 2 * passo_y):
+        if v:
+            dw.add(Line(sx, Y(v), dx, Y(v), strokeColor=ST.LINEA, strokeWidth=0.3))
+        _testo(dw, sx - 2 * mm, Y(v) - 2, f"{'+' if v > 0 else ''}{v}", 6, GRIGIO_T, ancora="end")
+    _testo(dw, 0, (top + bot) / 2 - 2, "Vantaggio", 6.6, ST.INK, "Sans-Semi")
+    pts = [(0.0, 0)] + list(punti) + [(fine, punti[-1][1] if punti else 0)]
+    gradini = []
+    for (t, m), (t2, _) in zip(pts, pts[1:], strict=False):
+        gradini += [(X(t), Y(m)), (X(t2), Y(m))]
+    for segno, colore in ((1, BLU_CHIARO), (-1, ROSSO_CHIARO)):
+        poli = [(gradini[0][0], y0)]
+        for x, y in gradini:
+            poli.append((x, max(y, y0) if segno > 0 else min(y, y0)))
+        poli.append((gradini[-1][0], y0))
+        dw.add(Polygon([c for p in poli for c in p], fillColor=colore, strokeColor=None))
+    dw.add(Line(sx, y0, dx, y0, strokeColor=ST.INK, strokeWidth=0.6))
+    dw.add(PolyLine([c for p in gradini for c in p], strokeColor=ST.INK, strokeWidth=0.9))
+    if punti:
+        alto_p, basso_p = max(punti, key=lambda p: p[1]), min(punti, key=lambda p: p[1])
+        if alto_p[1] > 0:
+            _testo(dw, X(alto_p[0]), Y(alto_p[1]) + 2, f"+{alto_p[1]}", 6.5, ST.BLU, "Sans-Semi", "middle")
+        if basso_p[1] < 0:
+            _testo(dw, X(basso_p[0]), Y(basso_p[1]) - 7, str(basso_p[1]), 6.5, ST.ROSSO, "Sans-Semi", "middle")
+        ult = punti[-1][1]
+        _testo(dw, dx + 1.5 * mm, Y(ult) - 2, f"{'+' if ult > 0 else ''}{ult}", 6.5,
+               ST.BLU if ult > 0 else ST.ROSSO if ult < 0 else GRIGIO_T, "Sans-Semi")
+    _testo(dw, sx, alto - 4, f"sopra lo zero: avanti {nome}".strip(), 6.5, ST.BLU)
+    _testo(dw, dx, alto - 4, f"sotto lo zero: avanti {avversario}".strip(), 6.5, ST.ROSSO, ancora="end")
+    # ---- turni in campo
+    y = bot - 4 * mm
+    fondo_righe = y - righe * riga_h
+    for k in range(periodi):                                   # fasce dei periodi alterne
+        t0 = 600 * k if k < 4 else 2400 + 300 * (k - 4)
+        t1 = t0 + (600 if k < 4 else 300)
+        if k % 2:
+            dw.add(Rect(X(t0), fondo_righe, X(t1) - X(t0), top - fondo_righe,
+                        fillColor=colors.HexColor("#f3f1ea"), strokeColor=None))
+            dw.contents.insert(0, dw.contents.pop())          # sotto a tutto il resto
+        _testo(dw, X((t0 + t1) / 2), fondo_righe - 4 * mm, f"{k + 1}° quarto" if k < 4 else f"Supp. {k - 3}",
+               6.3, GRIGIO_T, ancora="middle")
+    for k in range(1, periodi):
+        t = 600 * k if k <= 4 else 2400 + 300 * (k - 4)
+        dw.add(Line(X(t), fondo_righe, X(t), top, strokeColor=ST.LINEA_2, strokeWidth=0.5))
+    for m in range(0, fine // 60 + 1, 10 if fine <= 2400 else 5):
+        _testo(dw, X(60 * m), fondo_righe - 7.6 * mm, f"{m}'", 5.6, GRIGIO_T, ancora="middle")
+    _testo(dw, dx + destra - 1 * mm, y + 0.6 * mm, "Min  +/-", 5.8, GRIGIO_T, "Sans-Semi", "end")
+    for titolo, colore, gioc in blocchi:
+        y -= riga_h
+        _testo(dw, 0, y + riga_h / 2 - 2.2, titolo, 6.8, colore if colore != AVV else ST.INK, "Sans-Semi")
+        dw.add(Line(0, y + 0.3, larghezza, y + 0.3, strokeColor=ST.LINEA, strokeWidth=0.4))
+        for nome_g, intervalli, pm, minuti in gioc:
+            y -= riga_h
+            _testo(dw, 2 * mm, y + riga_h / 2 - 2.2, nome_g, 6.4)
+            for a, b in intervalli:
+                w = max(X(b) - X(a) - 0.6, 0.8)
+                dw.add(Rect(X(a) + 0.3, y + 0.7, w, riga_h - 1.4, rx=1.2, ry=1.2, fillColor=colore,
+                            strokeColor=None))
+            _testo(dw, dx + 8 * mm, y + riga_h / 2 - 2.2, _it(minuti), 6.3, GRIGIO_T, ancora="end")
+            _testo(dw, dx + destra - 1 * mm, y + riga_h / 2 - 2.2, f"{pm:+d}" if pm else "0", 6.4,
+                   ST.BLU if pm > 0 else ST.ROSSO if pm < 0 else GRIGIO_T, "Sans-Semi", "end")
+    return dw
+
+
+def pdf_rotazioni(ctx, sid: int, avv: int, pid: str, S, W, nome: str, avversario: str) -> list:
+    """Il vantaggio della partita con sotto i turni in campo di entrambe le squadre; se mancano i quintetti
+    verificati, solo il vantaggio."""
+    from reportlab.platypus import KeepTogether, Paragraph, Spacer
+
+    from . import rotazioni_partita as RP
+    punti, periodi = dati_andamento(ctx, sid, pid)
+    if len(punti) < 5:
+        return []
+    noi, loro = RP.turni(ctx, sid, pid), RP.turni(ctx, avv, pid)
+    if not noi:
+        return pdf_andamento(ctx, sid, pid, S, W, nome, avversario)
+
+    def righe(t):
+        return [(x["giocatore"], x["intervalli"], x["piu_meno"], x["minuti"]) for x in t]
+    blocchi = [(nome, ST.BLU, righe(noi))] + ([(avversario, AVV, righe(loro))] if loro else [])
+    return [KeepTogether([
+        Paragraph("Rotazioni e andamento · chi era in campo e il vantaggio minuto per minuto", S["h2"]),
+        rotazioni_andamento(punti, periodi, blocchi, W, nome=nome, avversario=avversario),
+        Paragraph("Ogni barra è un turno in campo. A destra i minuti giocati e il più/meno: i punti fatti meno "
+                  "quelli subiti dalla squadra con il giocatore in campo. Dai quintetti ricostruiti dalla cronaca.",
+                  S["small"]), Spacer(1, 4)])]

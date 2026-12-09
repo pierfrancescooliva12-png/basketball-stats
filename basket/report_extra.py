@@ -598,7 +598,7 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
                                     + ("; punti in area solo quando la cronaca indica la zona del tiro."
                                        if voci[0][0] == "Punti in area" else ".") if voci else ""), S["small"])]
 
-    el += GR.pdf_andamento(ctx, squadra_id, partita_id, S, W, noi, loro)
+    el += GR.pdf_rotazioni(ctx, squadra_id, avv_id, partita_id, S, W, noi, loro)
 
     if r["parziali"]:
         q = GR.quarti([(x[0], float(x[1]), float(x[2])) for x in r["parziali"]], W * 0.5, 30 * mm,

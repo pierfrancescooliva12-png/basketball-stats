@@ -128,8 +128,27 @@ def sezione_rotazioni(a: App, sid: int, nomi: dict):
     if sq.empty or sid not in set(sq["squadra_id"]):
         return
     s = sq.set_index("squadra_id").loc[sid]
-    section("Rotazioni", f"dalle {int(s['partite'])} partite con quintetti verificati",
+    section("Rotazioni e andamento", f"dalle {int(s['partite'])} partite con quintetti verificati",
             key="rotazioni")
+    from . import rotazioni_ui as RU
+    nome = short(a.ctx.nomi_squadre.get(sid, ""))
+    st_p = a.ctx.stints
+    con_q = set(st_p.loc[st_p["squadra_id"] == sid, "partita_id"]) if st_p is not None else set()
+    gare = a.bs_c[(a.bs_c["squadra_id"] == sid) & a.bs_c["partita_id"].isin(con_q)].sort_values(
+        ["data", "partita_id"], ascending=False)
+    scelte = {"media": "Media della stagione"} | {
+        r.partita_id: f"G{r.giornata} · {'V' if r.vinta else 'P'} {int(r.punti)}-{int(r.punti_subiti)} "
+                      f"vs {short(r.avversario)}" for r in gare.itertuples()}
+    vista = st.selectbox("Partita", list(scelte), format_func=scelte.get, key=f"rot_vista_{sid}")
+    if vista != "media":
+        r = gare.set_index("partita_id").loc[vista]
+        RU.mostra_partita(a.ctx, sid, int(r["avversario_id"]), vista, nome, short(r["avversario"]))
+        return
+    fig, n_p = RU.figura_media(a.ctx, sid, nome)
+    if fig is not None:
+        note_html(f"Il vantaggio medio di {nome} alla fine di ogni minuto, su {n_p} partite: sopra lo zero "
+                  "in media avanti, sotto in media indietro. Passando sul grafico, in quante partite era avanti.")
+        plot(fig, 260)
     base = " · ".join(nomi.get(g, g).split()[-1] for g in str(s["quintetto"]).split(","))
     kpis([("Primo cambio", f"{num(s['minuto_primo_cambio'])}'", "minuto mediano"),
           ("Giocatori in rotazione", num(s["giocatori_rotazione"]), "con almeno 5' a partita"),
@@ -157,9 +176,15 @@ def sezione_rotazioni(a: App, sid: int, nomi: dict):
     st.markdown('<div class="note">Più il colore è acceso, più spesso il giocatore è in campo in '
                 'quel minuto. Le linee separano i quarti.</div>', unsafe_allow_html=True)
     plot(fig, max(300, 30 * len(etich) + 60))
-    t = gi.assign(giocatore=gi["giocatore_id"].map(nomi))
-    show(t[["giocatore", "minuti_pg", "quota_titolare", "minuto_ingresso", "quota_finale"]]
-         .rename(columns={"giocatore": "Giocatore", "minuti_pg": "Minuti",
+    from basket import rotazioni_partita as RP
+    pm = RP.piu_meno_stagione(a.ctx, sid).set_index("giocatore_id")
+    t = gi.assign(giocatore=gi["giocatore_id"].map(nomi),
+                  piu_meno=gi["giocatore_id"].map(pm["piu_meno"]),
+                  piu_meno_pg=gi["giocatore_id"].map(pm["piu_meno_pg"]))
+    show(t[["giocatore", "minuti_pg", "quota_titolare", "minuto_ingresso", "quota_finale", "piu_meno",
+            "piu_meno_pg"]]
+         .rename(columns={"giocatore": "Giocatore", "minuti_pg": "Minuti", "piu_meno": "Più/meno",
+                          "piu_meno_pg": "Più/meno a partita",
                           "quota_titolare": "% da titolare", "minuto_ingresso": "Entra al minuto",
                           "quota_finale": "% in campo negli ultimi 5'"}),
          progress={"% da titolare": (0, 100), "% in campo negli ultimi 5'": (0, 100)}, voci=[])
@@ -392,6 +417,10 @@ def ultima_partita(a: App):
                 "rimb_tot": "Rimbalzi", "assist": "Assist", "perse": "Perse",
                 "game_score": "Game Score", "gs_medio": "Media stagione",
                 "delta_gs": "Differenza"}), colori={"Differenza": True})
+    from . import rotazioni_ui as RU
+    riga = mine.set_index("partita_id").loc[pid]
+    st.markdown("**Rotazioni e andamento della partita**")
+    RU.mostra_partita(a.ctx, sid, int(riga["avversario_id"]), pid, short(r["squadra"]), short(r["avversario"]))
     verifica_chiavi(a, sid, pid)
     c1, c2 = st.columns(2)
     c1.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),

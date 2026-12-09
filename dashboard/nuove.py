@@ -905,6 +905,9 @@ def render_mia_squadra(a: App):
     from . import ultime_ui
     ultime_ui.squadra(a, sid, propria=True)
 
+    from . import quadranti_ui
+    quadranti_ui.render(a, sid)
+
     from . import miglioramento_ui
     miglioramento_ui.render(a, sid)
 
@@ -912,6 +915,7 @@ def render_mia_squadra(a: App):
     situazioni_ui.render(a, sid)
 
     analisi.sezione_fasi_tiro(a, sid, propria=True)
+    analisi.sezione_rotazioni(a, sid, a.ctx.nomi_giocatori)
 
     section("Obiettivi Four Factors", "impostati dallo staff, salvati per il club",
             key="four_factors")
