@@ -128,8 +128,27 @@ def sezione_rotazioni(a: App, sid: int, nomi: dict):
     if sq.empty or sid not in set(sq["squadra_id"]):
         return
     s = sq.set_index("squadra_id").loc[sid]
-    section("Rotazioni", f"dalle {int(s['partite'])} partite con quintetti verificati",
+    section("Rotazioni e andamento", f"dalle {int(s['partite'])} partite con quintetti verificati",
             key="rotazioni")
+    from . import rotazioni_ui as RU
+    nome = short(a.ctx.nomi_squadre.get(sid, ""))
+    st_p = a.ctx.stints
+    con_q = set(st_p.loc[st_p["squadra_id"] == sid, "partita_id"]) if st_p is not None else set()
+    gare = a.bs_c[(a.bs_c["squadra_id"] == sid) & a.bs_c["partita_id"].isin(con_q)].sort_values(
+        ["data", "partita_id"], ascending=False)
+    scelte = {"media": "Media della stagione"} | {
+        r.partita_id: f"G{r.giornata} · {'V' if r.vinta else 'P'} {int(r.punti)}-{int(r.punti_subiti)} "
+                      f"vs {short(r.avversario)}" for r in gare.itertuples()}
+    vista = st.selectbox("Partita", list(scelte), format_func=scelte.get, key=f"rot_vista_{sid}")
+    if vista != "media":
+        r = gare.set_index("partita_id").loc[vista]
+        RU.mostra_partita(a.ctx, sid, int(r["avversario_id"]), vista, nome, short(r["avversario"]))
+        return
+    fig, n_p = RU.figura_media(a.ctx, sid, nome)
+    if fig is not None:
+        note_html(f"Il vantaggio medio di {nome} alla fine di ogni minuto, su {n_p} partite: sopra lo zero "
+                  "in media avanti, sotto in media indietro. Passando sul grafico, in quante partite era avanti.")
+        plot(fig, 260)
     base = " · ".join(nomi.get(g, g).split()[-1] for g in str(s["quintetto"]).split(","))
     kpis([("Primo cambio", f"{num(s['minuto_primo_cambio'])}'", "minuto mediano"),
           ("Giocatori in rotazione", num(s["giocatori_rotazione"]), "con almeno 5' a partita"),
@@ -157,9 +176,15 @@ def sezione_rotazioni(a: App, sid: int, nomi: dict):
     st.markdown('<div class="note">Più il colore è acceso, più spesso il giocatore è in campo in '
                 'quel minuto. Le linee separano i quarti.</div>', unsafe_allow_html=True)
     plot(fig, max(300, 30 * len(etich) + 60))
-    t = gi.assign(giocatore=gi["giocatore_id"].map(nomi))
-    show(t[["giocatore", "minuti_pg", "quota_titolare", "minuto_ingresso", "quota_finale"]]
-         .rename(columns={"giocatore": "Giocatore", "minuti_pg": "Minuti",
+    from basket import rotazioni_partita as RP
+    pm = RP.piu_meno_stagione(a.ctx, sid).set_index("giocatore_id")
+    t = gi.assign(giocatore=gi["giocatore_id"].map(nomi),
+                  piu_meno=gi["giocatore_id"].map(pm["piu_meno"]),
+                  piu_meno_pg=gi["giocatore_id"].map(pm["piu_meno_pg"]))
+    show(t[["giocatore", "minuti_pg", "quota_titolare", "minuto_ingresso", "quota_finale", "piu_meno",
+            "piu_meno_pg"]]
+         .rename(columns={"giocatore": "Giocatore", "minuti_pg": "Minuti", "piu_meno": "Più/meno",
+                          "piu_meno_pg": "Più/meno a partita",
                           "quota_titolare": "% da titolare", "minuto_ingresso": "Entra al minuto",
                           "quota_finale": "% in campo negli ultimi 5'"}),
          progress={"% da titolare": (0, 100), "% in campo negli ultimi 5'": (0, 100)}, voci=[])
@@ -392,6 +417,13 @@ def ultima_partita(a: App):
                 "rimb_tot": "Rimbalzi", "assist": "Assist", "perse": "Perse",
                 "game_score": "Game Score", "gs_medio": "Media stagione",
                 "delta_gs": "Differenza"}), colori={"Differenza": True})
+    from . import rotazioni_ui as RU
+    riga = mine.set_index("partita_id").loc[pid]
+    st.markdown("**Rotazioni e andamento della partita**")
+    RU.mostra_partita(a.ctx, sid, int(riga["avversario_id"]), pid, short(r["squadra"]), short(r["avversario"]))
+    from . import partita_avanzata_ui as PAU
+    st.markdown("**Statistiche avanzate della partita**")
+    PAU.render(a, sid, int(riga["avversario_id"]), pid, short(r["squadra"]), short(r["avversario"]))
     verifica_chiavi(a, sid, pid)
     c1, c2 = st.columns(2)
     c1.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),
@@ -488,3 +520,97 @@ def presenze_giocatore(a: App, gid: str, sid: int) -> tuple | None:
     if r["senza_entrare"]:
         sub += f" · {int(r['senza_entrare'])} a referto senza entrare"
     return ("Presenze", f"{num(r['presenze_pct'], 0)}%", sub)
+
+
+# ------------------------------------------------------------------ analisi del gioco (scouting)
+
+def sezione_analisi_gioco(a: App, sid: int, nome: str):
+    """Four Factors vinte/perse × casa/trasferta, ritmo imposto o subito, punti per azione dopo ogni
+    evento, parziali, quando segnano i giocatori, coppie per ruolo e chi serve chi."""
+    from basket import analisi_gioco as AG
+    ctx = a.ctx
+    m = AG.ff_matrice(ctx.bs, sid)
+    if not m.empty:
+        section("Four Factors · vinte e perse, in casa e in trasferta", "sulle somme delle partite di ogni gruppo",
+                key="ff_matrice")
+        cols = [g for g, _, _ in AG.GRUPPI_FF] + ["Stagione"]
+        show(m[["voce"] + cols].rename(columns={"voce": "Voce"}), voci=[])
+    d, r = AG.ritmo_partite(ctx.bs, sid)
+    if not d.empty:
+        section("Il ritmo partita per partita", "imposto o subito, rispetto al ritmo abituale delle due squadre",
+                key="ritmo_partite")
+        kpis([("Ritmo medio", num(r["media"]), f"da {num(r['min'])} a {num(r['max'])} possessi per 40'"),
+              ("Variabilità", num(r["dev"]), f"deviazione standard · campionato {num(r['dev_lega'])}"),
+              ("Vinte · perse", f"{num(r['vinte'])} · {num(r['perse'])}", "ritmo medio"),
+              ("Imposto · subito", f"{r['imposto']} · {r['subito']}",
+               f"{r['partite'] - r['imposto'] - r['subito']} con ritmi abituali troppo simili")])
+        lab = [f"G{int(x.giornata)} {short(x.avversario)}" for x in d.itertuples()]
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=lab, y=d["media_avversaria"], mode="markers", name="ritmo abituale dell'avversaria",
+                                 marker=dict(color=NEUTRO, size=8),
+                                 hovertemplate="%{x}<br>ritmo abituale dell'avversaria %{y:.1f}<extra></extra>"))
+        fig.add_trace(go.Scatter(x=lab, y=d["ritmo"], mode="markers", name="ritmo della partita",
+                                 marker=dict(color=BLU, size=11),
+                                 hovertemplate="%{x}<br>ritmo della partita %{y:.1f}<extra></extra>"))
+        fig.add_hline(y=r["media"], line=dict(color=BLU, width=1, dash="dot"))
+        fig.update_layout(legend=dict(orientation="h", y=1.12))
+        fig.update_yaxes(title="possessi per 40'")
+        plot(fig, 320)
+        note_html(f"Imposto: la partita è più vicina al ritmo abituale di {esc(nome)} che a quello dell'avversaria "
+                  f"(solo quando i due ritmi abituali differiscono di almeno {num(AG.SOGLIA_RITMO)} possessi).")
+    f = AG.flusso(ctx.azioni, sid)
+    if not f.empty:
+        section("Dopo cosa · punti per azione", "in base a come nasce l'azione, dalla cronaca", key="flusso")
+        t = f.assign(**{"Finale: loro": f["clutch_ppp"], "Azioni nel finale": f["clutch_n"],
+                        "Finale: avversarie": f["clutch_conc_ppp"]})
+        show(t[["voce", "azioni_pg", "ppp", "azioni_conc_pg", "ppp_conc", "ppp_lega", "Finale: loro",
+                "Azioni nel finale", "Finale: avversarie"]]
+             .rename(columns={"voce": "Come nasce l'azione", "azioni_pg": "In attacco: a partita",
+                              "ppp": "In attacco: punti per azione", "azioni_conc_pg": "Avversarie: a partita",
+                              "ppp_conc": "Avversarie: punti per azione", "ppp_lega": "Campionato: punti per azione"}),
+             voci=[])
+        note_html("Azioni ricostruite dalla cronaca (stima); un rimbalzo offensivo apre un'azione nuova. Finale: "
+                  "ultimi 5' con scarto entro 5.")
+    voci = AG.parziali_tabella(AG.parziali(ctx.ev, ctx.azioni, sid))
+    if voci:
+        section("I parziali da almeno 8-0", "come nascono e cosa succede durante", key="parziali")
+        show(pd.DataFrame(voci, columns=["Voce", "Fatti", "Subiti"]), voci=[])
+    q = AG.quando_segna(ctx.bg, ctx.bs, sid)
+    if not q.empty:
+        section("Quando segnano tanto o poco", "record e margine della squadra", key="quando_segna")
+        show(q[["giocatore", "punti_pg", "soglia", "sopra_record", "sopra_margine", "sotto_record", "sotto_margine",
+                "assente_record", "assente_margine"]]
+             .rename(columns={"giocatore": "Giocatore", "punti_pg": "Punti a partita", "soglia": "Soglia",
+                              "sopra_record": "Almeno la soglia: record", "sopra_margine": "Almeno la soglia: margine",
+                              "sotto_record": "Sotto: record", "sotto_margine": "Sotto: margine",
+                              "assente_record": "Senza di lui: record", "assente_margine": "Senza di lui: margine"}),
+             voci=[])
+        note_html("Soglia: i punti che il giocatore raggiunge in metà delle partite giocate.")
+    cp = AG.coppie_ruolo(ctx, sid)
+    if any(not x.empty for x in cp.values()):
+        section("Le coppie · esterni e ali, lunghi", f"almeno {num(AG.MINUTI_COPPIA, 0)} minuti insieme",
+                key="coppie_ruolo")
+        for titolo, x in cp.items():
+            if not x.empty:
+                st.markdown(f"**{esc(titolo)}**")
+                show(x[["coppia", "minuti", "pf", "ps", "net_rtg"]].rename(columns={
+                    "coppia": "Coppia", "minuti": "Minuti", "pf": "Punti fatti", "ps": "Punti subiti",
+                    "net_rtg": "Net rating"}), voci=[])
+
+
+def sezione_chi_serve_chi(a: App, sid: int):
+    from basket import analisi_gioco as AG
+    m, cov = AG.chi_serve_chi(a.ctx.assists, a.ctx.bs, sid, n=8)
+    section("Chi serve chi", "canestri assistiti: chi passa (righe) e chi segna (colonne)", key="chi_serve_chi")
+    if m.empty:
+        note_html("Nessun assist abbinato.")
+        return
+    fig = go.Figure(go.Heatmap(
+        z=m.values, x=[str(c).split()[-1] for c in m.columns], y=list(m.index), text=m.values,
+        texttemplate="%{text}", colorscale=[[0, SUPERFICIE], [1, BLU]], showscale=False, xgap=2, ygap=2,
+        hovertemplate="%{y} → %{x}: %{z} canestri<extra></extra>"))
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    fig.update_xaxes(showgrid=False, side="top")
+    plot(fig, max(300, 34 * len(m) + 80))
+    if cov:
+        note_html(f"La cronaca collega a un canestro il {num(100 * cov, 0)}% degli assist del tabellino.")

@@ -117,6 +117,12 @@ class Contesto:
         return self._ev(P.possession_origins)
 
     @cached_property
+    def azioni(self) -> pd.DataFrame:
+        """Le azioni ricostruite dalla cronaca, con l'evento che le apre (analisi_gioco.azioni)."""
+        from . import analisi_gioco as AG
+        return AG.azioni(self.ev) if not self.ev.empty else pd.DataFrame()
+
+    @cached_property
     def runs_(self) -> pd.DataFrame:
         return self._ev(P.runs)
 

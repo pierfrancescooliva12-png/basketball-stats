@@ -560,7 +560,7 @@ G = {
         "Probabilità di vittoria",
         "Una stima della probabilità di vincere la partita, dai dati della stagione.",
         "Margine atteso = (forza casa − forza ospite) × possessi / 100 + vantaggio del campo; "
-        "probabilità = distribuzione normale con deviazione di 11 punti. La forza è il Net "
+        "probabilità = distribuzione normale con deviazione di 12,5 punti. La forza è il Net "
         "rating corretto per il numero di partite e, a inizio stagione, per la stagione "
         "precedente.",
         "È un riferimento statistico, non tiene conto di infortuni o mercato: 60% vuol dire "

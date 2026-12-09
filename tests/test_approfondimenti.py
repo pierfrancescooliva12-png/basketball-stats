@@ -139,6 +139,25 @@ def test_report_post_partita_e_giocatore(ctx):
         quota, punti = fasi
         assert len(quota) == len(punti) == 4
         assert abs(sum(q[2] for q in quota) - 100) < 0.5
+    # tre fasce con i «di cui» (seconde occasioni dentro le fasce, ultimi secondi)
+    from basket import fasi_tiro as FT
+    fasce = FT.fasce_partita(ctx, 10050, pid)
+    if fasce:
+        assert [f["fascia"] for f in fasce] == ["0-8", "8-16", "16-24"]
+        assert abs(sum(f["partita"]["quota"] for f in fasce) - 100) < 0.5
+        for f in fasce:
+            assert 0 <= f["partita"]["seconda"] <= f["partita"]["tiri"]
+            assert 0 <= f["partita"]["ultimi"] <= f["partita"]["tiri"]
+    # dal tabellino alle avanzate: il calcolo usa i numeri del box score
+    riga = r["riga"]
+    ponte = R.ponte_avanzate(riga, r["stagione"], None, "Loro")
+    assert len(ponte) == 9 and all(len(x) == 5 for x in ponte)
+    assert ponte[1][1].startswith(f"{int(riga['punti'])} punti")
+    assert ponte[0][4] == "–"
+    # percentili al tiro tra le partite del campionato: tra 0 e 100
+    for _, a, b, _, _ in R.percentili_tiro(ctx, 10050, pid):
+        assert a is None or 0 <= a <= 100
+        assert b is None or 0 <= b <= 100
     pdf = R.build_post_sintesi(ctx, 10050)
     assert pdf[:4] == b"%PDF"
     gid = ctx.players[ctx.players["squadra_id"] == 10050].sort_values("minuti").iloc[-1]

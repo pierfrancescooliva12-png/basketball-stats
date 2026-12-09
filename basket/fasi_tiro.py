@@ -148,3 +148,37 @@ def grafico_pdf(t: pd.DataFrame, larghezza, altezza=None):
                 dw.add(String(0, y + bh / 2 + 0.4, r.nome, fontName="Sans-Semi", fontSize=7.5, fillColor=ST.INK))
                 dw.add(String(0, y + bh / 2 - 7.2, r.sotto, fontName="Sans", fontSize=6.3, fillColor=grigio_t))
     return dw
+
+
+# ------------------------------------------------------------------ post-partita: tre fasce con i «di cui»
+
+FASCE = [("0-8", "Inizio azione", "24–16\""), ("8-16", "Metà azione", "15–8\""), ("16-24", "Fine azione", "7–0\"")]
+
+
+def _voci_fasce(t: pd.DataFrame, partite: int) -> dict:
+    out = {}
+    tot = max(len(t), 1)
+    for f, _, _ in FASCE:
+        x = t[t["fascia"] == f]
+        n = len(x)
+        punti = 2 * int(x["segnato"].sum()) + int((x["segnato"] & x["tre"]).sum())
+        out[f] = {"tiri": n / partite, "quota": 100 * n / tot, "punti_tiro": punti / n if n else None,
+                  "seconda": int(x["seconda"].sum()) / partite, "ultimi": int(x["ultimi"].sum()) / partite}
+    return out
+
+
+def fasce_partita(ctx, sid: int, pid: str, minimo: int = 10) -> list[dict] | None:
+    """Il tiro della squadra nella partita in tre blocchi di 8 secondi (le seconde occasioni contate nel
+    blocco dei secondi dal rimbalzo offensivo), con i «di cui» dopo rimbalzo offensivo e negli ultimi
+    secondi del cronometro; accanto le medie stagionali a partita. None se mancano i dati."""
+    f = ctx.fasi_tiro
+    if not f or f["tiri"].empty or "fascia" not in f["tiri"].columns:
+        return None
+    t = f["tiri"][(f["tiri"]["squadra_id"] == sid) & f["tiri"]["fascia"].notna()]
+    g = t[t["partita_id"] == pid]
+    if len(g) < minimo:
+        return None
+    s = t[t["campionato_id"] == g["campionato_id"].iloc[0]]
+    partita, media = _voci_fasce(g, 1), _voci_fasce(s, max(s["partita_id"].nunique(), 1))
+    return [{"fascia": fa, "nome": nome, "sotto": sotto, "partita": partita[fa], "media": media[fa]}
+            for fa, nome, sotto in FASCE]

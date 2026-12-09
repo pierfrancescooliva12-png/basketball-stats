@@ -633,6 +633,7 @@ FASI_TIRO = [("0-8", "Inizio azione", "24–16 (stima)"),
              ("seconda", "Dopo rimbalzo offensivo", "seconda occasione")]
 SECONDI_AZIONE = 24        # vista secondo per secondo: 0..24 secondi dall'inizio dell'azione
 _LIMITE_FASE = 24          # oltre: tempo non attendibile (24 ripartiti senza traccia nella cronaca)
+ULTIMI_SECONDI = 4         # «di cui» negli ultimi secondi del cronometro dei 24 (stima)
 RITARDO_RIMESSA = 3        # secondi di rimessa dopo un canestro dal campo, a cronometro di gioco che corre
 
 
@@ -643,10 +644,11 @@ def _inizio_periodo(p: int) -> int:
 def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
     """Una riga per tiro dal campo: squadra, avversario, tiratore, istante di gioco, da 3 o no, segnato,
     secondi dall'inizio dell'azione e fase («0-8», «8-16», «16-24», «seconda»; None se il tempo non è
-    attendibile)."""
+    attendibile). fascia: il blocco di 8 secondi anche per le seconde occasioni (secondi dal rimbalzo
+    offensivo), con seconda=True; ultimi: tiro negli ultimi ULTIMI_SECONDI del cronometro dei 24 (stima)."""
     righe = []
     colonne = ["campionato_id", "partita_id", "squadra_id", "avversario_id", "giocatore_id", "secondi", "tre",
-               "segnato", "secondi_azione", "fase"]
+               "segnato", "secondi_azione", "fase", "fascia", "seconda", "ultimi"]
     if ev.empty:
         return pd.DataFrame(columns=colonne)
     ha_gioc = "giocatore_id" in ev.columns
@@ -659,18 +661,14 @@ def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
             if e.tipo in TIRI:
                 tipo0, t0 = start.get(sid, ("periodo", _inizio_periodo(int(e.periodo))))
                 dt = max(0, t - t0)
-                if tipo0 == "seconda":
-                    fase = "seconda"
-                elif dt < 8:
-                    fase = "0-8"
-                elif dt < 16:
-                    fase = "8-16"
-                elif dt <= _LIMITE_FASE:
-                    fase = "16-24"
-                else:
-                    fase = None
+                seconda = tipo0 == "seconda"
+                fascia = "0-8" if dt < 8 else "8-16" if dt < 16 else "16-24" if dt <= _LIMITE_FASE else None
+                fase = "seconda" if seconda else fascia
+                # ultimi secondi del cronometro dei 24 (stima): dopo un rimbalzo offensivo ripartono da 14
+                ultimi = fascia is not None and dt >= (14 if seconda else 24) - ULTIMI_SECONDI
                 righe.append((e.campionato_id, pid, sid, opp, e.giocatore_id if ha_gioc else None, t,
-                              e.tipo.startswith("tiro3"), e.tipo.endswith("_fatto"), dt, fase))
+                              e.tipo.startswith("tiro3"), e.tipo.endswith("_fatto"), dt, fase, fascia, seconda,
+                              ultimi))
             if e.tipo == "rimb_dif":
                 start[sid] = ("rimbalzo", t)
             elif e.tipo == "recupero":

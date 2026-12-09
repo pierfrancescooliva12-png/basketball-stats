@@ -305,9 +305,173 @@ def _affianca(sinistra, destra, W, quota=0.5, valign="TOP"):
     return t
 
 
+def _stagione_squadra(ctx, sid: int):
+    bs = ctx.bs[(ctx.bs["squadra_id"] == sid) & ctx.bs["affidabile"]]
+    if bs.empty:
+        return None, 0
+    return A.team_ratings(bs.sum(numeric_only=True).to_frame().T).iloc[0], int(bs["partita_id"].nunique())
+
+
+# il tiro della partita rispetto a tutte le partite del campionato: (voce, colonna, decimali, suffisso)
+VOCI_PERCENTILE = [("Tiro effettivo %", "efg_pct", 1, "%"), ("True shooting %", "ts_pct", 1, "%"),
+                   ("Tiro da 2 %", "t2_pct", 1, "%"), ("Tiro da 3 %", "t3_pct", 1, "%"),
+                   ("Tiri liberi %", "tl_pct", 1, "%"), ("Quota tiri da 3", "quota_3", 1, "%")]
+
+
+def _percentile(serie: pd.Series, v) -> float | None:
+    s = serie.dropna()
+    if s.empty or v is None or pd.isna(v):
+        return None
+    return float(100 * ((s < v).sum() + 0.5 * (s == v).sum()) / len(s))
+
+
+def percentili_tiro(ctx, sid: int, pid: str) -> list[tuple[str, float | None, float | None, str, str]]:
+    """Per ogni voce di tiro: il percentile della squadra e dell'avversario nella partita tra tutte le
+    partite (di ogni squadra) del campionato in stagione, con il valore. Vuota se mancano i dati."""
+    bs = ctx.bs
+    riga = bs[(bs["partita_id"] == pid) & (bs["squadra_id"] == sid)]
+    if riga.empty:
+        return []
+    camp = riga["campionato_id"].iloc[0]
+    tutte = A.add_shooting(bs[(bs["campionato_id"] == camp) & bs["affidabile"]])
+    tutte["quota_3"] = 100 * tutte["t3a"] / tutte["fga"].where(tutte["fga"] > 0)
+    if len(tutte) < 20:
+        return []
+    noi = tutte[(tutte["partita_id"] == pid) & (tutte["squadra_id"] == sid)]
+    loro = tutte[(tutte["partita_id"] == pid) & (tutte["squadra_id"] != sid)]
+    if noi.empty or loro.empty:
+        return []
+    noi, loro = noi.iloc[0], loro.iloc[0]
+    return [(voce, _percentile(tutte[c], noi[c]), _percentile(tutte[c], loro[c]),
+             "–" if pd.isna(noi[c]) else _fmt(noi[c], d) + suf, "–" if pd.isna(loro[c]) else _fmt(loro[c], d) + suf)
+            for voce, c, d, suf in VOCI_PERCENTILE]
+
+
+def ponte_avanzate(riga, st, st_avv, loro: str) -> list[list[str]]:
+    """Dal tabellino alle statistiche avanzate: per ogni voce il calcolo con i numeri della partita, il
+    valore nella partita, la media stagionale della squadra e quella dell'avversario."""
+    def n(c):
+        v = riga.get(c)
+        return 0 if v is None or pd.isna(v) else int(v)
+    fga, fgm = n("t2a") + n("t3a"), n("t2m") + n("t3m")
+    o_fga = n("opp_t2a") + n("opp_t3a")
+    poss_noi = fga - n("rimb_off") + n("perse") + 0.44 * n("tla")
+    poss_loro = o_fga - n("opp_rimb_off") + n("opp_perse") + 0.44 * n("opp_tla")
+    ast_pct = 100 * n("assist") / fgm if fgm else None
+
+    def m(s, c, d=1, suf=""):
+        return "–" if s is None or pd.isna(s.get(c)) else _fmt(s.get(c), d) + suf
+    poss = riga["possessi"]
+    righe = [
+        ["Ritmo · possessi per 40'",
+         (f"tiri {fga} − rimb. off. {n('rimb_off')} + perse {n('perse')} + 0,44 × liberi {n('tla')} = "
+          f"{_fmt(poss_noi, 1)}; {loro} {_fmt(poss_loro, 1)}; media delle due"),
+         _fmt(riga["pace"], 1), m(st, "pace"), m(st_avv, "pace")],
+        ["Offensive rating", f"{n('punti')} punti ÷ {_fmt(poss, 1)} possessi × 100", _fmt(riga["ortg"]),
+         m(st, "ortg"), m(st_avv, "ortg")],
+        ["Defensive rating", f"{n('punti_subiti')} punti subiti ÷ {_fmt(poss, 1)} possessi × 100",
+         _fmt(riga["drtg"]), m(st, "drtg"), m(st_avv, "drtg")],
+        ["Tiro effettivo %", f"({fgm} canestri + 0,5 × {n('t3m')} triple) ÷ {fga} tiri",
+         _fmt(riga["efg_pct"]) + "%", m(st, "efg_pct", 1, "%"), m(st_avv, "efg_pct", 1, "%")],
+        ["True shooting %", f"{n('punti')} punti ÷ (2 × ({fga} tiri + 0,44 × {n('tla')} liberi))",
+         _fmt(riga["ts_pct"]) + "%", m(st, "ts_pct", 1, "%"), m(st_avv, "ts_pct", 1, "%")],
+        ["Palle perse %", f"{n('perse')} perse ÷ ({fga} tiri + 0,44 × {n('tla')} liberi + {n('perse')} perse)",
+         _fmt(riga["tov_pct"]) + "%", m(st, "tov_pct", 1, "%"), m(st_avv, "tov_pct", 1, "%")],
+        ["Rimbalzi offensivi %", f"{n('rimb_off')} ÷ ({n('rimb_off')} + {n('opp_rimb_dif')} rimb. dif. {loro})",
+         _fmt(riga["orb_pct"]) + "%", m(st, "orb_pct", 1, "%"), m(st_avv, "orb_pct", 1, "%")],
+        ["Liberi per tiro", f"{n('tlm')} liberi segnati ÷ {fga} tiri", _fmt(riga["ft_rate"], 2),
+         m(st, "ft_rate", 2), m(st_avv, "ft_rate", 2)],
+        ["Assist sui canestri %", f"{n('assist')} assist ÷ {fgm} canestri dal campo",
+         "–" if ast_pct is None else _fmt(ast_pct) + "%",
+         "–" if st is None or not st.get("t2m", 0) + st.get("t3m", 0) else
+         _fmt(100 * st["assist"] / (st["t2m"] + st["t3m"])) + "%",
+         "–" if st_avv is None or not st_avv.get("t2m", 0) + st_avv.get("t3m", 0) else
+         _fmt(100 * st_avv["assist"] / (st_avv["t2m"] + st_avv["t3m"])) + "%"],
+    ]
+    return righe
+
+
+def _tabellino(g: pd.DataFrame, riga, pre: str, W, con_media: bool):
+    """Il box score classico di una squadra con le percentuali e la riga dei totali (pre="opp_" per
+    l'avversario, dalla stessa riga della partita). con_media: Game Score contro la media stagionale."""
+    testa = ["Giocatore", "Min", "Pt", "T2", "%", "T3", "%", "TL", "%", "Ro", "Rd", "Rt", "Ass", "Rec", "Pp",
+             "Val"] + (["GmSc", "Media", "Diff"] if con_media else [])
+    rows = [testa]
+    for x in g.itertuples():
+        rows.append([x.giocatore, str(int(x.minuti)), str(int(x.punti)),
+                     f"{int(x.t2m)}/{int(x.t2a)}", _pct_txt(x.t2m, x.t2a),
+                     f"{int(x.t3m)}/{int(x.t3a)}", _pct_txt(x.t3m, x.t3a),
+                     f"{int(x.tlm)}/{int(x.tla)}", _pct_txt(x.tlm, x.tla), str(int(x.rimb_off)),
+                     str(int(x.rimb_dif)), str(int(x.rimb_tot)), str(int(x.assist)),
+                     _intero(getattr(x, "recuperate", None)), str(int(x.perse)),
+                     _intero(getattr(x, "valutazione", None))]
+                    + ([_fmt(x.game_score), _fmt(x.gs_medio), _fmt(x.delta_gs, signed=True)] if con_media else []))
+
+    def t(c):
+        v = riga.get(pre + c)
+        return 0 if v is None or pd.isna(v) else int(v)
+    fm, fa = t("t2m") + t("t3m"), t("t2a") + t("t3a")
+    rows.append(["Totale squadra", "", str(t("punti") if pre == "" else int(riga["punti_subiti"])),
+                 f"{t('t2m')}/{t('t2a')}", _pct_txt(t("t2m"), t("t2a")),
+                 f"{t('t3m')}/{t('t3a')}", _pct_txt(t("t3m"), t("t3a")),
+                 f"{t('tlm')}/{t('tla')}", _pct_txt(t("tlm"), t("tla")), str(t("rimb_off")), str(t("rimb_dif")),
+                 str(t("rimb_tot")), str(t("assist")), str(t("recuperate")), str(t("perse")),
+                 _intero(riga.get(pre + "valutazione"))] + (["", "", ""] if con_media else []))
+    rows.append([f"Dal campo {fm}/{fa} · {_pct_txt(fm, fa)}", "", "", "", "", "", "", "", "", "", "", "", "", "",
+                 "", ""] + (["", "", ""] if con_media else []))
+    nome_w = 38 * mm
+    t_ = _table(rows, [nome_w] + [(W - nome_w) / (len(testa) - 1)] * (len(testa) - 1))
+    ultima = len(rows) - 2
+    stile = [("FONTSIZE", (0, 1), (-1, -1), 7.1), ("TOPPADDING", (0, 0), (-1, -1), 2),
+             ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("LEFTPADDING", (0, 0), (-1, -1), 2.5),
+             ("RIGHTPADDING", (0, 0), (-1, -1), 2.5),
+             ("TEXTCOLOR", (4, 1), (4, -1), GRIGIO), ("TEXTCOLOR", (6, 1), (6, -1), GRIGIO),
+             ("TEXTCOLOR", (8, 1), (8, -1), GRIGIO),
+             ("FONTNAME", (0, ultima), (-1, ultima), "Sans-Semi"),
+             ("LINEABOVE", (0, ultima), (-1, ultima), 0.7, INK),
+             ("SPAN", (0, ultima + 1), (-1, ultima + 1)), ("ALIGN", (0, ultima + 1), (-1, ultima + 1), "LEFT"),
+             ("TEXTCOLOR", (0, ultima + 1), (-1, ultima + 1), GRIGIO), ("BACKGROUND", (0, ultima + 1),
+                                                                        (-1, ultima + 1), colors.white)]
+    if con_media:
+        for i, x in enumerate(g.itertuples(), start=1):
+            if pd.notna(x.delta_gs) and abs(x.delta_gs) >= 5:
+                stile.append(("TEXTCOLOR", (18, i), (18, i), BLU if x.delta_gs > 0 else ROSSO))
+    t_.setStyle(TableStyle(stile))
+    return t_
+
+
+def _fasce_tabella(fasce: list[dict], W):
+    """I «di cui» delle tre fasce: tiri, dopo rimbalzo offensivo e negli ultimi secondi, partita e media."""
+    from .pbp import ULTIMI_SECONDI
+
+    def v(x, d=1):
+        return _fmt(x, d)
+    rows = [["", "Tiri", "", "di cui dopo rimb. off.", "", f"di cui ultimi {ULTIMI_SECONDI}\"", ""],
+            ["Fascia (cronometro dei 24, stima)", "partita", "media", "partita", "media", "partita", "media"]]
+    for f in fasce:
+        p, m = f["partita"], f["media"]
+        rows.append([f"{f['nome']} · {f['sotto']}", v(p["tiri"], 0), v(m["tiri"]), v(p["seconda"], 0),
+                     v(m["seconda"]), v(p["ultimi"], 0), v(m["ultimi"])])
+    t = _table(rows, [W - 6 * 18 * mm] + [18 * mm] * 6)
+    t.setStyle(TableStyle([("TEXTCOLOR", (c, 2), (c, -1), GRIGIO) for c in (2, 4, 6)]
+                          + [("SPAN", (c, 0), (c + 1, 0)) for c in (1, 3, 5)]
+                          + [("ALIGN", (1, 0), (-1, 0), "CENTER"), ("LINEBELOW", (0, 0), (-1, 0), 0.35, GRIGIO),
+                             ("FONTNAME", (0, 1), (-1, 1), "Sans-Medium"), ("FONTSIZE", (0, 1), (-1, 1), 6.8),
+                             ("TEXTCOLOR", (0, 1), (-1, 1), GRIGIO), ("LINEBELOW", (0, 1), (-1, 1), 0.7, INK),
+                             ("BACKGROUND", (0, 1), (-1, 1), colors.white),
+                             ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
+    return t
+
+
 def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = None,
                        obiettivi: dict | None = None, situazioni: dict | None = None,
                        personalizza: dict | None = None) -> bytes:
+    """Il post-partita parte dal tabellino classico e da lì scende nelle statistiche avanzate: il calcolo
+    dal tabellino, i Four Factors, il tiro rispetto al campionato e nelle fasi dell'azione; poi il racconto
+    della partita (confronto, andamento, quarti) e le chiavi della vigilia."""
+    from . import fasi_tiro as FT
+    from . import grafici_pdf as GR
+    from .nomi import nome_breve
     _fonts()
     S = _styles()
     W = A4[0] - 24 * mm
@@ -318,6 +482,9 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
     riga, p = r["riga"], r["partita"]
     dove = "in casa" if int(p["squadra_casa_id"]) == int(squadra_id) else "in trasferta"
     esito = "Vittoria" if r["vinta"] else "Sconfitta"
+    noi, loro = nome_breve(r["squadra"]), nome_breve(r["avversario"])
+    avv_id = int(riga["avversario_id"])
+    st_avv, _ = _stagione_squadra(ctx, avv_id)
     buf, doc = _documento(f"Post-partita {r['squadra']}")
     el = [_testata(f"Report post-partita · {p['giornata']}ª giornata · {_data_it(p['data'])}",
                    f"{r['squadra']} {int(riga['punti'])}–{int(riga['punti_subiti'])} "
@@ -326,63 +493,44 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
                    S, W), Spacer(1, 6)]
     if r["affidabile"]:
         st = r["stagione"]
+        ritmo_avv = "" if st_avv is None else f" · {loro} {_fmt(st_avv['pace'], 0)}"
         el.append(_kpis([
-            ("Possessi", _fmt(riga["possessi"], 0), f"media {_fmt(st['pace'], 0)} per 40'"),
+            ("Possessi per 40'", _fmt(riga["pace"], 0), f"media {_fmt(st['pace'], 0)}{ritmo_avv}"),
             ("Offensive rating", _fmt(riga["ortg"]), f"media {_fmt(st['ortg'])}"),
             ("Defensive rating", _fmt(riga["drtg"]), f"media {_fmt(st['drtg'])}"),
-            ("Tiro dal campo", f"{_fmt(riga['efg_pct'])}%", f"media {_fmt(st['efg_pct'])}% (triple pesate)"),
-            ("Palle perse", _fmt(riga["perse"], 0) if "perse" in riga else _fmt(riga["tov_pct"]),
-             f"{_fmt(riga['tov_pct'])}% delle azioni"),
+            ("Tiro effettivo", f"{_fmt(riga['efg_pct'])}%", f"media {_fmt(st['efg_pct'])}% (triple pesate)"),
+            ("Palle perse", _fmt(riga["perse"], 0), f"{_fmt(riga['tov_pct'])}% delle azioni"),
         ], S, W))
     else:
         el.append(Paragraph("Box score ufficiale incompleto: le metriche avanzate di questa "
                             "partita non sono affidabili.", S["small"]))
-    from . import grafici_pdf as GR
-    from .nomi import nome_breve
-    noi, loro = nome_breve(r["squadra"]), nome_breve(r["avversario"])
-    el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"]]
 
-    # confronto di squadra a specchio e, accanto, da dove nascono i punti (dalla cronaca)
-    voci = ciambelle_voci(ctx, squadra_id, partita_id)
-    confronto = GR.confronto_squadre(confronto_righe(riga), W * 0.62, noi, loro)
-    if voci:
-        colonne = 1 if len(voci) <= 3 else 2
-        righe_c = (len(voci) + colonne - 1) // colonne
-        cic = GR.ciambelle(voci, W * 0.38, noi, loro, colonne=colonne,
-                           cella_h=max(20 * mm, (confronto.height - 7 * mm) / righe_c))
-        blocco = _affianca(confronto, cic, W, 0.62, "MIDDLE")
-    else:
-        blocco = GR.confronto_squadre(confronto_righe(riga), W, noi, loro)
-    el += [Paragraph("Confronto di squadra · voce per voce", S["h2"]), blocco]
-    if voci:
-        el.append(Paragraph("Ogni riga ha la sua scala: la barra più lunga è la squadra con il valore più alto in "
-                            "quella voce. Seconda occasione, contropiede (entro 8 secondi da rimbalzo difensivo o "
-                            "recupero) e punti da palle perse: stime dalla cronaca"
-                            + ("; punti in area solo quando la cronaca indica la zona del tiro." if voci[0][0]
-                               == "Punti in area" else "."), S["small"]))
+    # 1. il tabellino classico, le due squadre
+    g = r["giocatori"]
+    bg_avv = ctx.bg[(ctx.bg["partita_id"] == partita_id) & (ctx.bg["squadra_id"] == avv_id)]
+    bg_avv = bg_avv[bg_avv["minuti"] > 0].sort_values("minuti", ascending=False)
+    el += [Paragraph(f"Il tabellino · {r['squadra']}", S["h2"]), _tabellino(g, riga, "", W, True)]
+    if not bg_avv.empty:
+        el += [Paragraph(f"Il tabellino · {r['avversario']}", S["h3"]), _tabellino(bg_avv, riga, "opp_", W, False)]
+    el.append(Paragraph("% = percentuale realizzata. Ro, Rd, Rt: rimbalzi offensivi, difensivi, totali; Pp: palle "
+                        "perse; Val: valutazione. Game Score: sintesi del contributo statistico (punti, tiri, "
+                        "rimbalzi, assist, recuperi, stoppate, perse, falli); Media = media stagionale, Diff in "
+                        "blu/rosso quando lo scarto è di almeno 5.", S["small"]))
 
-    el += GR.pdf_andamento(ctx, squadra_id, partita_id, S, W, noi, loro)
-
-    if r["parziali"]:
-        q = GR.quarti([(x[0], float(x[1]), float(x[2])) for x in r["parziali"]], W * 0.5, 36 * mm,
-                      nome=noi, avversario=loro)
-        comp = GR.composizione_punti([(noi, *GR._punti(riga)), (loro, *GR._punti(riga, "opp_"))], W * 0.48)
-        el.append(_affianca([Paragraph("Quarto per quarto", S["h2"]), q],
-                            [Paragraph("Da dove arrivano i punti", S["h2"]), comp], W, 0.52))
-
-    fasi = fasi_righe(ctx, squadra_id, partita_id)
-    if fasi:
-        quota, punti = fasi
-        el += [Paragraph("Il tiro nelle fasi dell'azione · partita contro media stagionale", S["h2"]),
-               _affianca(GR.fasi_partita(quota, W * 0.5 - 2 * mm, "Quota dei tiri", suffisso="%", altezza=36 * mm),
-                         GR.fasi_partita(punti, W * 0.5 - 2 * mm, "Punti per tiro", decimali=2, altezza=36 * mm),
-                         W, 0.5),
-               Paragraph("Tre blocchi di 8 secondi (24-16, 15-8, 7-0) e i tiri dopo un rimbalzo offensivo. Il "
-                         "cronometro dei 24 non è registrato: i secondi sono stimati dalla cronaca, dall'inizio del "
-                         "possesso (tolta la rimessa dopo un canestro); i tiri oltre i 24 secondi stimati sono "
-                         "esclusi. Quota: parte dei tiri dal campo presi in quella fase.", S["small"])]
-
+    # 2. dal tabellino alle statistiche avanzate
     if r["affidabile"]:
+        rows = [["Statistica", "Dal tabellino", "Partita", f"Media {noi}", f"Media {loro}"]]
+        rows += ponte_avanzate(riga, r["stagione"], st_avv, loro)
+        t = _table(rows, [36 * mm, W - 36 * mm - 3 * 19 * mm, 19 * mm, 19 * mm, 19 * mm], align_left=(1,))
+        t.setStyle(TableStyle([("FONTSIZE", (1, 1), (1, -1), 6.9), ("TEXTCOLOR", (1, 1), (1, -1), GRIGIO),
+                               ("FONTNAME", (2, 1), (2, -1), "Sans-Semi"),
+                               ("TOPPADDING", (0, 0), (-1, -1), 2.2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2)]))
+        el += [Paragraph("Dal tabellino alle statistiche avanzate", S["h2"]), t,
+               Paragraph("Ogni statistica è calcolata solo con i numeri del tabellino qui sopra. Possessi: stima "
+                         "standard, media dei possessi delle due squadre; ritmo: possessi riportati a 40 minuti. "
+                         "Rating: punti ogni 100 possessi. Medie: partite della stagione con box score completo.",
+                         S["small"])]
+
         def tabella_ff(fattori, titolo):
             rows = [[titolo, "Partita", "Media", "Obiett.", ""]]
             for f in fattori:
@@ -400,44 +548,69 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
         ff = r["fattori"]
         el += [Paragraph("Four Factors · partita, media e obiettivi dello staff", S["h2"]),
                _affianca(tabella_ff(ff[:4], "In attacco"), tabella_ff(ff[4:], "In difesa"), W, 0.5),
-               Paragraph("Tiro: % dal campo con le triple che valgono 1,5. Palle perse e rimbalzi: % delle azioni e dei "
-                         "rimbalzi disponibili, tra parentesi il numero. Liberi: liberi segnati per tiro dal campo.",
+               Paragraph("Palle perse e rimbalzi: tra parentesi il numero (della partita, medio a partita).",
                          S["small"])]
 
-    el += _verifica_chiavi(ctx, squadra_id, partita_id, S, W)
+    # 3. il tiro rispetto al campionato
+    pc = percentili_tiro(ctx, squadra_id, partita_id)
+    if pc:
+        el += [Paragraph("Il tiro rispetto al campionato · percentile tra tutte le partite", S["h2"]),
+               GR.percentili(pc, W, noi, loro),
+               Paragraph("Percentile: la parte delle partite del campionato (di tutte le squadre, in stagione) "
+                         "con un valore più basso. 50° = a metà; 90° = meglio del 90% delle partite in quella voce. "
+                         "Quota tiri da 3: parte dei tiri dal campo presi da 3 (né meglio né peggio).", S["small"])]
 
-    g = r["giocatori"]
-    rows = [["Giocatore", "Min", "Pt", "T2", "%", "T3", "%", "TL", "%", "Rimb", "Ass", "Rec", "Perse", "Val",
-             "GmSc", "Media", "Diff"]]
-    for x in g.itertuples():
-        rows.append([x.giocatore, str(int(x.minuti)), str(int(x.punti)),
-                     f"{int(x.t2m)}/{int(x.t2a)}", _pct_txt(x.t2m, x.t2a),
-                     f"{int(x.t3m)}/{int(x.t3a)}", _pct_txt(x.t3m, x.t3a),
-                     f"{int(x.tlm)}/{int(x.tla)}", _pct_txt(x.tlm, x.tla), str(int(x.rimb_tot)), str(int(x.assist)),
-                     _intero(getattr(x, "recuperate", None)), str(int(x.perse)),
-                     _intero(getattr(x, "valutazione", None)), _fmt(x.game_score), _fmt(x.gs_medio),
-                     _fmt(x.delta_gs, signed=True)])
-    tot = {c: int(riga.get(c, 0) or 0) for c in ("punti", "t2m", "t2a", "t3m", "t3a", "tlm", "tla", "rimb_tot",
-                                                   "assist", "recuperate", "perse")}
-    rows.append(["Squadra", "", str(tot["punti"]), f"{tot['t2m']}/{tot['t2a']}", _pct_txt(tot["t2m"], tot["t2a"]),
-                 f"{tot['t3m']}/{tot['t3a']}", _pct_txt(tot["t3m"], tot["t3a"]),
-                 f"{tot['tlm']}/{tot['tla']}", _pct_txt(tot["tlm"], tot["tla"]), str(tot["rimb_tot"]),
-                 str(tot["assist"]), str(tot["recuperate"]), str(tot["perse"]),
-                 _intero(riga.get("valutazione")), "", "", ""])
-    t = _table(rows, [40 * mm] + [(W - 40 * mm) / 16] * 16)
-    stile = [("FONTSIZE", (0, 1), (-1, -1), 7.2), ("TOPPADDING", (0, 0), (-1, -1), 2.2),
-             ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2), ("TEXTCOLOR", (4, 1), (4, -1), GRIGIO),
-             ("TEXTCOLOR", (6, 1), (6, -1), GRIGIO), ("TEXTCOLOR", (8, 1), (8, -1), GRIGIO),
-             ("FONTNAME", (0, len(rows) - 1), (-1, len(rows) - 1), "Sans-Semi"),
-             ("LINEABOVE", (0, len(rows) - 1), (-1, len(rows) - 1), 0.7, INK)]
-    for i, x in enumerate(g.itertuples(), start=1):
-        if pd.notna(x.delta_gs) and abs(x.delta_gs) >= 5:
-            stile.append(("TEXTCOLOR", (16, i), (16, i), BLU if x.delta_gs > 0 else ROSSO))
-    t.setStyle(TableStyle(stile))
-    el += [Paragraph("Giocatori · box score con le percentuali e Game Score contro la media", S["h2"]),
-           t, Paragraph("% = percentuale realizzata. Game Score: sintesi del contributo statistico (punti, tiri, "
-                        "rimbalzi, assist, recuperi, stoppate, perse, falli); Media = media stagionale, Diff in "
-                        "blu/rosso quando lo scarto è di almeno 5.", S["small"])]
+    # 4. il tiro nelle fasi dell'azione, con i «di cui»
+    fasce = FT.fasce_partita(ctx, squadra_id, partita_id)
+    if fasce:
+        quota = [(f["nome"].replace(" azione", ""), f["sotto"], f["partita"]["quota"], f["media"]["quota"])
+                 for f in fasce]
+        punti = [(f["nome"].replace(" azione", ""), f["sotto"], f["partita"]["punti_tiro"],
+                  f["media"]["punti_tiro"]) for f in fasce]
+        el += [Paragraph("Il tiro nelle fasi dell'azione · partita contro media stagionale", S["h2"]),
+               _affianca(GR.fasi_partita(quota, W * 0.5 - 2 * mm, "Quota dei tiri", suffisso="%", altezza=32 * mm),
+                         GR.fasi_partita(punti, W * 0.5 - 2 * mm, "Punti per tiro", decimali=2, altezza=32 * mm),
+                         W, 0.5),
+               Spacer(1, 3), KeepTogether([_fasce_tabella(fasce, W), Paragraph("Tre blocchi di 8 secondi del cronometro dei 24 (24-16, 15-8, 7-0). Il cronometro non è "
+                         "registrato: i secondi sono stimati dalla cronaca, dall'inizio del possesso (tolta la "
+                         "rimessa dopo un canestro); i tiri oltre i 24 secondi stimati sono esclusi. I tiri dopo un "
+                         "rimbalzo offensivo sono contati nel blocco dei secondi passati dal rimbalzo e indicati come "
+                         "«di cui»; ultimi secondi: tiri con il cronometro stimato sotto i 4 secondi (dopo un "
+                         "rimbalzo offensivo il cronometro riparte da 14). Medie: a partita, in stagione.",
+                         S["small"])])]
+
+    # 5. la partita: sintesi, confronto, andamento, quarti
+    el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"]]
+    voci = ciambelle_voci(ctx, squadra_id, partita_id)
+    confronto = GR.confronto_squadre(confronto_righe(riga), W * 0.62 if voci else W, noi, loro)
+    if voci:
+        colonne = 1 if len(voci) <= 3 else 2
+        righe_c = (len(voci) + colonne - 1) // colonne
+        cic = GR.ciambelle(voci, W * 0.38, noi, loro, colonne=colonne,
+                           cella_h=max(20 * mm, (confronto.height - 7 * mm) / righe_c))
+        blocco = _affianca(confronto, cic, W, 0.62, "MIDDLE")
+    else:
+        blocco = confronto
+    el += [Paragraph("Confronto di squadra · voce per voce", S["h2"]), blocco,
+           Paragraph("Voci in %: stessa scala da 0 a 100. Altre voci: la barra più lunga è la squadra con il valore "
+                     "più alto." + (" Seconda occasione, contropiede (entro 8 secondi da rimbalzo difensivo o "
+                                    "recupero) e punti da palle perse: stime dalla cronaca"
+                                    + ("; punti in area solo quando la cronaca indica la zona del tiro."
+                                       if voci[0][0] == "Punti in area" else ".") if voci else ""), S["small"])]
+
+    el += GR.pdf_rotazioni(ctx, squadra_id, avv_id, partita_id, S, W, noi, loro)
+
+    if r["parziali"]:
+        q = GR.quarti([(x[0], float(x[1]), float(x[2])) for x in r["parziali"]], W * 0.5, 30 * mm,
+                      nome=noi, avversario=loro)
+        comp = GR.composizione_punti([(noi, *GR._punti(riga)), (loro, *GR._punti(riga, "opp_"))], W * 0.48)
+        el.append(_affianca([Paragraph("Quarto per quarto", S["h3"]), q],
+                            [Paragraph("Da dove arrivano i punti", S["h3"]), comp], W, 0.52))
+
+    from . import report_avanzate as RA
+    el += RA.pdf(ctx, squadra_id, avv_id, partita_id, S, W, noi, loro)
+
+    el += _verifica_chiavi(ctx, squadra_id, partita_id, S, W)
     if situazioni:
         from . import situazioni_pdf as SP
         el += [Spacer(1, 6)] + SP.flowables(situazioni, S, W, r["squadra"], nostri=True, partita=True)
