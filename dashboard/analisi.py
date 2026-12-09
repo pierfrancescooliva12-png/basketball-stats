@@ -421,6 +421,9 @@ def ultima_partita(a: App):
     riga = mine.set_index("partita_id").loc[pid]
     st.markdown("**Rotazioni e andamento della partita**")
     RU.mostra_partita(a.ctx, sid, int(riga["avversario_id"]), pid, short(r["squadra"]), short(r["avversario"]))
+    from . import partita_avanzata_ui as PAU
+    st.markdown("**Statistiche avanzate della partita**")
+    PAU.render(a, sid, int(riga["avversario_id"]), pid, short(r["squadra"]), short(r["avversario"]))
     verifica_chiavi(a, sid, pid)
     c1, c2 = st.columns(2)
     c1.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),

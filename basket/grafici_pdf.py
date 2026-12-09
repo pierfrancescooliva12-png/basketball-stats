@@ -457,13 +457,19 @@ def rotazione(righe: list[tuple[str, list[float]]], larghezza, riga_h=4.6 * mm):
     return dw
 
 
+def _colore_pm(pm: int):
+    return ST.BLU if pm > 0 else ST.ROSSO if pm < 0 else AVV
+
+
 def rotazioni_andamento(punti: list[tuple[float, int]], periodi: int, blocchi: list, larghezza,
-                        nome="", avversario="", alto_linea=34 * mm, riga_h=4.3 * mm):
+                        nome="", avversario="", alto_linea=34 * mm, riga_h=4.4 * mm):
     """In alto il vantaggio della squadra minuto per minuto; sotto, per ogni blocco (squadra), chi era in
-    campo: una barra per ogni turno. blocchi: [(titolo, colore, [(giocatore, [(inizio, fine)], più/meno,
-    minuti)])]. A destra minuti e più/meno di ogni giocatore. Stesso asse del tempo per tutto."""
-    etich, destra = 30 * mm, 17 * mm
-    righe = sum(len(b[2]) + 1 for b in blocchi)
+    campo: una barra per ogni turno, colorata e scritta con il più/meno del turno (blu positivo, rosso
+    negativo, grigio pari), e una riga «Squadra» con ogni quintetto. blocchi: [(titolo, [(giocatore,
+    [(inizio, fine, più/meno)], minuti, più/meno, più/meno senza di lui, net)], [(inizio, fine, più/meno)]
+    della squadra)]. A destra minuti, più/meno in campo (On), senza di lui (Off) e la differenza (Net)."""
+    etich, destra = 30 * mm, 31 * mm
+    righe = sum(len(b[1]) + 2 for b in blocchi)
     alto = alto_linea + righe * riga_h + 14 * mm
     dw = Drawing(larghezza, alto)
     sx, dx = etich, larghezza - destra
@@ -521,21 +527,43 @@ def rotazioni_andamento(punti: list[tuple[float, int]], periodi: int, blocchi: l
         dw.add(Line(X(t), fondo_righe, X(t), top, strokeColor=ST.LINEA_2, strokeWidth=0.5))
     for m in range(0, fine // 60 + 1, 10 if fine <= 2400 else 5):
         _testo(dw, X(60 * m), fondo_righe - 7.6 * mm, f"{m}'", 5.6, GRIGIO_T, ancora="middle")
-    _testo(dw, dx + destra - 1 * mm, y + 0.6 * mm, "Min  +/-", 5.8, GRIGIO_T, "Sans-Semi", "end")
-    for titolo, colore, gioc in blocchi:
+    colonne = [("Min", 7 * mm), ("On", 14.5 * mm), ("Off", 22 * mm), ("Net", 30 * mm)]
+
+    def barre(segmenti, yy, h):
+        for a, b, pm in segmenti:
+            w = max(X(b) - X(a) - 0.6, 0.8)
+            dw.add(Rect(X(a) + 0.3, yy + 0.6, w, h - 1.2, rx=1.2, ry=1.2, fillColor=_colore_pm(pm),
+                        strokeColor=None))
+            testo = f"{pm:+d}" if pm else "0"
+            if w >= stringWidth(testo, "Sans-Semi", 5.6) + 1.5:
+                _testo(dw, X(a) + 0.3 + w / 2, yy + h / 2 - 2, testo, 5.6, colors.white, "Sans-Semi", "middle")
+
+    def segno(v):
+        return f"{v:+d}" if v else "0"
+    for titolo, gioc, squadra in blocchi:
         y -= riga_h
-        _testo(dw, 0, y + riga_h / 2 - 2.2, titolo, 6.8, colore if colore != AVV else ST.INK, "Sans-Semi")
+        _testo(dw, 0, y + riga_h / 2 - 2.2, titolo, 6.8, ST.INK, "Sans-Semi")
+        for lab, dxc in colonne:
+            _testo(dw, dx + dxc, y + riga_h / 2 - 2.2, lab, 5.8, GRIGIO_T, "Sans-Semi", "end")
         dw.add(Line(0, y + 0.3, larghezza, y + 0.3, strokeColor=ST.LINEA, strokeWidth=0.4))
-        for nome_g, intervalli, pm, minuti in gioc:
+        for nome_g, segmenti, minuti, pm, off, net in gioc:
             y -= riga_h
             _testo(dw, 2 * mm, y + riga_h / 2 - 2.2, nome_g, 6.4)
-            for a, b in intervalli:
-                w = max(X(b) - X(a) - 0.6, 0.8)
-                dw.add(Rect(X(a) + 0.3, y + 0.7, w, riga_h - 1.4, rx=1.2, ry=1.2, fillColor=colore,
-                            strokeColor=None))
-            _testo(dw, dx + 8 * mm, y + riga_h / 2 - 2.2, _it(minuti), 6.3, GRIGIO_T, ancora="end")
-            _testo(dw, dx + destra - 1 * mm, y + riga_h / 2 - 2.2, f"{pm:+d}" if pm else "0", 6.4,
-                   ST.BLU if pm > 0 else ST.ROSSO if pm < 0 else GRIGIO_T, "Sans-Semi", "end")
+            barre(segmenti, y, riga_h)
+            for (_, dxc), v, col in zip(colonne, (None, pm, off, net), (GRIGIO_T, None, None, None), strict=True):
+                if v is None:
+                    _testo(dw, dx + dxc, y + riga_h / 2 - 2.2, _it(minuti), 6.3, GRIGIO_T, ancora="end")
+                else:
+                    _testo(dw, dx + dxc, y + riga_h / 2 - 2.2, segno(v), 6.3,
+                           ST.BLU if v > 0 else ST.ROSSO if v < 0 else GRIGIO_T,
+                           "Sans-Semi" if dxc == colonne[-1][1] else "Sans", "end")
+        y -= riga_h
+        dw.add(Line(sx, y + riga_h, dx, y + riga_h, strokeColor=ST.INK, strokeWidth=0.5))
+        _testo(dw, 2 * mm, y + riga_h / 2 - 2.2, "Squadra (quintetti)", 6.4, ST.INK, "Sans-Semi")
+        barre(squadra, y, riga_h)
+        tot = sum(p for _, _, p in squadra)
+        _testo(dw, dx + colonne[1][1], y + riga_h / 2 - 2.2, segno(tot), 6.3,
+               ST.BLU if tot > 0 else ST.ROSSO if tot < 0 else GRIGIO_T, "Sans-Semi", "end")
     return dw
 
 
@@ -553,11 +581,55 @@ def pdf_rotazioni(ctx, sid: int, avv: int, pid: str, S, W, nome: str, avversario
         return pdf_andamento(ctx, sid, pid, S, W, nome, avversario)
 
     def righe(t):
-        return [(x["giocatore"], x["intervalli"], x["piu_meno"], x["minuti"]) for x in t]
-    blocchi = [(nome, ST.BLU, righe(noi))] + ([(avversario, AVV, righe(loro))] if loro else [])
+        return [(x["giocatore"], x["segmenti"], x["minuti"], x["piu_meno"], x["off"], x["net"]) for x in t]
+    blocchi = [(nome, righe(noi), RP.segmenti_squadra(ctx, sid, pid))]
+    if loro:
+        blocchi.append((avversario, righe(loro), RP.segmenti_squadra(ctx, avv, pid)))
     return [KeepTogether([
         Paragraph("Rotazioni e andamento · chi era in campo e il vantaggio minuto per minuto", S["h2"]),
         rotazioni_andamento(punti, periodi, blocchi, W, nome=nome, avversario=avversario),
-        Paragraph("Ogni barra è un turno in campo. A destra i minuti giocati e il più/meno: i punti fatti meno "
-                  "quelli subiti dalla squadra con il giocatore in campo. Dai quintetti ricostruiti dalla cronaca.",
-                  S["small"]), Spacer(1, 4)])]
+        Paragraph("Ogni barra è un turno in campo, con il più/meno del turno: blu se la squadra ha segnato più "
+                  "punti di quanti ne ha subiti, rosso se meno, grigio in parità. La riga «Squadra» divide la "
+                  "partita per quintetto. A destra minuti giocati, più/meno con il giocatore in campo (On), "
+                  "della squadra senza di lui (Off) e la differenza tra i due (Net). Dai quintetti ricostruiti "
+                  "dalla cronaca.", S["small"]), Spacer(1, 4)])]
+
+
+def punti_attesi(serie: list[tuple[str, object, list[float], list[float], list[float]]], fine: float, larghezza,
+                 altezza=52 * mm):
+    """I punti cumulati nel tempo, reali (linea piena) e attesi (tratteggio), per le due squadre.
+    serie: [(nome, colore, secondi, reali, attesi)]."""
+    dw = Drawing(larghezza, altezza)
+    sx, dx, top, bot = 12 * mm, larghezza - 4 * mm, altezza - 10 * mm, 8 * mm
+    picco = max([max(r + a) for _, _, _, r, a in serie if r] + [10])
+    passo = 10 if picco <= 60 else 20
+    my = passo * math.ceil(picco / passo)
+    X = lambda t: sx + (dx - sx) * min(max(t, 0), fine) / fine  # noqa: E731
+    Y = lambda v: bot + (top - bot) * v / my  # noqa: E731
+    for v in range(0, my + 1, passo):
+        dw.add(Line(sx, Y(v), dx, Y(v), strokeColor=ST.LINEA, strokeWidth=0.3))
+        _testo(dw, sx - 2 * mm, Y(v) - 2, str(v), 6, GRIGIO_T, ancora="end")
+    k, t = 1, 600
+    while t < fine:
+        dw.add(Line(X(t), bot, X(t), top, strokeColor=ST.LINEA_2, strokeWidth=0.5))
+        t += 600 if t < 2400 else 300
+        k += 1
+    for m in range(0, int(fine // 60) + 1, 10 if fine <= 2400 else 5):
+        _testo(dw, X(60 * m), bot - 4.5 * mm, f"{m}'", 5.8, GRIGIO_T, ancora="middle")
+    x_leg = sx
+    for nome, colore, secondi, reali, attesi in serie:
+        for valori, tratteggio in ((attesi, [2.2, 1.6]), (reali, None)):
+            pts = [(X(0), Y(0))]
+            for t, v in zip(secondi, valori, strict=True):
+                pts += [(X(t), pts[-1][1]), (X(t), Y(v))]          # a gradini
+            pts.append((X(fine), pts[-1][1]))
+            dw.add(PolyLine([c for p in pts for c in p], strokeColor=colore, strokeWidth=1.1 if not tratteggio else 0.9,
+                            strokeDashArray=tratteggio))
+        if reali:
+            _testo(dw, dx + 0.5 * mm, Y(reali[-1]) - 2, str(int(reali[-1])), 6.4, colore, "Sans-Semi")
+        for etich, tratteggio in ((f"{nome} reali", None), (f"{nome} attesi", [2.2, 1.6])):
+            dw.add(Line(x_leg, altezza - 4, x_leg + 6 * mm, altezza - 4, strokeColor=colore, strokeWidth=1.1,
+                        strokeDashArray=tratteggio))
+            _testo(dw, x_leg + 7.5 * mm, altezza - 6, etich, 6.4, GRIGIO_T)
+            x_leg += 9 * mm + stringWidth(etich, "Sans", 6.4) + 4 * mm
+    return dw

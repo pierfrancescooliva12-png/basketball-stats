@@ -44,27 +44,41 @@ def figura_partita(ctx, sid: int, avv: int, pid: str, nome: str, avversario: str
     hover = [f"{int(t)}'{int(round((t % 1) * 60)):02d}\": "
              + (f"avanti {nome} di {m}" if m > 0 else f"avanti {avversario} di {-m}" if m < 0 else "parità")
              for t, m in zip(x, y, strict=True)]
-    blocchi = [(nome, BLU, noi)] + ([(avversario, AVV_COLORE, loro)] if loro else [])
+    blocchi = [(nome, noi, RP.segmenti_squadra(ctx, sid, pid))]
+    if loro:
+        blocchi.append((avversario, loro, RP.segmenti_squadra(ctx, avv, pid)))
     etichette = []
-    n_righe = sum(len(b[2]) for b in blocchi)
+    n_righe = sum(len(b[1]) + 1 for b in blocchi)
     alto_righe = 26 * n_righe + 40
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.04,
                         row_heights=[220 / (220 + alto_righe), alto_righe / (220 + alto_righe)])
     _linea_vantaggio(fig, x, y, hover)
-    for titolo, colore, gioc in blocchi:
-        bx, bb, by, bt = [], [], [], []
+    bx, bb, by, bt, bc, bl = [], [], [], [], [], []
+
+    def segno(v):
+        return f"{v:+d}" if v else "0"
+
+    def aggiungi(et, segmenti, chi):
+        for a, b, pm in segmenti:
+            bx.append((b - a) / 60)
+            bb.append(a / 60)
+            by.append(et)
+            bc.append(BLU if pm > 0 else ARANCIO if pm < 0 else AVV_COLORE)
+            bl.append(segno(pm) if (b - a) >= 75 else "")
+            bt.append(f"{chi}<br>dal {a / 60:.1f}' al {b / 60:.1f}': più/meno {segno(pm)}".replace(".", ","))
+    for titolo, gioc, squadra in blocchi:
         for g in gioc:
-            et = f"{g['giocatore']} · {g['minuti']:.0f}' · {g['piu_meno']:+d}".replace("+0", "0")
-            et = f"<span style='color:{colore if colore == BLU else TESTO}'>{et}</span>"
+            et = (f"{g['giocatore']} · {g['minuti']:.0f}' · On {segno(g['piu_meno'])} · "
+                  f"Net {segno(g['net'])}")
             etichette.append(et)
-            for a, b in g["intervalli"]:
-                bx.append((b - a) / 60)
-                bb.append(a / 60)
-                by.append(et)
-                bt.append(f"{g['giocatore']} ({titolo})<br>in campo dal {a / 60:.1f}' al {b / 60:.1f}'".replace(".", ","))
-        fig.add_bar(x=bx, base=bb, y=by, orientation="h", marker=dict(color=colore, cornerradius=4),
-                    text=bt, textposition="none", hovertemplate="%{text}<extra></extra>", name=titolo,
-                    showlegend=False, row=2, col=1)
+            aggiungi(et, g["segmenti"], f"{g['giocatore']} ({titolo})")
+        et = f"<b>{titolo} · quintetti · {segno(sum(p for _, _, p in squadra))}</b>"
+        etichette.append(et)
+        aggiungi(et, squadra, f"{titolo}, stesso quintetto")
+    fig.add_bar(x=bx, base=bb, y=by, orientation="h", marker=dict(color=bc, cornerradius=4), text=bl,
+                textposition="inside", insidetextanchor="middle", textangle=0, constraintext="none",
+                textfont=dict(color="white", size=11),
+                customdata=bt, hovertemplate="%{customdata}<extra></extra>", showlegend=False, row=2, col=1)
     _quarti(fig, fine, 2)
     tick = list(range(0, fine // 60 + 1, 5))
     fig.update_xaxes(range=[0, fine / 60], tickvals=tick, ticktext=[f"{t}'" for t in tick], showgrid=False, row=2, col=1)
@@ -80,8 +94,10 @@ def mostra_partita(ctx, sid: int, avv: int, pid: str, nome: str, avversario: str
     if fig is None:
         note_html("Per questa partita mancano la cronaca o i quintetti verificati.")
         return
-    note_html(f"Sopra lo zero avanti {nome}, sotto avanti {avversario}. Ogni barra è un turno in campo; "
-              "accanto al nome minuti giocati e più/meno (punti fatti meno subiti con il giocatore in campo).")
+    note_html(f"Sopra lo zero avanti {nome}, sotto avanti {avversario}. Ogni barra è un turno in campo con il suo "
+              "più/meno: blu positivo, arancio negativo, grigio pari. Accanto al nome minuti, più/meno con il "
+              "giocatore in campo (On) e differenza con la squadra senza di lui (Net). La riga in grassetto divide "
+              "la partita per quintetto.")
     plot(fig, h)
 
 

@@ -607,6 +607,9 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
         el.append(_affianca([Paragraph("Quarto per quarto", S["h3"]), q],
                             [Paragraph("Da dove arrivano i punti", S["h3"]), comp], W, 0.52))
 
+    from . import report_avanzate as RA
+    el += RA.pdf(ctx, squadra_id, avv_id, partita_id, S, W, noi, loro)
+
     el += _verifica_chiavi(ctx, squadra_id, partita_id, S, W)
     if situazioni:
         from . import situazioni_pdf as SP

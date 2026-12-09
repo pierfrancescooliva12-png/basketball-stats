@@ -29,23 +29,47 @@ def turni(ctx, sid: int, pid: str) -> list[dict]:
         a, b = float(x.inizio), float(x.fine)
         if b <= a:
             continue
+        diff = int(x.punti_fatti) - int(x.punti_subiti)
         for g in str(x.quintetto).split(","):
-            d = per.setdefault(g, {"intervalli": [], "piu_meno": 0})
-            iv = d["intervalli"]
+            d = per.setdefault(g, {"intervalli": [], "segmenti": [], "piu_meno": 0})
+            iv, sg = d["intervalli"], d["segmenti"]
             if iv and abs(iv[-1][1] - a) < 0.5:          # stesso turno in campo: si allunga
                 iv[-1] = (iv[-1][0], b)
+                sg[-1] = (sg[-1][0], b, sg[-1][2] + diff)
             else:
                 iv.append((a, b))
-            d["piu_meno"] += int(x.punti_fatti) - int(x.punti_subiti)
+                sg.append((a, b, diff))
+            d["piu_meno"] += diff
     inizio = float(s["inizio"].min())
+    totale = int(s["punti_fatti"].sum() - s["punti_subiti"].sum())
     nomi = ctx.nomi_giocatori
     out = []
     for g, d in per.items():
         iv = d["intervalli"]
-        out.append({"giocatore_id": g, "giocatore": nomi.get(g, g), "intervalli": iv,
-                    "minuti": sum(b - a for a, b in iv) / 60, "piu_meno": d["piu_meno"],
-                    "titolare": iv[0][0] <= inizio + 0.5})
+        off = totale - d["piu_meno"]
+        out.append({"giocatore_id": g, "giocatore": nomi.get(g, g), "intervalli": iv, "segmenti": d["segmenti"],
+                    "minuti": sum(b - a for a, b in iv) / 60, "piu_meno": d["piu_meno"], "off": off,
+                    "net": d["piu_meno"] - off, "titolare": iv[0][0] <= inizio + 0.5})
     out.sort(key=lambda d: (not d["titolare"], -d["minuti"] if d["titolare"] else d["intervalli"][0][0]))
+    return out
+
+
+def segmenti_squadra(ctx, sid: int, pid: str) -> list[tuple[float, float, int]]:
+    """I tratti della squadra con lo stesso quintetto in campo: (inizio, fine, più/meno)."""
+    st = ctx.stints
+    if st is None or st.empty:
+        return []
+    s = st[(st["squadra_id"] == sid) & (st["partita_id"] == pid)].sort_values("inizio")
+    out, prima = [], None
+    for x in s.itertuples():
+        a, b, d = float(x.inizio), float(x.fine), int(x.punti_fatti) - int(x.punti_subiti)
+        if b <= a:
+            continue
+        if out and prima == x.quintetto and abs(out[-1][1] - a) < 0.5:
+            out[-1] = (out[-1][0], b, out[-1][2] + d)
+        else:
+            out.append((a, b, d))
+        prima = x.quintetto
     return out
 
 
