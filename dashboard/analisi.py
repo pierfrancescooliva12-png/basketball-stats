@@ -277,18 +277,20 @@ def sezione_mappa_tiro(a: App, sid: int):
     section("Mappa di tiro", "da dove tirano e da dove concedono, rispetto alla media del campionato",
             key="mappa_tiro")
     c1, c2 = st.columns(2)
-    for col, z, tit, alto in ((c1, zn, "I tiri della squadra", True), (c2, zl, "I tiri concessi", False)):
+    for col, z, tit, alto in ((c1, MT.per_fascia(noi, lega), "I tiri della squadra", True),
+                              (c2, MT.per_fascia(loro, lega), "I tiri concessi", False)):
         col.markdown(MT.svg(MT.campo(300, z, titolo=tit, meglio_alto=alto)), unsafe_allow_html=True)
+        col.markdown(MT.svg(MT.legenda(300, meglio_alto=alto)), unsafe_allow_html=True)
     for tit, z in (("Tiri della squadra", zn), ("Tiri concessi", zl)):
         st.markdown(f"**{tit}**")
         show(pd.DataFrame({"Zona": z["Zona"], "Tiri": z["tiri"], "Quota": z["quota"], "Media quota": z["quota_lega"],
                            "% dal campo": z["pct"], "Media % dal campo": z["pct_lega"],
                            "Punti per tiro": z["ppt"].round(2), "Media punti per tiro": z["ppt_lega"].round(2)}),
              voci=[])
-    note_html(f"Su ogni zona la % realizzata e i tiri tentati ({len(noi)} tiri con la posizione registrata). "
-              "Colore rispetto ai punti per tiro della media del campionato nella stessa zona: blu se la squadra "
-              "rende di più (nei tiri concessi: se concede di meno), arancio se il contrario, grigio con meno di "
-              f"{MT.MIN_TIRI} tiri. «Al ferro»: entro 1,8 m dal canestro.")
+    note_html(f"{len(noi)} tiri con la posizione registrata. {MT.NOTA_FASCE} Colore della fascia: % rispetto alla "
+              "media del campionato nella stessa fascia, blu se la squadra tira meglio (nei tiri concessi: se "
+              f"concede di meno), arancio se il contrario, grigio con meno di {MT.MIN_TIRI} tiri. Nelle tabelle "
+              "le zone, con i punti per tiro.")
 
 
 def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):

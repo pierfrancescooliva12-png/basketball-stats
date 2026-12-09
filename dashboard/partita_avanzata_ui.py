@@ -110,11 +110,12 @@ def _mappa(a, sid, avv, pid, nome, avversario):
     c1, c2 = st.columns(2)
     for col, s, n in ((c1, sid, nome), (c2, avv, avversario)):
         ts = t[t["squadra_id"] == s]
-        col.markdown(MT.svg(MT.campo(300, MT.per_zona(ts, lega), punti=ts,
+        col.markdown(MT.svg(MT.campo(300, MT.per_fascia(ts, lega), punti=ts, min_tiri=1,
                                      titolo=f"{n} · {int(ts['segnato'].sum())}/{len(ts)}")), unsafe_allow_html=True)
-    note_html("Ogni punto è un tiro dal campo: pieno se segnato, vuoto se sbagliato. Su ogni zona la % realizzata e "
-              "i tiri tentati; il colore confronta i punti per tiro della partita con la media del campionato nella "
-              f"stessa zona (blu meglio, arancio peggio, grigio con meno di {MT.MIN_TIRI} tiri).")
+        col.markdown(MT.svg(MT.legenda(300)), unsafe_allow_html=True)
+    note_html(f"Ogni punto è un tiro dal campo: pieno se segnato, vuoto se sbagliato. {MT.NOTA_FASCE} Il colore "
+              "confronta la % della partita con la media del campionato nella stessa fascia (blu meglio, arancio "
+              "peggio, grigio senza tiri): con pochi tiri per fascia il colore oscilla molto.")
 
 
 def render(a, sid: int, avv: int, pid: str, nome: str, avversario: str):

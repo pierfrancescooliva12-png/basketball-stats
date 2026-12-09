@@ -128,3 +128,22 @@ def test_mappa_tiro_zone_e_metà_campo():
     assert z.loc["ferro", "tiri"] == 2 and z.loc["ferro", "pct"] == 50
     assert z.loc["angolo", "ppt"] == 3 and z.loc["ferro", "diff_ppt"] == 0
     assert MT.tiri(pd.DataFrame({"tipo": ["tiro2_fatto"]})).empty   # senza coordinate (LNP): niente mappa
+
+
+def test_mappa_tiro_fasce():
+    import numpy as np
+    import pandas as pd
+
+    from basket import mappa_tiro as MT
+    # X dalla linea di fondo, Y dalla laterale (metri); canestro a (1,575; 7,5)
+    X = np.array([1.6, 4.5, 7.0, 5.5, 2.0, 5.5, 1.0, 1.0, 9.0, 7.0, 7.0])
+    Y = np.array([7.5, 7.5, 7.5, 4.0, 3.5, 11.0, 0.4, 14.6, 7.5, 1.5, 13.5])
+    da3 = np.array([False] * 6 + [True] * 5)
+    assert list(MT._fascia(X, Y, da3)) == ["ferro", "area", "media_c", "media_sx", "media_fsx", "media_dx",
+                                           "angolo_sx", "angolo_dx", "tre_c", "tre_sx", "tre_dx"]
+    t = pd.DataFrame({"fascia": ["ferro", "ferro", "tre_c"], "segnato": [True, False, True]})
+    f = MT.per_fascia(t, t).set_index("fascia")
+    assert f.loc["ferro", "tiri"] == 2 and f.loc["ferro", "pct"] == 50 and f.loc["ferro", "diff_pct"] == 0
+    assert round(f.loc["tre_c", "quota"]) == 33 and f.loc["area", "tiri"] == 0
+    assert MT.classe(8) == 4 and MT.classe(-3) == 1 and MT.classe(1) == 2 and MT.classe(-8, meglio_alto=False) == 4
+    assert len(MT.FASCE) == len(MT.POS_FASCE) == 12
