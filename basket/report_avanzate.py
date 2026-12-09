@@ -93,22 +93,38 @@ def _box(ctx, sid, pid, S, W, nome) -> list:
 
 
 def _quintetti(ctx, sid, pid, S, W, nome) -> list:
+    """Ogni quintetto della partita: una riga con i giocatori e sotto le statistiche di base e avanzate."""
+    from reportlab.platypus import TableStyle
     q = PA.quintetti(ctx, sid, pid)
     if q.empty:
         return []
-    q = q.head(8)
-    righe = [[x.giocatori, _it(x.minuti, 1), f"{x.punti_fatti}-{x.punti_subiti}", _it(x.possessi, 0),
-              _it(x.ortg, 0), _it(x.drtg, 0), _it(x.net, 0, segno=True), _it(x.efg_pct, 0), _it(x.tov_pct, 0),
-              str(x.stop3)] for x in q.itertuples()]
-    w = [70 * mm] + [(W - 70 * mm) / 9] * 9
-    t = _table([["Quintetto", "Min", "Punti", "Poss.", "Off rtg", "Def rtg", "Net", "eFG%", "TOV%", "Stop ×3"]]
-               + righe, w)
+    testa = ["Min", "Punti", "Da 2", "Da 3", "Liberi", "R.off", "R.dif", "Ass", "Perse", "Rec", "Stop",
+             "Poss.", "Off", "Def", "Net", "eFG%", "TS%", "TOV%", "OREB%", "DREB%", "×3"]
+    w = [W / len(testa)] * len(testa)
+    righe, stile = [testa], []
+    for x in q.itertuples():
+        righe.append([x.giocatori] + [""] * (len(testa) - 1))
+        r = len(righe) - 1
+        stile += [("SPAN", (0, r), (-1, r)), ("ALIGN", (0, r), (-1, r), "LEFT"), ("FONTNAME", (0, r), (-1, r), "Sans-Semi"),
+                  ("BACKGROUND", (0, r), (-1, r), colors.HexColor("#f1efe7")), ("TOPPADDING", (0, r), (-1, r), 2.5),
+                  ("BOTTOMPADDING", (0, r), (-1, r), 1)]
+        righe.append([_it(x.minuti, 1), f"{x.punti_fatti}-{x.punti_subiti}", f"{x.t2m}/{x.t2a}", f"{x.t3m}/{x.t3a}",
+                      f"{x.tlm}/{x.tla}", str(x.rimb_off), str(x.rimb_dif), str(x.assist), str(x.perse), str(x.recuperi),
+                      str(x.stoppate), _it(x.possessi, 0), _it(x.ortg, 0), _it(x.drtg, 0), _it(x.net, 0, segno=True),
+                      _it(x.efg_pct, 0), _it(x.ts_pct, 0), _it(x.tov_pct, 0), _it(x.orb_pct, 0), _it(x.drb_pct, 0),
+                      str(x.stop3)])
+        r = len(righe) - 1
+        stile += [("TOPPADDING", (0, r), (-1, r), 1), ("BOTTOMPADDING", (0, r), (-1, r), 2.5)]
+    t = _table(righe, w, align_right_from=0, zebra=False)
+    t.setStyle(TableStyle([("FONTSIZE", (0, 1), (-1, -1), 6.6), ("FONTSIZE", (0, 0), (-1, 0), 6.2)] + stile))
     tot = PA.stop_totali(ctx, sid, pid)
-    return [KeepTogether([Paragraph(f"I quintetti della partita · {nome}", S["h2"]), t,
-                          Paragraph(f"Quintetti con almeno un minuto, per minuti giocati (al massimo 8). Stop ×3: "
-                                    f"quante volte il quintetto ha chiuso tre difese di fila senza subire punti "
-                                    f"(in tutta la partita {nome} {tot}). Con pochi possessi i ratings oscillano "
-                                    "molto.", S["small"]), Spacer(1, 4)])]
+    return [Paragraph(f"I quintetti della partita · {nome}", S["h2"]), t,
+            Paragraph(f"Tutti i quintetti schierati, per minuti giocati. Punti: fatti-subiti con il quintetto in campo. "
+                      "Da 2, Da 3, Liberi: segnati/tentati. R.off e R.dif: rimbalzi offensivi e difensivi; Rec: recuperi; "
+                      "Stop: stoppate. Poss.: possessi giocati; Off e Def: punti segnati e subiti ogni 100 possessi; "
+                      "Net: la differenza. OREB% e DREB%: rimbalzi presi su quelli disponibili. ×3: tre difese di fila "
+                      f"senza subire punti (in tutta la partita {nome} {tot}). Con pochi possessi i valori oscillano "
+                      "molto.", S["small"]), Spacer(1, 4)]
 
 
 def pdf(ctx, sid: int, avv: int, pid: str, S, W, noi: str, loro: str) -> list:
