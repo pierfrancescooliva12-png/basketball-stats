@@ -57,3 +57,15 @@ def test_secondi_e_campionato():
     assert lba._secondi({"period": 4, "minute": 10, "seconds": 0}) == (4, 2400)
     assert lba._secondi({"period": 5, "minute": 2, "seconds": 30}) == (5, 2550)
     assert "lba" in config.CAMPIONATI and "lba" not in config.FEMMINILI and "lba" in config.FUORI_LNP
+
+
+def test_nomi_maiuscole():
+    from basket import lba
+    assert lba._cognome("MCGRUDER") == "McGruder"
+    assert lba._cognome("DELLA VALLE") == "Della Valle"
+    pbp = {"pbp": {"actions": [
+        {"player_id": 7319, "player_name": "Rodney", "player_surname": "McGruder"},
+        {"player_id": 1, "player_name": "X", "player_surname": "MAIUSCOLO"},
+        {"player_id": None, "player_name": "", "player_surname": ""}]}}
+    nomi = lba.nomi_cronaca(pbp)
+    assert nomi == {lba.giocatore_id(7319): "Rodney McGruder"}
