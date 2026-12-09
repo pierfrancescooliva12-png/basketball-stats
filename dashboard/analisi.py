@@ -544,7 +544,8 @@ def sezione_analisi_gioco(a: App, sid: int, nome: str):
               ("Vinte · perse", f"{num(r['vinte'])} · {num(r['perse'])}", "ritmo medio"),
               ("Imposto · subito", f"{r['imposto']} · {r['subito']}",
                f"{r['partite'] - r['imposto'] - r['subito']} con ritmi abituali troppo simili")])
-        lab = [f"G{int(x.giornata)} {short(x.avversario)}" for x in d.itertuples()]
+        lab = [f"G{int(x.giornata)} {short(x.avversario)}<br><span style='color:{BLU if x.vinta else ARANCIO}'>"
+               f"<b>{'V' if x.vinta else 'P'}</b> {x.punti}-{x.punti_subiti}</span>" for x in d.itertuples()]
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=lab, y=d["media_avversaria"], mode="markers", name="ritmo abituale dell'avversaria",
                                  marker=dict(color=NEUTRO, size=8),
@@ -556,7 +557,8 @@ def sezione_analisi_gioco(a: App, sid: int, nome: str):
         fig.update_layout(legend=dict(orientation="h", y=1.12))
         fig.update_yaxes(title="possessi per 40'")
         plot(fig, 320)
-        note_html(f"Imposto: la partita è più vicina al ritmo abituale di {esc(nome)} che a quello dell'avversaria "
+        note_html("Sotto ogni partita il risultato: V vinta, P persa. "
+                  f"Imposto: la partita è più vicina al ritmo abituale di {esc(nome)} che a quello dell'avversaria "
                   f"(solo quando i due ritmi abituali differiscono di almeno {num(AG.SOGLIA_RITMO)} possessi).")
     f = AG.flusso(ctx.azioni, sid)
     if not f.empty:

@@ -80,7 +80,8 @@ def ritmo_partite(bs: pd.DataFrame, sid: int) -> tuple[pd.DataFrame, dict]:
         righe.append({"partita_id": x.partita_id, "data": x.data, "giornata": x.giornata, "avversario": x.avversario,
                       "casa": bool(x.casa), "vinta": bool(x.vinta), "ritmo": float(x.pace_partita),
                       "media_squadra": noi, "media_avversaria": loro, "esito": esito,
-                      "margine": int(x.punti - x.punti_subiti)})
+                      "margine": int(x.punti - x.punti_subiti), "punti": int(x.punti),
+                      "punti_subiti": int(x.punti_subiti)})
     d = pd.DataFrame(righe)
     r = {"partite": len(d), "imposto": int((d["esito"] == "imposto").sum()),
          "subito": int((d["esito"] == "subito").sum()), "media": float(d["ritmo"].mean()),
@@ -446,7 +447,8 @@ def pdf_partita(ctx, sid: int, S, W, nome: str) -> list:
     # ritmo imposto o subito
     d, r = ritmo_partite(ctx.bs, sid)
     if not d.empty:
-        righe = [(f"G{int(x.giornata)} {nome_breve(x.avversario)[:8]}", x.ritmo, x.media_avversaria)
+        righe = [(f"G{int(x.giornata)} {nome_breve(x.avversario)[:8]}", x.ritmo, x.media_avversaria,
+                  f"{'V' if x.vinta else 'P'} {x.punti}-{x.punti_subiti}", bool(x.vinta))
                  for x in d.tail(16).itertuples()]
         media_sq = float(d["media_squadra"].dropna().iloc[-1]) if d["media_squadra"].notna().any() else r["media"]
         testo = (f"Ritmo medio {_it(r['media'])} possessi per 40', da {_it(r['min'])} a {_it(r['max'])}; deviazione "
@@ -458,7 +460,8 @@ def pdf_partita(ctx, sid: int, S, W, nome: str) -> list:
                              Paragraph(testo, S["body"]), Spacer(1, 4), GR.ritmo_partite(righe, media_sq, W, nome),
                              Paragraph("Ritmo abituale: media stagionale, escluse le partite tra le due squadre. "
                                        f"Imposto o subito solo quando i due ritmi abituali differiscono di almeno "
-                                       f"{_it(SOGLIA_RITMO)} possessi.", S["small"])])]
+                                       f"{_it(SOGLIA_RITMO)} possessi. Sotto ogni partita il risultato: V vinta, P persa.",
+                                       S["small"])])]
     # dopo cosa: punti per azione
     az = ctx.azioni
     f = flusso(az, sid)
