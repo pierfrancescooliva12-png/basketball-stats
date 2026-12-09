@@ -15,6 +15,7 @@ Esempi:
 
 import argparse
 import logging
+import re
 import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -106,13 +107,29 @@ def _riga(r: dict) -> dict:
             "falli_subiti": g("falli_sf"), "valutazione": g("val_lega")}
 
 
+def _cognome(s: str) -> str:
+    """Cognome in maiuscolo del tabellino LBA in forma leggibile (MCGRUDER -> McGruder)."""
+    t = (s or "").strip().title()
+    return re.sub(r"\bMc([a-z])", lambda m: "Mc" + m.group(1).upper(), t)
+
+
+def nomi_cronaca(pbp: dict | None) -> dict[str, str]:
+    """giocatore_id -> nome scritto come nella cronaca (maiuscole corrette, es. «Della Valle»)."""
+    out = {}
+    for a in ((pbp or {}).get("pbp") or {}).get("actions") or []:
+        pid, cog = a.get("player_id"), (a.get("player_surname") or "").strip()
+        if pid and cog and not cog.isupper():
+            out[giocatore_id(pid)] = f"{(a.get('player_name') or '').strip()} {cog}".strip()
+    return out
+
+
 def tabellino(scores: dict, match: dict) -> dict:
     """Il box score nel formato di scraper.parse_boxscore (per lato giocatori, totali, riga «Squadra»)."""
     s = scores["scores"]
     box = {}
     for k, lato, tid in (("ht", "casa", match["h_team_id"]), ("vt", "ospite", match["v_team_id"])):
         giocatori = [{"giocatore_id": giocatore_id(r["player_id"]),
-                      "nome": f"{(r.get('player_name') or '').strip()} {(r.get('player_surname') or '').strip().title()}".strip(),
+                      "nome": f"{(r.get('player_name') or '').strip()} {_cognome(r.get('player_surname'))}".strip(),
                       "numero": str(r.get("player_num")) if r.get("player_num") is not None else None,
                       "quintetto": str(r.get("sf")) == "1", "oer": r.get("val_oer"), **_riga(r)}
                      for r in s[k]["rows"]]
@@ -217,6 +234,10 @@ def importa_partita(conn, client, g: dict) -> dict:
     # la cronaca si scarica prima di salvare: se il sito non risponde la partita resta da
     # importare e si riprova all'aggiornamento successivo
     pbp = _json(client, f"{API}/get-championships-matches-play-by-play", {"id": g["lba_id"]})
+    nomi = nomi_cronaca(pbp)
+    for lato in ("casa", "ospite"):
+        for x in box[lato]["giocatori"]:
+            x["nome"] = nomi.get(x["giocatore_id"], x["nome"])
     db.save_partita(conn, g, box, f"{SITO}/game/{g['lba_id']}")
     if not pbp or not (pbp.get("pbp") or {}).get("actions"):
         return {"cronaca": False}
@@ -279,17 +300,43 @@ def aggiorna(conn, client, stagione: str, giornate: set[int] | None = None) -> d
     return stats
 
 
+def correggi_nomi(conn, client, stagione: str) -> int:
+    """Riscrive i nomi dei giocatori LBA già salvati con le maiuscole della cronaca."""
+    righe = conn.execute(
+        "SELECT DISTINCT gameid FROM partite WHERE stagione = ? AND campionato_id = ?",
+        (stagione, CAMPIONATO)).fetchall()
+    n = 0
+    for (gid,) in righe:
+        lba_id = str(gid).split("_")[-1]
+        try:
+            pbp = _json(client, f"{API}/get-championships-matches-play-by-play", {"id": lba_id})
+        except RuntimeError as e:
+            log.warning("%s: cronaca non disponibile (%s)", gid, e)
+            continue
+        for g_id, nome in nomi_cronaca(pbp).items():
+            n += conn.execute("UPDATE giocatori SET nome = ? WHERE giocatore_id = ? AND nome != ?",
+                              (nome, g_id, nome)).rowcount
+    conn.commit()
+    return n
+
+
 def main(argv=None) -> int:
     from .update import parse_giornate
     ap = argparse.ArgumentParser(description="Aggiorna la Lega Basket Serie A")
     ap.add_argument("--giornate", default=None)
     ap.add_argument("--stagione", default=config.STAGIONE)
     ap.add_argument("--db", default=str(config.DB_PATH))
+    ap.add_argument("--nomi", action="store_true", help="corregge solo le maiuscole dei nomi già salvati")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     client = RateLimitedClient(min_interval=INTERVALLO_S)
     client.session.headers["Referer"] = SITO + "/"
     conn = db.connect(args.db)
+    if args.nomi:
+        n = correggi_nomi(conn, client, args.stagione)
+        conn.close()
+        log.info("Serie A %s: %d nomi corretti", args.stagione, n)
+        return 0
     s = aggiorna(conn, client, args.stagione, parse_giornate(args.giornate))
     db.salva_loghi(conn, s["loghi"])
     conn.close()

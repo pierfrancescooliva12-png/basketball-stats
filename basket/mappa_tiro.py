@@ -374,34 +374,54 @@ def pdf_stagione(ctx, sid: int, S, W, nome: str) -> list:
                   "le zone, con i punti per tiro.", S["small"]), Spacer(1, 4)])]
 
 
-def pdf_giocatori(ctx, sid: int, S, W, n: int = 4, min_tiri: int = 40) -> list:
-    """Scouting: le mappe a fasce dei giocatori che tirano di più (fino a n), due per riga."""
-    from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
-    noi, lega = stagione(ctx, sid)
+MIN_MINUTI_MAPPA = 10.0             # scouting: mappa per ogni giocatore con più di 10 minuti a partita
+
+
+def giocatori_mappa(ctx, sid: int, minuti: float = MIN_MINUTI_MAPPA) -> list[str]:
+    """I giocatori della squadra con più di «minuti» minuti a partita e almeno un tiro con la posizione,
+    dal più impiegato."""
+    noi, _ = stagione(ctx, sid)
     if noi.empty:
         return []
-    conta = noi["giocatore_id"].value_counts()
-    scelti = [g for g, k in conta.items() if g and k >= min_tiri][:n]
+    pl = ctx.players[ctx.players["squadra_id"] == sid].copy()
+    pl["mpg"] = pl["minuti"] / pl["partite"].clip(lower=1)
+    con_tiri = set(noi["giocatore_id"].dropna())
+    pl = pl[(pl["mpg"] > minuti) & pl["giocatore_id"].isin(con_tiri)].sort_values("mpg", ascending=False)
+    return list(dict.fromkeys(pl["giocatore_id"]))
+
+
+def pdf_giocatori(ctx, sid: int, S, W) -> list:
+    """Scouting: la mappa a fasce di ogni giocatore con più di 10 minuti a partita, due per riga."""
+    from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
+    noi, lega = stagione(ctx, sid)
+    scelti = giocatori_mappa(ctx, sid)
     if not scelti:
         return []
     w = (W - 8 * mm) / 2
+    pl = ctx.players[ctx.players["squadra_id"] == sid].drop_duplicates("giocatore_id").set_index("giocatore_id")
     celle = []
     for g in scelti:
         t = noi[noi["giocatore_id"] == g]
+        mpg = pl.loc[g, "minuti"] / max(pl.loc[g, "partite"], 1) if g in pl.index else None
+        dettaglio = f" · {mpg:.0f}' a partita".replace(".", ",") if mpg else ""
         celle.append(campo(w, per_fascia(t, lega), punti=None,
-                           titolo=f"{ctx.nomi_giocatori.get(g, g)} · {int(t['segnato'].sum())}/{len(t)}",
+                           titolo=f"{ctx.nomi_giocatori.get(g, g)} · {int(t['segnato'].sum())}/{len(t)}{dettaglio}",
                            min_tiri=MIN_TIRI_GIOCATORE))
     if len(celle) % 2:
         celle.append(Spacer(1, 1))
-    righe = [celle[i:i + 2] for i in range(0, len(celle), 2)] + [[legenda(w), Spacer(1, 1)]]
-    tab = Table(righe, colWidths=[w + 4 * mm, w + 4 * mm])
-    tab.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                             ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
-    return [KeepTogether([
-        Paragraph("Mappe di tiro dei giocatori · chi tira di più", S["h2"]), tab,
-        Paragraph(f"I giocatori con più tiri dal campo in stagione (almeno {min_tiri}). {NOTA_FASCE} Colore della "
-                  "fascia: % del giocatore rispetto alla media del campionato nella stessa fascia (blu meglio, "
-                  f"arancio peggio), da {MIN_TIRI_GIOCATORE} tiri in su.", S["small"]), Spacer(1, 4)])]
+    stile = TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 4)])
+    righe = []
+    for k in range(0, len(celle), 2):
+        r = Table([celle[k:k + 2]], colWidths=[w + 4 * mm, w + 4 * mm])
+        r.setStyle(stile)
+        righe.append(r)
+    nota = Paragraph(f"Tutti i giocatori con più di {MIN_MINUTI_MAPPA:.0f} minuti a partita, dal più impiegato; "
+                     f"nel titolo canestri/tiri dal campo con la posizione registrata. {NOTA_FASCE} Colore della "
+                     "fascia: % del giocatore rispetto alla media del campionato nella stessa fascia (blu meglio, "
+                     f"arancio peggio), da {MIN_TIRI_GIOCATORE} tiri in su.", S["small"])
+    return ([KeepTogether([Paragraph("Mappe di tiro dei giocatori", S["h2"]), legenda(w), Spacer(1, 2), righe[0]])]
+            + righe[1:] + [nota, Spacer(1, 4)])
 
 
 def pdf_partita(ctx, pid: str, sid: int, avv: int, S, W, nome: str, avversario: str) -> list:

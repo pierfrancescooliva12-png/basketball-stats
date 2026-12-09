@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       campionati:
-        description: "Campionati (es. ita2,ita3_a,ita3_b). Vuoto = tutti"
+        description: "Campionati (es. ita2,ita3_a,ita3_b,lbf,lba; lba_nomi = corregge i nomi Serie A). Vuoto = tutti"
         required: false
         default: ""
       giornate:
@@ -110,6 +110,12 @@ jobs:
             else
               python -m basket.lba "${LBA_ARGS[@]}" || RC=1
             fi
+          fi
+          # Solo su richiesta (campionati = lba_nomi): riscrive i nomi della Serie A già salvati
+          # con le maiuscole della cronaca (es. McGruder, Della Valle)
+          if [[ ",$CAMPIONATI," == *,lba_nomi,* ]]; then
+            for S in ${STAGIONI//,/ }; do python -m basket.lba --nomi --stagione "$S" || RC=1; done
+            if [ -z "$STAGIONI" ]; then python -m basket.lba --nomi || RC=1; fi
           fi
           exit $RC
 

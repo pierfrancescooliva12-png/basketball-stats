@@ -355,10 +355,10 @@ def sezione_azioni(a: App, sid: int):
             note_html(". ".join(righe) + ". Quota dei tiri da 2 stoppati per tipo di tiro.")
     with t5:
         conta = noi["giocatore_id"].value_counts()
-        scelti = [g for g, k in conta.items() if g and k >= 20]
+        scelti = MT.giocatori_mappa(a.ctx, sid)
         if scelti:
             gid = st.selectbox("Giocatore", scelti, key=f"az_mappa_{sid}",
-                               format_func=lambda g: f"{a.ctx.nomi_giocatori.get(g, g)} · {conta[g]} tiri")
+                               format_func=lambda g: f"{a.ctx.nomi_giocatori.get(g, g)} · {conta.get(g, 0)} tiri")
             tg, lg = MT.giocatore(a.ctx, gid, sid)
             _fonts()
             st.markdown(MT.svg(MT.campo(360, MT.per_fascia(tg, lg), titolo=a.ctx.nomi_giocatori.get(gid, gid),
