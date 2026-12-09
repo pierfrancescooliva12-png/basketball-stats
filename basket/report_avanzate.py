@@ -7,6 +7,7 @@ from reportlab.platypus import KeepTogether, Paragraph, Spacer
 
 from . import grafici_pdf as GR
 from . import partita_avanzata as PA
+from . import rotazioni_partita as RP
 from .analisi_gioco import _it, _tabella_gruppi
 from .report_pdf import _table
 
@@ -126,7 +127,7 @@ def _quintetti(ctx, sid, pid, S, W, nome) -> list:
                       "Stop: stoppate. Poss.: possessi giocati; Off e Def: punti segnati e subiti ogni 100 possessi; "
                       "Net: la differenza. OREB% e DREB%: rimbalzi presi su quelli disponibili. ×3: tre difese di fila "
                       f"senza subire punti (in tutta la partita {nome} {tot}). Con pochi possessi i valori oscillano "
-                      "molto.", S["small"]), Spacer(1, 4)]
+                      "molto." + RP.nota_scarto(ctx, pid), S["small"]), Spacer(1, 4)]
 
 
 def pdf(ctx, sid: int, avv: int, pid: str, S, W, noi: str, loro: str) -> list:

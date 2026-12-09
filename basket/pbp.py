@@ -235,6 +235,27 @@ def load_stints(conn: sqlite3.Connection, stagione: str | None = None,
     return st
 
 
+def stints_partita(conn: sqlite3.Connection, partita_id: str, base=None) -> tuple[pd.DataFrame, float | None]:
+    """I quintetti ricostruiti di una sola partita, anche se non verificati, e lo scarto massimo sui minuti
+    (None se i quintetti sono verificati). Per i grafici e le tabelle di quella partita."""
+    from . import db
+    if not _has_table(conn, "pbp_qualita"):
+        return pd.DataFrame(), None
+    r = conn.execute("""SELECT p.gameid, p.stagione, p.campionato_id, q.quintetti_ok, q.errore_minuti
+                        FROM partite p JOIN pbp_qualita q USING (partita_id) WHERE p.partita_id = ?""",
+                     (partita_id,)).fetchone()
+    if not r:
+        return pd.DataFrame(), None
+    gameid, stag, camp, ok, err = r
+    d = db.load_pbp_file(stag, gameid, base)
+    if not d or not d.get("stint") or not d["stint"]["righe"]:
+        return pd.DataFrame(), None
+    f = pd.DataFrame(d["stint"]["righe"], columns=d["stint"]["campi"])
+    f["partita_id"], f["campionato_id"], f["stagione"] = partita_id, camp, stag
+    f["secondi"] = f["fine"] - f["inizio"]
+    return f, (None if ok else (float(err) if err is not None else 0.0))
+
+
 def coverage(conn: sqlite3.Connection, stagione: str | None = None) -> pd.DataFrame:
     if not _has_table(conn, "pbp_qualita"):
         return pd.DataFrame(columns=["campionato_id", "partite", "con_cronaca", "quintetti_ok",

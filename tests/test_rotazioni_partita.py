@@ -93,3 +93,29 @@ def test_stop_consecutivi():
     az = pd.DataFrame({"avversario_id": [1] * 8, "periodo": [1] * 6 + [2] * 2, "inizio": range(8),
                        "punti": [0, 0, 0, 0, 2, 0, 0, 0]})
     assert PA._stop_consecutivi(az, 1) == [2.0]       # la terna nel 2° periodo si interrompe al cambio
+
+
+def test_rotazioni_anche_con_quintetti_non_verificati(monkeypatch):
+    """Le partite con i quintetti non verificati hanno comunque le rotazioni, con la nota sullo scarto."""
+    import sqlite3
+
+    import pytest
+
+    from basket import config, db
+    from basket import rotazioni_partita as RP
+    from basket.contesto import Contesto
+    monkeypatch.setattr(config, "CRONACA_DIR", config.ROOT / "data" / "cronaca")   # le cronache vere, in lettura
+    try:
+        conn = db.connect(config.ROOT / "data" / "lnp.sqlite", readonly=True)
+        pids = [r[0] for r in conn.execute("SELECT partita_id FROM pbp_qualita WHERE quintetti_ok = 0 "
+                                           "AND partita_id LIKE 'x2627%'")]
+    except sqlite3.Error:
+        pytest.skip("database non disponibile")
+    ctx = Contesto(conn, config.STAGIONE)
+    pid = next((p for p in pids if not RP.stints_partita(ctx, p).empty), None)
+    if pid is None:
+        pytest.skip("nessuna partita con quintetti ricostruiti ma non verificati")
+    sid = int(ctx.bs.loc[ctx.bs["partita_id"] == pid, "squadra_id"].iloc[0])
+    assert pid not in set(ctx.stints["partita_id"])        # la stagione resta sui soli quintetti verificati
+    assert RP.turni(ctx, sid, pid)
+    assert "indicativi" in RP.nota_scarto(ctx, pid)

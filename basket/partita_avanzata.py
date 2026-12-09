@@ -121,8 +121,9 @@ def box_avanzato(ctx, sid: int, pid: str) -> pd.DataFrame:
     s = A.player_summary(g.assign(affidabile=True), ctx.bs[ctx.bs["partita_id"] == pid])
     s["poss_usati"] = s["fga"] + 0.44 * s["tla"] + s["perse"]
     s["ppp"] = s["punti"] / s["poss_usati"].where(s["poss_usati"] > 0)
-    st = ctx.stints
-    st = st[(st["partita_id"] == pid) & (st["squadra_id"] == sid)] if st is not None else pd.DataFrame()
+    from .rotazioni_partita import stints_partita
+    st = stints_partita(ctx, pid)
+    st = st[st["squadra_id"] == sid] if not st.empty else pd.DataFrame()
     on = pd.DataFrame([{"giocatore_id": x, **_on_court(st, x)} for x in s["giocatore_id"]]) if not st.empty \
         else pd.DataFrame({"giocatore_id": s["giocatore_id"], "ortg_on": None, "drtg_on": None, "net_on": None})
     s = s.merge(on, on="giocatore_id", how="left")
@@ -161,7 +162,8 @@ def quintetti(ctx, sid: int, pid: str, minuti_min: float = 0.0) -> pd.DataFrame:
     """Ogni quintetto della squadra nella partita, per minuti: statistiche di base (punti, tiri, rimbalzi,
     assist, perse, recuperi, stoppate) e avanzate (possessi, ratings, eFG%, TS%, TOV%, OREB%, DREB%, stop
     consecutivi). Gli eventi contano nel quintetto in campo nell'istante in cui avvengono."""
-    st = ctx.stints
+    from .rotazioni_partita import stints_partita
+    st = stints_partita(ctx, pid)
     if st is None or st.empty:
         return pd.DataFrame()
     s = st[(st["partita_id"] == pid) & (st["squadra_id"] == sid)]
