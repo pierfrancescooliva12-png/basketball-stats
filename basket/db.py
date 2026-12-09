@@ -145,6 +145,7 @@ MIGRATIONS = [
     ("giocatori_info", "maglia", "TEXT"),
     ("giocatori_info", "foto_url", "TEXT"),       # indirizzo della foto sul sito (non salvata)
     ("giocatori_info", "versione", "INTEGER"),    # 2: con ruolo, maglia e foto
+    ("squadre", "logo_url", "TEXT"),              # indirizzo del logo (campionati femminili)
 ]
 VERSIONE_INFO = 2
 
@@ -178,9 +179,17 @@ def upsert_campionato(conn, campionato_id: str, stagione: str, nome: str):
     )
 
 
+def salva_loghi(conn, loghi: dict) -> None:
+    """Indirizzo del logo per squadra (solo dove il sito lo pubblica, es. Lega Basket Femminile)."""
+    conn.executemany("UPDATE squadre SET logo_url = ? WHERE squadra_id = ?",
+                     [(u, int(s)) for s, u in loghi.items() if u])
+    conn.commit()
+
+
 def upsert_squadra(conn, squadra_id: int, nome: str, campionato_id: str, stagione: str):
     conn.execute(
-        "INSERT INTO squadre VALUES (?, ?, ?, ?) ON CONFLICT(squadra_id) DO UPDATE SET "
+        "INSERT INTO squadre (squadra_id, nome, campionato_id, stagione) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(squadra_id) DO UPDATE SET "
         "nome = excluded.nome, campionato_id = excluded.campionato_id, stagione = excluded.stagione "
         "WHERE excluded.stagione >= squadre.stagione",  # conserva i dati della stagione più recente
         (squadra_id, nome, campionato_id, stagione),

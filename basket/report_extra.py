@@ -20,6 +20,7 @@ from . import analysis as A
 from . import approfondimenti as X
 from . import avvisi as AV
 from . import config, mercato, scouting
+from . import genere
 from . import numeri as N
 from .contesto import Contesto, open_readonly
 from .report_pdf import (ARANCIO, BLU, GRIGIO, INK, ROSSO, _fmt, _fonts, _kpis, _styles,
@@ -463,6 +464,7 @@ def _fasce_tabella(fasce: list[dict], W):
     return t
 
 
+@genere.report
 def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = None,
                        obiettivi: dict | None = None, situazioni: dict | None = None,
                        personalizza: dict | None = None) -> bytes:
@@ -578,6 +580,8 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
                          "«di cui»; ultimi secondi: tiri con il cronometro stimato sotto i 4 secondi (dopo un "
                          "rimbalzo offensivo il cronometro riparte da 14). Medie: a partita, in stagione.",
                          S["small"])])]
+    from . import mappa_tiro as MT
+    el += MT.pdf_partita(ctx, partita_id, squadra_id, avv_id, S, W, noi, loro)
 
     # 5. la partita: sintesi, confronto, andamento, quarti
     el += [Paragraph("In sintesi", S["h2"])] + [Paragraph("• " + f, S["body"]) for f in r["frasi"]]
@@ -623,6 +627,7 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
 
 # ------------------------------------------------------------------ PDF giocatore
 
+@genere.report
 def build_giocatore(ctx: Contesto, giocatore_id: str, squadra_id: int,
                     storico: pd.DataFrame | None = None) -> bytes:
     _fonts()
@@ -751,6 +756,7 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
+@genere.report
 def build_post_sintesi(ctx: Contesto, squadra_id: int, partita_id: str | None = None,
                        situazioni: dict | None = None) -> bytes:
     """Il post-partita in una pagina: numeri chiave, in sintesi, andamento, quarti e tabellino

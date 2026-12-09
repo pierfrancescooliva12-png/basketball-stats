@@ -263,6 +263,34 @@ def sezione_origini(a: App, sid: int):
     show(pd.DataFrame(rows), voci=[])
 
 
+def sezione_mappa_tiro(a: App, sid: int):
+    """Da dove tira la squadra e da dove concede, zona per zona, rispetto al campionato (solo dove la
+    cronaca registra la posizione dei tiri: campionati femminili)."""
+    from basket import mappa_tiro as MT
+    from basket.report_pdf import _fonts
+    noi, lega = MT.stagione(a.ctx, sid)
+    if len(noi) < 30:
+        return
+    loro, _ = MT.stagione(a.ctx, sid, concessi=True)
+    _fonts()
+    zn, zl = MT.per_zona(noi, lega), MT.per_zona(loro, lega)
+    section("Mappa di tiro", "da dove tirano e da dove concedono, rispetto alla media del campionato",
+            key="mappa_tiro")
+    c1, c2 = st.columns(2)
+    for col, z, tit, alto in ((c1, zn, "I tiri della squadra", True), (c2, zl, "I tiri concessi", False)):
+        col.markdown(MT.svg(MT.campo(300, z, titolo=tit, meglio_alto=alto)), unsafe_allow_html=True)
+    for tit, z in (("Tiri della squadra", zn), ("Tiri concessi", zl)):
+        st.markdown(f"**{tit}**")
+        show(pd.DataFrame({"Zona": z["Zona"], "Tiri": z["tiri"], "Quota": z["quota"], "Media quota": z["quota_lega"],
+                           "% dal campo": z["pct"], "Media % dal campo": z["pct_lega"],
+                           "Punti per tiro": z["ppt"].round(2), "Media punti per tiro": z["ppt_lega"].round(2)}),
+             voci=[])
+    note_html(f"Su ogni zona la % realizzata e i tiri tentati ({len(noi)} tiri con la posizione registrata). "
+              "Colore rispetto ai punti per tiro della media del campionato nella stessa zona: blu se la squadra "
+              "rende di più (nei tiri concessi: se concede di meno), arancio se il contrario, grigio con meno di "
+              f"{MT.MIN_TIRI} tiri. «Al ferro»: entro 1,8 m dal canestro.")
+
+
 def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):
     """Distribuzione ed efficienza dei tiri nelle fasi dell'azione, rispetto al campionato."""
     from plotly.subplots import make_subplots

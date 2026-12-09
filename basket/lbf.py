@@ -470,6 +470,7 @@ def main(argv=None) -> int:
     for camp in [c.strip() for c in args.campionati.split(",") if c.strip() in CAMPIONATI]:
         s = aggiorna(conn, client, camp, args.stagione, parse_giornate(args.giornate))
         log.info("%s: %d giornate, %d partite nuove, %d errori", camp, s["giornate"], s["nuove"], len(s["errori"]))
+        db.salva_loghi(conn, s["loghi"])
         errori += s["errori"]
     conn.close()
     log.info("Richieste HTTP effettuate: %d", client.n_requests)

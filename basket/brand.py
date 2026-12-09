@@ -40,6 +40,31 @@ def slug(nome: str) -> str:
 # ------------------------------------------------------------------ logo
 
 _FALLITI: dict[int, float] = {}
+_URL_DB: dict = {"letti": 0.0, "url": {}}
+
+
+def url_dal_db(squadra_id: int) -> str | None:
+    """Indirizzo del logo salvato nel database (le squadre femminili: la Lega lo pubblica nel
+    calendario). Si rilegge al massimo ogni ora."""
+    import sqlite3
+    import time
+    if time.time() - _URL_DB["letti"] > 3600:
+        _URL_DB["letti"] = time.time()
+        try:
+            conn = sqlite3.connect(f"file:{config.DB_PATH}?mode=ro", uri=True)
+            try:
+                _URL_DB["url"] = dict(conn.execute(
+                    "SELECT squadra_id, logo_url FROM squadre WHERE logo_url IS NOT NULL").fetchall())
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            pass
+    return _URL_DB["url"].get(int(squadra_id))
+
+
+def svg(dati: bytes | None) -> bool:
+    """Il file è un SVG (testo), non un'immagine a pixel?"""
+    return bool(dati) and b"<svg" in dati[:600]
 
 
 def logo(squadra_id: int, url: str | None = None, timeout: float = 8.0) -> bytes | None:
@@ -48,7 +73,9 @@ def logo(squadra_id: int, url: str | None = None, timeout: float = 8.0) -> bytes
     import time
     from .scheda_giocatori import RIPROVA_RETE, vuota_scaduta
     import hashlib
-    # con un indirizzo alternativo (dall'Amministrazione) il file in cache è un altro
+    # l'indirizzo dall'Amministrazione, o quello salvato nel database (squadre femminili); con un
+    # indirizzo il file in cache è un altro
+    url = url or url_dal_db(squadra_id)
     extra = "_" + hashlib.md5(url.encode()).hexdigest()[:8] if url else ""
     path = CACHE_LOGHI / f"{int(squadra_id)}{extra}.png"
     if path.exists() and not vuota_scaduta(path):
@@ -56,7 +83,9 @@ def logo(squadra_id: int, url: str | None = None, timeout: float = 8.0) -> bytes
     if time.time() - _FALLITI.get(int(squadra_id), 0) < RIPROVA_RETE:
         return None
     dati, rete_ok = b"", False
-    for u in ([url] if url else []) + [c.format(id=int(squadra_id)) for c in CANDIDATI]:
+    # le squadre che non sono della Lega Nazionale (id ASSIST da 900.000.000) non hanno il logo sul suo sito
+    lnp = [] if int(squadra_id) >= 900_000_000 else [c.format(id=int(squadra_id)) for c in CANDIDATI]
+    for u in ([url] if url else []) + lnp:
         try:
             dati = _scarica(u, timeout)
             rete_ok = True
@@ -80,6 +109,8 @@ def miniatura(dati: bytes | None, lato: int = 44) -> str | None:
     """Logo rimpicciolito (PNG con trasparenza) per le tabelle: pochi kB invece del file intero."""
     if not dati:
         return None
+    if svg(dati):                         # SVG: il browser lo disegna a qualsiasi misura
+        return data_uri(dati)
     try:
         import io
         from PIL import Image
@@ -95,7 +126,8 @@ def miniatura(dati: bytes | None, lato: int = 44) -> str | None:
 def data_uri(dati: bytes | None) -> str | None:
     if not dati:
         return None
-    tipo = ("image/png" if dati[:8] == b"\x89PNG\r\n\x1a\n" else "image/gif" if dati[:4] == b"GIF8"
+    tipo = ("image/svg+xml" if svg(dati) else "image/png" if dati[:8] == b"\x89PNG\r\n\x1a\n"
+            else "image/gif" if dati[:4] == b"GIF8"
             else "image/webp" if dati[:4] == b"RIFF" else "image/jpeg")
     return f"data:{tipo};base64,{base64.b64encode(dati).decode()}"
 
@@ -140,19 +172,41 @@ def mescola(a: str, b: str, quota_a: float) -> str:
     return _hex(tuple(quota_a * x + (1 - quota_a) * y for x, y in zip(ra, rb)))
 
 
+def _colori_svg(dati: bytes) -> list[tuple[int, int, int]]:
+    """I colori di riempimento di un SVG, ripetuti in proporzione a quante volte compaiono (al posto
+    dei pixel: lo stesso calcolo dei loghi PNG)."""
+    testo = dati.decode("utf-8", "ignore")
+    out = []
+    for m in re.finditer(r"(?:fill|stop-color|stroke)\s*[:=]\s*[\"']?\s*(#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|"
+                         r"rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\))", testo):
+        c = m.group(1)
+        if c.startswith("rgb"):
+            rgb = tuple(int(x) for x in re.findall(r"\d+", c))
+        else:
+            h = c[1:]
+            if len(h) == 3:
+                h = "".join(x * 2 for x in h)
+            rgb = _rgb(h)
+        out += [rgb] * 40
+    return out
+
+
 def colori_da_logo(dati: bytes | None) -> tuple[str, str] | None:
     """(primario, secondario) dai colori più presenti nel logo, esclusi bianco, trasparenze e
     grigi; None se il logo non ha colori utilizzabili."""
     if not dati:
         return None
-    try:
-        from PIL import Image
-        im = Image.open(io.BytesIO(dati)).convert("RGBA")
-    except Exception:
-        return None
-    im.thumbnail((96, 96))
-    raw = im.tobytes()                    # RGBA: vale per tutte le versioni di Pillow
-    pixel = [tuple(raw[i:i + 3]) for i in range(0, len(raw), 4) if raw[i + 3] >= 160]
+    if svg(dati):
+        pixel = _colori_svg(dati)
+    else:
+        try:
+            from PIL import Image
+            im = Image.open(io.BytesIO(dati)).convert("RGBA")
+        except Exception:
+            return None
+        im.thumbnail((96, 96))
+        raw = im.tobytes()                    # RGBA: vale per tutte le versioni di Pillow
+        pixel = [tuple(raw[i:i + 3]) for i in range(0, len(raw), 4) if raw[i + 3] >= 160]
     utili = []
     for r, g, b in pixel:
         h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
@@ -161,6 +215,7 @@ def colori_da_logo(dati: bytes | None) -> tuple[str, str] | None:
         utili.append((r, g, b))
     if len(utili) < 30:
         return None
+    from PIL import Image
     tav = Image.new("RGB", (len(utili), 1))
     tav.putdata(utili)
     q = tav.quantize(colors=6, method=Image.Quantize.MEDIANCUT)

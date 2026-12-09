@@ -17,6 +17,7 @@ from . import numeri as N
 from . import avvisi as AV
 from . import chiavi as C
 from . import config
+from . import genere
 from . import lavagna as L
 from . import miglioramento as M
 from . import validazione as V
@@ -66,6 +67,7 @@ def _quintetti(df: pd.DataFrame, S, W) -> list:
     return [_table(rows, [W - 84 * mm] + [14 * mm] * 6)]
 
 
+@genere.report
 def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
                       giochi: list[dict] | None = None, foto: bool = True, situazioni: dict | None = None,
                       personalizza: dict | None = None) -> bytes:

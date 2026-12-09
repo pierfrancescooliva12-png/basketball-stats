@@ -77,3 +77,54 @@ def test_maschile_e_femminile_separati():
     assert not (set(config.CAMPIONATI_LNP) & config.FEMMINILI)
     cat = mercato.categoria(pd.Series(["ita2", "ita3_a", "lbf_a1", "lbf_a2_b"]))
     assert list(cat) == ["A2", "B Nazionale", "A1 Femminile", "A2 Femminile"]
+
+
+def test_testi_al_femminile_solo_dove_serve():
+    from reportlab.platypus import Paragraph, Table
+
+    from basket import genere
+    assert genere.volgi("Il giocatore con più minuti, con lui in campo") == \
+        "La giocatrice con più minuti, con lei in campo"
+    assert genere.volgi("I giocatori e i compagni") == "Le giocatrici e le compagne"
+    assert genere.volgi("Luiss Roma accompagnato") == "Luiss Roma accompagnato"
+    with genere.femminile(True):
+        p = Paragraph("Giocatore")
+        tab = Table([["Giocatore", 3]])
+    assert p.text == "Giocatrice" and tab._cellvalues[0][0] == "Giocatrice"
+    assert Paragraph("Giocatore").text == "Giocatore"          # fuori dal blocco resta maschile
+    with genere.femminile(False):
+        assert Paragraph("Giocatore").text == "Giocatore"
+
+
+def test_logo_svg():
+    from basket import brand
+    logo = (b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+            b'<rect fill="#0b2a5b" width="10" height="10"/><circle fill="#e30613" r="3"/>'
+            b'<path fill="#ffffff" d="M0 0"/></svg>')
+    assert brand.svg(logo) and not brand.svg(b"\x89PNG\r\n\x1a\n")
+    assert brand.miniatura(logo).startswith("data:image/svg+xml;base64,")
+    primario, secondario = brand.colori_da_logo(logo)
+    assert {primario, secondario} == {"#0b2a5b", "#e30613"}
+
+
+def test_mappa_tiro_zone_e_metà_campo():
+    import pandas as pd
+
+    from basket import mappa_tiro as MT
+    ev = pd.DataFrame([
+        # appoggio sotto il canestro vicino e lo stesso tiro verso il canestro lontano
+        {"tipo": "tiro2_fatto", "x": 5.6, "y": 50.0, "squadra_id": 1},
+        {"tipo": "tiro2_sbagliato", "x": 94.4, "y": 50.0, "squadra_id": 1},
+        {"tipo": "tiro3_fatto", "x": 3.0, "y": 3.0, "squadra_id": 1},       # angolo
+        {"tipo": "tiro3_sbagliato", "x": 30.0, "y": 50.0, "squadra_id": 1},  # centrale
+        {"tipo": "tiro2_fatto", "x": 18.0, "y": 25.0, "squadra_id": 1},      # media distanza
+        {"tipo": "tl_fatto", "x": None, "y": None, "squadra_id": 1},
+    ])
+    t = MT.tiri(ev)
+    assert len(t) == 5
+    assert list(t["zona_tiro"]) == ["ferro", "ferro", "angolo", "tre", "media"]
+    assert abs(t["X"].iloc[0] - t["X"].iloc[1]) < 1e-9          # i due appoggi nella stessa metà campo
+    z = MT.per_zona(t, t).set_index("zona")
+    assert z.loc["ferro", "tiri"] == 2 and z.loc["ferro", "pct"] == 50
+    assert z.loc["angolo", "ppt"] == 3 and z.loc["ferro", "diff_ppt"] == 0
+    assert MT.tiri(pd.DataFrame({"tipo": ["tiro2_fatto"]})).empty   # senza coordinate (LNP): niente mappa

@@ -300,6 +300,7 @@ def _scouting_approfondimenti(a: App, sq: int):
     analisi.sezione_analisi_gioco(a, sq, short(ctx.nomi_squadre.get(sq, "")))
     analisi.sezione_origini(a, sq)
     analisi.sezione_fasi_tiro(a, sq)
+    analisi.sezione_mappa_tiro(a, sq)
     analisi.sezione_momenti(a, sq)
     kpis([
         ("Break", f"{_f(pf.get('break_fatti_pg'), 2)} / {_f(pf.get('break_subiti_pg'), 2)}",
@@ -919,6 +920,7 @@ def render_mia_squadra(a: App):
     situazioni_ui.render(a, sid)
 
     analisi.sezione_fasi_tiro(a, sid, propria=True)
+    analisi.sezione_mappa_tiro(a, sid)
     analisi.sezione_rotazioni(a, sid, a.ctx.nomi_giocatori)
 
     section("Obiettivi Four Factors", "impostati dallo staff, salvati per il club",

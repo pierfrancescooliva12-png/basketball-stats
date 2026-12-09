@@ -22,6 +22,7 @@ from reportlab.platypus import (Flowable, KeepInFrame, PageBreak, Paragraph, Sim
 from . import config
 from . import confronto as CF
 from . import figurine as FG
+from . import genere
 from . import pdf_stile as ST
 from . import sviluppo as SV
 from .report_pdf import _carta, _esc, _fmt, _fonts, _styles, _table
@@ -265,6 +266,7 @@ def scheda(ctx, sid: int, gid: str, foto: bool = True) -> dict | None:
     return None
 
 
+@genere.report
 def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool = True,
           g: dict | None = None) -> bytes:
     """Report individuale su una pagina A4 (g: la scheda di sviluppo, se già calcolata)."""
