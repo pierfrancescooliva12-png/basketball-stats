@@ -30,11 +30,19 @@ STAGIONE_LABEL = "2026/27"
 STAGIONI = {"x2627": "2026/27", "x2526": "2025/26", "x2425": "2024/25"}
 
 # codice lega sul sito -> nome leggibile
-CAMPIONATI = {
+CAMPIONATI_LNP = {
     "ita2": "Serie A2",
     "ita3_a": "Serie B Nazionale - Girone A",
     "ita3_b": "Serie B Nazionale - Girone B",
 }
+# Lega Basket Femminile (basket/lbf.py): stessi dati e stessi report, medie separate
+CAMPIONATI_LBF = {
+    "lbf_a1": "Serie A1 Femminile",
+    "lbf_a2_a": "Serie A2 Femminile - Girone A",
+    "lbf_a2_b": "Serie A2 Femminile - Girone B",
+}
+CAMPIONATI = CAMPIONATI_LNP | CAMPIONATI_LBF
+FEMMINILI = set(CAMPIONATI_LBF)
 
 SITE_BASE = "https://www.legapallacanestro.com"
 DOMINO_URL = "https://lnpstat.domino.it/getstatisticsfiles"
@@ -63,4 +71,7 @@ ZONE_CLASSIFICA = {
                "Ultimi 3": (16, 18)},
     "ita3_b": {"1° posto": (1, 1), "Prime 4": (1, 4), "Prime 8": (1, 8),
                "Ultimi 3": (16, 18)},
+    "lbf_a1": {"1° posto": (1, 1), "Prime 4": (1, 4), "Prime 8": (1, 8), "Ultime 2": (11, 12)},
+    "lbf_a2_a": {"1° posto": (1, 1), "Prime 4": (1, 4), "Prime 8": (1, 8), "Ultime 2": (9, 10)},
+    "lbf_a2_b": {"1° posto": (1, 1), "Prime 4": (1, 4), "Prime 8": (1, 8), "Ultime 2": (9, 10)},
 }

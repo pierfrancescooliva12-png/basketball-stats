@@ -489,7 +489,7 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
     el = [_testata(f"Report post-partita · {p['giornata']}ª giornata · {_data_it(p['data'])}",
                    f"{r['squadra']} {int(riga['punti'])}–{int(riga['punti_subiti'])} "
                    f"{r['avversario']}",
-                   f"{esito} {dove}" + (f" · {p['palazzetto']}" if p.get("palazzetto") else ""),
+                   f"{esito} {dove}" + (f" · {p['palazzetto']}" if isinstance(p.get("palazzetto"), str) and p["palazzetto"] else ""),
                    S, W), Spacer(1, 6)]
     if r["affidabile"]:
         st = r["stagione"]

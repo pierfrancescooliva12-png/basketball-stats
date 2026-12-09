@@ -11,7 +11,9 @@ from basket import validazione as V
 from .stato import App
 from .ui import esc, kpis, note_html, num, section, show
 
-CAMPIONATI = {"ita2": "Serie A2", "ita3_a": "B Nazionale · girone A", "ita3_b": "B Nazionale · girone B"}
+CAMPIONATI = {"ita2": "Serie A2", "ita3_a": "B Nazionale · girone A", "ita3_b": "B Nazionale · girone B",
+              "lbf_a1": "Serie A1 Femminile", "lbf_a2_a": "A2 Femminile · girone A",
+              "lbf_a2_b": "A2 Femminile · girone B"}
 
 
 def _registro_stagione(a: App) -> pd.DataFrame:

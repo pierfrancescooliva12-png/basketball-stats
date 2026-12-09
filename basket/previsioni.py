@@ -81,19 +81,23 @@ def valori_giocatori(conn, stagione: str) -> pd.DataFrame:
     campionato, nella scala dell'A2 e in quella della B, con la sua affidabilità."""
     bg, bs = A.load_box_giocatore(conn, stagione), A.load_box_squadra(conn, stagione)
     if bg.empty:
-        return pd.DataFrame(columns=["rel_a2", "rel_b", "affidabilita"])
+        return pd.DataFrame(columns=["rel_a2", "rel_b", "rel_f", "affidabilita"])
     p = A.player_summary(bg, bs)
     p = p[p["minuti"] >= 150].copy()
     a2 = p["campionato_id"] == "ita2"
     med = p[p["minuti_pg"] >= 15].groupby("campionato_id")["game_score_p40"].median()
     med_a2 = med.get("ita2", np.nan)
-    med_b = med[[c for c in med.index if c != "ita2"]].mean()
+    med_b = med[[c for c in med.index if c != "ita2" and c not in config.FEMMINILI]].mean()
     gs = p["game_score_p40"]
     p["rel_a2"] = np.where(a2, gs, gs * FATTORE_B_A2) - med_a2
     p["rel_b"] = np.where(a2, gs / FATTORE_B_A2, gs) - med_b
+    # Femminile: rispetto alla mediana del proprio campionato, senza scambi con il maschile.
+    femm = p["campionato_id"].isin(config.FEMMINILI)
+    p["rel_f"] = np.where(femm, gs - p["campionato_id"].map(med), np.nan)
+    p.loc[femm, ["rel_a2", "rel_b"]] = np.nan
     p["affidabilita"] = p["minuti"] / (p["minuti"] + MINUTI_AFFIDABILITA)
     p = p.sort_values("minuti", ascending=False)
-    return p.groupby("giocatore_id")[["rel_a2", "rel_b", "affidabilita"]].first()
+    return p.groupby("giocatore_id")[["rel_a2", "rel_b", "rel_f", "affidabilita"]].first()
 
 
 def indice_rosa(bg: pd.DataFrame, valori: pd.DataFrame) -> pd.Series:
@@ -105,7 +109,8 @@ def indice_rosa(bg: pd.DataFrame, valori: pd.DataFrame) -> pd.Series:
     j = g.groupby(["squadra_id", "campionato_id", "giocatore_id"])["minuti"].sum().reset_index()
     j["quota"] = j["minuti"] / j.groupby(["squadra_id", "campionato_id"])["minuti"].transform("sum")
     j = j.join(valori, on="giocatore_id")
-    rel = np.where(j["campionato_id"] == "ita2", j["rel_a2"], j["rel_b"])
+    rel = np.select([j["campionato_id"] == "ita2", j["campionato_id"].isin(config.FEMMINILI)],
+                    [j["rel_a2"], j.get("rel_f", np.nan)], j["rel_b"])
     j["v"] = np.nan_to_num(rel * j["affidabilita"], nan=0.0) * j["quota"]
     return j.groupby("squadra_id")["v"].sum()
 

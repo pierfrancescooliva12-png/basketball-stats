@@ -711,7 +711,11 @@ def render_mercato(a: App):
                             index=_indice_stagione(a, stag),
                             help="A inizio campionato si parte dalla stagione precedente, "
                                  "che ha più partite.")
-    cat = c2.multiselect("Categoria", ["A2", "B Nazionale"], default=["A2", "B Nazionale"])
+    femm = a.camp in config.FEMMINILI
+    cat = c2.multiselect("Categoria", mercato.CATEGORIE_M + mercato.CATEGORIE_F,
+                         default=mercato.CATEGORIE_F if femm else mercato.CATEGORIE_M,
+                         help="Maschile e femminile sono separati: di default vedi il settore "
+                              "della tua squadra.")
     ruoli = c3.multiselect("Ruolo stimato", ["Play / guardia", "Esterno / ala", "Lungo"],
                            default=["Play / guardia", "Esterno / ala", "Lungo"])
     eta_max = c4.number_input("Età massima", 16, 45, 45)
