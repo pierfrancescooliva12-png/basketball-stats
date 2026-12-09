@@ -550,7 +550,7 @@ def rotazioni_andamento(punti: list[tuple[float, int]], periodi: int, blocchi: l
             y -= riga_h
             _testo(dw, 2 * mm, y + riga_h / 2 - 2.2, nome_g, 6.4)
             barre(segmenti, y, riga_h)
-            for (_, dxc), v, col in zip(colonne, (None, pm, off, net), (GRIGIO_T, None, None, None), strict=True):
+            for (_, dxc), v in zip(colonne, (None, pm, off, net), strict=True):
                 if v is None:
                     _testo(dw, dx + dxc, y + riga_h / 2 - 2.2, _it(minuti), 6.3, GRIGIO_T, ancora="end")
                 else:
@@ -596,40 +596,42 @@ def pdf_rotazioni(ctx, sid: int, avv: int, pid: str, S, W, nome: str, avversario
 
 
 def punti_attesi(serie: list[tuple[str, object, list[float], list[float], list[float]]], fine: float, larghezza,
-                 altezza=52 * mm):
-    """I punti cumulati nel tempo, reali (linea piena) e attesi (tratteggio), per le due squadre.
+                 altezza=62 * mm):
+    """Punti reali meno attesi, cumulati nel tempo, per le due squadre: sopra lo zero la squadra sta segnando
+    più di quanto segnano in media le squadre del campionato con le stesse occasioni.
     serie: [(nome, colore, secondi, reali, attesi)]."""
     dw = Drawing(larghezza, altezza)
-    sx, dx, top, bot = 12 * mm, larghezza - 4 * mm, altezza - 10 * mm, 8 * mm
-    picco = max([max(r + a) for _, _, _, r, a in serie if r] + [10])
-    passo = 10 if picco <= 60 else 20
-    my = passo * math.ceil(picco / passo)
+    sx, dx, top, bot = 12 * mm, larghezza - 14 * mm, altezza - 10 * mm, 8 * mm
+    diff = [[r - a for r, a in zip(reali, attesi, strict=True)] for _, _, _, reali, attesi in serie]
+    picco = max([abs(v) for d in diff for v in d] + [4])
+    passo = 2 if picco <= 8 else 5 if picco <= 20 else 10
+    my = passo * math.ceil((picco + 0.5) / passo)
     X = lambda t: sx + (dx - sx) * min(max(t, 0), fine) / fine  # noqa: E731
-    Y = lambda v: bot + (top - bot) * v / my  # noqa: E731
-    for v in range(0, my + 1, passo):
+    Y = lambda v: bot + (top - bot) * (v + my) / (2 * my)  # noqa: E731
+    dw.add(Rect(sx, Y(0), dx - sx, Y(my) - Y(0), fillColor=colors.HexColor("#eef4fb"), strokeColor=None))
+    dw.add(Rect(sx, Y(-my), dx - sx, Y(0) - Y(-my), fillColor=colors.HexColor("#fbf0eb"), strokeColor=None))
+    for v in range(-my, my + 1, passo):
         dw.add(Line(sx, Y(v), dx, Y(v), strokeColor=ST.LINEA, strokeWidth=0.3))
-        _testo(dw, sx - 2 * mm, Y(v) - 2, str(v), 6, GRIGIO_T, ancora="end")
-    k, t = 1, 600
+        _testo(dw, sx - 2 * mm, Y(v) - 2, f"{'+' if v > 0 else ''}{v}", 6, GRIGIO_T, ancora="end")
+    dw.add(Line(sx, Y(0), dx, Y(0), strokeColor=ST.INK, strokeWidth=0.6))
+    t = 600
     while t < fine:
         dw.add(Line(X(t), bot, X(t), top, strokeColor=ST.LINEA_2, strokeWidth=0.5))
         t += 600 if t < 2400 else 300
-        k += 1
     for m in range(0, int(fine // 60) + 1, 10 if fine <= 2400 else 5):
         _testo(dw, X(60 * m), bot - 4.5 * mm, f"{m}'", 5.8, GRIGIO_T, ancora="middle")
+    _testo(dw, dx - 1 * mm, Y(my) - 3.2 * mm, "sopra lo zero: meglio degli attesi", 6, ST.BLU, ancora="end")
+    _testo(dw, dx - 1 * mm, Y(-my) + 1.5 * mm, "sotto lo zero: peggio degli attesi", 6, ST.ROSSO, ancora="end")
     x_leg = sx
-    for nome, colore, secondi, reali, attesi in serie:
-        for valori, tratteggio in ((attesi, [2.2, 1.6]), (reali, None)):
-            pts = [(X(0), Y(0))]
-            for t, v in zip(secondi, valori, strict=True):
-                pts += [(X(t), pts[-1][1]), (X(t), Y(v))]          # a gradini
-            pts.append((X(fine), pts[-1][1]))
-            dw.add(PolyLine([c for p in pts for c in p], strokeColor=colore, strokeWidth=1.1 if not tratteggio else 0.9,
-                            strokeDashArray=tratteggio))
-        if reali:
-            _testo(dw, dx + 0.5 * mm, Y(reali[-1]) - 2, str(int(reali[-1])), 6.4, colore, "Sans-Semi")
-        for etich, tratteggio in ((f"{nome} reali", None), (f"{nome} attesi", [2.2, 1.6])):
-            dw.add(Line(x_leg, altezza - 4, x_leg + 6 * mm, altezza - 4, strokeColor=colore, strokeWidth=1.1,
-                        strokeDashArray=tratteggio))
-            _testo(dw, x_leg + 7.5 * mm, altezza - 6, etich, 6.4, GRIGIO_T)
-            x_leg += 9 * mm + stringWidth(etich, "Sans", 6.4) + 4 * mm
+    for (nome, colore, secondi, _, _), d in zip(serie, diff, strict=True):
+        pts = [(X(0), Y(0))]
+        for t, v in zip(secondi, d, strict=True):
+            pts += [(X(t), pts[-1][1]), (X(t), Y(v))]
+        pts.append((X(fine), pts[-1][1]))
+        dw.add(PolyLine([c for p in pts for c in p], strokeColor=colore, strokeWidth=1.3))
+        if d:
+            _testo(dw, dx + 1 * mm, Y(d[-1]) - 2, f"{d[-1]:+.1f}".replace(".", ","), 6.5, colore, "Sans-Semi")
+        dw.add(Line(x_leg, altezza - 4, x_leg + 6 * mm, altezza - 4, strokeColor=colore, strokeWidth=1.3))
+        _testo(dw, x_leg + 7.5 * mm, altezza - 6, f"{nome}: punti reali − attesi", 6.4, GRIGIO_T)
+        x_leg += 9 * mm + stringWidth(f"{nome}: punti reali − attesi", "Sans", 6.4) + 6 * mm
     return dw

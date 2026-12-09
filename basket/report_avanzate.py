@@ -66,7 +66,10 @@ def _attesi(ctx, sid, avv, pid, S, W, noi, loro) -> list:
                              ("LINEABOVE", (0, len(righe) + 1), (-1, len(righe) + 1), 0.7, GR.ST.INK)]))
     return [KeepTogether([
         Paragraph("Punti reali e attesi · situazione per situazione", S["h2"]), grafico, Spacer(1, 3), tab,
-        Paragraph("Attesi: le azioni giocate in ogni situazione per i punti che le squadre del campionato "
+        Paragraph("Il grafico mostra, minuto per minuto, quanti punti la squadra ha segnato in più (sopra lo zero) "
+                  "o in meno (sotto) rispetto agli attesi: dove la linea sale la squadra sta rendendo più della "
+                  "media, dove scende meno. "
+                  "Attesi: le azioni giocate in ogni situazione per i punti che le squadre del campionato "
                   "segnano in media in quella situazione. Reali sopra gli attesi: la squadra ha reso più della media "
                   "del campionato con le stesse occasioni. Azioni ricostruite dalla cronaca: un rimbalzo offensivo "
                   "apre un'azione nuova.", S["small"]), Spacer(1, 4)])]

@@ -35,20 +35,27 @@ def _attesi(a, sid, avv, pid, nome, avversario):
     _, periodi = dati_andamento(a.ctx, sid, pid)
     fine = (2400 + 300 * max(0, periodi - 4)) / 60
     fig = go.Figure()
+    fig.add_hrect(y0=0, y1=1e3, fillcolor="rgba(42,120,214,0.06)", line_width=0)
+    fig.add_hrect(y0=-1e3, y1=0, fillcolor="rgba(217,89,38,0.06)", line_width=0)
+    picco = 4.0
     for squadra, n, colore in ((sid, nome, BLU), (avv, avversario, AVV_LINEA)):
         x = s[s["squadra_id"] == squadra]
+        d = (x["reali"] - x["attesi"]).tolist()
+        picco = max([picco] + [abs(v) for v in d])
         xs = [0] + (x["secondi"] / 60).tolist() + [fine]
-        for col, dash, lab in (("reali", None, "reali"), ("attesi", "dash", "attesi")):
-            ys = [0] + x[col].tolist() + [x[col].iloc[-1] if len(x) else 0]
-            fig.add_scatter(x=xs, y=ys, mode="lines", name=f"{n} {lab}", line=dict(color=colore, width=2,
-                                                                               dash=dash, shape="hv"),
-                            hovertemplate=f"{n} {lab}: %{{y:.1f}} al minuto %{{x:.1f}}<extra></extra>")
+        ys = [0] + d + [d[-1] if d else 0]
+        fig.add_scatter(x=xs, y=ys, mode="lines", name=f"{n}: punti reali − attesi",
+                        line=dict(color=colore, width=2.5, shape="hv"),
+                        hovertemplate=f"{n}: %{{y:+.1f}} punti sugli attesi al minuto %{{x:.1f}}<extra></extra>")
+    fig.add_hline(y=0, line=dict(color=TESTO, width=1))
     for q in range(10, int(fine), 10):
         fig.add_vline(x=q, line=dict(color=GRIGIO, width=1))
-    fig.update_xaxes(title="Minuto", showgrid=False)
-    fig.update_yaxes(title="Punti")
+    fig.update_xaxes(title="Minuto", showgrid=False, range=[0, fine])
+    fig.update_yaxes(title="Punti sopra / sotto gli attesi", range=[-picco * 1.15, picco * 1.15], zeroline=False)
     fig.update_layout(legend=dict(orientation="h", y=1.12, font=dict(color=TESTO)))
-    plot(fig, 340)
+    note_html("Sopra lo zero la squadra sta segnando più degli attesi (la media del campionato con le stesse "
+              "occasioni), sotto meno. Dove la linea sale la squadra sta rendendo meglio della media.")
+    plot(fig, 380)
     v = t.rename(columns={"situazione": "Situazione", "azioni": f"Azioni {nome}", "attesi": f"Attesi {nome}",
                           "reali": f"Reali {nome}", "diff": f"Diff. {nome}", "opp_azioni": f"Azioni {avversario}",
                           "opp_attesi": f"Attesi {avversario}", "opp_reali": f"Reali {avversario}",
