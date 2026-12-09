@@ -87,12 +87,12 @@ def valori_giocatori(conn, stagione: str) -> pd.DataFrame:
     a2 = p["campionato_id"] == "ita2"
     med = p[p["minuti_pg"] >= 15].groupby("campionato_id")["game_score_p40"].median()
     med_a2 = med.get("ita2", np.nan)
-    med_b = med[[c for c in med.index if c != "ita2" and c not in config.FEMMINILI]].mean()
+    med_b = med[[c for c in med.index if c in config.CAMPIONATI_LNP and c != "ita2"]].mean()
     gs = p["game_score_p40"]
     p["rel_a2"] = np.where(a2, gs, gs * FATTORE_B_A2) - med_a2
     p["rel_b"] = np.where(a2, gs / FATTORE_B_A2, gs) - med_b
-    # Femminile: rispetto alla mediana del proprio campionato, senza scambi con il maschile.
-    femm = p["campionato_id"].isin(config.FEMMINILI)
+    # Fuori dall'LNP (Serie A, femminile): rispetto alla mediana del proprio campionato.
+    femm = p["campionato_id"].isin(config.FUORI_LNP)
     p["rel_f"] = np.where(femm, gs - p["campionato_id"].map(med), np.nan)
     p.loc[femm, ["rel_a2", "rel_b"]] = np.nan
     p["affidabilita"] = p["minuti"] / (p["minuti"] + MINUTI_AFFIDABILITA)
@@ -109,7 +109,7 @@ def indice_rosa(bg: pd.DataFrame, valori: pd.DataFrame) -> pd.Series:
     j = g.groupby(["squadra_id", "campionato_id", "giocatore_id"])["minuti"].sum().reset_index()
     j["quota"] = j["minuti"] / j.groupby(["squadra_id", "campionato_id"])["minuti"].transform("sum")
     j = j.join(valori, on="giocatore_id")
-    rel = np.select([j["campionato_id"] == "ita2", j["campionato_id"].isin(config.FEMMINILI)],
+    rel = np.select([j["campionato_id"] == "ita2", j["campionato_id"].isin(config.FUORI_LNP)],
                     [j["rel_a2"], j.get("rel_f", np.nan)], j["rel_b"])
     j["v"] = np.nan_to_num(rel * j["affidabilita"], nan=0.0) * j["quota"]
     return j.groupby("squadra_id")["v"].sum()

@@ -101,6 +101,16 @@ jobs:
               python -m basket.lbf "${LBF_ARGS[@]}" || RC=1
             fi
           fi
+          # Lega Basket Serie A: con l'aggiornamento completo o se richiesta
+          if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,lba,* ]]; then
+            LBA_ARGS=()
+            if [ -n "$GIORNATE" ]; then LBA_ARGS+=(--giornate "$GIORNATE"); fi
+            if [ -n "$STAGIONI" ]; then
+              for S in ${STAGIONI//,/ }; do python -m basket.lba "${LBA_ARGS[@]}" --stagione "$S" || RC=1; done
+            else
+              python -m basket.lba "${LBA_ARGS[@]}" || RC=1
+            fi
+          fi
           exit $RC
 
       # Affidabilità delle previsioni: validazione retrospettiva e registro delle previsioni

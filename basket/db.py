@@ -344,7 +344,7 @@ def players_without_info(conn) -> list[str]:
     return [r[0] for r in conn.execute(
         "SELECT g.giocatore_id FROM giocatori g LEFT JOIN giocatori_info i USING (giocatore_id) "
         "WHERE (i.giocatore_id IS NULL OR COALESCE(i.versione, 1) < ?) "
-        "AND g.giocatore_id NOT LIKE 'LBF%' "     # giocatrici LBF: anagrafica dal sito della LBF
+        "AND g.giocatore_id NOT LIKE 'LBF%' AND g.giocatore_id NOT LIKE 'LBA%' "  # LBF e Serie A: non sul sito LNP
         "ORDER BY EXISTS (SELECT 1 FROM box_giocatore b JOIN partite p USING (partita_id) "
         "                 WHERE b.giocatore_id = g.giocatore_id AND p.stagione = ?) DESC, "
         "         g.giocatore_id", (VERSIONE_INFO, config.STAGIONE))]
