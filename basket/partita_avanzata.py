@@ -158,6 +158,24 @@ def _voci_tratto(ee: pd.DataFrame, oo: pd.DataFrame) -> dict:
             "opp_rimb_off": _conta(oo, "rimb_off"), "opp_rimb_dif": _conta(oo, "rimb_dif")}
 
 
+MINUTI_MIN_QUINTETTO = 1.0     # sotto il minuto in campo un quintetto non si analizza
+
+
+def quintetti_analizzati(ctx, sid: int, pid: str) -> tuple[pd.DataFrame, str]:
+    """(quintetti con almeno un minuto in campo, frase sugli esclusi: quanti e per quanti minuti in tutto)."""
+    q = quintetti(ctx, sid, pid)
+    if q.empty:
+        return q, ""
+    corti = q[q["minuti"] < MINUTI_MIN_QUINTETTO]
+    q = q[q["minuti"] >= MINUTI_MIN_QUINTETTO].reset_index(drop=True)
+    if corti.empty:
+        return q, ""
+    n, m = len(corti), corti["minuti"].sum()
+    durata = f"{m:.1f}".replace(".", ",")
+    cosa = "1 quintetto rimasto" if n == 1 else f"{n} quintetti rimasti"
+    return q, f"Non analizzati {cosa} in campo meno di un minuto ({durata}' in tutto)."
+
+
 def quintetti(ctx, sid: int, pid: str, minuti_min: float = 0.0) -> pd.DataFrame:
     """Ogni quintetto della squadra nella partita, per minuti: statistiche di base (punti, tiri, rimbalzi,
     assist, perse, recuperi, stoppate) e avanzate (possessi, ratings, eFG%, TS%, TOV%, OREB%, DREB%, stop

@@ -96,7 +96,7 @@ def _box(ctx, sid, pid, S, W, nome) -> list:
 def _quintetti(ctx, sid, pid, S, W, nome) -> list:
     """Ogni quintetto della partita: una riga con i giocatori e sotto le statistiche di base e avanzate."""
     from reportlab.platypus import TableStyle
-    q = PA.quintetti(ctx, sid, pid)
+    q, esclusi = PA.quintetti_analizzati(ctx, sid, pid)
     if q.empty:
         return []
     testa = ["Min", "Punti", "+/-", "Da 2", "Da 3", "Liberi", "R.off", "R.dif", "Ass", "Perse", "Rec", "Stop",
@@ -121,7 +121,7 @@ def _quintetti(ctx, sid, pid, S, W, nome) -> list:
     t.setStyle(TableStyle([("FONTSIZE", (0, 1), (-1, -1), 6.6), ("FONTSIZE", (0, 0), (-1, 0), 6.2)] + stile))
     tot = PA.stop_totali(ctx, sid, pid)
     return [Paragraph(f"I quintetti della partita · {nome}", S["h2"]), t,
-            Paragraph(f"Tutti i quintetti schierati, per minuti giocati. Punti: fatti-subiti con il quintetto in campo; "
+            Paragraph(f"I quintetti con almeno un minuto in campo, per minuti giocati. {esclusi} Punti: fatti-subiti con il quintetto in campo; "
                       "+/-: la differenza. "
                       "Da 2, Da 3, Liberi: segnati/tentati. R.off e R.dif: rimbalzi offensivi e difensivi; Rec: recuperi; "
                       "Stop: stoppate. Poss.: possessi giocati; Off e Def: punti segnati e subiti ogni 100 possessi; "

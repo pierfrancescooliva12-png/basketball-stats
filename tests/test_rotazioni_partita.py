@@ -119,3 +119,14 @@ def test_rotazioni_anche_con_quintetti_non_verificati(monkeypatch):
     assert pid not in set(ctx.stints["partita_id"])        # la stagione resta sui soli quintetti verificati
     assert RP.turni(ctx, sid, pid)
     assert "indicativi" in RP.nota_scarto(ctx, pid)
+
+
+def test_quintetti_sotto_il_minuto_esclusi(monkeypatch):
+    from basket import partita_avanzata as PA
+    finti = pd.DataFrame({"giocatori": ["A", "B", "C"], "minuti": [6.0, 0.5, 0.3]})
+    monkeypatch.setattr(PA, "quintetti", lambda ctx, sid, pid, minuti_min=0.0: finti)
+    q, nota = PA.quintetti_analizzati(None, 1, "p")
+    assert list(q["giocatori"]) == ["A"]
+    assert nota == "Non analizzati 2 quintetti rimasti in campo meno di un minuto (0,8' in tutto)."
+    monkeypatch.setattr(PA, "quintetti", lambda ctx, sid, pid, minuti_min=0.0: finti.head(1))
+    assert PA.quintetti_analizzati(None, 1, "p")[1] == ""

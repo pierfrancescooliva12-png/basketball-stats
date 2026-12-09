@@ -80,8 +80,10 @@ def _box(a, sid, pid):
 
 
 def _quintetti(a, sid, pid, nome):
-    q = PA.quintetti(a.ctx, sid, pid)
+    q, esclusi = PA.quintetti_analizzati(a.ctx, sid, pid)
     if q.empty:
+        if esclusi:
+            note_html(esclusi)
         return
     q = q.assign(punti=lambda d: d["punti_fatti"].astype(str) + "-" + d["punti_subiti"].astype(str),
                  da2=lambda d: d["t2m"].astype(str) + "/" + d["t2a"].astype(str),
@@ -95,7 +97,7 @@ def _quintetti(a, sid, pid, nome):
         "stoppate": "Stoppate", "possessi": "Possessi", "ortg": "Off rtg", "drtg": "Def rtg", "net": "Net",
         "efg_pct": "eFG%", "ts_pct": "TS%", "tov_pct": "TOV%", "orb_pct": "OREB%", "drb_pct": "DREB%",
         "stop3": "Stop ×3"}), colori={"+/-": True, "Net": True}, voci=[])
-    note_html(f"Tutti i quintetti schierati. Stop ×3: tre difese di fila senza subire punti (in tutta la partita "
+    note_html(f"I quintetti con almeno un minuto in campo. {esclusi + ' ' if esclusi else ''}Stop ×3: tre difese di fila senza subire punti (in tutta la partita "
               f"{nome} {PA.stop_totali(a.ctx, sid, pid)}). Con pochi possessi i valori oscillano molto.")
 
 
