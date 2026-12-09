@@ -37,7 +37,7 @@ FASCE = [("ferro", "Al ferro"), ("area", "Resto dell'area"),
          ("tre_dx", "Tre · 45° destra"), ("angolo_dx", "Tre · angolo destro")]
 NOTA_FASCE = ("Fasce: al ferro (entro 1,8 m dal canestro), resto dell'area, cinque settori di media distanza e "
               "cinque da tre (centro entro 22,5° dall'asse del canestro, fondo oltre 60°). Su ogni fascia: "
-              "segnati/tentati e %, quota dei tiri della squadra da quella fascia e quota media del campionato.")
+              "segnati/tentati e %, quota dei tiri da quella fascia e quota media del campionato.")
 A_CENTRO, A_FONDO = 22.5, 60.0      # gradi dall'asse del canestro: centro entro 22,5°, fondo oltre 60°
 SOGLIE = (2.5, 7.5)                 # punti di % rispetto alla media: grigio entro 2,5, colore pieno oltre 7,5
 # dove scrivere le statistiche di ogni fascia (metri: X dalla linea di fondo, Y dalla laterale)
@@ -151,6 +151,17 @@ def partita(ctx, pid: str) -> pd.DataFrame:
     if ev.empty or "x" not in ev.columns:
         return pd.DataFrame()
     return tiri(ev[ev["partita_id"] == pid])
+
+
+def giocatore(ctx, gid: str, sid: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(tiri del giocatore con la squadra, tiri di tutto il campionato)."""
+    _, lega = stagione(ctx, sid)
+    if lega.empty:
+        return lega, lega
+    return lega[(lega["giocatore_id"] == gid) & (lega["squadra_id"] == sid)], lega
+
+
+MIN_TIRI_GIOCATORE = 5              # fasce colorate da 5 tiri in su nella mappa di un giocatore
 
 
 def disponibile(ctx, sid: int) -> bool:
@@ -361,6 +372,36 @@ def pdf_stagione(ctx, sid: int, S, W, nome: str) -> list:
                   "alla media del campionato nella stessa fascia, blu se la squadra tira meglio (nei tiri concessi: "
                   f"se concede di meno), arancio se il contrario, grigio con meno di {MIN_TIRI} tiri. Nelle tabelle "
                   "le zone, con i punti per tiro.", S["small"]), Spacer(1, 4)])]
+
+
+def pdf_giocatori(ctx, sid: int, S, W, n: int = 4, min_tiri: int = 40) -> list:
+    """Scouting: le mappe a fasce dei giocatori che tirano di più (fino a n), due per riga."""
+    from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
+    noi, lega = stagione(ctx, sid)
+    if noi.empty:
+        return []
+    conta = noi["giocatore_id"].value_counts()
+    scelti = [g for g, k in conta.items() if g and k >= min_tiri][:n]
+    if not scelti:
+        return []
+    w = (W - 8 * mm) / 2
+    celle = []
+    for g in scelti:
+        t = noi[noi["giocatore_id"] == g]
+        celle.append(campo(w, per_fascia(t, lega), punti=None,
+                           titolo=f"{ctx.nomi_giocatori.get(g, g)} · {int(t['segnato'].sum())}/{len(t)}",
+                           min_tiri=MIN_TIRI_GIOCATORE))
+    if len(celle) % 2:
+        celle.append(Spacer(1, 1))
+    righe = [celle[i:i + 2] for i in range(0, len(celle), 2)] + [[legenda(w), Spacer(1, 1)]]
+    tab = Table(righe, colWidths=[w + 4 * mm, w + 4 * mm])
+    tab.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                             ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    return [KeepTogether([
+        Paragraph("Mappe di tiro dei giocatori · chi tira di più", S["h2"]), tab,
+        Paragraph(f"I giocatori con più tiri dal campo in stagione (almeno {min_tiri}). {NOTA_FASCE} Colore della "
+                  "fascia: % del giocatore rispetto alla media del campionato nella stessa fascia (blu meglio, "
+                  f"arancio peggio), da {MIN_TIRI_GIOCATORE} tiri in su.", S["small"]), Spacer(1, 4)])]
 
 
 def pdf_partita(ctx, pid: str, sid: int, avv: int, S, W, nome: str, avversario: str) -> list:

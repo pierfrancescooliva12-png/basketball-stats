@@ -293,6 +293,108 @@ def sezione_mappa_tiro(a: App, sid: int):
               "le zone, con i punti per tiro.")
 
 
+def sezione_azioni(a: App, sid: int):
+    """Le azioni nel dettaglio (Serie A e femminile): tiro per tipo, giocatori, perse e falli per tipo,
+    stoppate, mappe di tiro dei giocatori."""
+    from basket import azioni as AZ
+    from basket import mappa_tiro as MT
+    from basket.report_pdf import _fonts
+    if not AZ.disponibile(a.ctx, sid):
+        return
+    noi, lega = AZ.tiri_squadra(a.ctx, sid)
+    if len(noi) < 50:
+        return
+    loro, _ = AZ.tiri_squadra(a.ctx, sid, concessi=True)
+    section("Le azioni nel dettaglio", "tipo di tiro, assist, contatti, palle perse e stoppate, rispetto al "
+            "campionato", key="azioni")
+    t1, t2, t3, t4, t5 = st.tabs(["Tiro per tipo", "Giocatori", "Perse e falli", "Stoppate", "Mappe dei giocatori"])
+    with t1:
+        fn, fl = AZ.per_tipo_tiro(noi, lega), AZ.per_tipo_tiro(loro, lega).set_index("tipo")
+        show(pd.DataFrame({"Tipo di tiro": fn["Tipo"], "Tiri": fn["tiri"], "Quota": fn["quota"], "%": fn["pct"],
+                           "Assistiti": fn["assistiti"],
+                           "Concessi quota": fn["tipo"].map(fl["quota"]), "Concessi %": fn["tipo"].map(fl["pct"]),
+                           "Campionato quota": fn["quota_lega"], "Campionato %": fn["pct_lega"]}), voci=[])
+        note_html("Tiri dal campo per tipo, come li registra la cronaca. Quota: quanti dei tiri sono di quel tipo; "
+                  "Assistiti: quanti dei canestri di quel tipo arrivano da un assist; Concessi: i tiri degli "
+                  "avversari.")
+    with t2:
+        g = AZ.giocatori(a.ctx, sid)
+        if not g.empty:
+            show(pd.DataFrame({"Giocatore": g["Giocatore"], "Tiri": g["tiri"], "Assistiti": g["assistiti"],
+                               "Assistiti da 2": g["assistiti_2"], "Assistiti da 3": g["assistiti_3"],
+                               "Tipo di tiro più usato": g["tipo_principale"], "Quota del tipo": g["quota_tipo"],
+                               "Falli subiti a partita": g["falli_subiti_pg"], "And-one": g["and_one"],
+                               "Falli offensivi provocati": g["falli_off_subiti"], "Perse a partita": g["perse_pg"],
+                               "Persa più frequente": g["persa_principale"]}), voci=[])
+            note_html("I giocatori con almeno 25 tiri dal campo. Assistiti: quota dei canestri arrivati da un assist. "
+                      "And-one: canestri segnati subendo fallo. Falli offensivi provocati: sfondamenti e blocchi "
+                      "irregolari subiti.")
+    with t3:
+        p, pc = AZ.perse_per_tipo(a.ctx, sid), AZ.perse_per_tipo(a.ctx, sid, concessi=True).set_index("tipo")
+        if not p.empty:
+            show(pd.DataFrame({"Palla persa": p["Tipo"], "A partita": p["pg"], "Media campionato": p["pg_lega"],
+                               "Quota": p["quota"], "Recuperate dagli avversari": p["recuperate"],
+                               "Provocate agli avversari a partita": p["tipo"].map(pc["pg"])}), voci=[])
+        f = AZ.falli_per_tipo(a.ctx, sid)
+        if not f.empty:
+            show(pd.DataFrame({"Fallo": f["Tipo"], "A partita": f["pg"], "Media campionato": f["pg_lega"]}), voci=[])
+        note_html("A partita e media del campionato a partita. Recuperate: palle perse finite in un recupero degli "
+                  "avversari (aprono il contropiede).")
+    with t4:
+        s = AZ.stoppate(a.ctx, sid)
+        d = s.get("per_tipo")
+        if d is not None and not d.empty:
+            show(pd.DataFrame({"Tiro da 2": d["Tipo"], "Tiri": d["tiri"], "Stoppati": d["stoppati"],
+                               "Tiri avversari": d["tiri_avv"], "Avversari stoppati": d["stoppati_avv"],
+                               "Media campionato": d["lega"]}), voci=[])
+            righe = []
+            if s.get("stoppano"):
+                righe.append("Stoppano di più: " + ", ".join(f"{n} {k}" for n, k in s["stoppano"]))
+            if s.get("stoppati"):
+                righe.append("Vengono stoppati di più: " + ", ".join(f"{n} {k}" for n, k in s["stoppati"]))
+            note_html(". ".join(righe) + ". Quota dei tiri da 2 stoppati per tipo di tiro.")
+    with t5:
+        conta = noi["giocatore_id"].value_counts()
+        scelti = [g for g, k in conta.items() if g and k >= 20]
+        if scelti:
+            gid = st.selectbox("Giocatore", scelti, key=f"az_mappa_{sid}",
+                               format_func=lambda g: f"{a.ctx.nomi_giocatori.get(g, g)} · {conta[g]} tiri")
+            tg, lg = MT.giocatore(a.ctx, gid, sid)
+            _fonts()
+            st.markdown(MT.svg(MT.campo(360, MT.per_fascia(tg, lg), titolo=a.ctx.nomi_giocatori.get(gid, gid),
+                                        min_tiri=MT.MIN_TIRI_GIOCATORE)), unsafe_allow_html=True)
+            st.markdown(MT.svg(MT.legenda(360)), unsafe_allow_html=True)
+            note_html(f"{MT.NOTA_FASCE} Colore: % del giocatore rispetto alla media del campionato nella stessa "
+                      f"fascia, da {MT.MIN_TIRI_GIOCATORE} tiri in su.")
+
+
+def sezione_tiro_giocatore(a: App, gid: str, sid: int):
+    """Pagina giocatore (Serie A e femminile): mappa di tiro a fasce e tiro per tipo."""
+    from basket import azioni as AZ
+    from basket import mappa_tiro as MT
+    from basket.report_pdf import _fonts
+    if not AZ.disponibile(a.ctx, sid):
+        return
+    tg, lg = MT.giocatore(a.ctx, gid, sid)
+    if len(tg) < 10:
+        return
+    section("Mappa di tiro e tiro per tipo", "rispetto alla media del campionato", key="tiro_giocatore")
+    c1, c2 = st.columns(2)
+    _fonts()
+    c1.markdown(MT.svg(MT.campo(320, MT.per_fascia(tg, lg), titolo=f"{int(tg['segnato'].sum())}/{len(tg)} dal campo",
+                                min_tiri=MT.MIN_TIRI_GIOCATORE)), unsafe_allow_html=True)
+    c1.markdown(MT.svg(MT.legenda(320)), unsafe_allow_html=True)
+    noi, lega = AZ.tiri_squadra(a.ctx, sid)
+    mio = noi[noi["giocatore_id"] == gid]
+    f = AZ.per_tipo_tiro(mio, lega)
+    f = f[f["tiri"] > 0]
+    with c2:
+        show(pd.DataFrame({"Tipo di tiro": f["Tipo"], "Tiri": f["tiri"], "Quota": f["quota"], "%": f["pct"],
+                           "Assistiti": f["assistiti"], "Campionato %": f["pct_lega"]}), voci=[])
+    note_html(f"{MT.NOTA_FASCE} Colore: % rispetto alla media del campionato nella stessa fascia, da "
+              f"{MT.MIN_TIRI_GIOCATORE} tiri in su. Assistiti: quota dei canestri di quel tipo arrivati da un assist.")
+
+
 def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):
     """Distribuzione ed efficienza dei tiri nelle fasi dell'azione, rispetto al campionato."""
     from plotly.subplots import make_subplots
