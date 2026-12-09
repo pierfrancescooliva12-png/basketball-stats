@@ -305,6 +305,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     blocco.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                                 ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
     el.append(blocco)
+    from . import analisi_gioco as AG
+    el += AG.pdf_partita(ctx, squadra_id, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")))
     el += momenti_pdf(ctx, squadra_id, S, W)
 
     # Giocatori: prima il tabellino classico, poi le statistiche avanzate
@@ -312,6 +314,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     el += avanzate_giocatori_pdf(ctx, squadra_id, S, W)
     from . import confronto_ruolo as CR
     el += CR.pdf(ctx, squadra_id, S, W)
+    el += AG.pdf_quando_segna(ctx, squadra_id, S, W)
 
     sh = ctx.shots
     if sh is not None and not sh.empty and squadra_id in set(sh["squadra_id"]):
@@ -361,27 +364,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         el.append(Paragraph("Nessun finale punto a punto finora (o cronaca non disponibile).",
                             S["small"]))
 
-    left, right = [], []
-    a = ctx.assists
-    if a is not None and not a.empty:
-        mine = a[a["squadra_id"] == squadra_id].head(8)
-        rows = [["Passa", "Segna", "Canestri", "Punti"]] + [
-            [x.da, x.a, str(int(x.canestri)), str(int(x.punti))] for x in mine.itertuples()]
-        left = [Paragraph("Chi serve chi", S["h2"]),
-                _table(rows, [30 * mm, 30 * mm, 14 * mm, 12 * mm])]
-    lu = ctx.lineups
-    if lu is not None and not lu.empty:
-        mine = lu[lu["squadra_id"] == squadra_id].head(6)
-        rows = [["Quintetto", "Min", "+/-", "Net"]] + [
-            [Paragraph(x.giocatori, S["cell"]), _fmt(x.minuti), _fmt(x.plus_minus, 0, True),
-             _fmt(x.net_rtg, signed=True)] for x in mine.itertuples()]
-        right = [Paragraph("Quintetti più usati", S["h2"]),
-                 _table(rows, [60 * mm, 12 * mm, 10 * mm, 12 * mm])]
-    if left or right:
-        t = Table([[left or "", right or ""]], colWidths=[W * 0.47, W * 0.53])
-        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
-                               ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
-        el.append(t)
+    el += AG.pdf_coppie(ctx, squadra_id, S, W)     # i quintetti più usati sono già nei momenti della partita
 
     from . import miglioramento as M
     migliori, peggiori, soglia = M.quintetti_estremi(ctx.lineups, squadra_id)

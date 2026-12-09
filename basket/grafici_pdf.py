@@ -14,7 +14,15 @@ Ogni grafico ha etichette di testo: il colore non è mai l'unica informazione.
 
 import math
 
-from reportlab.graphics.shapes import Drawing, Line, Polygon, PolyLine, Rect, String
+from reportlab.graphics.shapes import (
+    Circle,
+    Drawing,
+    Line,
+    Polygon,
+    PolyLine,
+    Rect,
+    String,
+)
 from reportlab.lib import colors
 from reportlab.lib.units import mm
 from reportlab.pdfbase.pdfmetrics import stringWidth
@@ -369,4 +377,78 @@ def percentili(righe: list[tuple[str, float | None, float | None, str, str]], la
             dw.add(Rect(sx, yy, max(0.6, X(p) - sx), h, rx=1, ry=1, fillColor=col, strokeColor=None))
             _testo(dw, dx + 2 * mm, yy + 0.4, f"{int(round(p))}° · {t}", 6.2, ST.BLU if k == 0 else GRIGIO_T,
                    "Sans-Semi" if k == 0 else "Sans")
+    return dw
+
+
+# ------------------------------------------------------------------ scouting: ritmo e rotazione
+
+def ritmo_partite(righe: list[tuple[str, float, float | None]], media: float, larghezza, nome: str,
+                  altezza=42 * mm):
+    """righe: [(etichetta partita, ritmo della partita, ritmo medio dell'avversaria)]: per ogni partita un
+    punto blu (la partita) e uno grigio (il ritmo abituale dell'avversaria) uniti da un segmento; la linea
+    tratteggiata è il ritmo medio della squadra. Scala comune in possessi per 40', tacche a passo tondo."""
+    dw = Drawing(larghezza, altezza)
+    if not righe:
+        return dw
+    sx, dx, top, bot = 10 * mm, larghezza - 2 * mm, altezza - 9 * mm, 9 * mm
+    vals = [v for _, p, o in righe for v in (p, o) if v is not None] + [media]
+    passo_y = 2 if max(vals) - min(vals) <= 12 else 5
+    lo = passo_y * math.floor((min(vals) - 1) / passo_y)
+    hi = passo_y * math.ceil((max(vals) + 1) / passo_y)
+
+    def Y(v):
+        return bot + (top - bot) * (v - lo) / ((hi - lo) or 1)
+    for v in range(int(lo), int(hi) + 1, passo_y):
+        dw.add(Line(sx, Y(v), dx, Y(v), strokeColor=ST.LINEA, strokeWidth=0.3))
+        _testo(dw, sx - 1.5 * mm, Y(v) - 2, str(v), 6, GRIGIO_T, ancora="end")
+    dw.add(Line(sx, Y(media), dx, Y(media), strokeColor=ST.BLU, strokeWidth=0.7, strokeDashArray=[2, 2]))
+    passo = (dx - sx) / len(righe)
+    for i, (lab, p, o) in enumerate(righe):
+        cx = sx + passo * (i + 0.5)
+        if o is not None:
+            dw.add(Line(cx, Y(o), cx, Y(p), strokeColor=GRIGIO_T, strokeWidth=0.5))
+            dw.add(Circle(cx, Y(o), 1.6, fillColor=AVV, strokeColor=colors.white, strokeWidth=0.5))
+        dw.add(Circle(cx, Y(p), 2.1, fillColor=ST.BLU, strokeColor=colors.white, strokeWidth=0.6))
+        _testo(dw, cx, bot - 3.6 * mm, lab, 5.6, GRIGIO_T, ancora="middle")
+    dw.add(Circle(sx + 2, altezza - 3, 2.1, fillColor=ST.BLU, strokeColor=None))
+    _testo(dw, sx + 6, altezza - 5, "ritmo della partita", 6.4)
+    x2 = sx + 6 + stringWidth("ritmo della partita", "Sans", 6.4) + 5 * mm
+    dw.add(Circle(x2, altezza - 3, 1.6, fillColor=AVV, strokeColor=None))
+    _testo(dw, x2 + 4, altezza - 5, "ritmo abituale dell'avversaria", 6.4)
+    x3 = x2 + 4 + stringWidth("ritmo abituale dell'avversaria", "Sans", 6.4) + 5 * mm
+    dw.add(Line(x3, altezza - 3, x3 + 6 * mm, altezza - 3, strokeColor=ST.BLU, strokeWidth=0.7,
+                strokeDashArray=[2, 2]))
+    _testo(dw, x3 + 7 * mm, altezza - 5, f"media {nome} ({_it(media, 1)})", 6.4)
+    return dw
+
+
+def rotazione(righe: list[tuple[str, list[float]]], larghezza, riga_h=4.6 * mm):
+    """righe: [(giocatore, [quota delle partite in campo per ciascuno dei 40 minuti])]: una mappa di
+    calore, più il blu è pieno più spesso il giocatore è in campo in quel minuto. Linee tra i quarti."""
+    etich = 34 * mm
+    alto = 10 * mm + len(righe) * riga_h
+    dw = Drawing(larghezza, alto)
+    sx, dx = etich, larghezza - 1 * mm
+    cw = (dx - sx) / 40
+    top = alto - 6 * mm
+    carta, blu = colors.HexColor("#f1efe7"), ST.BLU
+
+    def mix(q):
+        q = max(0.0, min(1.0, q / 100))
+        return colors.Color(carta.red + (blu.red - carta.red) * q, carta.green + (blu.green - carta.green) * q,
+                            carta.blue + (blu.blue - carta.blue) * q)
+    for i, (nome, quote) in enumerate(righe):
+        y = top - (i + 1) * riga_h
+        _testo(dw, 0, y + riga_h / 2 - 2.2, nome, 6.6)
+        for m, q in enumerate(quote[:40]):
+            dw.add(Rect(sx + m * cw + 0.25, y + 0.4, cw - 0.5, riga_h - 0.8, fillColor=mix(q), strokeColor=None))
+    for q in (10, 20, 30):
+        dw.add(Line(sx + q * cw, top - len(righe) * riga_h, sx + q * cw, top, strokeColor=ST.INK, strokeWidth=0.6))
+    for m in (1, 5, 10, 15, 20, 25, 30, 35, 40):
+        _testo(dw, sx + (m - 0.5) * cw, top - len(righe) * riga_h - 3.2 * mm, f"{m}'", 5.6, GRIGIO_T, ancora="middle")
+    for k, q in enumerate((0, 25, 50, 75, 100)):              # legenda
+        x = sx + k * 13 * mm
+        dw.add(Rect(x, alto - 4.2, 5, 4, fillColor=mix(q), strokeColor=None))
+        _testo(dw, x + 6.5, alto - 4, f"{q}%", 5.8, GRIGIO_T)
+    _testo(dw, sx + 5 * 13 * mm, alto - 4, "delle partite in campo in quel minuto", 5.8, GRIGIO_T)
     return dw

@@ -296,22 +296,8 @@ def _scouting_approfondimenti(a: App, sq: int):
     analisi.sezione_rotazioni(a, sq, ctx.nomi_giocatori)
     analisi.sezione_taglie(a, sq)
 
-    section("Chi serve chi", "assist → canestro")
-    an = _team(ctx.assists, sq).head(10)
-    if an.empty:
-        note_html("Nessun assist abbinato.")
-    else:
-        lab = [f"{x.da.split()[-1]} → {x.a.split()[-1]}" for x in an.itertuples()]
-        fig = go.Figure(go.Bar(y=lab[::-1], x=an["canestri"][::-1], orientation="h",
-                               marker=dict(color=BLU, cornerradius=4),
-                               text=an["punti"][::-1].map(lambda p: f"{p} pt"),
-                               textposition="outside", textfont=dict(color=TESTO),
-                               customdata=an[["da", "a"]].values[::-1],
-                               hovertemplate="%{customdata[0]} → %{customdata[1]}<br>"
-                                             "%{x} canestri<extra></extra>"))
-        fig.update_xaxes(showgrid=False, showticklabels=False)
-        fig.update_yaxes(showgrid=False)
-        plot(fig, 340, bargap=0.35)
+    analisi.sezione_chi_serve_chi(a, sq)
+    analisi.sezione_analisi_gioco(a, sq, short(ctx.nomi_squadre.get(sq, "")))
     analisi.sezione_origini(a, sq)
     analisi.sezione_fasi_tiro(a, sq)
     analisi.sezione_momenti(a, sq)
