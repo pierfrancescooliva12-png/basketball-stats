@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
+from basket import genere
 from basket import nomi as NOMI
 from basket.glossario import G, voci_per_colonne
 
@@ -574,6 +575,7 @@ def legend(voci) -> str:
 
 def section(title: str, desc: str = "", key: str | None = None):
     k = key or TIPS.get(title)
+    title, desc = genere.t(title), genere.t(desc)
     st.markdown(f'<div class="sec"><span class="t">{esc(title)}</span>{tip(k)}'
                 f'<span class="d">{esc(desc)}</span></div>', unsafe_allow_html=True)
 
@@ -603,9 +605,9 @@ def num(v, d: int = 1, signed: bool = False, suffix: str = "") -> str:
 def kpis(items: list[tuple[str, str, str]]):
     """Schede numeriche: (etichetta, valore, sottotitolo). Il sottotitolo accetta HTML
     già sicuro (es. un badge di posizione)."""
-    cards = "".join(f'<div class="kpi"><div class="l">{esc(l)}{tip(TIPS.get(l))}</div>'
+    cards = "".join(f'<div class="kpi"><div class="l">{esc(genere.t(l))}{tip(TIPS.get(l))}</div>'
                     f'<div class="v">{esc(it(v))}</div><div class="s">'
-                    f'{s if str(s).startswith("<") else esc(it(s))}</div></div>'
+                    f'{s if str(s).startswith("<") else esc(it(genere.t(s)))}</div></div>'
                     for l, v, s in items)
     st.markdown(f'<div class="kpis">{cards}</div>', unsafe_allow_html=True)
 
@@ -619,18 +621,18 @@ def leader_cards(cards: list[tuple[str, pd.DataFrame, str, str]]):
             f'<small>{esc(r.squadra)}</small></span>'
             f'<span class="x">{it(format(getattr(r, col), fmt))}</span></div>'
             for i, r in enumerate(df.itertuples(), start=1))
-        out.append(f'<div class="lcard"><div class="h">{esc(title)}{tip(TIPS.get(title))}</div>'
+        out.append(f'<div class="lcard"><div class="h">{esc(genere.t(title))}{tip(TIPS.get(title))}</div>'
                    f'{rows}</div>')
     st.markdown(f'<div class="leaders">{"".join(out)}</div>', unsafe_allow_html=True)
 
 
 def pills(items: list[str], kind: str, empty: str):
-    body = "".join(f'<div class="pill {kind}">{esc(it(x))}</div>' for x in items) or \
+    body = "".join(f'<div class="pill {kind}">{esc(it(genere.t(x)))}</div>' for x in items) or \
         f'<div class="pill">{esc(empty)}</div>'
     st.markdown(f'<div class="pill-list">{body}</div>', unsafe_allow_html=True)
 
 
-CHIAVI_NOME = ("Giocatore", "Squadra", "Quintetto", "Voce", "Metrica", "Fattore")
+CHIAVI_NOME = ("Giocatore", "Giocatrice", "Squadra", "Quintetto", "Voce", "Metrica", "Fattore")
 
 
 def _colori(df: pd.DataFrame, colori: dict) -> pd.DataFrame:
@@ -685,6 +687,10 @@ def show(df: pd.DataFrame, height: int | None = None, progress: dict | None = No
     i valori mancanti sono mostrati come "–"."""
     spiegazioni = voci if voci is not None else voci_per_colonne(df.columns)
     df, progress, colori, rif = nomi_italiani(df, progress, colori, rif)
+    if genere.attivo():
+        df = df.rename(columns=lambda c: genere.volgi(c) if isinstance(c, str) else c)
+        progress, colori, rif = ({genere.volgi(k): v for k, v in d.items()} if d else d
+                                 for d in (progress, colori, rif))
     if spiegazioni:
         st.markdown(legend(spiegazioni), unsafe_allow_html=True)
     if len(df) <= TABELLA_MAX:
@@ -744,8 +750,8 @@ def short(name: str) -> str:
 def hero(eyebrow: str, title: str, meta: str = "", small: bool = False):
     size = ' style="font-size:2rem"' if small else ""
     pad = ' style="padding:16px 20px"' if small else ""
-    st.markdown(f'<div class="hero"{pad}>{COURT_SVG}<div class="eyebrow">{esc(eyebrow)}</div>'
-                f'<div class="title"{size}>{esc(title)}</div><div class="meta">{meta}</div></div>',
+    st.markdown(f'<div class="hero"{pad}>{COURT_SVG}<div class="eyebrow">{esc(genere.t(eyebrow))}</div>'
+                f'<div class="title"{size}>{esc(genere.t(title))}</div><div class="meta">{meta}</div></div>',
                 unsafe_allow_html=True)
 
 
@@ -782,7 +788,7 @@ def documento(chiave: str, prepara: str, scarica: str, crea, file_name: str, mim
 
 
 def note_html(text: str, key: str | None = None):
-    st.markdown(f'<div class="note">{esc(text)}{tip(key)}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="note">{esc(genere.t(text))}{tip(key)}</div>', unsafe_allow_html=True)
 
 
 def brand_hero(eyebrow: str, meta: str = "", tema=None):

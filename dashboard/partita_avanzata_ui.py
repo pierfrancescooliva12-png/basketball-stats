@@ -101,8 +101,31 @@ def _quintetti(a, sid, pid, nome):
               f"{nome} {PA.stop_totali(a.ctx, sid, pid)}). Con pochi possessi i valori oscillano molto.")
 
 
+def _mappa(a, sid, avv, pid, nome, avversario):
+    from basket import mappa_tiro as MT
+    from basket.report_pdf import _fonts
+    t = MT.partita(a.ctx, pid)
+    _, lega = MT.stagione(a.ctx, sid)
+    _fonts()
+    c1, c2 = st.columns(2)
+    for col, s, n in ((c1, sid, nome), (c2, avv, avversario)):
+        ts = t[t["squadra_id"] == s]
+        col.markdown(MT.svg(MT.campo(300, MT.per_zona(ts, lega), punti=ts,
+                                     titolo=f"{n} · {int(ts['segnato'].sum())}/{len(ts)}")), unsafe_allow_html=True)
+    note_html("Ogni punto è un tiro dal campo: pieno se segnato, vuoto se sbagliato. Su ogni zona la % realizzata e "
+              "i tiri tentati; il colore confronta i punti per tiro della partita con la media del campionato nella "
+              f"stessa zona (blu meglio, arancio peggio, grigio con meno di {MT.MIN_TIRI} tiri).")
+
+
 def render(a, sid: int, avv: int, pid: str, nome: str, avversario: str):
-    t1, t2, t3, t4 = st.tabs(["Quarto per quarto", "Punti reali e attesi", "Box score avanzato", "Quintetti"])
+    from basket import mappa_tiro as MT
+    if len(MT.partita(a.ctx, pid)) >= 20:
+        t1, t2, t3, t4, t5 = st.tabs(["Quarto per quarto", "Punti reali e attesi", "Box score avanzato", "Quintetti",
+                                      "Mappa di tiro"])
+        with t5:
+            _mappa(a, sid, avv, pid, nome, avversario)
+    else:
+        t1, t2, t3, t4 = st.tabs(["Quarto per quarto", "Punti reali e attesi", "Box score avanzato", "Quintetti"])
     with t1:
         _quarti(a, sid, avv, pid, nome, avversario)
     with t2:

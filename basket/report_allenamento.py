@@ -17,6 +17,7 @@ from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemp
 from . import allenamento as A
 from . import config
 from . import esercizi as E
+from . import genere
 from . import pdf_stile as ST
 from .report_pdf import Capitoli, _carta, _esc, _fonts, _styles, _table, unisci_titoli
 
@@ -223,6 +224,7 @@ def _presenze(ctx, sid, prog, S, W) -> list:
                       S["small"])]
 
 
+@genere.report
 def build_programma(ctx, sid: int, prog: dict, giochi: list[dict] | None = None) -> bytes:
     """PDF del programma: copertina con i capitoli scelti, poi un capitolo per ogni parte inclusa."""
     _fonts()

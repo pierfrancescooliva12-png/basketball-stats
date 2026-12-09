@@ -17,7 +17,9 @@ from .stato import App
 from .ui import esc, kpis, note_html, num, section, show
 
 AGGIORNA = 30
-CAMPIONATI = {"ita2": "Serie A2", "ita3_a": "B Nazionale · girone A", "ita3_b": "B Nazionale · girone B"}
+CAMPIONATI = {"ita2": "Serie A2", "ita3_a": "B Nazionale · girone A", "ita3_b": "B Nazionale · girone B",
+              "lbf_a1": "Serie A1 Femminile", "lbf_a2_a": "A2 Femminile · girone A",
+              "lbf_a2_b": "A2 Femminile · girone B"}
 COLORI = {3: "#ff6b5a", 2: "#ff9d2e", 1: "#9aa6b8"}
 ETICHETTA = {3: "ADESSO", 2: "PRESTO", 1: "DA TENERE D'OCCHIO"}
 

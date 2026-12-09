@@ -25,6 +25,7 @@ from reportlab.platypus import (Image, KeepInFrame, KeepTogether, PageBreak, Par
 from . import approfondimenti as X
 from . import lavagna as L
 from . import config, scouting
+from . import genere
 from . import pdf_stile as ST
 from .contesto import Contesto, open_readonly
 from .nomi import nome_breve
@@ -195,6 +196,7 @@ def _header(r, prossima, S, width, stagione_label=config.STAGIONE_LABEL):
                            meta=meta, marchio=config.BRAND)
 
 
+@genere.report
 def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
               giochi: list[dict] | None = None, note: list[dict] | None = None,
               foto: bool = True, situazioni: dict | list | None = None,
@@ -407,6 +409,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         el += [Paragraph("Origine dei punti fatti e concessi · a partita", S["h2"]),
                _table(rows, [60 * mm] + [(W - 60 * mm) / 4] * 4)]
     el += fasi_tiro_pdf(ctx, squadra_id, camp, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")))
+    from . import mappa_tiro as MT
+    el += MT.pdf_stagione(ctx, squadra_id, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")))
 
     righe = [["Voce", "Squadra", "Media campionato"]]
 
@@ -809,6 +813,7 @@ def _schede(giocatori: list[dict], squadra: str, S, W, obiettivi: list[dict] | N
     return el
 
 
+@genere.report
 def build_sviluppo(ctx: Contesto, squadra_id: int, foto: bool = True) -> bytes:
     """Report sullo sviluppo dei giocatori della propria squadra: priorità di lavoro, poi per
     ogni giocatore cosa fa bene, cosa fa male e le aree di miglioramento con l'obiettivo."""
@@ -1304,6 +1309,7 @@ if __name__ == "__main__":
 
 # ------------------------------------------------------------------ report di sintesi (2 pagine)
 
+@genere.report
 def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None,
                   personalizza: dict | None = None) -> bytes:
     """Lo scouting essenziale in due pagine: la squadra in una pagina (come l'apertura del report

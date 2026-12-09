@@ -90,6 +90,17 @@ jobs:
           done
           if [ -z "$STAGIONI" ]; then python -m basket.update "${ARGS[@]}" --anagrafica 0 || RC=1; fi
           python -m basket.update --campionati "" --anagrafica "$ANAGRAFICA" || RC=1
+          # Lega Basket Femminile (A1, A2 girone A e B): con l'aggiornamento completo o se richiesta
+          if [ -z "$CAMPIONATI" ] || [[ "$CAMPIONATI" == *lbf* ]]; then
+            LBF_ARGS=()
+            if [ -n "$CAMPIONATI" ]; then LBF_ARGS+=(--campionati "$CAMPIONATI"); fi
+            if [ -n "$GIORNATE" ]; then LBF_ARGS+=(--giornate "$GIORNATE"); fi
+            if [ -n "$STAGIONI" ]; then
+              for S in ${STAGIONI//,/ }; do python -m basket.lbf "${LBF_ARGS[@]}" --stagione "$S" || RC=1; done
+            else
+              python -m basket.lbf "${LBF_ARGS[@]}" || RC=1
+            fi
+          fi
           exit $RC
 
       # Affidabilità delle previsioni: validazione retrospettiva e registro delle previsioni

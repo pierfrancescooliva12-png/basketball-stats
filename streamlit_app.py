@@ -8,7 +8,7 @@ sono nell'indirizzo). Accesso per club configurabile nei secrets di Streamlit.
 
 import streamlit as st
 
-from basket import accesso, config, scouting
+from basket import accesso, config, genere, scouting
 from dashboard import pagine
 from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, secrets,
                              stagioni_disponibili, tema_club)
@@ -117,6 +117,7 @@ if st.session_state.get("f_camp") not in camp_disp:
 camp = f1.selectbox("Campionato", camp_disp, format_func=lambda c: config.CAMPIONATI[c],
                     key="f_camp", disabled=club_fisso,
                     help="Il campionato della tua squadra." if club_fisso else None)
+genere.imposta(camp in config.FEMMINILI)        # testi al femminile per i campionati LBF
 players = ctx.players[ctx.players["campionato_id"] == camp]
 profile = ctx.profile[ctx.profile["campionato_id"] == camp]
 squadre = profile.sort_values("squadra")

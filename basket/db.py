@@ -145,6 +145,7 @@ MIGRATIONS = [
     ("giocatori_info", "maglia", "TEXT"),
     ("giocatori_info", "foto_url", "TEXT"),       # indirizzo della foto sul sito (non salvata)
     ("giocatori_info", "versione", "INTEGER"),    # 2: con ruolo, maglia e foto
+    ("squadre", "logo_url", "TEXT"),              # indirizzo del logo (campionati femminili)
 ]
 VERSIONE_INFO = 2
 
@@ -178,9 +179,17 @@ def upsert_campionato(conn, campionato_id: str, stagione: str, nome: str):
     )
 
 
+def salva_loghi(conn, loghi: dict) -> None:
+    """Indirizzo del logo per squadra (solo dove il sito lo pubblica, es. Lega Basket Femminile)."""
+    conn.executemany("UPDATE squadre SET logo_url = ? WHERE squadra_id = ?",
+                     [(u, int(s)) for s, u in loghi.items() if u])
+    conn.commit()
+
+
 def upsert_squadra(conn, squadra_id: int, nome: str, campionato_id: str, stagione: str):
     conn.execute(
-        "INSERT INTO squadre VALUES (?, ?, ?, ?) ON CONFLICT(squadra_id) DO UPDATE SET "
+        "INSERT INTO squadre (squadra_id, nome, campionato_id, stagione) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(squadra_id) DO UPDATE SET "
         "nome = excluded.nome, campionato_id = excluded.campionato_id, stagione = excluded.stagione "
         "WHERE excluded.stagione >= squadre.stagione",  # conserva i dati della stagione più recente
         (squadra_id, nome, campionato_id, stagione),
@@ -286,6 +295,7 @@ def pbp_ids(conn) -> set[str]:
 
 EVENT_FIELDS = ["n", "periodo", "secondi", "squadra_id", "giocatore_id", "tipo", "zona",
                 "di_squadra", "punti_casa", "punti_ospite"]
+EVENT_EXTRA = ["x", "y", "sotto", "situazioni"]
 STINT_FIELDS = ["squadra_id", "inizio", "fine", "quintetto", "punti_fatti", "punti_subiti",
                 "poss_fatti", "poss_subiti"]
 
@@ -300,10 +310,12 @@ def save_pbp(conn, pid: str, home_id: int, away_id: int, pbp: dict, stints: list
     stagione, gameid = conn.execute("SELECT stagione, gameid FROM partite WHERE partita_id = ?",
                                     (pid,)).fetchone()
     ids = {"casa": home_id, "ospite": away_id}
+    # campi in più quando la fonte li ha (cronaca FIBA: coordinate del tiro, tipo di azione, situazioni)
+    extra = [f for f in EVENT_EXTRA if any(e.get(f) is not None for e in pbp["eventi"])]
     eventi = [[e["n"], e["periodo"], e["secondi"], ids[e["lato"]], e["giocatore_id"], e["tipo"],
-               e["zona"], int(e["di_squadra"]), e["punti_casa"], e["punti_ospite"]]
+               e["zona"], int(e["di_squadra"]), e["punti_casa"], e["punti_ospite"], *[e.get(f) for f in extra]]
               for e in pbp["eventi"]]
-    data = {"partita_id": pid, "eventi": {"campi": EVENT_FIELDS, "righe": eventi},
+    data = {"partita_id": pid, "eventi": {"campi": EVENT_FIELDS + extra, "righe": eventi},
             "stint": {"campi": STINT_FIELDS,
                       "righe": [[s[f] for f in STINT_FIELDS] for s in stints]}}
     path = cronaca_path(stagione, gameid, base)
@@ -331,7 +343,8 @@ def players_without_info(conn) -> list[str]:
     prima quelli della stagione in corso."""
     return [r[0] for r in conn.execute(
         "SELECT g.giocatore_id FROM giocatori g LEFT JOIN giocatori_info i USING (giocatore_id) "
-        "WHERE i.giocatore_id IS NULL OR COALESCE(i.versione, 1) < ? "
+        "WHERE (i.giocatore_id IS NULL OR COALESCE(i.versione, 1) < ?) "
+        "AND g.giocatore_id NOT LIKE 'LBF%' "     # giocatrici LBF: anagrafica dal sito della LBF
         "ORDER BY EXISTS (SELECT 1 FROM box_giocatore b JOIN partite p USING (partita_id) "
         "                 WHERE b.giocatore_id = g.giocatore_id AND p.stagione = ?) DESC, "
         "         g.giocatore_id", (VERSIONE_INFO, config.STAGIONE))]

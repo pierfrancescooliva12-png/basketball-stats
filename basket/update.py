@@ -150,7 +150,8 @@ def recompute_lineups(conn, base=None) -> dict:
     richiesta al sito). Utile quando migliora l'algoritmo di ricostruzione."""
     rows = conn.execute("SELECT p.partita_id, p.gameid, p.stagione, p.squadra_casa_id, "
                         "p.squadra_ospite_id FROM partite p JOIN pbp_qualita q "
-                        "USING (partita_id)").fetchall()
+                        "USING (partita_id) WHERE p.campionato_id NOT LIKE 'lbf%'").fetchall()
+    # le partite femminili hanno i cambi registrati: i loro quintetti si ricalcolano con basket.lbf
     ok = 0
     for pid, gameid, stagione, home, away in rows:
         d = db.load_pbp_file(stagione, gameid, base)
@@ -236,7 +237,7 @@ def _check_score(game: dict, box: dict):
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Aggiorna il database LNP")
-    parser.add_argument("--campionati", default=",".join(config.CAMPIONATI),
+    parser.add_argument("--campionati", default=",".join(config.CAMPIONATI_LNP),
                         help="codici separati da virgola (default: tutti)")
     parser.add_argument("--giornate", default=None, help="es. 1-2 oppure 1,3,5-7 (default: tutte)")
     parser.add_argument("--stagione", default=config.STAGIONE)
@@ -259,7 +260,7 @@ def main(argv=None) -> int:
         log.info("Quintetti ricalcolati: %s", recompute_lineups(conn))
         return 0
     errori = []
-    for league in [c.strip() for c in args.campionati.split(",") if c.strip()]:
+    for league in [c.strip() for c in args.campionati.split(",") if c.strip() and c.strip() not in config.FEMMINILI]:
         s = update_league(conn, client, league, args.stagione, giornate,
                           with_pbp=not args.senza_cronaca)
         log.info("%s: %d giornate, %d partite nuove, %d errori",

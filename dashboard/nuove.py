@@ -300,6 +300,7 @@ def _scouting_approfondimenti(a: App, sq: int):
     analisi.sezione_analisi_gioco(a, sq, short(ctx.nomi_squadre.get(sq, "")))
     analisi.sezione_origini(a, sq)
     analisi.sezione_fasi_tiro(a, sq)
+    analisi.sezione_mappa_tiro(a, sq)
     analisi.sezione_momenti(a, sq)
     kpis([
         ("Break", f"{_f(pf.get('break_fatti_pg'), 2)} / {_f(pf.get('break_subiti_pg'), 2)}",
@@ -711,7 +712,11 @@ def render_mercato(a: App):
                             index=_indice_stagione(a, stag),
                             help="A inizio campionato si parte dalla stagione precedente, "
                                  "che ha più partite.")
-    cat = c2.multiselect("Categoria", ["A2", "B Nazionale"], default=["A2", "B Nazionale"])
+    femm = a.camp in config.FEMMINILI
+    cat = c2.multiselect("Categoria", mercato.CATEGORIE_M + mercato.CATEGORIE_F,
+                         default=mercato.CATEGORIE_F if femm else mercato.CATEGORIE_M,
+                         help="Maschile e femminile sono separati: di default vedi il settore "
+                              "della tua squadra.")
     ruoli = c3.multiselect("Ruolo stimato", ["Play / guardia", "Esterno / ala", "Lungo"],
                            default=["Play / guardia", "Esterno / ala", "Lungo"])
     eta_max = c4.number_input("Età massima", 16, 45, 45)
@@ -915,6 +920,7 @@ def render_mia_squadra(a: App):
     situazioni_ui.render(a, sid)
 
     analisi.sezione_fasi_tiro(a, sid, propria=True)
+    analisi.sezione_mappa_tiro(a, sid)
     analisi.sezione_rotazioni(a, sid, a.ctx.nomi_giocatori)
 
     section("Obiettivi Four Factors", "impostati dallo staff, salvati per il club",

@@ -52,8 +52,21 @@ def season_lines(conn, stagioni: list[str] | None = None) -> pd.DataFrame:
                                     "altezza_cm", "peso_kg"]], on="giocatore_id", how="left")
     out["ruolo"] = estimate_role(out)
     out["stagione_label"] = out["stagione"].map(config.STAGIONI)
-    out["categoria"] = np.where(out["campionato_id"] == "ita2", "A2", "B Nazionale")
+    out["categoria"] = categoria(out["campionato_id"])
     return out
+
+
+CATEGORIE_M = ["A2", "B Nazionale"]
+CATEGORIE_F = ["A1 Femminile", "A2 Femminile"]
+
+
+def categoria(campionato: pd.Series) -> pd.Series:
+    """Categoria del campionato. Maschile e femminile restano separati: il mercato
+    e i confronti mostrano di default solo quelli dello stesso settore."""
+    c = campionato.astype(str)
+    return pd.Series(np.select([c == "ita2", c == "lbf_a1", c.str.startswith("lbf_a2")],
+                               ["A2", "A1 Femminile", "A2 Femminile"], "B Nazionale"),
+                     index=campionato.index)
 
 
 def estimate_role(p: pd.DataFrame) -> pd.Series:
