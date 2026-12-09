@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 
 from basket import rotazioni_partita as RP
 from tests.test_approfondimenti import _cronaca_tmp, ctx  # noqa: F401  (fixture)
@@ -46,6 +47,7 @@ def test_su_partite_reali(ctx):  # noqa: F811
 
 
 def test_quadranti():
+    pytest.importorskip("plotly")                        # l'aggiornamento notturno non installa Plotly
     from dashboard import quadranti_ui as Q
     righe = [{"campionato_id": "c", "squadra_id": i, "squadra": f"Squadra {i}", "t2a": 100, "t3a": 50 + i,
               **{k: 100 + i for k in Q.VOCI if k != "quota_3"}} for i in range(6)]
