@@ -91,14 +91,14 @@ def frasi(t: pd.DataFrame, nome: str, propria: bool = False) -> list[str]:
         if abs(dq) >= 4 or abs(dp) >= 0.08:
             chi = "tirate" if propria else f"{nome} tira"
             cand.append((abs(dq) / 4 + abs(dp) / 0.08,
-                         f"{r.nome} ({r.sotto}): {chi} il {_it(r.quota, 0)}% dei tiri (media {_it(r.lega_quota, 0)}%), "
+                         f"{r.nome} ({r.sotto.replace(' (stima)', '')}, stima): {chi} il {_it(r.quota, 0)}% dei tiri (media {_it(r.lega_quota, 0)}%), "
                          f"con {_it(r.punti_tiro, 2)} punti per tiro (media {_it(r.lega_punti_tiro, 2)})"))
         if pd.notna(r.conc_punti_tiro):
             dc = r.conc_punti_tiro - r.lega_punti_tiro
             if abs(dc) >= 0.1:
                 chi = "concedete" if propria else "concede"
                 cand.append((0.8 * abs(dc) / 0.1,
-                             f"{r.nome} ({r.sotto}): {chi} {_it(r.conc_punti_tiro, 2)} punti per tiro agli "
+                             f"{r.nome} ({r.sotto.replace(' (stima)', '')}): {chi} {_it(r.conc_punti_tiro, 2)} punti per tiro agli "
                              f"avversari (media {_it(r.lega_punti_tiro, 2)})"))
     return [x for _, x in sorted(cand, reverse=True)[:3]]
 
@@ -106,44 +106,70 @@ def frasi(t: pd.DataFrame, nome: str, propria: bool = False) -> list[str]:
 # ------------------------------------------------------------------ grafico per i PDF
 
 def grafico_pdf(t: pd.DataFrame, larghezza, altezza=None):
-    """Due pannelli affiancati (stesso asse delle fasi, scale separate): a sinistra la quota dei tiri
-    per fase, a destra i punti per tiro; barre della squadra e tacca scura per la media del campionato."""
+    """Due pannelli affiancati: a sinistra la quota dei tiri per fase, a destra i punti per tiro, ciascuno come
+    distanza dalla media del campionato (linea centrale). A destra della linea più della media, a sinistra
+    meno; scala simmetrica con tacche tonde, accanto il valore della squadra e la media."""
+    import math
+
     from reportlab.graphics.shapes import Drawing, Line, Rect, String
     from reportlab.lib import colors
     from reportlab.lib.units import mm
 
     from . import pdf_stile as ST
 
-    righe = [r for r in t.itertuples() if pd.notna(r.quota)]
+    righe = [r for r in t.itertuples() if pd.notna(r.quota) and pd.notna(r.lega_quota)]
     n = len(righe)
-    alto = altezza or (14 * mm + n * 9.5 * mm)
+    alto = altezza or (20 * mm + n * 9.5 * mm)
     dw = Drawing(larghezza, alto)
     etich = 40 * mm
     gap = 8 * mm
     pw = (larghezza - etich - gap) / 2
-    top = alto - 9 * mm
-    passo = (top - 2 * mm) / max(n, 1)
-    bh = min(5.5 * mm, passo * 0.55)
+    top, bot = alto - 13 * mm, 6 * mm
+    passo = (top - bot) / max(n, 1)
+    bh = min(5 * mm, passo * 0.5)
     grigio_t = colors.HexColor("#6f6d66")
-    pannelli = [("Quota dei tiri", "quota", "lega_quota", max(50.0, max(max(r.quota, r.lega_quota) for r in righe) * 1.15),
-                 lambda v: f"{_it(v, 0)}%"),
-                ("Punti per tiro", "punti_tiro", "lega_punti_tiro",
-                 max(1.4, max(max(r.punti_tiro, r.lega_punti_tiro) for r in righe) * 1.15), lambda v: _it(v, 2))]
-    for k, (tit, col, rif, mx, fmt) in enumerate(pannelli):
+    arancio = colors.HexColor("#d9622b")
+
+    def scala(diff, minimo, passi):
+        picco = max([abs(d) for d in diff] + [minimo])
+        for p_ in passi:
+            if picco <= 2 * p_:
+                return p_, 2 * p_
+        return passi[-1], passi[-1] * math.ceil(picco / passi[-1])
+    pannelli = [
+        ("Quota dei tiri", [r.quota - r.lega_quota for r in righe], scala(
+            [r.quota - r.lega_quota for r in righe], 4, [2, 5, 10, 20]),
+         lambda r: f"{_it(r.quota, 0)}% · media {_it(r.lega_quota, 0)}%",
+         lambda v: f"{'+' if v > 0 else ''}{_it(v, 0)}", None),
+        ("Punti per tiro", [r.punti_tiro - r.lega_punti_tiro for r in righe], scala(
+            [r.punti_tiro - r.lega_punti_tiro for r in righe], 0.08, [0.05, 0.1, 0.2, 0.5]),
+         lambda r: f"{_it(r.punti_tiro, 2)} · media {_it(r.lega_punti_tiro, 2)}",
+         lambda v: f"{'+' if v > 0 else ''}{_it(v, 2)}", True)]
+    for k, (tit, diff, (tacca, mx), lab, fmt_t, colora) in enumerate(pannelli):
         x0 = etich + k * (pw + gap)
+        larga = pw - 2 * mm
+        cx = x0 + larga / 2
+
+        def X(v, cx=cx, larga=larga, mx=mx):
+            return cx + (larga / 2) * max(-1, min(1, v / mx))
         dw.add(String(x0, alto - 4 * mm, tit.upper(), fontName="Sans-Semi", fontSize=6.8, fillColor=grigio_t))
-        dw.add(Line(x0, 1 * mm, x0, top + 1 * mm, strokeColor=ST.LINEA, strokeWidth=0.6))
-        for i, r in enumerate(righe):
+        dw.add(String(x0, alto - 8 * mm, "← meno della media", fontName="Sans", fontSize=6, fillColor=grigio_t))
+        dw.add(String(x0 + larga, alto - 8 * mm, "più della media →", fontName="Sans", fontSize=6,
+                      fillColor=grigio_t, textAnchor="end"))
+        v = -mx
+        while v <= mx + 1e-9:
+            dw.add(Line(X(v), bot, X(v), top, strokeColor=ST.LINEA, strokeWidth=0.3))
+            dw.add(String(X(v), bot - 4.2 * mm, fmt_t(round(v, 2)) if abs(v) > 1e-9 else "media",
+                          fontName="Sans", fontSize=5.8, fillColor=grigio_t, textAnchor="middle"))
+            v += tacca
+        dw.add(Line(cx, bot, cx, top + 1 * mm, strokeColor=ST.INK, strokeWidth=1))
+        for i, (r, d) in enumerate(zip(righe, diff, strict=True)):
             y = top - (i + 0.5) * passo - bh / 2
-            v, m = getattr(r, col), getattr(r, rif)
-            w = max(0.5, (pw - 14 * mm) * v / mx)
-            meglio = v >= m if col == "punti_tiro" else None
-            colore = ST.BLU if meglio is None or meglio else colors.HexColor("#9fb6d8")
-            dw.add(Rect(x0, y, w, bh, rx=1.2, ry=1.2, fillColor=colore, strokeColor=None))
-            xm = x0 + (pw - 14 * mm) * m / mx
-            dw.add(Line(xm, y - 1.2 * mm, xm, y + bh + 1.2 * mm, strokeColor=ST.INK, strokeWidth=1.4))
-            dw.add(String(max(x0 + w, xm) + 2 * mm, y + bh / 2 - 2.4, fmt(v), fontName="Sans-Semi", fontSize=7.5,
-                          fillColor=ST.INK))
+            colore = ST.BLU if colora is None or d >= 0 else arancio
+            a, b = sorted((cx, X(d)))
+            dw.add(Rect(a, y, max(b - a, 0.6), bh, rx=1, ry=1, fillColor=colore, strokeColor=None))
+            dw.add(String(cx + (1.5 * mm if d < 0 else -1.5 * mm), y + bh / 2 - 2.2, lab(r), fontName="Sans-Semi",
+                          fontSize=6.6, fillColor=ST.INK, textAnchor="start" if d < 0 else "end"))
             if k == 0:
                 dw.add(String(0, y + bh / 2 + 0.4, r.nome, fontName="Sans-Semi", fontSize=7.5, fillColor=ST.INK))
                 dw.add(String(0, y + bh / 2 - 7.2, r.sotto, fontName="Sans", fontSize=6.3, fillColor=grigio_t))

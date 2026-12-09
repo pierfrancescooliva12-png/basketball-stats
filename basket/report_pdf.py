@@ -157,19 +157,26 @@ def _bar_rows(df, width_bar=38 * mm):
             v += f"% ({_fmt(r['A partita'])})"
         if pd.notna(r.get("Media a partita")):
             m += f"% ({_fmt(r['Media a partita'])})"
-        rows.append([r["Metrica"], v, m, r["Posizione"], _bar(r["Valore"], r["Media campionato"], width_bar)])
+        rows.append([r["Metrica"], v, m, r["Posizione"], _bar(r["Posizione"], width_bar)])
     return rows
 
 
-def _bar(val, media, width):
+def _bar(pos, width):
+    """La posizione in classifica come barra che parte da metà campionato: a destra (blu) nella metà alta,
+    a sinistra (arancio) nella metà bassa; più è lunga, più la squadra è vicina al primo o all'ultimo posto."""
     from reportlab.graphics.shapes import Drawing, Line, Rect
     d = Drawing(width, 8)
-    if pd.isna(val) or pd.isna(media) or not media:
+    try:
+        p, n = (int(x) for x in str(pos).split("/"))
+    except ValueError:
         return d
-    hi = max(val, media) * 1.15 or 1
-    d.add(Rect(0, 1.5, width * val / hi, 5, fillColor=BLU, strokeColor=None))
-    x = width * media / hi
-    d.add(Line(x, 0, x, 8, strokeColor=INK, strokeWidth=1))
+    if n < 2:
+        return d
+    s = ((n + 1) / 2 - p) / ((n - 1) / 2)          # +1 primo posto, -1 ultimo
+    cx = width / 2
+    a, b = sorted((cx, cx + s * width / 2))
+    d.add(Rect(a, 1.5, max(b - a, 0.6), 5, fillColor=BLU if s >= 0 else colors.HexColor("#d9622b"), strokeColor=None))
+    d.add(Line(cx, 0, cx, 8, strokeColor=INK, strokeWidth=0.8))
     return d
 
 
@@ -295,12 +302,15 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         for x in q.itertuples()]
     blocco = Table([[
         [Paragraph("Four Factors", S["h2"]),
-         _table(_bar_rows(ff, 22 * mm), [46 * mm, 24 * mm, 24 * mm, 12 * mm, 22 * mm])],
+         _table(_bar_rows(ff, 20 * mm), [30 * mm, 24 * mm, 24 * mm, 14 * mm, 22 * mm])],
         [Paragraph("Quarto per quarto", S["h2"]),
          _table(qrows, [16 * mm, 14 * mm, 14 * mm, 14 * mm]),
          Spacer(1, 4),
-         Paragraph("Barra blu = squadra, linea = media del campionato. Diff = punti medi "
-                   "fatti − subiti nel periodo.", S["small"])]]],
+         Paragraph("Four Factors, barra: la posizione in classifica rispetto a metà campionato (linea). "
+                   "A destra in blu nella metà alta, a sinistra in arancio nella metà bassa; più è lunga, "
+                   "più è vicina al primo o all'ultimo posto. Per le voci in cui conta meno (palle perse, tiro "
+                   "concesso) la classifica è già al contrario. Diff = punti medi fatti − subiti nel periodo.",
+                   S["small"])]]],
         colWidths=[W * 0.66, W * 0.34])
     blocco.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                                 ("LEFTPADDING", (0, 0), (-1, -1), 2)]))
@@ -1240,8 +1250,9 @@ def fasi_tiro_pdf(ctx, sid: int, camp: str, S, W, nome: str = "", propria: bool 
     if t.empty:
         return []
     el = [Paragraph("Il tiro nelle fasi dell'azione · rispetto al campionato", S["h2"]),
-          Paragraph("Barre: la squadra. Tacca scura: la media del campionato. A destra, barre più chiare dove "
-                    "i punti per tiro sono sotto la media.", S["small"]), Spacer(1, 3),
+          Paragraph("Ogni barra è la distanza della squadra dalla media del campionato (linea scura): verso destra "
+                    "più della media, verso sinistra meno. Quota dei tiri in punti percentuali; punti per tiro in blu "
+                    "se sopra la media, in arancio se sotto. Accanto, il valore della squadra e la media.", S["small"]), Spacer(1, 3),
           FT.grafico_pdf(t, W), Spacer(1, 3)]
     for v in FT.frasi(t, nome or "la squadra", propria):
         el.append(Paragraph(f"• {v}.", S["body"]))

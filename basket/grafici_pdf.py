@@ -385,16 +385,16 @@ def percentili(righe: list[tuple[str, float | None, float | None, str, str]], la
 
 # ------------------------------------------------------------------ scouting: ritmo e rotazione
 
-def ritmo_partite(righe: list[tuple[str, float, float | None]], media: float, larghezza, nome: str,
-                  altezza=42 * mm):
-    """righe: [(etichetta partita, ritmo della partita, ritmo medio dell'avversaria)]: per ogni partita un
+def ritmo_partite(righe: list[tuple], media: float, larghezza, nome: str, altezza=46 * mm):
+    """righe: [(etichetta partita, ritmo della partita, ritmo medio dell'avversaria[, risultato, vinta])]: sotto
+    l'etichetta il risultato (es. «V 85-80»), blu se vinta e arancio se persa. Per ogni partita un
     punto blu (la partita) e uno grigio (il ritmo abituale dell'avversaria) uniti da un segmento; la linea
     tratteggiata è il ritmo medio della squadra. Scala comune in possessi per 40', tacche a passo tondo."""
     dw = Drawing(larghezza, altezza)
     if not righe:
         return dw
-    sx, dx, top, bot = 10 * mm, larghezza - 2 * mm, altezza - 9 * mm, 9 * mm
-    vals = [v for _, p, o in righe for v in (p, o) if v is not None] + [media]
+    sx, dx, top, bot = 10 * mm, larghezza - 2 * mm, altezza - 9 * mm, 12 * mm
+    vals = [v for r in righe for v in (r[1], r[2]) if v is not None] + [media]
     passo_y = 2 if max(vals) - min(vals) <= 12 else 5
     lo = passo_y * math.floor((min(vals) - 1) / passo_y)
     hi = passo_y * math.ceil((max(vals) + 1) / passo_y)
@@ -406,8 +406,11 @@ def ritmo_partite(righe: list[tuple[str, float, float | None]], media: float, la
         _testo(dw, sx - 1.5 * mm, Y(v) - 2, str(v), 6, GRIGIO_T, ancora="end")
     dw.add(Line(sx, Y(media), dx, Y(media), strokeColor=ST.BLU, strokeWidth=0.7, strokeDashArray=[2, 2]))
     passo = (dx - sx) / len(righe)
-    for i, (lab, p, o) in enumerate(righe):
+    for i, (lab, p, o, *esito) in enumerate(righe):
         cx = sx + passo * (i + 0.5)
+        if esito:
+            _testo(dw, cx, bot - 7 * mm, esito[0], 5.8, ST.BLU if esito[1] else ST.ROSSO, font="Sans-Semi",
+                   ancora="middle")
         if o is not None:
             dw.add(Line(cx, Y(o), cx, Y(p), strokeColor=GRIGIO_T, strokeWidth=0.5))
             dw.add(Circle(cx, Y(o), 1.6, fillColor=AVV, strokeColor=colors.white, strokeWidth=0.5))
