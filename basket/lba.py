@@ -213,8 +213,10 @@ def importa_partita(conn, client, g: dict) -> dict:
             raise ValueError(f"punti {lato}: totale {tot}, calendario {g[chiave]}")
         if somma != tot:
             log.warning("%s: punti %s dei giocatori %d, totale ufficiale %d", g["gameid"], lato, somma, tot)
-    db.save_partita(conn, g, box, f"{SITO}/game/{g['lba_id']}")
+    # la cronaca si scarica prima di salvare: se il sito non risponde la partita resta da
+    # importare e si riprova all'aggiornamento successivo
     pbp = _json(client, f"{API}/get-championships-matches-play-by-play", {"id": g["lba_id"]})
+    db.save_partita(conn, g, box, f"{SITO}/game/{g['lba_id']}")
     if not pbp or not (pbp.get("pbp") or {}).get("actions"):
         return {"cronaca": False}
     eventi = cronaca(pbp, box)
@@ -244,7 +246,7 @@ def aggiorna(conn, client, stagione: str, giornate: set[int] | None = None) -> d
             continue
         try:
             partite = calendario(giornata(client, comp, n), stagione)
-        except (requests.RequestException, ValueError, KeyError) as exc:
+        except (requests.RequestException, RuntimeError, ValueError, KeyError) as exc:
             stats["errori"].append(f"giornata {n}: {exc}")
             continue
         if not partite:
@@ -264,7 +266,7 @@ def aggiorna(conn, client, stagione: str, giornate: set[int] | None = None) -> d
                 continue
             try:
                 q = importa_partita(conn, client, g)
-            except (requests.RequestException, ValueError, KeyError, StopIteration) as exc:
+            except (requests.RequestException, RuntimeError, ValueError, KeyError, StopIteration) as exc:
                 log.error("%s: %s", pid, exc)
                 stats["errori"].append(f"{pid}: {exc}")
                 continue
