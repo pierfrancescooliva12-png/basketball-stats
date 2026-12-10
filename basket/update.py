@@ -150,7 +150,8 @@ def recompute_lineups(conn, base=None) -> dict:
     richiesta al sito). Utile quando migliora l'algoritmo di ricostruzione."""
     rows = conn.execute("SELECT p.partita_id, p.gameid, p.stagione, p.squadra_casa_id, "
                         "p.squadra_ospite_id FROM partite p JOIN pbp_qualita q "
-                        "USING (partita_id) WHERE p.campionato_id NOT LIKE 'lbf%' AND p.campionato_id != 'lba'").fetchall()
+                        "USING (partita_id) WHERE p.campionato_id NOT LIKE 'lbf%' AND p.campionato_id != 'lba' "
+                        "AND p.campionato_id NOT LIKE 'euro%'").fetchall()
     # LBF e Serie A hanno i cambi registrati: i loro quintetti si ricalcolano con basket.lbf / basket.lba
     ok = 0
     for pid, gameid, stagione, home, away in rows:

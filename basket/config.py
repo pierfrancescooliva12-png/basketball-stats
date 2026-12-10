@@ -43,10 +43,15 @@ CAMPIONATI_LBF = {
 }
 # Lega Basket Serie A (basket/lba.py)
 CAMPIONATI_LBA = {"lba": "Serie A"}
-CAMPIONATI = CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF
+# Coppe europee (basket/euroleague.py)
+CAMPIONATI_EURO = {"euroleague": "EuroLeague", "eurocup_a": "EuroCup - Gruppo A", "eurocup_b": "EuroCup - Gruppo B",
+                   "eurocup_c": "EuroCup - Gruppo C", "eurocup_d": "EuroCup - Gruppo D"}
+CAMPIONATI = CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
 FEMMINILI = set(CAMPIONATI_LBF)
 # campionati fuori dall'LNP: i loro giocatori si confrontano solo con il proprio campionato
-FUORI_LNP = set(CAMPIONATI_LBA) | FEMMINILI
+FUORI_LNP = set(CAMPIONATI_LBA) | FEMMINILI | set(CAMPIONATI_EURO)
+# cronaca con il tipo di tiro, di palla persa e di fallo (Le azioni nel dettaglio)
+CRONACA_DETTAGLIATA = set(CAMPIONATI_LBA) | FEMMINILI
 
 SITE_BASE = "https://www.legapallacanestro.com"
 DOMINO_URL = "https://lnpstat.domino.it/getstatisticsfiles"
@@ -79,4 +84,8 @@ ZONE_CLASSIFICA = {
     "lbf_a1": {"1° posto": (1, 1), "Prime 4": (1, 4), "Prime 8": (1, 8), "Ultime 2": (11, 12)},
     "lbf_a2_a": {"1° posto": (1, 1), "Prime 4": (1, 4), "Prime 8": (1, 8), "Ultime 2": (9, 10)},
     "lbf_a2_b": {"1° posto": (1, 1), "Prime 4": (1, 4), "Prime 8": (1, 8), "Ultime 2": (9, 10)},
+    "euroleague": {"1° posto": (1, 1), "Prime 6 (playoff)": (1, 6), "Prime 10 (play-in)": (1, 10),
+                   "Ultima": (20, 20)},
+    **{c: {"1° posto": (1, 1), "Prime 2": (1, 2), "Prime 4": (1, 4), "Prime 6": (1, 6)}
+       for c in ("eurocup_a", "eurocup_b", "eurocup_c", "eurocup_d")},
 }

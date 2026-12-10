@@ -8,7 +8,15 @@ Prendere solo l'ultima parola darebbe "Basket".
 GENERICI = {"basket", "pallacanestro", "basketball", "knights", "bees", "sharks", "academy",
             "brianza"}
 # nomi ufficiali in cui la regola non basta
-FISSI = {"Virtus Roma GVM": "Virtus Roma"}
+FISSI = {"Virtus Roma GVM": "Virtus Roma",
+         # coppe europee: il nome abbreviato ufficiale, dove la regola sbaglierebbe (o confonderebbe
+         # due club della stessa città)
+         "Hapoel TLV": "Hapoel Tel Aviv", "Real Madrid": "Real Madrid", "Bayern Munich": "Bayern",
+         "Crvena Zvezda": "Crvena Zvezda", "Virtus Bologna": "Virtus Bologna", "Anadolu Efes": "Anadolu Efes",
+         "LDLC ASVEL": "ASVEL", "Milan": "Olimpia Milano", "BOSNA": "Bosna", "Buducnost VOLI": "Buducnost",
+         "Tofas Bursa": "Tofas", "U-BT Cluj": "Cluj", "Hapoel JLM": "Hapoel Jerusalem", "Le Mans Sarthe": "Le Mans",
+         "Cedevita Olimp": "Cedevita Olimpija", "Maxima Roma": "Maxima Roma", "Riga Zelli": "Riga",
+         "Turk Telekom": "Turk Telekom", "Cosea JL Bourg": "Bourg", "Reyer Venice": "Reyer Venezia"}
 # la città è di due parole: "San Severo", "Reggio Calabria", "Piazza Armerina", "Napoli Est"
 PRIMA = {"san", "santa", "sant'", "santo", "reggio", "piazza", "porto", "castel", "borgo"}
 DOPO = {"est", "ovest", "nord", "sud"}

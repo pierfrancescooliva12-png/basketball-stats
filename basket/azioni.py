@@ -58,7 +58,7 @@ MIN_TIRI_TIPO = 10          # sotto questi tiri la % di un tipo non si confronta
 
 def disponibile(ctx, sid: int) -> bool:
     """Le analisi servono la cronaca dettagliata: Serie A e campionati femminili."""
-    return _camp(ctx, sid) in config.FUORI_LNP
+    return _camp(ctx, sid) in config.CRONACA_DETTAGLIATA
 
 
 def _camp(ctx, sid: int) -> str | None:
@@ -316,6 +316,6 @@ def partita(ctx, pid: str) -> pd.DataFrame:
     if ev.empty:
         return pd.DataFrame()
     g = ev[ev["partita_id"] == pid]
-    if g.empty or g["campionato_id"].iloc[0] not in config.FUORI_LNP:
+    if g.empty or g["campionato_id"].iloc[0] not in config.CRONACA_DETTAGLIATA:
         return pd.DataFrame()
     return arricchisci(g)
