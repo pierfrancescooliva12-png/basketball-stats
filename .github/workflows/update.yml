@@ -7,11 +7,16 @@ on:
   #   quelle delle 20:45, così i risultati ci sono la sera stessa;
   # - 04:23 UTC (05:23 ora solare, 06:23 ora legale): rete di sicurezza per cronache pubblicate
   #   tardi e per il calendario (orari spostati), così la diretta parte all'ora giusta.
+  # - 23:51 e 06:47 UTC: riserve. GitHub a volte salta le esecuzioni programmate (il 10/12 ha
+  #   saltato sia quella delle 22:17 sia quella delle 04:23); un'esecuzione in più senza partite
+  #   nuove non salva nulla.
   # Minuti non tondi: GitHub ritarda di più le esecuzioni programmate allo scoccare dell'ora.
   # I report per email partono appena sono pronti (vedi anche report.yml, controllo orario).
   schedule:
     - cron: "17 22 * * *"
+    - cron: "51 23 * * *"
     - cron: "23 4 * * *"
+    - cron: "47 6 * * *"
   # Avvio manuale dall'app/sito GitHub: Actions > Aggiornamento dati > Run workflow
   workflow_dispatch:
     inputs:
