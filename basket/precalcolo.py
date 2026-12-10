@@ -8,6 +8,7 @@ stesso database e la stessa versione del codice di analisi; altrimenti si ricalc
 """
 
 import hashlib
+import os
 import pickle
 import sys
 import time
@@ -42,7 +43,7 @@ def _file(stagione: str, parte: str = "") -> Path:
     return CARTELLA / f"{stagione}-{_chiave(stagione)}{'-' + parte if parte else ''}.pkl"
 
 
-def prepara(stagione: str = config.STAGIONE, verifiche: bool = True) -> Path:
+def prepara(stagione: str = config.STAGIONE, verifiche: bool = True, pigre: bool = True) -> Path:
     """Calcola e salva le analisi della stagione; restituisce il file."""
     ctx = Contesto(db.connect(config.DB_PATH, readonly=True), stagione)
     for nome in DA_PREPARARE:
@@ -83,7 +84,7 @@ def prepara(stagione: str = config.STAGIONE, verifiche: bool = True) -> Path:
     for k in [k for k in vars(ctx) if k not in tieni]:
         del ctx.__dict__[k]
     gc.collect()
-    for nome in PIGRE:
+    for nome in PIGRE if pigre else ():
         try:
             _scrivi(_file(stagione, nome), getattr(ctx, nome))
         except Exception:  # noqa: BLE001  (si calcolerà quando serve)
@@ -158,11 +159,15 @@ def carica(ctx: Contesto) -> bool:
 
 
 if __name__ == "__main__":
+    # su Render (512 MB) le verifiche delle chiavi (3-5 minuti) e le analisi pesanti (oltre 700 MB
+    # di memoria con Serie A e femminile) facevano fallire l'avvio: si preparano solo con
+    # PRECALCOLO_COMPLETO=1 (server con più memoria), altrimenti si calcolano quando servono
+    completo = os.environ.get("PRECALCOLO_COMPLETO", "0") == "1"
     stagioni = sys.argv[1:] or [config.STAGIONE]
     for s in stagioni:
         t = time.time()
         try:
-            f = prepara(s)
+            f = prepara(s, verifiche=completo, pigre=completo)
             print(f"Analisi {s} pronte in {time.time() - t:.1f} s ({f.stat().st_size / 1e6:.1f} MB)")
         except Exception as e:  # noqa: BLE001  (l'avvio non deve fermarsi: si calcola al primo accesso)
             print(f"Analisi {s} non preparate: {e}")

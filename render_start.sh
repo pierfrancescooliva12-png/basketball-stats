@@ -19,6 +19,7 @@ if [ "${DATI_SU_RENDER:-0}" = "1" ]; then
 fi
 # analisi della stagione preparate prima di aprire le porte: Render manda gli utenti alla nuova
 # versione solo quando risponde, quindi nessuno aspetta il calcolo dopo un aggiornamento dei dati
-python -m basket.precalcolo || true
+# al massimo 4 minuti: Render chiude la pubblicazione se la porta non si apre entro 5
+timeout 240 python -m basket.precalcolo || true
 exec streamlit run streamlit_app.py \
   --server.port "${PORT:-8501}" --server.address 0.0.0.0 --server.headless true
