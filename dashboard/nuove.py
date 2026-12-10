@@ -182,6 +182,30 @@ white-space:nowrap}}.cruolo td.r{{text-align:left;color:#6f6d66}}</style>
               "(tentativi da 3, azioni concluse). " + "; ".join(f"{v.sigla}: {v.nome.lower()}" for v in CR.VOCI) + ".")
 
 
+def campionato_coppa(a: App, sq: int):
+    """Lo stesso club nell'altra competizione (campionato ↔ coppa): le voci principali, ognuna con la
+    media della sua lega, e chi gioca di più in ognuna."""
+    from basket import competizioni as CO
+    altre = CO.collegate(a.ctx.profile, sq)
+    if not altre:
+        return
+    altra = altre[0]
+    pc = a.ctx.profile.set_index("squadra_id")["campionato_id"]
+    na, nb = CO.nome_competizione(pc[sq]), CO.nome_competizione(pc[altra])
+    section(CO.e_tra(na, nb), "le stesse voci nelle due competizioni, ognuna con la media della sua lega",
+            key="campionato_coppa")
+    righe = CO.confronto(a.ctx.profile, sq, altra)
+    df = pd.DataFrame([{"Voce": r["voce"], f"{na}": r["a"], f"Media {na}": r["media_a"],
+                        f"{nb}": r["b"], f"Media {nb}": r["media_b"]} for r in righe])
+    show(df)
+    m = CO.minuti(a.ctx.players, sq, altra).rename(columns={
+        "giocatore": "Giocatore", "partite_a": f"PG {na}", "minuti_pg_a": f"Min {na}", "punti_pg_a": f"Punti {na}",
+        "partite_b": f"PG {nb}", "minuti_pg_b": f"Min {nb}", "punti_pg_b": f"Punti {nb}"})
+    st.caption("Chi gioca di più in ognuna: partite, minuti e punti a partita.")
+    show(m)
+    note_html(f"Per lo scouting completo in {nb} scegli {nb} nel filtro Campionato in alto.")
+
+
 def scouting_extra(a: App):
     """Sotto il report: quintetti, On-Off e note dello staff sempre visibili; il resto negli
     approfondimenti, che si aprono con un interruttore (la pagina resta corta e veloce)."""
@@ -190,6 +214,7 @@ def scouting_extra(a: App):
         return
     ctx = a.ctx
     confronto_ruolo(a, sq)
+    campionato_coppa(a, sq)
     con_cronaca = _coverage(a)
     if con_cronaca:
         section("Quintetti più usati", "dai quintetti verificati")
@@ -302,6 +327,7 @@ def _scouting_approfondimenti(a: App, sq: int):
     analisi.sezione_fasi_tiro(a, sq)
     analisi.sezione_mappa_tiro(a, sq)
     analisi.sezione_azioni(a, sq)
+    analisi.sezione_azioni_coppa(a, sq)
     analisi.sezione_momenti(a, sq)
     kpis([
         ("Break", f"{_f(pf.get('break_fatti_pg'), 2)} / {_f(pf.get('break_subiti_pg'), 2)}",

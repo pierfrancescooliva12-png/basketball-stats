@@ -105,7 +105,17 @@ esplicita = st.session_state.pop("_scelta", False)
 # utente di un club: il campionato è sempre quello della sua squadra; per demo e admin che
 # seguono una squadra la Home si riapre comunque sul campionato di quella squadra
 club_fisso = bool(utente.get("club")) and not utente.get("demo") and mia_camp is not None
-if club_fisso or (mia_camp is not None and pagina in ("", "home") and entrata):
+# lo stesso club in campionato e in coppa: si può passare dall'una all'altra competizione
+mie_camp = {mia_camp: mia_id} if mia_camp is not None else {}
+if mia_camp is not None:
+    from basket import competizioni
+    _pc = ctx.profile.set_index("squadra_id")["campionato_id"]
+    for _sid in competizioni.collegate(ctx.profile, mia_id):
+        mie_camp.setdefault(_pc[_sid], _sid)
+if club_fisso:
+    camp_disp = [c for c in camp_disp if c in mie_camp]
+if (club_fisso and st.session_state.get("f_camp") not in mie_camp) or \
+        (mia_camp is not None and pagina in ("", "home") and entrata):
     st.session_state["f_camp"] = mia_camp
 if st.session_state.get("f_camp") not in camp_disp:
     camp_default = camp_disp[0]
@@ -115,8 +125,13 @@ if st.session_state.get("f_camp") not in camp_disp:
         camp_default = bs.loc[bs["squadra_id"] == utente["squadra_id"], "campionato_id"].iloc[0]
     st.session_state["f_camp"] = camp_default
 camp = f1.selectbox("Campionato", camp_disp, format_func=lambda c: config.CAMPIONATI[c],
-                    key="f_camp", disabled=club_fisso,
-                    help="Il campionato della tua squadra." if club_fisso else None)
+                    key="f_camp", disabled=club_fisso and len(camp_disp) < 2,
+                    help=("Le competizioni della tua squadra: ogni report è confrontato con la media della sua lega."
+                          if club_fisso and len(camp_disp) > 1 else
+                          "Il campionato della tua squadra." if club_fisso else None))
+if camp in mie_camp and mie_camp[camp] != mia_id:      # la squadra del club nell'altra competizione
+    mia_id = mie_camp[camp]
+    utente = {**utente, "squadra_id": mia_id}
 genere.imposta(camp in config.FEMMINILI)        # testi al femminile per i campionati LBF
 players = ctx.players[ctx.players["campionato_id"] == camp]
 profile = ctx.profile[ctx.profile["campionato_id"] == camp]

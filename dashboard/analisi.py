@@ -293,12 +293,72 @@ def sezione_mappa_tiro(a: App, sid: int):
               "le zone, con i punti per tiro.")
 
 
+def _da_campionato(a: App, sid: int) -> str:
+    """Nota per le squadre di coppa: le tendenze dei giocatori vengono dal campionato del club."""
+    from basket import azioni as AZ
+    from basket.competizioni import nome_competizione
+    camp = AZ.con_dettaglio(a.ctx, sid)
+    if AZ.disponibile(a.ctx, sid) or not camp:
+        return ""
+    return f" Dalle partite di {nome_competizione(camp)}: la cronaca della coppa non registra tipo di tiro e di palla persa."
+
+
+def sezione_azioni_coppa(a: App, sid: int):
+    """Squadre di coppa: le tendenze dei giocatori (dal campionato del club) e le mappe di tiro dei
+    giocatori (campionato e coppa insieme)."""
+    from basket import azioni as AZ
+    from basket import mappa_tiro as MT
+    if AZ.disponibile(a.ctx, sid) or not MT.giocatori_mappa(a.ctx, sid):
+        return
+    section("I giocatori nel dettaglio", "tendenze e mappe di tiro, campionato e coppa insieme", key="azioni")
+    t1, t2 = st.tabs(["Mappe dei giocatori", "Come segnano e perdono palla"])
+    with t1:
+        _mappe_giocatori(a, sid)
+    with t2:
+        _tendenze_giocatori(a, sid)
+
+
+def _tendenze_giocatori(a: App, sid: int):
+    from basket import azioni as AZ
+    g = AZ.giocatori(a.ctx, sid)
+    if not g.empty:
+        show(pd.DataFrame({"Giocatore": g["Giocatore"], "Tiri": g["tiri"], "Assistiti": g["assistiti"],
+                           "Assistiti da 2": g["assistiti_2"], "Assistiti da 3": g["assistiti_3"],
+                           "Tipo di tiro più usato": g["tipo_principale"], "Quota del tipo": g["quota_tipo"],
+                           "Falli subiti a partita": g["falli_subiti_pg"], "And-one": g["and_one"],
+                           "Falli offensivi provocati": g["falli_off_subiti"], "Perse a partita": g["perse_pg"],
+                           "Persa più frequente": g["persa_principale"]}), voci=[])
+        note_html("I giocatori con almeno 25 tiri dal campo. Assistiti: quota dei canestri arrivati da un assist. "
+                  "And-one: canestri segnati subendo fallo. Falli offensivi provocati: sfondamenti e blocchi "
+                  "irregolari subiti." + _da_campionato(a, sid))
+
+
+def _mappe_giocatori(a: App, sid: int):
+    from basket import mappa_tiro as MT
+    from basket.report_pdf import _fonts
+    noi, _ = MT.stagione(a.ctx, sid)
+    conta = noi["giocatore_id"].value_counts()
+    scelti = MT.giocatori_mappa(a.ctx, sid)
+    if scelti:
+        gid = st.selectbox("Giocatore", scelti, key=f"az_mappa_{sid}",
+                           format_func=lambda g: f"{a.ctx.nomi_giocatori.get(g, g)} · {conta.get(g, 0)} tiri")
+        tg, lg = MT.giocatore(a.ctx, gid, sid)
+        dove = MT.fonti(tg)
+        _fonts()
+        st.markdown(MT.svg(MT.campo(360, MT.per_fascia(tg, lg), titolo=a.ctx.nomi_giocatori.get(gid, gid)
+                                    + (f" · {dove}" if dove else ""),
+                                    min_tiri=MT.MIN_TIRI_GIOCATORE)), unsafe_allow_html=True)
+        st.markdown(MT.svg(MT.legenda(360)), unsafe_allow_html=True)
+        note_html(f"{MT.NOTA_FASCE} Colore: % del giocatore rispetto alla media del campionato nella stessa "
+                  f"fascia, da {MT.MIN_TIRI_GIOCATORE} tiri in su."
+                  + (" Tiri di campionato e coppa insieme, ognuno confrontato con la media della sua lega."
+                     if dove else ""))
+
+
 def sezione_azioni(a: App, sid: int):
     """Le azioni nel dettaglio (Serie A e femminile): tiro per tipo, giocatori, perse e falli per tipo,
     stoppate, mappe di tiro dei giocatori."""
     from basket import azioni as AZ
-    from basket import mappa_tiro as MT
-    from basket.report_pdf import _fonts
     if not AZ.disponibile(a.ctx, sid):
         return
     noi, lega = AZ.tiri_squadra(a.ctx, sid)
@@ -318,17 +378,7 @@ def sezione_azioni(a: App, sid: int):
                   "Assistiti: quanti dei canestri di quel tipo arrivano da un assist; Concessi: i tiri degli "
                   "avversari.")
     with t2:
-        g = AZ.giocatori(a.ctx, sid)
-        if not g.empty:
-            show(pd.DataFrame({"Giocatore": g["Giocatore"], "Tiri": g["tiri"], "Assistiti": g["assistiti"],
-                               "Assistiti da 2": g["assistiti_2"], "Assistiti da 3": g["assistiti_3"],
-                               "Tipo di tiro più usato": g["tipo_principale"], "Quota del tipo": g["quota_tipo"],
-                               "Falli subiti a partita": g["falli_subiti_pg"], "And-one": g["and_one"],
-                               "Falli offensivi provocati": g["falli_off_subiti"], "Perse a partita": g["perse_pg"],
-                               "Persa più frequente": g["persa_principale"]}), voci=[])
-            note_html("I giocatori con almeno 25 tiri dal campo. Assistiti: quota dei canestri arrivati da un assist. "
-                      "And-one: canestri segnati subendo fallo. Falli offensivi provocati: sfondamenti e blocchi "
-                      "irregolari subiti.")
+        _tendenze_giocatori(a, sid)
     with t3:
         p, pc = AZ.perse_per_tipo(a.ctx, sid), AZ.perse_per_tipo(a.ctx, sid, concessi=True).set_index("tipo")
         if not p.empty:
@@ -354,18 +404,7 @@ def sezione_azioni(a: App, sid: int):
                 righe.append("Vengono stoppati di più: " + ", ".join(f"{n} {k}" for n, k in s["stoppati"]))
             note_html(". ".join(righe) + ". Quota dei tiri da 2 stoppati per tipo di tiro.")
     with t5:
-        conta = noi["giocatore_id"].value_counts()
-        scelti = MT.giocatori_mappa(a.ctx, sid)
-        if scelti:
-            gid = st.selectbox("Giocatore", scelti, key=f"az_mappa_{sid}",
-                               format_func=lambda g: f"{a.ctx.nomi_giocatori.get(g, g)} · {conta.get(g, 0)} tiri")
-            tg, lg = MT.giocatore(a.ctx, gid, sid)
-            _fonts()
-            st.markdown(MT.svg(MT.campo(360, MT.per_fascia(tg, lg), titolo=a.ctx.nomi_giocatori.get(gid, gid),
-                                        min_tiri=MT.MIN_TIRI_GIOCATORE)), unsafe_allow_html=True)
-            st.markdown(MT.svg(MT.legenda(360)), unsafe_allow_html=True)
-            note_html(f"{MT.NOTA_FASCE} Colore: % del giocatore rispetto alla media del campionato nella stessa "
-                      f"fascia, da {MT.MIN_TIRI_GIOCATORE} tiri in su.")
+        _mappe_giocatori(a, sid)
 
 
 def sezione_tiro_giocatore(a: App, gid: str, sid: int):
@@ -373,26 +412,31 @@ def sezione_tiro_giocatore(a: App, gid: str, sid: int):
     from basket import azioni as AZ
     from basket import mappa_tiro as MT
     from basket.report_pdf import _fonts
-    if not AZ.disponibile(a.ctx, sid):
-        return
     tg, lg = MT.giocatore(a.ctx, gid, sid)
     if len(tg) < 10:
         return
-    section("Mappa di tiro e tiro per tipo", "rispetto alla media del campionato", key="tiro_giocatore")
+    dove = MT.fonti(tg)
+    section("Mappa di tiro e tiro per tipo", "rispetto alla media del campionato"
+            + (f" · {dove} insieme" if dove else ""), key="tiro_giocatore")
     c1, c2 = st.columns(2)
     _fonts()
     c1.markdown(MT.svg(MT.campo(320, MT.per_fascia(tg, lg), titolo=f"{int(tg['segnato'].sum())}/{len(tg)} dal campo",
                                 min_tiri=MT.MIN_TIRI_GIOCATORE)), unsafe_allow_html=True)
     c1.markdown(MT.svg(MT.legenda(320)), unsafe_allow_html=True)
-    noi, lega = AZ.tiri_squadra(a.ctx, sid)
-    mio = noi[noi["giocatore_id"] == gid]
-    f = AZ.per_tipo_tiro(mio, lega)
+    mio, lega = AZ.tiri_giocatore(a.ctx, gid, sid)
+    f = AZ.per_tipo_tiro(mio, lega) if len(mio) else pd.DataFrame(columns=["tiri"])
     f = f[f["tiri"] > 0]
-    with c2:
-        show(pd.DataFrame({"Tipo di tiro": f["Tipo"], "Tiri": f["tiri"], "Quota": f["quota"], "%": f["pct"],
-                           "Assistiti": f["assistiti"], "Campionato %": f["pct_lega"]}), voci=[])
+    if len(f):
+        with c2:
+            show(pd.DataFrame({"Tipo di tiro": f["Tipo"], "Tiri": f["tiri"], "Quota": f["quota"], "%": f["pct"],
+                               "Assistiti": f["assistiti"], "Campionato %": f["pct_lega"]}), voci=[])
+    from basket.competizioni import nome_competizione
     note_html(f"{MT.NOTA_FASCE} Colore: % rispetto alla media del campionato nella stessa fascia, da "
-              f"{MT.MIN_TIRI_GIOCATORE} tiri in su. Assistiti: quota dei canestri di quel tipo arrivati da un assist.")
+              f"{MT.MIN_TIRI_GIOCATORE} tiri in su. Assistiti: quota dei canestri di quel tipo arrivati da un assist."
+              + (" Mappa: tiri di campionato e coppa insieme, ognuno confrontato con la media della sua lega."
+                 if dove else "")
+              + (f" Tiro per tipo: solo {nome_competizione(mio['campionato_id'].iloc[0])}, la cronaca della coppa "
+                 "non lo registra." if len(f) and (dove or not AZ.disponibile(a.ctx, sid)) else ""))
 
 
 def sezione_fasi_tiro(a: App, sid: int, propria: bool = False):

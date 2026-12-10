@@ -58,7 +58,7 @@ MIN_TIRI_TIPO = 10          # sotto questi tiri la % di un tipo non si confronta
 
 def disponibile(ctx, sid: int) -> bool:
     """Le analisi servono la cronaca dettagliata: Serie A e campionati femminili."""
-    return _camp(ctx, sid) in config.FUORI_LNP
+    return _camp(ctx, sid) in config.CRONACA_DETTAGLIATA
 
 
 def _camp(ctx, sid: int) -> str | None:
@@ -196,18 +196,59 @@ def tiri_squadra(ctx, sid: int, concessi: bool = False) -> tuple[pd.DataFrame, p
 
 # ------------------------------------------------------------------ giocatori: come segnano
 
+def eventi_giocatore(ctx, gid: str, sid: int) -> tuple[pd.DataFrame, int]:
+    """Gli eventi arricchiti del giocatore e le sue partite, nelle competizioni del club con la cronaca
+    dettagliata: per chi gioca campionato e coppa le due insieme (in coppa la cronaca non ha il
+    dettaglio, quindi le tendenze vengono dal campionato)."""
+    from . import competizioni as CO
+    parti, partite = [], 0
+    for g, s in CO.giocatore_in(ctx, gid, sid):
+        camp = _camp(ctx, s)
+        if camp not in config.CRONACA_DETTAGLIATA:
+            continue
+        e = lega(ctx, camp)
+        if e.empty:
+            continue
+        d = e[(e["giocatore_id"] == g) & (e["squadra_id"] == s)]
+        if d.empty:
+            continue
+        parti.append(d)
+        pl = ctx.players[(ctx.players["squadra_id"] == s) & (ctx.players["giocatore_id"] == g)]
+        partite += int(pl["partite"].iloc[0]) if len(pl) else d["partita_id"].nunique()
+    if not parti:
+        return pd.DataFrame(), 0
+    return pd.concat(parti, ignore_index=True), max(partite, 1)
+
+
+def tiri_giocatore(ctx, gid: str, sid: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(tiri dal campo del giocatore nelle competizioni con il dettaglio, tiri del campionato di
+    riferimento: quello con il dettaglio)."""
+    d, _ = eventi_giocatore(ctx, gid, sid)
+    if d.empty:
+        return d, d
+    e = lega(ctx, d["campionato_id"].iloc[0])
+    return d[d["tipo"].isin(TIRI_CAMPO)], e[e["tipo"].isin(TIRI_CAMPO)]
+
+
+def con_dettaglio(ctx, sid: int) -> str | None:
+    """Il campionato con la cronaca dettagliata da cui vengono le tendenze dei giocatori di sid: il suo,
+    o quello del club se sid è una squadra di coppa (None se nessuno)."""
+    from . import competizioni as CO
+    for s in [sid, *CO.collegate(ctx.profile, sid)]:
+        if _camp(ctx, s) in config.CRONACA_DETTAGLIATA:
+            return _camp(ctx, s)
+    return None
+
+
 def giocatori(ctx, sid: int, min_tiri: int = 25) -> pd.DataFrame:
     """Per giocatore: tiri dal campo, canestri, quota assistiti (da 2 e da 3), tipo di tiro più usato,
     falli subiti a partita, and-one, sfondamenti subiti, perse con il tipo più frequente."""
-    camp = _camp(ctx, sid)
-    e = lega(ctx, camp) if camp else pd.DataFrame()
-    if e.empty:
-        return pd.DataFrame()
-    s = e[e["squadra_id"] == sid]
-    pl = ctx.players[ctx.players["squadra_id"] == sid]
-    gp = dict(zip(pl["giocatore_id"], pl["partite"]))
+    pl = ctx.players[ctx.players["squadra_id"] == sid].drop_duplicates("giocatore_id")
     righe = []
-    for g, d in s[s["giocatore_id"].notna()].groupby("giocatore_id"):
+    for g in pl["giocatore_id"]:
+        d, partite = eventi_giocatore(ctx, g, sid)
+        if d.empty:
+            continue
         t = d[d["tipo"].isin(TIRI_CAMPO)]
         if len(t) < min_tiri:
             continue
@@ -217,7 +258,6 @@ def giocatori(ctx, sid: int, min_tiri: int = 25) -> pd.DataFrame:
         uso = uso.drop("altro", errors="ignore")
         perse = d[d["tipo"] == "persa"]
         tp = perse["tipo_persa"].value_counts().drop("altro", errors="ignore")
-        partite = max(int(gp.get(g) or d["partita_id"].nunique()), 1)
         righe.append({
             "giocatore_id": g, "Giocatore": ctx.nomi_giocatori.get(g, g), "partite": partite,
             "tiri": len(t), "canestri": len(fatti),
@@ -316,6 +356,6 @@ def partita(ctx, pid: str) -> pd.DataFrame:
     if ev.empty:
         return pd.DataFrame()
     g = ev[ev["partita_id"] == pid]
-    if g.empty or g["campionato_id"].iloc[0] not in config.FUORI_LNP:
+    if g.empty or g["campionato_id"].iloc[0] not in config.CRONACA_DETTAGLIATA:
         return pd.DataFrame()
     return arricchisci(g)

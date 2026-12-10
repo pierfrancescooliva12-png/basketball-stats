@@ -320,14 +320,17 @@ def quintetti(eventi: list[dict], box: dict) -> tuple[list[dict], dict]:
             gruppo = [x for x in eventi[i:j] if x["lato"] == lato and x["giocatore_id"]]
             if not gruppo:
                 continue
-            for x in gruppo:
-                if x["tipo"] == "uscita" and x["giocatore_id"] in in_campo[lato]:
-                    in_campo[lato].discard(x["giocatore_id"])
-                    giocati[x["giocatore_id"]] = giocati.get(x["giocatore_id"], 0) + t - entrato.get(x["giocatore_id"], t)
-            for x in gruppo:
-                if x["tipo"] == "cambio" and x["giocatore_id"] not in in_campo[lato]:
-                    in_campo[lato].add(x["giocatore_id"])
-                    entrato[x["giocatore_id"]] = t
+            # conta l'ultimo movimento di ogni giocatore nello stesso istante (chi entra ed esce
+            # subito, come nei cambi a catena dell'EuroLeague, resta fuori)
+            ultimo = {x["giocatore_id"]: x["tipo"] for x in gruppo}
+            for g, tipo in ultimo.items():
+                if tipo == "uscita" and g in in_campo[lato]:
+                    in_campo[lato].discard(g)
+                    giocati[g] = giocati.get(g, 0) + t - entrato.get(g, t)
+            for g, tipo in ultimo.items():
+                if tipo == "cambio" and g not in in_campo[lato]:
+                    in_campo[lato].add(g)
+                    entrato[g] = t
             confini[lato].append((j, t, frozenset(in_campo[lato])))
         i = j
     fine = P.game_end(eventi)

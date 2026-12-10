@@ -56,7 +56,7 @@ def season_lines(conn, stagioni: list[str] | None = None) -> pd.DataFrame:
     return out
 
 
-CATEGORIE_M = ["Serie A", "A2", "B Nazionale"]
+CATEGORIE_M = ["EuroLeague", "EuroCup", "Serie A", "A2", "B Nazionale"]
 CATEGORIE_F = ["A1 Femminile", "A2 Femminile"]
 
 
@@ -64,8 +64,10 @@ def categoria(campionato: pd.Series) -> pd.Series:
     """Categoria del campionato. Maschile e femminile restano separati: il mercato
     e i confronti mostrano di default solo quelli dello stesso settore."""
     c = campionato.astype(str)
-    return pd.Series(np.select([c == "lba", c == "ita2", c == "lbf_a1", c.str.startswith("lbf_a2")],
-                               ["Serie A", "A2", "A1 Femminile", "A2 Femminile"], "B Nazionale"),
+    return pd.Series(np.select([c == "euroleague", c.str.startswith("eurocup"), c == "lba", c == "ita2", c == "lbf_a1",
+                                c.str.startswith("lbf_a2")],
+                               ["EuroLeague", "EuroCup", "Serie A", "A2", "A1 Femminile", "A2 Femminile"],
+                               "B Nazionale"),
                      index=campionato.index)
 
 

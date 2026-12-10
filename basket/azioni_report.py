@@ -65,6 +65,14 @@ def giocatori_pdf(ctx, sid: int, S, W) -> list:
     g = A.giocatori(ctx, sid)
     if g.empty:
         return []
+    from .competizioni import collegate, nome_competizione
+    fonte = A.con_dettaglio(ctx, sid)
+    if A.disponibile(ctx, sid):
+        fonte = (" Per chi gioca anche la coppa contano solo le partite di campionato: la cronaca della coppa non "
+                 "registra il tipo di tiro e di palla persa.") if collegate(ctx.profile, sid) else ""
+    else:
+        fonte = (f" Dalle partite di {nome_competizione(fonte)}: la cronaca della coppa non registra il tipo di "
+                 "tiro e di palla persa.") if fonte else ""
     corto = {"Palleggio, doppio palleggio": "Palleggio", "Fadeaway, giro e tiro": "Fadeaway, giro",
              "Schiacciata, alley-oop": "Schiacciata", "Tiro in sospensione": "Sospensione",
              "Violazione di tempo (3\", 5\", 8\", 24\")": "Violazione di tempo"}
@@ -85,7 +93,7 @@ def giocatori_pdf(ctx, sid: int, S, W) -> list:
                   "(tutti, da 2, da 3). Tipo più usato: il tipo di tiro più frequente e la sua quota sui tiri. "
                   "Subiti/p.: falli subiti a partita; And-one: canestri segnati subendo fallo; Off. prov.: falli "
                   "offensivi provocati (sfondamenti e blocchi irregolari subiti). Palle perse a partita e il tipo "
-                  "più frequente.", S["small"]), Spacer(1, 4)])]
+                  "più frequente." + fonte, S["small"]), Spacer(1, 4)])]
 
 
 def perse_falli_pdf(ctx, sid: int, S, W) -> list:
@@ -143,14 +151,13 @@ def pdf_giocatore(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagio
 
     from . import config
     from . import mappa_tiro as MT
-    if not A.disponibile(ctx, sid):
-        return []
     tg, lg = MT.giocatore(ctx, gid, sid)
     if len(tg) < 20:
         return []
-    noi, lega = A.tiri_squadra(ctx, sid)
-    f = A.per_tipo_tiro(noi[noi["giocatore_id"] == gid], lega)
+    mio, lega = A.tiri_giocatore(ctx, gid, sid)
+    f = A.per_tipo_tiro(mio, lega) if len(mio) else pd.DataFrame(columns=["tiri"])
     f = f[f["tiri"] > 0]
+    dove = MT.fonti(tg)
     righe, celle = [], []
     for i, r in enumerate(f.itertuples(), start=2):
         righe.append([r.Tipo, str(r.tiri), _pct(r.quota), _pct(r.pct), _pct(r.assistiti), _pct(r.quota_lega),
@@ -161,26 +168,33 @@ def pdf_giocatore(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagio
                         ["Tipo di tiro", "Tiri", "Quota", "%", "Assistiti", "Quota", "%"], righe,
                         [W * 0.3] + [W * 0.7 / 6] * 6)
     w = W * 0.62
-    return [ST.Intestazione(W, 12 * mm, 12 * mm, f"Il tiro · stagione {stagione}", nome, meta=squadra,
-                            marchio=config.BRAND, grande=False), Spacer(1, 6),
-            Paragraph("Mappa di tiro", S["h2"]),
-            MT.campo(w, MT.per_fascia(tg, lg), titolo=f"{int(tg['segnato'].sum())}/{len(tg)} dal campo",
-                     min_tiri=MT.MIN_TIRI_GIOCATORE),
-            MT.legenda(w), Spacer(1, 4),
-            Paragraph(f"{MT.NOTA_FASCE} Colore: % rispetto alla media del campionato nella stessa fascia (blu meglio, "
-                      f"arancio peggio), da {MT.MIN_TIRI_GIOCATORE} tiri in su.", S["small"]), Spacer(1, 6),
-            Paragraph("Il tiro per tipo", S["h2"]), _colora(t, celle),
-            Paragraph("Quota: quanti dei suoi tiri sono di quel tipo; Assistiti: quanti dei canestri di quel tipo "
-                      "arrivano da un assist. % in blu se migliore della media del campionato di almeno "
-                      f"{_it(SOGLIA_PCT, 0)} punti, in rosso se peggiore; con almeno {A.MIN_TIRI_TIPO} tiri.",
-                      S["small"])]
+    unione = (" Tiri di campionato e coppa insieme, ognuno confrontato con la media della sua lega." if dove else "")
+    el = [ST.Intestazione(W, 12 * mm, 12 * mm, f"Il tiro · stagione {stagione}", nome, meta=squadra,
+                          marchio=config.BRAND, grande=False), Spacer(1, 6),
+          Paragraph("Mappa di tiro" + (f" · {dove}" if dove else ""), S["h2"]),
+          MT.campo(w, MT.per_fascia(tg, lg), titolo=f"{int(tg['segnato'].sum())}/{len(tg)} dal campo",
+                   min_tiri=MT.MIN_TIRI_GIOCATORE),
+          MT.legenda(w), Spacer(1, 4),
+          Paragraph(f"{MT.NOTA_FASCE} Colore: % rispetto alla media del campionato nella stessa fascia (blu meglio, "
+                    f"arancio peggio), da {MT.MIN_TIRI_GIOCATORE} tiri in su.{unione}", S["small"]), Spacer(1, 6)]
+    if not righe:
+        return el
+    from .competizioni import nome_competizione
+    camp = mio["campionato_id"].iloc[0]
+    solo = (f" Solo le partite di {nome_competizione(camp)}: la cronaca della coppa non registra il tipo di tiro."
+            if dove or not A.disponibile(ctx, sid) else "")
+    return el + [Paragraph("Il tiro per tipo", S["h2"]), _colora(t, celle),
+                 Paragraph("Quota: quanti dei suoi tiri sono di quel tipo; Assistiti: quanti dei canestri di quel tipo "
+                           "arrivano da un assist. % in blu se migliore della media del campionato di almeno "
+                           f"{_it(SOGLIA_PCT, 0)} punti, in rosso se peggiore; con almeno {A.MIN_TIRI_TIPO} tiri."
+                           + solo, S["small"])]
 
 
 def pdf_scouting(ctx, sid: int, S, W, nome: str) -> list:
     """Tutte le sezioni per lo scouting, dove la cronaca ha il dettaglio."""
-    if not A.disponibile(ctx, sid):
-        return []
     from . import mappa_tiro as MT
+    if not A.disponibile(ctx, sid):        # coppe: le tendenze dei giocatori dal loro campionato
+        return giocatori_pdf(ctx, sid, S, W) + MT.pdf_giocatori(ctx, sid, S, W)
     return (tipo_tiro_pdf(ctx, sid, S, W, nome) + giocatori_pdf(ctx, sid, S, W) + perse_falli_pdf(ctx, sid, S, W)
             + stoppate_pdf(ctx, sid, S, W, nome) + MT.pdf_giocatori(ctx, sid, S, W))
 
