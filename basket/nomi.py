@@ -16,7 +16,8 @@ FISSI = {"Virtus Roma GVM": "Virtus Roma",
          "LDLC ASVEL": "ASVEL", "Milan": "Olimpia Milano", "BOSNA": "Bosna", "Buducnost VOLI": "Buducnost",
          "Tofas Bursa": "Tofas", "U-BT Cluj": "Cluj", "Hapoel JLM": "Hapoel Jerusalem", "Le Mans Sarthe": "Le Mans",
          "Cedevita Olimp": "Cedevita Olimpija", "Maxima Roma": "Maxima Roma", "Riga Zelli": "Riga",
-         "Turk Telekom": "Turk Telekom", "Cosea JL Bourg": "Bourg", "Reyer Venice": "Reyer Venezia"}
+         "Turk Telekom": "Turk Telekom", "Cosea JL Bourg": "Bourg", "Reyer Venice": "Reyer Venezia",
+         "Derthona": "Derthona Tortona"}
 # la città è di due parole: "San Severo", "Reggio Calabria", "Piazza Armerina", "Napoli Est"
 PRIMA = {"san", "santa", "sant'", "santo", "reggio", "piazza", "porto", "castel", "borgo"}
 DOPO = {"est", "ovest", "nord", "sud"}

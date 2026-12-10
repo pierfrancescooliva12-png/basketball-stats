@@ -413,6 +413,8 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     el += MT.pdf_stagione(ctx, squadra_id, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")))
     from . import azioni_report as AR
     el += AR.pdf_scouting(ctx, squadra_id, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")))
+    from . import competizioni as CO
+    el += CO.pdf(ctx, squadra_id, S, W)
 
     righe = [["Voce", "Squadra", "Media campionato"]]
 

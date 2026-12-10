@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import config, db
+from . import config, db, nomi
 from . import lbf as F
 from . import pbp as P
 from .client import RateLimitedClient
@@ -99,7 +99,8 @@ def campionato(comp: str, m: dict) -> str:
 def _nome(club: dict) -> str:
     """Il nome abbreviato ufficiale («Partizan», non «Partizan Mozzart Bet Belgrade»): con il nome
     completo il nome breve di ASSIST darebbe la città, uguale per più club (Belgrado, Istanbul)."""
-    return (club.get("abbreviatedName") or club.get("name") or club["code"]).strip()
+    nome = (club.get("abbreviatedName") or club.get("name") or club["code"]).strip()
+    return nomi.FISSI.get(nome, nome)        # «Milan» → «Olimpia Milano», come nel resto della piattaforma
 
 
 def calendario(partite: list[dict], camp: str, stagione: str) -> list[dict]:
@@ -212,6 +213,9 @@ def _tipo(codice: str) -> tuple[str | None, str | None]:
     return None, None
 
 
+VALORE = {"tiro2_fatto": 2, "tiro3_fatto": 3, "tl_fatto": 1}
+
+
 def _secondi(e: dict, periodo: int) -> int:
     """Secondi dall'inizio della partita: MARKERTIME è il tempo che resta nel periodo."""
     durata, inizio = (600, (periodo - 1) * 600) if periodo <= 4 else (300, 2400 + (periodo - 5) * 300)
@@ -243,14 +247,14 @@ def cronaca(pbp: dict, punti: dict | None, box: dict, g: dict) -> list[dict]:
             per = k if k <= 4 else 5 + max(0, (int(e.get("MINUTE") or 41) - 41) // 5)
             azioni.append((_secondi(e, per), int(e.get("NUMBEROFPLAY") or 0), per, e))
     azioni.sort(key=lambda a: (a[0], a[1]))
-    eventi, a_b = [], (0, 0)
+    # punteggio dai canestri registrati: POINTS_A/B a volte arriva fuori ordine negli ultimi secondi
+    eventi, punteggio = [], {"casa": 0, "ospite": 0}
     for sec, num, per, e in azioni:
         tipo, sotto = _tipo((e.get("PLAYTYPE") or "").strip())
         lato = lato_di.get((e.get("CODETEAM") or "").strip())
-        if e.get("POINTS_A") is not None and e.get("POINTS_B") is not None:
-            a_b = (int(e["POINTS_A"]), int(e["POINTS_B"]))
         if tipo is None or lato is None:
             continue
+        punteggio[lato] += VALORE.get(tipo, 0)
         gid = giocatore_id(e["PLAYER_ID"]) if (e.get("PLAYER_ID") or "").strip() else None
         if gid not in noti[lato]:
             gid = None
@@ -268,7 +272,7 @@ def cronaca(pbp: dict, punti: dict | None, box: dict, g: dict) -> list[dict]:
                                  ("POINTS_OFF_TURNOVER", "fromturnover")):
                 if str(t.get(chiave) or "0") == "1":
                     situazioni.append(nome)
-        casa_pt, ospite_pt = (a_b if casa_a else (a_b[1], a_b[0]))
+        casa_pt, ospite_pt = punteggio["casa"], punteggio["ospite"]
         eventi.append({"n": len(eventi), "periodo": per, "secondi": sec, "lato": lato, "giocatore_id": gid,
                        "tipo": tipo, "zona": zona, "di_squadra": gid is None,
                        "punti_casa": casa_pt, "punti_ospite": ospite_pt, "x": x, "y": y,
