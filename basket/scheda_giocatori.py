@@ -69,6 +69,8 @@ def foto_url(gid: str, info: dict, stagione: str) -> str:
     url = info.get("foto_url")
     if isinstance(url, str) and url.strip():     # NaN dei giocatori non ancora riscaricati: schema
         return url.strip()
+    if str(gid).startswith(("LBA", "LBF")):     # Serie A e femminile: solo l'indirizzo salvato
+        return ""
     return f"http://lnp.webpont.com/team/images/player/{stagione}/{gid}.jpg"
 
 
@@ -80,7 +82,7 @@ def _scarica(url: str, timeout: float) -> bytes:
         try:
             with urlopen(Request(u, headers={"User-Agent": "Mozilla/5.0 (ASSIST scouting)"}),
                          timeout=timeout) as r:
-                dati = r.read(2_000_000)
+                dati = r.read(20_000_000)     # le foto della Serie A arrivano anche a 6-7 MB
             if dati[:3] == b"\xff\xd8\xff" or dati[:8] == b"\x89PNG\r\n\x1a\n" or dati[:4] == b"GIF8" \
                     or (dati[:4] == b"RIFF" and dati[8:12] == b"WEBP"):
                 return dati
@@ -92,6 +94,37 @@ def _scarica(url: str, timeout: float) -> bytes:
         except Exception as exc:          # rete
             ultimo = exc
     raise ultimo or OSError("foto non raggiungibile")
+
+
+FOTO_MAX_PX = 480               # lato lungo della foto in cache: basta per report e schede
+FOTO_MAX_BYTE = 400_000
+
+
+def riduci(dati: bytes) -> bytes:
+    """Foto troppo grandi (es. PNG di 6 MB della Serie A) ridotte a un JPEG leggero, con lo
+    sfondo bianco al posto della trasparenza. Se Pillow non c'è o l'immagine non si legge,
+    restano com'erano."""
+    if not dati or len(dati) <= FOTO_MAX_BYTE:
+        return dati
+    try:
+        from io import BytesIO
+
+        from PIL import Image
+        im = Image.open(BytesIO(dati))
+        im.load()
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            fondo = Image.new("RGB", im.size, "white")
+            fondo.paste(im, mask=im.split()[-1])
+            im = fondo
+        else:
+            im = im.convert("RGB")
+        im.thumbnail((FOTO_MAX_PX, FOTO_MAX_PX))
+        out = BytesIO()
+        im.save(out, "JPEG", quality=85, optimize=True)
+        return out.getvalue()
+    except Exception:
+        return dati
 
 
 RIPROVA_VUOTE = 3 * 86400       # "nessuna foto": si richiede dopo 3 giorni (i nuovi arrivano dopo)
@@ -112,6 +145,8 @@ def scarica_foto(gid: str, url: str, timeout: float = 8.0) -> bytes | None:
     """Foto dal sito (in cache locale); None se non c'è o non risponde. Se il sito non
     risponde si riprova dopo qualche minuto; se la foto non c'è, dopo qualche giorno."""
     import time
+    if not url:
+        return None
     path = CACHE_FOTO / f"{gid}.jpg"
     if path.exists() and not vuota_scaduta(path):
         dati = path.read_bytes()
@@ -124,6 +159,7 @@ def scarica_foto(gid: str, url: str, timeout: float = 8.0) -> bytes | None:
         _FALLITE[gid] = time.time()      # errore di rete: si riprova tra qualche minuto
         return None
     _FALLITE.pop(gid, None)
+    dati = riduci(dati)
     try:
         CACHE_FOTO.mkdir(parents=True, exist_ok=True)
         path.write_bytes(dati)           # anche vuota: "nessuna foto", non si richiede ancora

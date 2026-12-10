@@ -300,6 +300,43 @@ def aggiorna(conn, client, stagione: str, giornate: set[int] | None = None) -> d
     return stats
 
 
+RUOLI = {"Playmaker": "Play", "Play": "Play", "Guardia": "Guardia", "Ala": "Ala", "Centro": "Centro",
+         "Play/Guardia": "Play/Guardia", "Guardia/Ala": "Guardia/Ala", "Ala/Centro": "Ala/Centro",
+         "Ala grande": "Ala/Centro", "Ala Grande": "Ala/Centro"}
+
+
+def info_giocatore(d: dict) -> dict:
+    """Anagrafica e foto dalla scheda del giocatore sul sito LBA (get-player-by-id)."""
+    p, cdn = d.get("player") or {}, d.get("cdn_url") or "https://lba-media.s3.eu-south-1.amazonaws.com"
+    ruolo = p.get("player_role_description")
+    return {"data_nascita": p.get("birth_date"), "nazionalita": p.get("player_alpha3"),
+            "altezza_cm": p.get("height") or None, "peso_kg": p.get("weight") or None,
+            "societa": p.get("team_name"), "ruolo": RUOLI.get(ruolo, ruolo),
+            "maglia": p.get("player_number") or None,
+            "foto_url": f"{cdn}/{p['photo_picture_key']}" if p.get("photo_picture_key") else None}
+
+
+def anagrafica(conn, client, massimo: int = 120) -> int:
+    """Anagrafica e foto dei giocatori di Serie A che non l'hanno ancora (prima la stagione in corso)."""
+    righe = conn.execute(
+        "SELECT g.giocatore_id FROM giocatori g LEFT JOIN giocatori_info i USING (giocatore_id) "
+        "WHERE g.giocatore_id LIKE 'LBA%' AND i.giocatore_id IS NULL "
+        "ORDER BY EXISTS (SELECT 1 FROM box_giocatore b JOIN partite p USING (partita_id) "
+        "                 WHERE b.giocatore_id = g.giocatore_id AND p.stagione = ?) DESC, g.giocatore_id "
+        "LIMIT ?", (config.STAGIONE, massimo)).fetchall()
+    n = 0
+    for (gid,) in righe:
+        try:
+            d = _json(client, f"{SITO}/api/players/get-player-by-id", {"id": gid[3:]})
+        except (RuntimeError, requests.RequestException, ValueError) as e:
+            log.warning("%s: scheda non disponibile (%s)", gid, e)
+            continue
+        if d and d.get("player"):
+            db.save_player_info(conn, gid, info_giocatore(d))
+            n += 1
+    return n
+
+
 def correggi_nomi(conn, client, stagione: str) -> int:
     """Riscrive i nomi dei giocatori LBA già salvati con le maiuscole della cronaca."""
     righe = conn.execute(
@@ -310,7 +347,7 @@ def correggi_nomi(conn, client, stagione: str) -> int:
         lba_id = str(gid).split("_")[-1]
         try:
             pbp = _json(client, f"{API}/get-championships-matches-play-by-play", {"id": lba_id})
-        except RuntimeError as e:
+        except (RuntimeError, requests.RequestException, ValueError) as e:
             log.warning("%s: cronaca non disponibile (%s)", gid, e)
             continue
         for g_id, nome in nomi_cronaca(pbp).items():
@@ -327,11 +364,18 @@ def main(argv=None) -> int:
     ap.add_argument("--stagione", default=config.STAGIONE)
     ap.add_argument("--db", default=str(config.DB_PATH))
     ap.add_argument("--nomi", action="store_true", help="corregge solo le maiuscole dei nomi già salvati")
+    ap.add_argument("--foto", action="store_true", help="solo anagrafica e foto dei giocatori che non le hanno")
+    ap.add_argument("--anagrafica", type=int, default=120, help="massimo giocatori di cui scaricare scheda e foto")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     client = RateLimitedClient(min_interval=INTERVALLO_S)
     client.session.headers["Referer"] = SITO + "/"
     conn = db.connect(args.db)
+    if args.foto:
+        n = anagrafica(conn, client, 2000)
+        conn.close()
+        log.info("Serie A: anagrafica e foto di %d giocatori", n)
+        return 0
     if args.nomi:
         n = correggi_nomi(conn, client, args.stagione)
         conn.close()
@@ -339,6 +383,8 @@ def main(argv=None) -> int:
         return 0
     s = aggiorna(conn, client, args.stagione, parse_giornate(args.giornate))
     db.salva_loghi(conn, s["loghi"])
+    if args.anagrafica:
+        log.info("Serie A: anagrafica e foto di %d giocatori", anagrafica(conn, client, args.anagrafica))
     conn.close()
     log.info("Serie A: %d giornate, %d partite nuove, %d errori · richieste HTTP %d",
              s["giornate"], s["nuove"], len(s["errori"]), client.n_requests)
