@@ -22,6 +22,16 @@ services:
       # (Environment), mai nel repository. Senza chiave la funzione resta spenta.
       - key: ANTHROPIC_API_KEY
         sync: false
+      # Spazio dati privato (Cloudflare R2): database e cronache scaricati all'avvio. I valori si
+      # inseriscono nel pannello di Render (Environment), mai nel repository.
+      - key: DATI_S3_ENDPOINT
+        sync: false
+      - key: DATI_S3_BUCKET
+        sync: false
+      - key: DATI_S3_KEY_ID
+        sync: false
+      - key: DATI_S3_SECRET
+        sync: false
       # Modello e riserva scelti con il banco di prova (basket/prova_assistente.py)
       - key: ASSISTENTE_MODELLO
         value: claude-haiku-5-5

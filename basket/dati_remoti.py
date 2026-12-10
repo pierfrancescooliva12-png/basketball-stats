@@ -1,0 +1,242 @@
+"""Archivio dei dati fuori dal repository: database, cronache ed export in uno spazio privato
+compatibile S3 (Cloudflare R2).
+
+Il repository è pubblico: i dati delle partite non devono stare lì, e crescendo con nuovi
+campionati il database non ci sta più comodo. Lo spazio si configura con quattro variabili
+d'ambiente (segreti su GitHub, variabili su Render), mai scritte nel codice:
+
+    DATI_S3_ENDPOINT   https://<id account>.r2.cloudflarestorage.com
+    DATI_S3_BUCKET     nome dello spazio (es. assist-dati)
+    DATI_S3_KEY_ID     chiave di accesso
+    DATI_S3_SECRET     segreto della chiave
+
+Senza queste variabili non fa nulla: i dati restano quelli del repository come prima.
+
+Come funziona:
+- un indice (`manifest.json`) elenca ogni file con la sua impronta (md5) e dimensione;
+- `scarica` porta in locale solo i file mancanti o cambiati; se lo spazio è vuoto lascia i file
+  locali (primo avvio: il successivo `carica` li copia nello spazio);
+- `carica` manda solo i file nuovi o cambiati e riscrive l'indice per ultimo. Se nel frattempo
+  qualcun altro ha cambiato l'indice si ferma, per non perdere i suoi dati.
+
+Uso: python -m basket.dati_remoti scarica | carica | stato
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import config
+
+VARIABILI = ("DATI_S3_ENDPOINT", "DATI_S3_BUCKET", "DATI_S3_KEY_ID", "DATI_S3_SECRET")
+PREFISSO = os.environ.get("DATI_S3_PREFIX", "dati/").strip("/") + "/"
+INDICE = "manifest.json"
+# l'impronta dell'indice letto da `scarica`: `carica` controlla che nessuno l'abbia cambiato
+STATO_LOCALE = config.ROOT / ".cache" / "dati_remoti.json"
+COMPRESSI = {".sqlite"}       # il database viaggia compresso (circa un quarto della dimensione)
+PARALLELI = 16                # trasferimenti insieme: le cronache sono migliaia di file piccoli
+
+
+def configurato() -> bool:
+    return all(os.environ.get(v) for v in VARIABILI)
+
+
+def client():
+    import boto3
+    from botocore.config import Config
+
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ["DATI_S3_ENDPOINT"].strip(),
+        aws_access_key_id=os.environ["DATI_S3_KEY_ID"].strip(),
+        aws_secret_access_key=os.environ["DATI_S3_SECRET"].strip(),
+        region_name="auto",
+        config=Config(signature_version="s3v4", retries={"max_attempts": 5, "mode": "standard"}),
+    )
+
+
+def file_gestiti(root: Path = config.ROOT) -> list[Path]:
+    """I file di dati che vivono nello spazio, come percorsi relativi alla radice del progetto."""
+    out: list[Path] = []
+    for rel in ("data/lnp.sqlite", "data/invii_report.json", "data/validazione.csv"):
+        if (root / rel).is_file():
+            out.append(Path(rel))
+    cronaca = root / "data" / "cronaca"
+    if cronaca.is_dir():
+        out += sorted(p.relative_to(root) for p in cronaca.rglob("*") if p.is_file())
+    reports = root / "reports"
+    if reports.is_dir():
+        out += sorted(p.relative_to(root) for p in reports.glob("*.xlsx"))
+    return out
+
+
+def impronta(path: Path) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for blocco in iter(lambda: f.read(1 << 20), b""):
+            h.update(blocco)
+    return h.hexdigest()
+
+
+def _chiave(rel: Path) -> str:
+    k = PREFISSO + rel.as_posix()
+    return k + ".gz" if rel.suffix in COMPRESSI else k
+
+
+@dataclass
+class Indice:
+    file: dict[str, dict]
+    etag: str | None          # None = lo spazio è vuoto
+
+
+def leggi_indice(s3, bucket: str) -> Indice:
+    try:
+        r = s3.get_object(Bucket=bucket, Key=PREFISSO + INDICE)
+    except Exception as e:  # NoSuchKey arriva come ClientError
+        if _non_trovato(e):
+            return Indice({}, None)
+        raise
+    return Indice(json.loads(r["Body"].read()).get("file", {}), r.get("ETag"))
+
+
+def _non_trovato(e: Exception) -> bool:
+    codice = getattr(e, "response", {}).get("Error", {}).get("Code", "")
+    return codice in ("NoSuchKey", "404", "NotFound")
+
+
+def _etag_attuale(s3, bucket: str) -> str | None:
+    try:
+        return s3.head_object(Bucket=bucket, Key=PREFISSO + INDICE).get("ETag")
+    except Exception as e:
+        if _non_trovato(e):
+            return None
+        raise
+
+
+def _salva_stato(etag: str | None) -> None:
+    STATO_LOCALE.parent.mkdir(parents=True, exist_ok=True)
+    STATO_LOCALE.write_text(json.dumps({"etag": etag}))
+
+
+def _etag_letto() -> str | None:
+    try:
+        return json.loads(STATO_LOCALE.read_text()).get("etag")
+    except (OSError, ValueError):
+        return None
+
+
+def scarica(s3, bucket: str, root: Path = config.ROOT) -> dict:
+    """Porta in locale i file dello spazio mancanti o diversi. Restituisce un riepilogo."""
+    indice = leggi_indice(s3, bucket)
+    _salva_stato(indice.etag)
+    if indice.etag is None:
+        return {"vuoto": True, "scaricati": 0, "uguali": 0}
+    da_scaricare = []
+    for rel, info in indice.file.items():
+        dest = root / rel
+        if dest.is_file() and dest.stat().st_size == info["size"] and impronta(dest) == info["md5"]:
+            continue
+        da_scaricare.append((rel, info))
+
+    def uno(voce):
+        rel, info = voce
+        dest = root / rel
+        dati = s3.get_object(Bucket=bucket, Key=info["key"])["Body"].read()
+        if info["key"].endswith(".gz") and not rel.endswith(".gz"):
+            dati = gzip.decompress(dati)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".scarico")
+        tmp.write_bytes(dati)
+        tmp.replace(dest)
+
+    with ThreadPoolExecutor(PARALLELI) as ex:
+        list(ex.map(uno, da_scaricare))
+    scaricati = len(da_scaricare)
+    uguali = len(indice.file) - scaricati
+    return {"vuoto": False, "scaricati": scaricati, "uguali": uguali}
+
+
+class Conflitto(RuntimeError):
+    """L'indice nello spazio è cambiato dopo `scarica`: un altro aggiornamento ha salvato."""
+
+
+def carica(s3, bucket: str, root: Path = config.ROOT, forza: bool = False) -> dict:
+    """Manda nello spazio i file locali nuovi o cambiati, poi l'indice aggiornato."""
+    attuale = _etag_attuale(s3, bucket)
+    if not forza and attuale is not None and attuale != _etag_letto():
+        raise Conflitto("i dati nello spazio sono cambiati dopo lo scaricamento: niente salvato")
+    remoto = leggi_indice(s3, bucket).file if attuale is not None else {}
+    nuovo: dict[str, dict] = {}
+    da_caricare = []
+    for rel in file_gestiti(root):
+        src = root / rel
+        info = {"md5": impronta(src), "size": src.stat().st_size, "key": _chiave(rel)}
+        nuovo[rel.as_posix()] = info
+        prima = remoto.get(rel.as_posix())
+        if not (prima and prima["md5"] == info["md5"] and prima["key"] == info["key"]):
+            da_caricare.append((rel, info))
+
+    def uno(voce):
+        rel, info = voce
+        dati = (root / rel).read_bytes()
+        if info["key"].endswith(".gz") and rel.suffix != ".gz":
+            dati = gzip.compress(dati, compresslevel=6)
+        s3.put_object(Bucket=bucket, Key=info["key"], Body=dati)
+
+    with ThreadPoolExecutor(PARALLELI) as ex:
+        list(ex.map(uno, da_caricare))
+    caricati = len(da_caricare)
+    # i file spariti in locale restano nell'indice: un aggiornamento parziale non cancella nulla
+    for rel, info in remoto.items():
+        nuovo.setdefault(rel, info)
+    corpo = json.dumps({"aggiornato": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "file": nuovo}, indent=0).encode()
+    r = s3.put_object(Bucket=bucket, Key=PREFISSO + INDICE, Body=corpo,
+                      ContentType="application/json")
+    _salva_stato(r.get("ETag"))
+    return {"caricati": caricati, "totale": len(nuovo)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("azione", choices=("scarica", "carica", "stato"))
+    ap.add_argument("--forza", action="store_true",
+                    help="carica anche se i dati nello spazio sono cambiati dopo lo scaricamento")
+    a = ap.parse_args(argv)
+    if not configurato():
+        print("Spazio dati non configurato: si usano i file del repository.")
+        return 0
+    s3, bucket = client(), os.environ["DATI_S3_BUCKET"].strip()
+    if a.azione == "stato":
+        indice = leggi_indice(s3, bucket)
+        mb = sum(i["size"] for i in indice.file.values()) / 1e6
+        print(f"Spazio dati: {len(indice.file)} file, {mb:.1f} MB"
+              + (" (vuoto)" if indice.etag is None else ""))
+        return 0
+    if a.azione == "scarica":
+        r = scarica(s3, bucket)
+        if r["vuoto"]:
+            print("Spazio dati vuoto: restano i file locali (il prossimo salvataggio li copia).")
+        else:
+            print(f"Dati scaricati: {r['scaricati']} file aggiornati, {r['uguali']} già uguali.")
+        return 0
+    try:
+        r = carica(s3, bucket, forza=a.forza)
+    except Conflitto as e:
+        print(f"::error::{e}", file=sys.stderr)
+        return 1
+    print(f"Dati salvati: {r['caricati']} file nuovi o cambiati su {r['totale']}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
