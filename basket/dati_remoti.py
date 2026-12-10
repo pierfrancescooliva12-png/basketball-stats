@@ -50,13 +50,40 @@ def configurato() -> bool:
     return all(os.environ.get(v) for v in VARIABILI)
 
 
+def endpoint() -> str:
+    """Solo schema e host: chi copia l'indirizzo «S3 API» dello spazio si porta dietro anche
+    /nome-spazio, che qui non va."""
+    from urllib.parse import urlsplit
+
+    u = urlsplit(os.environ["DATI_S3_ENDPOINT"].strip())
+    return f"{u.scheme or 'https'}://{u.netloc or u.path.split('/')[0]}"
+
+
+def problemi_configurazione() -> list[str]:
+    """Controlli di forma sui valori, senza mostrarli (i log delle Actions sono pubblici)."""
+    out = []
+    host = endpoint().split("://", 1)[1]
+    if not host.endswith(".r2.cloudflarestorage.com"):
+        out.append("DATI_S3_ENDPOINT non è del tipo https://<id-account>.r2.cloudflarestorage.com")
+    chiave = os.environ["DATI_S3_KEY_ID"].strip()
+    segreto = os.environ["DATI_S3_SECRET"].strip()
+    if len(chiave) != 32:
+        out.append(f"DATI_S3_KEY_ID ha {len(chiave)} caratteri: l'Access Key ID di R2 ne ha 32")
+    if len(segreto) != 64:
+        out.append(f"DATI_S3_SECRET ha {len(segreto)} caratteri: il Secret Access Key di R2 ne ha 64 "
+                   "(il «Token value» non va bene)")
+    if os.environ["DATI_S3_BUCKET"].strip() != os.environ["DATI_S3_BUCKET"].strip().lower():
+        out.append("DATI_S3_BUCKET contiene maiuscole: i nomi degli spazi R2 sono minuscoli")
+    return out
+
+
 def client():
     import boto3
     from botocore.config import Config
 
     return boto3.client(
         "s3",
-        endpoint_url=os.environ["DATI_S3_ENDPOINT"].strip(),
+        endpoint_url=endpoint(),
         aws_access_key_id=os.environ["DATI_S3_KEY_ID"].strip(),
         aws_secret_access_key=os.environ["DATI_S3_SECRET"].strip(),
         region_name="auto",
@@ -215,7 +242,19 @@ def main(argv: list[str] | None = None) -> int:
     if not configurato():
         print("Spazio dati non configurato: si usano i file del repository.")
         return 0
+    for p in problemi_configurazione():
+        print(f"::warning::Spazio dati: {p}")
     s3, bucket = client(), os.environ["DATI_S3_BUCKET"].strip()
+    try:
+        return _esegui(a, s3, bucket)
+    except Exception as e:  # noqa: BLE001 - qualsiasi errore dello spazio: messaggio senza segreti
+        codice = getattr(e, "response", {}).get("Error", {}).get("Code", type(e).__name__)
+        print(f"::error::Spazio dati non raggiungibile ({codice}). Controlla i segreti DATI_S3_*.",
+              file=sys.stderr)
+        return 1
+
+
+def _esegui(a, s3, bucket: str) -> int:
     if a.azione == "stato":
         indice = leggi_indice(s3, bucket)
         mb = sum(i["size"] for i in indice.file.values()) / 1e6

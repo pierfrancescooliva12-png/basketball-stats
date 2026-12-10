@@ -67,6 +67,8 @@ jobs:
 
       # Dati dallo spazio privato (Cloudflare R2); senza i segreti DATI_S3_* restano quelli del repository
       - name: Scarica i dati
+        id: scarica_dati
+        continue-on-error: true
         env:
           DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
           DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
@@ -185,9 +187,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # Con lo spazio dati configurato i dati partono da lì (sempre i più recenti): l'unione con
-      # main tiene la versione di questo aggiornamento. Senza, si ferma in caso di conflitto.
+      # Con lo spazio dati raggiungibile i dati partono da lì (sempre i più recenti): l'unione con
+      # main tiene la versione di questo aggiornamento. Se lo spazio non risponde si continua con i
+      # dati del repository come prima, e in caso di conflitto l'unione si ferma.
       - name: Salva i dati nello spazio
+        if: steps.scarica_dati.outcome == 'success'
+        continue-on-error: true
         env:
           DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
           DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
@@ -197,7 +202,7 @@ jobs:
 
       - name: Commit dei dati aggiornati
         env:
-          DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
+          DATI_DALLO_SPAZIO: ${{ steps.scarica_dati.outcome == 'success' && secrets.DATI_S3_BUCKET != '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -207,7 +212,7 @@ jobs:
             exit 0
           fi
           git commit -m "Dati aggiornati $(date -u +%Y-%m-%d)"
-          if [ -n "$DATI_S3_BUCKET" ]; then
+          if [ "$DATI_DALLO_SPAZIO" = "true" ]; then
             git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
           else
             git pull --rebase origin "${GITHUB_REF_NAME}"

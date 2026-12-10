@@ -111,3 +111,36 @@ def test_senza_configurazione_non_fa_nulla(monkeypatch, capsys):
         monkeypatch.delenv(v, raising=False)
     assert DR.main(["scarica"]) == 0
     assert "non configurato" in capsys.readouterr().out
+
+
+def _variabili(monkeypatch, endpoint, chiave="a" * 32, segreto="b" * 64, spazio="assist-dati"):
+    for k, v in zip(DR.VARIABILI, (endpoint, spazio, chiave, segreto), strict=True):
+        monkeypatch.setenv(k, v)
+
+
+def test_endpoint_senza_nome_dello_spazio(monkeypatch):
+    _variabili(monkeypatch, " https://abc123.r2.cloudflarestorage.com/assist-dati ")
+    assert DR.endpoint() == "https://abc123.r2.cloudflarestorage.com"
+    assert DR.problemi_configurazione() == []
+
+
+def test_valori_sbagliati_segnalati_senza_mostrarli(monkeypatch):
+    _variabili(monkeypatch, "https://example.com", chiave="x" * 10, segreto="y" * 40,
+               spazio="Assist-Dati")
+    problemi = " ".join(DR.problemi_configurazione())
+    assert "DATI_S3_ENDPOINT" in problemi and "DATI_S3_BUCKET" in problemi
+    assert "10 caratteri" in problemi and "40 caratteri" in problemi
+    assert "x" * 10 not in problemi and "y" * 40 not in problemi
+
+
+def test_errore_dello_spazio_non_mostra_i_segreti(monkeypatch, capsys):
+    _variabili(monkeypatch, "https://abc123.r2.cloudflarestorage.com", segreto="s" * 64)
+
+    class Rifiuta:
+        def get_object(self, **_):
+            raise Errore("SignatureDoesNotMatch")
+
+    monkeypatch.setattr(DR, "client", lambda: Rifiuta())
+    assert DR.main(["scarica"]) == 1
+    err = capsys.readouterr().err
+    assert "SignatureDoesNotMatch" in err and "s" * 64 not in err
