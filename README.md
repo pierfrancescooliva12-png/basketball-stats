@@ -139,8 +139,13 @@ Controlli di qualità automatici:
 - **Zone di tiro**: nella stagione 2026/27 la cronaca non distingue i canestri da 2 in area da
   quelli dalla media distanza. Il profilo per zona compare solo dove i dati lo permettono.
 
-Le cronache sono salvate in file compressi, uno per partita (`data/cronaca/`), scritti una
-volta e mai modificati, così il repository non cresce a ogni aggiornamento.
+Database e cronache (file compressi, uno per partita, in `data/cronaca/`) non stanno nel
+repository: sono nello spazio privato su Cloudflare R2. Gli aggiornamenti li scaricano all'inizio
+e li salvano alla fine; la piattaforma su Render li scarica a ogni avvio (variabile
+`DATI_SU_RENDER=1`). Per lavorare in locale servono le variabili `DATI_S3_ENDPOINT`,
+`DATI_S3_BUCKET`, `DATI_S3_KEY_ID`, `DATI_S3_SECRET` e il comando
+`python -m basket.dati_remoti scarica`. Con dati nuovi l'aggiornamento cambia solo
+`data/versione_dati.txt`, che fa ripartire la piattaforma.
 
 ---
 

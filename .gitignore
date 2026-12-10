@@ -8,3 +8,10 @@ data/note_locali.sqlite
 .streamlit/secrets.toml
 .cache/
 static/club/
+# dati: stanno nello spazio privato (Cloudflare R2), si scaricano con
+# python -m basket.dati_remoti scarica
+data/lnp.sqlite
+data/cronaca/
+data/invii_report.json
+data/validazione.csv
+reports/*.xlsx

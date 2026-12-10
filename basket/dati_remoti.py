@@ -41,6 +41,7 @@ from . import config
 VARIABILI = ("DATI_S3_ENDPOINT", "DATI_S3_BUCKET", "DATI_S3_KEY_ID", "DATI_S3_SECRET")
 PREFISSO = os.environ.get("DATI_S3_PREFIX", "dati/").strip("/") + "/"
 INDICE = "manifest.json"
+DATABASE = "data/lnp.sqlite"
 # l'impronta dell'indice letto da `scarica`: `carica` controlla che nessuno l'abbia cambiato
 STATO_LOCALE = config.ROOT / ".cache" / "dati_remoti.json"
 COMPRESSI = {".sqlite"}       # il database viaggia compresso (circa un quarto della dimensione)
@@ -240,8 +241,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("azione", choices=("scarica", "carica", "stato"))
     ap.add_argument("--forza", action="store_true",
                     help="carica anche se i dati nello spazio sono cambiati dopo lo scaricamento")
+    ap.add_argument("--obbligatorio", action="store_true",
+                    help="i dati stanno solo nello spazio: errore se non è configurato o se dopo lo "
+                         "scaricamento manca il database")
     a = ap.parse_args(argv)
     if not configurato():
+        if a.obbligatorio:
+            print("::error::Spazio dati non configurato: i dati non sono più nel repository. "
+                  "Servono i segreti DATI_S3_*.", file=sys.stderr)
+            return 1
         print("Spazio dati non configurato: si usano i file del repository.")
         return 0
     for p in problemi_configurazione():
@@ -272,7 +280,14 @@ def _esegui(a, s3, bucket: str) -> int:
             print("Spazio dati vuoto: restano i file locali (il prossimo salvataggio li copia).")
         else:
             print(f"Dati scaricati: {r['scaricati']} file aggiornati, {r['uguali']} già uguali.")
+        if a.obbligatorio and not (config.ROOT / DATABASE).is_file():
+            print("::error::Database assente dopo lo scaricamento dallo spazio dati.", file=sys.stderr)
+            return 1
         return 0
+    if not (config.ROOT / DATABASE).is_file():
+        # senza database l'indice nuovo lo toglierebbe dallo spazio: meglio fermarsi
+        print("::error::Database locale assente: non salvo nulla nello spazio.", file=sys.stderr)
+        return 1
     try:
         r = carica(s3, bucket, forza=a.forza)
     except Conflitto as e:

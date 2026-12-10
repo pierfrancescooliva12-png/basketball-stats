@@ -65,16 +65,15 @@ jobs:
       - name: Installa dipendenze
         run: pip install -r requirements-update.txt
 
-      # Dati dallo spazio privato (Cloudflare R2); senza i segreti DATI_S3_* restano quelli del repository
+      # Dati dallo spazio privato (Cloudflare R2): non sono più nel repository, senza si ferma tutto
       - name: Scarica i dati
         id: scarica_dati
-        continue-on-error: true
         env:
           DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
           DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
           DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
           DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
-        run: python -m basket.dati_remoti scarica
+        run: python -m basket.dati_remoti scarica --obbligatorio
 
       # Solo i test dell'importazione bloccano l'aggiornamento: se il sito della lega cambia
       # struttura non si salvano dati sbagliati. Gli altri test non devono fermare i risultati.
@@ -187,36 +186,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # Con lo spazio dati raggiungibile i dati partono da lì (sempre i più recenti): l'unione con
-      # main tiene la versione di questo aggiornamento. Se lo spazio non risponde si continua con i
-      # dati del repository come prima, e in caso di conflitto l'unione si ferma.
+      # I dati stanno solo nello spazio privato (Cloudflare R2), non più nel repository pubblico.
+      # Se il salvataggio non riesce l'aggiornamento risulta fallito: i dati nuovi si recuperano
+      # con l'esecuzione successiva, che riparte da quelli nello spazio.
       - name: Salva i dati nello spazio
-        if: steps.scarica_dati.outcome == 'success'
-        continue-on-error: true
+        id: salva_dati
         env:
           DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
           DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
           DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
           DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
-        run: python -m basket.dati_remoti carica
+        run: |
+          python -m basket.dati_remoti carica | tee salvataggio.log
+          if grep -q "Dati salvati: 0 file" salvataggio.log; then
+            echo "cambiati=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "cambiati=si" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Commit dei dati aggiornati
-        env:
-          DATI_DALLO_SPAZIO: ${{ steps.scarica_dati.outcome == 'success' && secrets.DATI_S3_BUCKET != '' }}
+      # Render pubblica di nuovo la piattaforma a ogni modifica di main: con dati nuovi si salva
+      # solo un piccolo file con la data, così la piattaforma riparte e li scarica dallo spazio
+      - name: Avvisa la piattaforma dei dati nuovi
+        if: steps.salva_dati.outputs.cambiati == 'si'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data reports
-          if git diff --cached --quiet; then
-            echo "Nessun dato nuovo"
-            exit 0
-          fi
+          date -u +%Y-%m-%dT%H:%M:%SZ > data/versione_dati.txt
+          git add data/versione_dati.txt
           git commit -m "Dati aggiornati $(date -u +%Y-%m-%d)"
-          if [ "$DATI_DALLO_SPAZIO" = "true" ]; then
-            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
-          else
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-          fi
+          git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       # Le partite scaricate correttamente sono già salvate; il workflow risulta
