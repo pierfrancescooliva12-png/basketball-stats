@@ -65,6 +65,15 @@ jobs:
       - name: Installa dipendenze
         run: pip install -r requirements-update.txt
 
+      # Dati dallo spazio privato (Cloudflare R2); senza i segreti DATI_S3_* restano quelli del repository
+      - name: Scarica i dati
+        env:
+          DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
+          DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
+          DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
+          DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
+        run: python -m basket.dati_remoti scarica
+
       # Solo i test dell'importazione bloccano l'aggiornamento: se il sito della lega cambia
       # struttura non si salvano dati sbagliati. Gli altri test non devono fermare i risultati.
       - name: Test del parser
@@ -176,7 +185,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Con lo spazio dati configurato i dati partono da lì (sempre i più recenti): l'unione con
+      # main tiene la versione di questo aggiornamento. Senza, si ferma in caso di conflitto.
+      - name: Salva i dati nello spazio
+        env:
+          DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
+          DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
+          DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
+          DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
+        run: python -m basket.dati_remoti carica
+
       - name: Commit dei dati aggiornati
+        env:
+          DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -186,7 +207,11 @@ jobs:
             exit 0
           fi
           git commit -m "Dati aggiornati $(date -u +%Y-%m-%d)"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
+          if [ -n "$DATI_S3_BUCKET" ]; then
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+          else
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+          fi
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       # Le partite scaricate correttamente sono già salvate; il workflow risulta

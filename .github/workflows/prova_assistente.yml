@@ -45,6 +45,15 @@ jobs:
         if: steps.chiave.outputs.ok == 'si'
         run: pip install -q -r requirements.txt
 
+      # Dati dallo spazio privato (Cloudflare R2); senza i segreti DATI_S3_* restano quelli del repository
+      - name: Scarica i dati
+        env:
+          DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
+          DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
+          DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
+          DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
+        run: python -m basket.dati_remoti scarica
+
       - name: Prova i modelli
         if: steps.chiave.outputs.ok == 'si'
         run: |
