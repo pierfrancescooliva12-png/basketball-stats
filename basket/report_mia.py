@@ -34,6 +34,21 @@ OBIETTIVI = {"efg_pct": "Tiro dal campo (triple pesate)", "tov_pct": "Palle pers
              "drb_pct": "Rimbalzi difensivi (% presi)", "opp_ft_rate": "Liberi concessi per tiro"}
 
 
+
+def _con_mappe(ctx, sid: int, giocatori: list[dict], W: float) -> list[dict]:
+    """Serie A e femminile: nelle schede giocatore la mappa di tiro prende il posto degli obiettivi,
+    nella stessa colonna (un terzo della scheda)."""
+    from . import mappa_tiro as MT
+    try:
+        if not MT.disponibile(ctx, sid):
+            return giocatori
+        larghezza = (W - 16) / 3 - 14
+        for g in giocatori:
+            g["mappa"] = MT.scheda(ctx, sid, g["giocatore_id"], larghezza)
+    except Exception:                       # la mappa non deve mai fermare il report
+        pass
+    return giocatori
+
 def _virgola(testo: str) -> str:
     """Decimali all'italiana nelle frasi (3.5 → 3,5)."""
     return re.sub(r"(?<![\d.])(\d+)\.(\d+)(?![\d.])", r"\1,\2", testo)
@@ -261,7 +276,8 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
         from .report_pdf import sviluppo_flowables
         el += [PageBreak()] + cap("Lo sviluppo dei giocatori", "Ogni giocatore confrontato con quelli di rotazione "
                                   "del campionato dello stesso ruolo: statistiche a cui prestare attenzione e obiettivi.") \
-            + sviluppo_flowables(SV.squadra(ctx, sid, foto=foto), S, W, prestazioni=_prestazioni(ctx, sid))
+            + sviluppo_flowables(_con_mappe(ctx, sid, SV.squadra(ctx, sid, foto=foto), W), S, W,
+                                 prestazioni=_prestazioni(ctx, sid))
     el += [PageBreak()] + cap("Come gioca", "Finali punto a punto, rotazioni, quintetti, momenti della partita "
                               "e avvisi" + (", situazioni segnalate sul video." if situazioni else "."))
     if situazioni:

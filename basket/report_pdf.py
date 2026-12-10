@@ -874,7 +874,13 @@ def sviluppo_flowables(giocatori: list[dict], S, W, titolo: bool = False, sfondo
                   align_left=(2, 3)), Spacer(1, 6)]
     el += _obiettivi_singoli(prestazioni or [], S, W, "Le prestazioni che spostano il risultato")
     # le schede scorrono una dopo l'altra (ognuna intera sulla sua pagina), senza pagine mezze vuote
-    el.append(Paragraph("Giocatori · statistiche a cui prestare attenzione e obiettivi", S["h2"]))
+    mappe = any(g.get("mappa") is not None for g in giocatori)
+    el.append(Paragraph("Giocatori · statistiche a cui prestare attenzione e "
+                        + ("mappe di tiro" if mappe else "obiettivi"), S["h2"]))
+    if mappe:
+        el.append(Paragraph("Mappe di tiro: tiri dal campo della stagione con la posizione registrata, per fascia "
+                            "(segnati/tentati e %). Colore: % del giocatore rispetto alla media del campionato "
+                            "nella stessa fascia (blu meglio, arancio peggio), da 5 tiri in su.", S["small"]))
     for g in giocatori:
         el += [_scheda_sviluppo(g, S, W, sfondo), Spacer(1, 6)]
     return el
@@ -890,6 +896,8 @@ def _scheda_sviluppo(g: dict, S, W, sfondo=colors.white):
                         f"{g['eta']} anni" if g.get("eta") else None, g.get("nazionalita"),
                         f"{g['partite']} partite") if x]
     wd = W - 27 * mm - 16
+    if g.get("mappa") is not None:          # colonna di destra occupata dalla mappa di tiro
+        wd = (W - 16) * 2 / 3 - 27 * mm - 7
     numeri = Table([[Paragraph(k, S["kpi_l"]) for k, _ in g["numeri"]],
                     [Paragraph(v, ParagraphStyle("nv2", parent=S["kpi_v"], fontSize=14, leading=15, textColor=NAVY))
                      for _, v in g["numeri"]]], colWidths=[min(22 * mm, wd / len(g["numeri"]))] * len(g["numeri"]),
@@ -920,6 +928,8 @@ def _scheda_sviluppo(g: dict, S, W, sfondo=colors.white):
                  ST.Obiettivo(cw - 16, a["da"], a["a"], a["alto"]), Spacer(1, 3)]
     if len(aree) == 1:
         aree.append(Paragraph("Nessuna voce sotto la mediana del ruolo.", S["small"]))
+    if g.get("mappa") is not None:
+        return _scheda_con_mappa(g, S, W, sfondo, testa, bene, male, tit)
     tre = Table([[bene, male, aree]], colWidths=[cw] * 3)
     tre.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, -1), 0),
                              ("LEFTPADDING", (1, 0), (-1, -1), 7), ("RIGHTPADDING", (0, 0), (-1, -1), 7),
@@ -929,6 +939,29 @@ def _scheda_sviluppo(g: dict, S, W, sfondo=colors.white):
                                ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
                                ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
     return KeepTogether(_carta([alto_, tre], W - 4, sfondo=sfondo, pad=9))
+
+
+def _scheda_con_mappa(g: dict, S, W, sfondo, testa, bene, male, tit):
+    """La mia squadra (Serie A e femminile): la mappa di tiro del giocatore occupa la colonna di destra
+    per tutta l'altezza della scheda, al posto degli obiettivi; la scheda resta alta come prima."""
+    cw = (W - 16) / 3
+    sx = W - 16 - cw
+    due = Table([[bene, male]], colWidths=[sx / 2] * 2)
+    due.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, -1), 0),
+                             ("LEFTPADDING", (1, 0), (-1, -1), 7), ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+                             ("LINEBEFORE", (1, 0), (-1, 0), 0.5, ST.LINEA_2)]))
+    wd = sx - 27 * mm - 7
+    alto_ = Table([[ST.FotoMaglia(g.get("foto"), g["nome"], g.get("maglia")), testa]], colWidths=[27 * mm, wd])
+    alto_.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                               ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                               ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    destra = [tit("Mappa di tiro · la stagione", NAVY), g["mappa"]]
+    tutto = Table([[[alto_, due], destra]], colWidths=[sx, cw])
+    tutto.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, -1), 0),
+                               ("LEFTPADDING", (1, 0), (1, -1), 7), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                               ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                               ("LINEBEFORE", (1, 0), (1, 0), 0.5, ST.LINEA_2)]))
+    return KeepTogether(_carta([tutto], W - 4, sfondo=sfondo, pad=9))
 
 
 def unisci_titoli(el: list, W: float = A4[0] - 24 * mm) -> list:
