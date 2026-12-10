@@ -7,7 +7,7 @@ services:
     name: assist
     runtime: python
     region: frankfurt          # Europa: più vicino ai club, dati nell'UE
-    plan: starter              # 512 MB; con molti club collegati insieme passare a standard (2 GB)
+    plan: standard             # 2 GB: con Serie A e femminile 512 MB (starter) non bastano più
     branch: main
     autoDeploy: true
     buildCommand: pip install -r requirements.txt
