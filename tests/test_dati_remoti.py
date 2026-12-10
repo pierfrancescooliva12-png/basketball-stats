@@ -144,3 +144,23 @@ def test_errore_dello_spazio_non_mostra_i_segreti(monkeypatch, capsys):
     assert DR.main(["scarica"]) == 1
     err = capsys.readouterr().err
     assert "SignatureDoesNotMatch" in err and "s" * 64 not in err
+
+
+def test_obbligatorio_senza_configurazione_si_ferma(monkeypatch, capsys):
+    for v in DR.VARIABILI:
+        monkeypatch.delenv(v, raising=False)
+    assert DR.main(["scarica", "--obbligatorio"]) == 1
+    assert "non configurato" in capsys.readouterr().err
+
+
+def test_obbligatorio_senza_database_si_ferma(ambiente, monkeypatch, tmp_path):
+    s3, _, _ = ambiente
+    _variabili(monkeypatch, "https://abc123.r2.cloudflarestorage.com")
+    monkeypatch.setattr(DR, "client", lambda: s3)
+    monkeypatch.setattr(DR.config, "ROOT", tmp_path / "vuota")
+    # spazio vuoto e nessun database in locale: senza --obbligatorio si prosegue, con no
+    assert DR.main(["scarica"]) == 0
+    assert DR.main(["scarica", "--obbligatorio"]) == 1
+    # e non si salva nulla: l'indice nuovo toglierebbe il database dallo spazio
+    assert DR.main(["carica"]) == 1
+    assert s3.oggetti == {}

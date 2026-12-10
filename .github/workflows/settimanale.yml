@@ -41,16 +41,15 @@ jobs:
       - name: Installa dipendenze
         run: pip install -r requirements-update.txt
 
-      # Dati dallo spazio privato (Cloudflare R2); senza i segreti DATI_S3_* restano quelli del repository
+      # Dati dallo spazio privato (Cloudflare R2): non sono più nel repository, senza si ferma tutto
       - name: Scarica i dati
         id: scarica_dati
-        continue-on-error: true
         env:
           DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
           DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
           DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
           DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
-        run: python -m basket.dati_remoti scarica
+        run: python -m basket.dati_remoti scarica --obbligatorio
 
       - name: Invia il riepilogo
         run: python -m basket.settimanale
