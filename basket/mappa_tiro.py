@@ -208,11 +208,12 @@ def _f(v, suf="%"):
 
 
 def campo(larghezza: float, fasce: pd.DataFrame | None = None, punti: pd.DataFrame | None = None,
-          titolo: str = "", meglio_alto: bool = True, colore_punti=None, min_tiri: int = MIN_TIRI) -> Drawing:
+          titolo: str = "", meglio_alto: bool = True, colore_punti=None, min_tiri: int = MIN_TIRI,
+          compatto: bool = False) -> Drawing:
     """Metà campo con il canestro in basso. Le fasce (da per_fascia) sono colorate secondo la % rispetto
     alla media del campionato nella stessa fascia e portano le loro statistiche (segnati/tentati, %, quota
     dei tiri della squadra e quota media del campionato); sopra, i tiri uno per uno (punti: segnati pieni,
-    sbagliati vuoti)."""
+    sbagliati vuoti). compatto: nei riquadri solo segnati/tentati e % (mappe piccole)."""
     scala = larghezza / LARGO
     alt_campo = VISTA_X * scala
     testa = 5 * mm if titolo else 0
@@ -288,8 +289,10 @@ def campo(larghezza: float, fasce: pd.DataFrame | None = None, punti: pd.DataFra
             if r.fascia not in POS_FASCE or not r.tiri:
                 continue
             x, y = P(*POS_FASCE[r.fascia])
-            righe = [(f"{r.segnati}/{r.tiri} · {_f(r.pct)}", "Sans-Semi"), (f"quota {_f(r.quota)}", "Sans")]
-            if not math.isnan(getattr(r, "quota_lega", np.nan)):
+            righe = [(f"{r.segnati}/{r.tiri} · {_f(r.pct)}", "Sans-Semi")]
+            if not compatto:
+                righe.append((f"quota {_f(r.quota)}", "Sans"))
+            if not compatto and not math.isnan(getattr(r, "quota_lega", np.nan)):
                 righe.append((f"media {_f(r.quota_lega)}", "Sans"))
             lw = corpo * 0.56 * max(len(t) for t, _ in righe) + 3
             lh = corpo * 1.15 * len(righe) + 2
@@ -388,6 +391,18 @@ def giocatori_mappa(ctx, sid: int, minuti: float = MIN_MINUTI_MAPPA) -> list[str
     con_tiri = set(noi["giocatore_id"].dropna())
     pl = pl[(pl["mpg"] > minuti) & pl["giocatore_id"].isin(con_tiri)].sort_values("mpg", ascending=False)
     return list(dict.fromkeys(pl["giocatore_id"]))
+
+
+def scheda(ctx, sid: int, gid: str, larghezza: float) -> Drawing | None:
+    """Mappa a fasce compatta di un giocatore, per la colonna delle schede giocatore (None se la
+    cronaca non ha le posizioni dei tiri o il giocatore ha meno di 10 tiri con la posizione)."""
+    if not disponibile(ctx, sid):
+        return None
+    t, lega = giocatore(ctx, gid, sid)
+    if len(t) < 10:
+        return None
+    return campo(larghezza, per_fascia(t, lega), punti=None, min_tiri=MIN_TIRI_GIOCATORE, compatto=True,
+                 titolo=f"{int(t['segnato'].sum())}/{len(t)} tiri dal campo")
 
 
 def pdf_giocatori(ctx, sid: int, S, W) -> list:
