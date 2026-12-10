@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       campionati:
-        description: "Campionati (es. ita2,ita3_a,ita3_b,lbf,lba; lba_nomi = corregge i nomi Serie A; foto = foto Serie A e femminile). Vuoto = tutti"
+        description: "Campionati (es. ita2,ita3_a,ita3_b,lbf,lba,euro; lba_nomi = corregge i nomi Serie A; foto = foto Serie A e femminile). Vuoto = tutti"
         required: false
         default: ""
       giornate:
@@ -124,6 +124,21 @@ jobs:
               for S in ${STAGIONI//,/ }; do python -m basket.lba "${LBA_ARGS[@]}" --stagione "$S" || RC=1; done
             else
               python -m basket.lba "${LBA_ARGS[@]}" || RC=1
+            fi
+          fi
+          # EuroLeague ed EuroCup: con l'aggiornamento completo o se richieste (euro = tutte e due)
+          if [ -z "$CAMPIONATI" ] || [[ "$CAMPIONATI" == *euro* ]]; then
+            EURO_ARGS=()
+            if [ -n "$GIORNATE" ]; then EURO_ARGS+=(--giornate "$GIORNATE"); fi
+            if [[ "$CAMPIONATI" == *euroleague* ]] && [[ "$CAMPIONATI" != *eurocup* ]]; then
+              EURO_ARGS+=(--campionati euroleague)
+            elif [[ "$CAMPIONATI" == *eurocup* ]] && [[ "$CAMPIONATI" != *euroleague* ]]; then
+              EURO_ARGS+=(--campionati eurocup)
+            fi
+            if [ -n "$STAGIONI" ]; then
+              for S in ${STAGIONI//,/ }; do python -m basket.euroleague "${EURO_ARGS[@]}" --stagione "$S" || RC=1; done
+            else
+              python -m basket.euroleague "${EURO_ARGS[@]}" || RC=1
             fi
           fi
           # Solo su richiesta (campionati = foto): anagrafica e foto dei giocatori di Serie A e delle
