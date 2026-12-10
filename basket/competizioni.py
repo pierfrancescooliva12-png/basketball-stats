@@ -142,26 +142,51 @@ def confronto(profile: pd.DataFrame, squadra_id: int, altra_id: int) -> list[dic
 
 def minuti(players: pd.DataFrame, squadra_id: int, altra_id: int, n: int = 14) -> pd.DataFrame:
     """Chi gioca di più in ognuna: minuti e punti a partita nelle due competizioni, per giocatore
-    (i giocatori delle due fonti si uniscono per nome)."""
-    def lato(sid):
-        g = players[players["squadra_id"] == sid][["giocatore", "partite", "minuti_pg", "punti_pg"]].copy()
-        g["chiave"] = g["giocatore"].map(_chiave_nome)
-        return g
-    a, b = lato(squadra_id), lato(altra_id)
-    # chi non si trova con il nome identico: un solo candidato scritto in modo diverso
-    soli_a = a[~a["chiave"].isin(b["chiave"])]
-    soli_b = b[~b["chiave"].isin(a["chiave"])]
-    for i, r in soli_a.iterrows():
-        cand = [j for j, x in soli_b.iterrows() if _stesso(r["giocatore"], x["giocatore"])]
-        if len(cand) == 1 and sum(_stesso(y["giocatore"], soli_b.at[cand[0], "giocatore"])
-                                  for _, y in soli_a.iterrows()) == 1:
-            b.at[cand[0], "chiave"] = r["chiave"]
-    m = a.merge(b, on="chiave", how="outer", suffixes=("_a", "_b"))
+    (lo stesso giocatore nelle due fonti con abbina)."""
+    cols = ["giocatore_id", "giocatore", "partite", "minuti_pg", "punti_pg"]
+    a = players[players["squadra_id"] == squadra_id][cols].drop_duplicates("giocatore_id")
+    b = players[players["squadra_id"] == altra_id][cols].drop_duplicates("giocatore_id")
+    coppie = abbina(players, squadra_id, altra_id)
+    a = a.assign(chiave=a["giocatore_id"])
+    b = b.assign(chiave=b["giocatore_id"].map({h: g for g, h in coppie.items()}).fillna(b["giocatore_id"]))
+    m = a.drop(columns="giocatore_id").merge(b.drop(columns="giocatore_id"), on="chiave", how="outer",
+                                             suffixes=("_a", "_b"))
     m["giocatore"] = m["giocatore_a"].fillna(m["giocatore_b"])
     m["ordine"] = m[["minuti_pg_a", "minuti_pg_b"]].fillna(0).max(axis=1)
     return (m.sort_values("ordine", ascending=False).head(n)
             [["giocatore", "partite_a", "minuti_pg_a", "punti_pg_a", "partite_b", "minuti_pg_b", "punti_pg_b"]]
             .reset_index(drop=True))
+
+
+def abbina(players: pd.DataFrame, sid_a: int, sid_b: int) -> dict[str, str]:
+    """Stesso giocatore nelle due squadre del club: {giocatore_id in A: giocatore_id in B}. Prima il nome
+    identico, poi un solo candidato scritto in modo diverso (secondo nome, Jr, Charlie / Charles)."""
+    a = players[players["squadra_id"] == sid_a].drop_duplicates("giocatore_id")
+    b = players[players["squadra_id"] == sid_b].drop_duplicates("giocatore_id")
+    ka = {g: _chiave_nome(n) for g, n in zip(a["giocatore_id"], a["giocatore"])}
+    kb = {_chiave_nome(n): g for g, n in zip(b["giocatore_id"], b["giocatore"])}
+    out = {g: kb[k] for g, k in ka.items() if k in kb}
+    nomi_a = {g: n for g, n in zip(a["giocatore_id"], a["giocatore"]) if g not in out}
+    nomi_b = {g: n for g, n in zip(b["giocatore_id"], b["giocatore"]) if g not in set(out.values())}
+    for g, n in nomi_a.items():
+        cand = [h for h, m in nomi_b.items() if _stesso(n, m)]
+        if len(cand) == 1 and sum(_stesso(x, nomi_b[cand[0]]) for x in nomi_a.values()) == 1:
+            out[g] = cand[0]
+    return out
+
+
+def giocatore_in(ctx, gid: str, sid: int) -> list[tuple[str, int]]:
+    """Il giocatore nelle competizioni del suo club: [(giocatore_id, squadra_id)], prima la squadra data,
+    poi le stesse persone nelle squadre collegate (calcolato una volta per contesto)."""
+    cache = ctx.__dict__.setdefault("_cache_giocatore_in", {})
+    if (gid, sid) not in cache:
+        parti = [(gid, sid)]
+        for altra in collegate(ctx.profile, sid):
+            h = abbina(ctx.players, sid, altra).get(gid)
+            if h is not None:
+                parti.append((h, altra))
+        cache[(gid, sid)] = parti
+    return cache[(gid, sid)]
 
 
 def nome_competizione(camp: str) -> str:

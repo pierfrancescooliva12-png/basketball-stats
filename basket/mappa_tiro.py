@@ -93,6 +93,21 @@ def _oltre_arco(X, Y) -> np.ndarray:
     return np.where(X <= ANGOLO_X, np.abs(Y - CANESTRO[1]) >= CANESTRO[1] - ANGOLO_Y, d >= R_TRE)
 
 
+def _media(g: pd.DataFrame, col: str) -> float:
+    """Media della colonna; con la colonna «peso» (riferimento di più leghe) media pesata."""
+    if not len(g):
+        return np.nan
+    if "peso" not in g.columns:
+        return float(g[col].mean())
+    return float((g[col].astype(float) * g["peso"]).sum() / g["peso"].sum())
+
+
+def _quota(g: pd.DataFrame, tutti: pd.DataFrame) -> float:
+    if "peso" not in tutti.columns:
+        return len(g) / max(len(tutti), 1)
+    return float(g["peso"].sum() / tutti["peso"].sum()) if len(tutti) else 0.0
+
+
 def per_zona(t: pd.DataFrame, rif: pd.DataFrame | None = None) -> pd.DataFrame:
     """Per zona: tiri, segnati, %, punti per tiro, quota dei tiri e (con rif) gli stessi valori del
     campionato e la differenza nei punti per tiro."""
@@ -105,9 +120,9 @@ def per_zona(t: pd.DataFrame, rif: pd.DataFrame | None = None) -> pd.DataFrame:
              "ppt": g["punti_tiro"].mean() if len(g) else np.nan, "quota": 100 * len(g) / n_tot}
         if rif is not None and not rif.empty:
             gr = rif[rif["zona_tiro"] == z]
-            r["pct_lega"] = 100 * gr["segnato"].mean() if len(gr) else np.nan
-            r["ppt_lega"] = gr["punti_tiro"].mean() if len(gr) else np.nan
-            r["quota_lega"] = 100 * len(gr) / max(len(rif), 1)
+            r["pct_lega"] = 100 * _media(gr, "segnato")
+            r["ppt_lega"] = _media(gr, "punti_tiro")
+            r["quota_lega"] = 100 * _quota(gr, rif)
             r["diff_ppt"] = r["ppt"] - r["ppt_lega"]
         righe.append(r)
     return pd.DataFrame(righe)
@@ -124,8 +139,8 @@ def per_fascia(t: pd.DataFrame, rif: pd.DataFrame | None = None) -> pd.DataFrame
              "pct": 100 * g["segnato"].mean() if len(g) else np.nan, "quota": 100 * len(g) / n_tot}
         if rif is not None and not rif.empty:
             gr = rif[rif["fascia"] == f]
-            r["pct_lega"] = 100 * gr["segnato"].mean() if len(gr) else np.nan
-            r["quota_lega"] = 100 * len(gr) / max(len(rif), 1)
+            r["pct_lega"] = 100 * _media(gr, "segnato")
+            r["quota_lega"] = 100 * _quota(gr, rif)
             r["diff_pct"] = r["pct"] - r["pct_lega"]
         righe.append(r)
     return pd.DataFrame(righe)
@@ -153,12 +168,36 @@ def partita(ctx, pid: str) -> pd.DataFrame:
     return tiri(ev[ev["partita_id"] == pid])
 
 
-def giocatore(ctx, gid: str, sid: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(tiri del giocatore con la squadra, tiri di tutto il campionato)."""
-    _, lega = stagione(ctx, sid)
-    if lega.empty:
-        return lega, lega
-    return lega[(lega["giocatore_id"] == gid) & (lega["squadra_id"] == sid)], lega
+def giocatore(ctx, gid: str, sid: int, unisci: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(tiri del giocatore, tiri di riferimento). Con unisci il giocatore di un club in campionato e in
+    coppa ha i tiri delle due competizioni insieme; il riferimento è la media di ogni lega pesata sui
+    suoi tiri in quella lega (colonna «peso»), così ogni tiro si confronta con la sua lega."""
+    from . import competizioni as CO
+    parti = CO.giocatore_in(ctx, gid, sid) if unisci else [(gid, sid)]
+    tiri_g, rif = [], []
+    for g, s in parti:
+        _, lega = stagione(ctx, s)
+        if lega.empty:
+            continue
+        t = lega[(lega["giocatore_id"] == g) & (lega["squadra_id"] == s)]
+        if t.empty:
+            continue
+        tiri_g.append(t)
+        rif.append(lega.assign(peso=len(t) / len(lega)))
+    if not tiri_g:
+        _, lega = stagione(ctx, sid)
+        return lega.iloc[0:0], lega
+    if len(tiri_g) == 1:
+        return tiri_g[0], rif[0].drop(columns="peso")
+    return pd.concat(tiri_g, ignore_index=True), pd.concat(rif, ignore_index=True)
+
+
+def fonti(t: pd.DataFrame) -> str:
+    """Le competizioni dei tiri, se più di una («Serie A + EuroLeague»), altrimenti stringa vuota."""
+    from . import competizioni as CO
+    if t.empty or "campionato_id" not in t.columns or t["campionato_id"].nunique() < 2:
+        return ""
+    return " + ".join(dict.fromkeys(CO.nome_competizione(c) for c in t["campionato_id"]))
 
 
 MIN_TIRI_GIOCATORE = 5              # fasce colorate da 5 tiri in su nella mappa di un giocatore
@@ -401,26 +440,30 @@ def scheda(ctx, sid: int, gid: str, larghezza: float) -> Drawing | None:
     t, lega = giocatore(ctx, gid, sid)
     if len(t) < 10:
         return None
+    dove = fonti(t)
     return campo(larghezza, per_fascia(t, lega), punti=None, min_tiri=MIN_TIRI_GIOCATORE, compatto=True,
-                 titolo=f"{int(t['segnato'].sum())}/{len(t)} tiri dal campo")
+                 titolo=f"{int(t['segnato'].sum())}/{len(t)} tiri dal campo" + (f" · {dove}" if dove else ""))
 
 
 def pdf_giocatori(ctx, sid: int, S, W) -> list:
     """Scouting: la mappa a fasce di ogni giocatore con più di 10 minuti a partita, due per riga."""
     from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
-    noi, lega = stagione(ctx, sid)
     scelti = giocatori_mappa(ctx, sid)
     if not scelti:
         return []
+    unite = False
     w = (W - 8 * mm) / 2
     pl = ctx.players[ctx.players["squadra_id"] == sid].drop_duplicates("giocatore_id").set_index("giocatore_id")
     celle = []
     for g in scelti:
-        t = noi[noi["giocatore_id"] == g]
+        t, lega = giocatore(ctx, g, sid)
         mpg = pl.loc[g, "minuti"] / max(pl.loc[g, "partite"], 1) if g in pl.index else None
         dettaglio = f" · {mpg:.0f}' a partita".replace(".", ",") if mpg else ""
+        dove = fonti(t)
+        unite = unite or bool(dove)
         celle.append(campo(w, per_fascia(t, lega), punti=None,
-                           titolo=f"{ctx.nomi_giocatori.get(g, g)} · {int(t['segnato'].sum())}/{len(t)}{dettaglio}",
+                           titolo=f"{ctx.nomi_giocatori.get(g, g)} · {int(t['segnato'].sum())}/{len(t)}{dettaglio}"
+                           + (f" · {dove}" if dove else ""),
                            min_tiri=MIN_TIRI_GIOCATORE))
     if len(celle) % 2:
         celle.append(Spacer(1, 1))
@@ -434,7 +477,9 @@ def pdf_giocatori(ctx, sid: int, S, W) -> list:
     nota = Paragraph(f"Tutti i giocatori con più di {MIN_MINUTI_MAPPA:.0f} minuti a partita, dal più impiegato; "
                      f"nel titolo canestri/tiri dal campo con la posizione registrata. {NOTA_FASCE} Colore della "
                      "fascia: % del giocatore rispetto alla media del campionato nella stessa fascia (blu meglio, "
-                     f"arancio peggio), da {MIN_TIRI_GIOCATORE} tiri in su.", S["small"])
+                     f"arancio peggio), da {MIN_TIRI_GIOCATORE} tiri in su."
+                     + (" Per chi gioca anche l'altra competizione del club i tiri sono quelli di campionato e coppa "
+                        "insieme, ognuno confrontato con la media della sua lega." if unite else ""), S["small"])
     return ([KeepTogether([Paragraph("Mappe di tiro dei giocatori", S["h2"]), legenda(w), Spacer(1, 2), righe[0]])]
             + righe[1:] + [nota, Spacer(1, 4)])
 

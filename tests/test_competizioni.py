@@ -38,8 +38,23 @@ def test_giocatori_uniti_anche_se_scritti_diversamente():
         (11, "Rj Cole", 15, 17.3, 8.2), (11, "Charlie Brown Jr", 9, 26.3, 11.7), (11, "Darius Brown II", 8, 26.3, 13.5),
         (11, "Jose Medina Bouza", 7, 11.2, 5.9), (11, "Solo Coppa", 2, 4.0, 0.0),
     ], columns=["squadra_id", "giocatore", "partite", "minuti_pg", "punti_pg"])
+    g["giocatore_id"] = [f"G{i}" for i in range(len(g))]
     m = CO.minuti(g, 1, 11).set_index("giocatore")
     assert len(m) == 6
     assert m.at["R.J. Cole", "partite_b"] == 15 and m.at["Charles Brown", "punti_pg_b"] == 11.7
     assert m.at["Darius Brown", "minuti_pg_b"] == 26.3 and m.at["José Alfred Medina Bouza", "partite_b"] == 7
     assert pd.isna(m.at["Solo Campionato", "partite_b"]) and pd.isna(m.at["Solo Coppa", "partite_a"])
+
+
+def test_riferimento_pesato_sulle_due_leghe():
+    from basket import mappa_tiro as MT
+    # lega A: 10 tiri al ferro, 8 segnati (80%); lega B: 10 tiri al ferro, 4 segnati (40%)
+    a = pd.DataFrame({"fascia": ["ferro"] * 10, "zona_tiro": ["ferro"] * 10, "segnato": [True] * 8 + [False] * 2,
+                      "punti_tiro": [2] * 8 + [0] * 2})
+    b = a.assign(segnato=[True] * 4 + [False] * 6, punti_tiro=[2] * 4 + [0] * 6)
+    # il giocatore ha 3 tiri nella lega A e 1 nella B: riferimento 3/4 da A e 1/4 da B = 70%
+    rif = pd.concat([a.assign(peso=3 / 10), b.assign(peso=1 / 10)], ignore_index=True)
+    t = pd.concat([a.head(3), b.head(1)], ignore_index=True)
+    f = MT.per_fascia(t, rif).set_index("fascia")
+    assert round(f.at["ferro", "pct_lega"], 1) == 70.0 and f.at["ferro", "tiri"] == 4
+    assert round(MT.per_zona(t, rif).set_index("zona").at["ferro", "pct_lega"], 1) == 70.0

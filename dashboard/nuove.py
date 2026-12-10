@@ -327,6 +327,7 @@ def _scouting_approfondimenti(a: App, sq: int):
     analisi.sezione_fasi_tiro(a, sq)
     analisi.sezione_mappa_tiro(a, sq)
     analisi.sezione_azioni(a, sq)
+    analisi.sezione_azioni_coppa(a, sq)
     analisi.sezione_momenti(a, sq)
     kpis([
         ("Break", f"{_f(pf.get('break_fatti_pg'), 2)} / {_f(pf.get('break_subiti_pg'), 2)}",
