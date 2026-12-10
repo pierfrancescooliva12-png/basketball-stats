@@ -203,6 +203,12 @@ def _in_area(x: float | None, y: float | None) -> bool | None:
 def cronaca(fiba: dict, box: dict) -> tuple[list[dict], dict[str, dict[int, str]]]:
     """(eventi nel formato ASSIST in ordine cronologico, codici giocatrice per lato e numero FIBA).
     Gli eventi hanno anche x, y del tiro (percentuale del campo) e i cambi in uscita («uscita»)."""
+    pno = abbina(fiba, box)
+    return _cronaca(fiba, pno), pno
+
+
+def abbina(fiba: dict, box: dict) -> dict[str, dict[int, str]]:
+    """Per lato, numero FIBA della giocatrice -> codice ASSIST (abbinamento per nome)."""
     pno = {}
     for k, lato in (("1", "casa"), ("2", "ospite")):
         per_nome = {(_norm(g["nome"].split(" ")[-1]), _norm(g["nome"].split(" ")[0])): g["giocatore_id"]
@@ -231,6 +237,10 @@ def cronaca(fiba: dict, box: dict) -> tuple[list[dict], dict[str, dict[int, str]
             if simili:
                 mappa[int(n)] = libere.pop(simili[0])
         pno[lato] = mappa
+    return pno
+
+
+def _cronaca(fiba: dict, pno: dict[str, dict[int, str]]) -> list[dict]:
     coord = {}
     for k in ("1", "2"):
         for s in fiba["tm"][k].get("shot") or []:
@@ -283,7 +293,7 @@ def cronaca(fiba: dict, box: dict) -> tuple[list[dict], dict[str, dict[int, str]
                        "tipo": tipo, "zona": zona, "di_squadra": gid is None,
                        "punti_casa": int(e.get("s1") or 0), "punti_ospite": int(e.get("s2") or 0),
                        "x": x, "y": y, "sotto": sub, "situazioni": ",".join(quals) or None})
-    return eventi, pno
+    return eventi
 
 
 def quintetti(eventi: list[dict], box: dict) -> tuple[list[dict], dict]:
@@ -368,6 +378,56 @@ def quintetti(eventi: list[dict], box: dict) -> tuple[list[dict], dict]:
 
 # ------------------------------------------------------------------ aggiornamento
 
+RUOLI_FIBA = {"PG": "Play", "G": "Guardia", "SG": "Guardia", "G/F": "Guardia/Ala", "GF": "Guardia/Ala",
+              "F": "Ala", "SF": "Ala", "PF": "Ala/Centro", "F/C": "Ala/Centro", "FC": "Ala/Centro", "C": "Centro"}
+
+
+def salva_foto(conn, fiba: dict, pno: dict[str, dict[int, str]]) -> int:
+    """Foto (e numero e ruolo, se presenti) delle giocatrici dalle statistiche FIBA, solo per chi
+    non ha ancora l'anagrafica. Restituisce quante ne ha salvate."""
+    gia = {r[0] for r in conn.execute("SELECT giocatore_id FROM giocatori_info WHERE foto_url IS NOT NULL")}
+    n = 0
+    for k, lato in (("1", "casa"), ("2", "ospite")):
+        for num, p in (((fiba.get("tm") or {}).get(k) or {}).get("pl") or {}).items():
+            gid = pno.get(lato, {}).get(int(num))
+            url = p.get("photoS") or p.get("photoT")      # S: 200x200, T: 75x75
+            if not gid or not url or gid in gia:
+                continue
+            db.save_player_info(conn, gid, {"foto_url": url, "maglia": p.get("shirtNumber") or None,
+                                            "ruolo": RUOLI_FIBA.get((p.get("playingPosition") or "").upper())})
+            gia.add(gid)
+            n += 1
+    return n
+
+
+def foto_stagione(conn, client, stagione: str) -> int:
+    """Foto delle giocatrici delle partite già salvate (una richiesta FIBA per partita, solo per
+    quelle con giocatrici ancora senza foto)."""
+    righe = conn.execute(
+        "SELECT p.partita_id, p.gameid, p.squadra_casa_id FROM partite p WHERE p.stagione = ? "
+        "AND p.gameid LIKE 'lbf%' AND EXISTS (SELECT 1 FROM box_giocatore b LEFT JOIN giocatori_info i "
+        "USING (giocatore_id) WHERE b.partita_id = p.partita_id AND i.foto_url IS NULL)", (stagione,)).fetchall()
+    n = 0
+    for pid, gameid, casa in righe:
+        genius = str(gameid).rsplit("_", 1)[-1]
+        if not genius.isdigit():
+            continue
+        try:
+            fiba = _json(client, FIBA.format(genius))
+        except (requests.RequestException, ValueError, RuntimeError) as exc:
+            log.warning("%s: statistiche FIBA non disponibili (%s)", gameid, exc)
+            continue
+        if not fiba or not fiba.get("tm"):
+            continue
+        box = {"casa": {"giocatori": []}, "ospite": {"giocatori": []}}
+        for gid, nome, sq in conn.execute(
+                "SELECT b.giocatore_id, g.nome, b.squadra_id FROM box_giocatore b JOIN giocatori g USING (giocatore_id) "
+                "WHERE b.partita_id = ?", (pid,)):
+            box["casa" if sq == casa else "ospite"]["giocatori"].append({"giocatore_id": gid, "nome": nome})
+        n += salva_foto(conn, fiba, abbina(fiba, box))
+    return n
+
+
 def importa_partita(conn, client, g: dict) -> dict:
     """Scarica tabellino e cronaca di una partita giocata e la salva. Restituisce la qualità."""
     match = _json(client, f"{API}/matches/{g['lbf_id']}.json")
@@ -392,6 +452,8 @@ def importa_partita(conn, client, g: dict) -> dict:
             log.warning("%s: punti %s delle giocatrici %d, totale ufficiale %d", g["gameid"], lato, somma, tot)
     db.save_partita(conn, g, box, f"{SITO}/it/{CAMPIONATI[g['campionato']][0]}/"
                                    f"{stagione_lbf(g['stagione'])}/{match['match']['slug']}")
+    if fiba and fiba.get("tm"):
+        salva_foto(conn, fiba, abbina(fiba, box))
     if not fiba or not fiba.get("pbp"):
         return {"cronaca": False}
     eventi, _ = cronaca(fiba, box)
@@ -461,11 +523,17 @@ def main(argv=None) -> int:
     ap.add_argument("--giornate", default=None)
     ap.add_argument("--stagione", default=config.STAGIONE)
     ap.add_argument("--db", default=str(config.DB_PATH))
+    ap.add_argument("--foto", action="store_true", help="salva solo le foto delle giocatrici già importate")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     client = RateLimitedClient(min_interval=INTERVALLO_S)
     client.session.headers["Referer"] = SITO + "/"
     conn = db.connect(args.db)
+    if args.foto:
+        n = foto_stagione(conn, client, args.stagione)
+        conn.close()
+        log.info("Femminile %s: %d foto salvate", args.stagione, n)
+        return 0
     errori = []
     for camp in [c.strip() for c in args.campionati.split(",") if c.strip() in CAMPIONATI]:
         s = aggiorna(conn, client, camp, args.stagione, parse_giornate(args.giornate))
