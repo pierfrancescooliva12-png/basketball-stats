@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -87,7 +88,8 @@ def client():
         aws_access_key_id=os.environ["DATI_S3_KEY_ID"].strip(),
         aws_secret_access_key=os.environ["DATI_S3_SECRET"].strip(),
         region_name="auto",
-        config=Config(signature_version="s3v4", retries={"max_attempts": 5, "mode": "standard"}),
+        config=Config(signature_version="s3v4", connect_timeout=10, read_timeout=60,
+                      retries={"max_attempts": 3, "mode": "standard"}),
     )
 
 
@@ -245,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     for p in problemi_configurazione():
         print(f"::warning::Spazio dati: {p}")
     s3, bucket = client(), os.environ["DATI_S3_BUCKET"].strip()
+    inizio = time.monotonic()
     try:
         return _esegui(a, s3, bucket)
     except Exception as e:  # noqa: BLE001 - qualsiasi errore dello spazio: messaggio senza segreti
@@ -252,6 +255,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"::error::Spazio dati non raggiungibile ({codice}). Controlla i segreti DATI_S3_*.",
               file=sys.stderr)
         return 1
+    finally:
+        print(f"Spazio dati: {a.azione} in {time.monotonic() - inizio:.0f} s", flush=True)
 
 
 def _esegui(a, s3, bucket: str) -> int:
