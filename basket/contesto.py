@@ -268,7 +268,7 @@ class Contesto:
                       c.squadra_ospite_id, c.campionato_id, {stream}, {campo}
                FROM calendario c WHERE c.stagione = ? AND c.stato != 'finished'
                  AND (c.squadra_casa_id = ? OR c.squadra_ospite_id = ?)
-               ORDER BY c.data, c.ora LIMIT 1""",
+               ORDER BY c.data IS NULL, c.data, c.ora LIMIT 1""",
             (self.stagione, squadra_id, squadra_id)).fetchone()
         if not r:
             return None

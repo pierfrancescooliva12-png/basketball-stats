@@ -416,7 +416,7 @@ def _contro_di_voi(a: App, sq: int) -> str:
            WHERE stagione = ? AND stato != 'finished'
              AND ((squadra_casa_id = ? AND squadra_ospite_id = ?)
                OR (squadra_casa_id = ? AND squadra_ospite_id = ?))
-           ORDER BY data, ora LIMIT 1""", (a.stagione, mia, sq, sq, mia)).fetchone()
+           ORDER BY data IS NULL, data, ora LIMIT 1""", (a.stagione, mia, sq, sq, mia)).fetchone()
     if not r:
         return ""
     giornata, data, ora, casa = r

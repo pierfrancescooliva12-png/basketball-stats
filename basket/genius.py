@@ -107,7 +107,9 @@ def tabellino(fiba: dict, lega: str, nomi: tuple[str, str] | None = None) -> dic
             if not riga["minuti"] and not any(v for c, v in riga.items() if c != "valutazione"):
                 continue                                  # a referto ma non entrato
             giocatori.append({
-                "giocatore_id": giocatore_id(lega, p.get("firstName", ""), p.get("familyName", "")),
+                # «assistId»: codice già pronto, per le leghe con nomi abbreviati (possibili omonimi)
+                "giocatore_id": p.get("assistId") or giocatore_id(lega, p.get("firstName", ""),
+                                                                   p.get("familyName", "")),
                 "nome": f"{p.get('firstName', '')} {p.get('familyName', '')}".strip(),
                 "numero": p.get("shirtNumber"), "quintetto": bool(p.get("starter")), "oer": None, **riga})
         sq = {"rimb_off": t.get("tot_sReboundsTeamOffensive") or 0,
@@ -208,7 +210,19 @@ def scaricatore(nome: str):
 
 def _carica_leghe() -> None:
     """Importa i moduli delle leghe, che registrano calendari e scaricatori."""
-    from . import argentina, israele, plk, proa  # noqa: F401
+    from . import (  # noqa: F401
+        aba,
+        argentina,
+        bbl,
+        brasile,
+        francia,
+        giappone,
+        grecia,
+        inghilterra,
+        israele,
+        plk,
+        proa,
+    )
 
 
 def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None,
@@ -236,6 +250,10 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
         except (requests.RequestException, ValueError, KeyError, StopIteration) as exc:
             if "non ancora finita" in str(exc):
                 continue
+            # partita di oggi non ancora chiusa nel calendario: il file FIBA non è ancora pubblico
+            codice = getattr(getattr(exc, "response", None), "status_code", None)
+            if codice in (403, 404) and g.get("stato") != "finished":
+                continue
             log.error("%s: %s", pid, exc)
             stats["errori"].append(f"{pid}: {exc}")
             continue
@@ -253,6 +271,7 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
 
 def main(argv=None) -> int:
     import argparse
+    import inspect
     import sys
 
     from . import config
@@ -278,7 +297,9 @@ def main(argv=None) -> int:
             errori.append(f"{camp}: calendario «{scheda.get('calendario')}» non disponibile")
             continue
         try:
-            partite = fn(client, scheda, args.stagione)
+            # i calendari che lo chiedono leggono anche le partite già in archivio
+            extra = {"conn": conn} if "conn" in inspect.signature(fn).parameters else {}
+            partite = fn(client, scheda, args.stagione, **extra)
         except (requests.RequestException, ValueError, KeyError) as exc:
             errori.append(f"{camp}: calendario non letto ({exc})")
             continue
