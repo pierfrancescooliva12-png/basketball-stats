@@ -51,7 +51,7 @@ def test_tiri_con_e_senza(ctx):
     assert sum(con["fase_" + f] for f, _, _ in TO.FASI) == pytest.approx(100, abs=0.5)
     righe = pd.DataFrame(TO.righe(c))
     assert set(righe["Lato"]) == {"Tiri della squadra", "Tiri concessi agli avversari"}
-    assert not righe["Differenza"].str.startswith("-0").any()
+    assert not righe["Differenza"].str.fullmatch(r"-0(,0+)?( punti %)?").any()      # niente «-0», sì «-0,03»
     assert TO.confronto(ctx, sid, "nessuno") is None
 
 
