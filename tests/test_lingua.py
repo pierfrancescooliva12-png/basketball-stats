@@ -78,4 +78,41 @@ def test_catalogo_segnaposto_coerenti():
         b = re.findall(r"\{(?:n\d*|s)\}", en)
         if any(x.startswith("{n") and x != "{n}" for x in b):
             continue                                   # ordine cambiato con {n0}, {n1}
+        if it in ("Media · {n} destra", "Media · {n} sinistra"):
+            continue                                   # «45°» diventa «wing»
         assert sorted(a) == sorted(b), it
+
+
+def test_paesi_solo_nel_pezzo_e_resto_tradotto(en):
+    """Un testo con il paese e altri pezzi: si traduce anche il resto, non solo il paese."""
+    assert L.t("Liga Endesa (Spagna) · 97 partite, fino alla 11ª giornata · modalità demo") == \
+        "Liga Endesa (Spain) · 97 games, through the 11th round · demo mode"
+    assert L.t("Basketligan (Svezia)") == "Basketligan (Sweden)"
+
+
+def test_ordinali_gia_inglesi_e_motivi(en):
+    assert L.t("Perché: Palle perse % 15,3 (12° su 18, media 14,7)") == "Why: Turnover % 15.3 (12th of 18, avg 14.7)"
+    assert L.t("Palle perse % 15.3 (12th su 18, media 14.7)") == "Turnover % 15.3 (12th of 18, avg 14.7)"
+
+
+def test_esatto_non_traduce_a_pezzi(en):
+    assert L.esatto("Metà campo") == "Half court"
+    assert L.esatto("Blocco · poi taglio al ferro dal lato debole") == "Blocco · poi taglio al ferro dal lato debole"
+
+
+def test_attributi_html_tradotti(en):
+    from dashboard import lingua_ui
+    out = lingua_ui._html('<summary aria-label="Spiegazione: Leve della partita">?</summary>')
+    assert 'aria-label="Explanation: Game levers"' in out
+
+
+def test_componenti_con_lo_stesso_traduttore():
+    """Le pagine dei componenti contengono la stessa versione di dashboard/traduttore_dom.js."""
+    from pathlib import Path
+    base = Path(__file__).resolve().parents[1] / "dashboard"
+    js = (base / "traduttore_dom.js").read_text()
+    for f in ("telestrator/index.html", "tocchi/index.html", "lavagna/componente/index.html"):
+        assert js in (base / f).read_text(), f
+    assert L.voci_componenti() is None
+    with L.in_lingua("en"):
+        assert L.voci_componenti()["Salva gioco"] == "Save play"

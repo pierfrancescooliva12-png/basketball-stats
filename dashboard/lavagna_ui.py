@@ -11,6 +11,7 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
+from basket import lingua
 from basket import playbook as PB
 from basket.report_pdf import build_giochi, slug
 
@@ -26,10 +27,11 @@ CARTELLA = BASE / "componente"
 def pagina_componente() -> str:
     """index.html del componente: la lavagna in modalità Streamlit."""
     corpo = (BASE / "lavagna.html").read_text()
+    traduttore = (BASE.parent / "traduttore_dom.js").read_text()
     return ('<!doctype html><html lang="it" class="in-app"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<script>window.LAVAGNA_MODALITA = "streamlit"; window.LAVAGNA_THREE = "three.min.js";'
-            '</script></head><body>'
+            '</script><script id="assist-traduttore">\n' + traduttore + '</script></head><body>'
             + corpo + "</body></html>\n")
 
 
@@ -57,14 +59,29 @@ def giochi(a: App, riferimento) -> list[dict]:
     return a.archivio.plays(a.club, riferimento)
 
 
+def in_lingua(lista: list[dict]) -> list[dict]:
+    """Giochi con nome, categoria, descrizione e note delle fasi nella lingua attiva: si traducono
+    solo i testi dell'archivio ASSIST (quelli scritti dallo staff restano com'è)."""
+    if not lingua.inglese():
+        return lista
+    out = []
+    for g in lista:
+        g = {**g, **{k: lingua.esatto(g[k]) for k in ("nome", "categoria", "descrizione") if g.get(k)}}
+        if isinstance(g.get("fasi"), list):
+            g["fasi"] = [{**f, "nota": lingua.esatto(f["nota"])} if isinstance(f, dict) and f.get("nota") else f
+                         for f in g["fasi"]]
+        out.append(g)
+    return out
+
+
 def render(a: App, riferimento: int, contesto: str, titolo: str, nome_squadra: str):
     """Lavagna con i giochi della squadra riferimento ("nostro" o "avversaria")."""
     # bozza del gioco dal video (riconoscimento automatico): per ora solo per l'amministratore,
     # i risultati non sono ancora affidabili. Il video sincronizzato a mano resta per tutti.
     if a.utente.get("ruolo") == "admin" and not a.utente.get("demo"):
         video_ui.render(a, riferimento, contesto, nome_squadra)
-    valore = _lavagna(giochi=giochi(a, riferimento), contesto=contesto, titolo=titolo,
-                      schemi=SCHEMI, tema="light", apri=st.session_state.get(f"lavagna_apri_{contesto}_{riferimento}"),
+    valore = _lavagna(giochi=in_lingua(giochi(a, riferimento)), contesto=contesto, titolo=lingua.t(titolo),
+                      schemi=in_lingua(SCHEMI), traduzioni=lingua.voci_componenti(), tema="light", apri=st.session_state.get(f"lavagna_apri_{contesto}_{riferimento}"),
                       key=f"lavagna_{contesto}_{riferimento}",
                       default=None)
     chiave = f"lavagna_ultima_{contesto}_{riferimento}"

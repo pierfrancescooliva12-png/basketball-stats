@@ -13,6 +13,9 @@ ogni quarto, il minuto di ogni tiro si stima per interpolazione dentro il quarto
 import numpy as np
 import pandas as pd
 
+from . import lingua
+from .genere import t as _t
+
 ZONE = {"area": "Area", "media": "Media distanza", "tre": "Da 3", "schiacciata": "Schiacciate"}
 DURATA_QUARTO, DURATA_SUPPL = 600, 300
 SECONDI_REALI_PER_SECONDO = 2.3      # rapporto medio tempo reale / tempo di gioco (stima)
@@ -114,9 +117,10 @@ def svg_mappa(r: pd.DataFrame, minimo: int = 8, titolo: str = "") -> str:
     area, m, t3 = z.loc["area_tot"], z.loc["media"], z.loc["tre"]   # area con le schiacciate
 
     def etichetta(x, y, d, nome):
-        pct = "–" if pd.isna(d["pct"]) else f"{d['pct']:.0f}%".replace(".", ",")
+        nome = {"Media": "Mid-range"}.get(nome, _t(nome)) if lingua.inglese() else nome
+        pct = "–" if pd.isna(d["pct"]) else f"{d['pct']:.0f}%"
         diff = "" if pd.isna(d.get("diff")) or d["tentati"] < minimo else \
-            f"{d['diff']:+.0f} vs media".replace(".", ",")
+            _t(f"{round(d['diff']):+d} vs media")
         return (f'<text x="{x}" y="{y}" text-anchor="middle" class="zp">{pct}</text>'
                 f'<text x="{x}" y="{y + 9}" text-anchor="middle" class="zs">{nome} · '
                 f'{int(d["segnati"])}/{int(d["tentati"])}</text>'
@@ -128,7 +132,7 @@ def svg_mappa(r: pd.DataFrame, minimo: int = 8, titolo: str = "") -> str:
     c_area = _colore(area["diff"], int(area["tentati"]), minimo)
     righe = "#c9d1e0"
     return f"""
-<svg viewBox="-4 -4 158 148" role="img" aria-label="Mappa di tiro {titolo}" style="width:100%;max-width:520px;display:block;margin:auto">
+<svg viewBox="-4 -4 158 148" role="img" aria-label="{_t('Mappa di tiro')} {titolo}" style="width:100%;max-width:520px;display:block;margin:auto">
 <style>.zp{{font:700 9px 'Barlow Condensed',Arial Narrow,sans-serif;fill:#f4f6fb}}
 .zs{{font:500 4.6px 'Inter',Arial,sans-serif;fill:#dfe5ef}}</style>
 <rect x="0" y="0" width="150" height="140" fill="{c_tre}" stroke="{righe}" stroke-width="0.6"/>

@@ -15,6 +15,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from basket import limiti as LIM
+from basket import lingua
 
 from .stato import App
 from .ui import note_html
@@ -121,7 +122,7 @@ def _passo(a: App, S: dict, chiave: str, riferimento, contesto: str, nome_squadr
         palazzetto = st.text_input("Nome del palazzetto (resta memorizzato: la prossima volta niente tocchi)",
                                    value=S.get("palazzetto", ""), key=f"{chiave}_palazzetto")
         v = _tocchi(modo="punti", img=_url(out["ancora"]), larghezza=out["dim"][0], altezza=out["dim"][1],
-                    key=f"{chiave}_punti_{S['giro']}", default=None)
+                    traduzioni=lingua.voci_componenti(), key=f"{chiave}_punti_{S['giro']}", default=None)
         if isinstance(v, dict) and v.get("punti") and v.get("t") != S.get("t"):
             S["t"] = v["t"]
             srv = _servizio()
@@ -144,7 +145,7 @@ def _passo(a: App, S: dict, chiave: str, riferimento, contesto: str, nome_squadr
         momenti = [{**m, "img": _url(m["img"])} for m in S["momenti"]]
         dim = S["rileva"]["dim"]
         v = _tocchi(modo="squadre", momenti=momenti, larghezza=dim[0], altezza=dim[1],
-                    key=f"{chiave}_squadre_{S['giro']}", default=None)
+                    traduzioni=lingua.voci_componenti(), key=f"{chiave}_squadre_{S['giro']}", default=None)
         if isinstance(v, dict) and v.get("marcature") and v.get("t") != S.get("t"):
             S["t"] = v["t"]
             srv = _servizio()

@@ -103,9 +103,22 @@ def _gia_inglesi(lingua: str = "en") -> frozenset:
     return frozenset(re.sub(r"\{n\d*\}", "{n}", v) for v in voci.values())
 
 
+@cache
+def _componenti(lingua: str = "en") -> dict:
+    f = _CARTELLA / f"componenti_{lingua}.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
+def voci_componenti() -> dict | None:
+    """Testi dei componenti HTML (lavagna, lavagna sul video, tocchi) nella lingua attiva:
+    None in italiano. Il componente li sostituisce nella pagina (dashboard/traduttore_dom.js)."""
+    return _componenti("en") if inglese() else None
+
+
 def ricarica() -> None:
     _catalogo.cache_clear()
     _gia_inglesi.cache_clear()
+    _componenti.cache_clear()
 
 
 # ------------------------------------------------------------------ numeri
@@ -220,7 +233,15 @@ _PAESI = {"giappone": "Japan", "grecia": "Greece", "francia": "France", "germani
           "polonia": "Poland", "israele": "Israel", "brasile": "Brazil", "inghilterra": "England",
           "lega adriatica": "Adriatic League", "argentina": "Argentina", "spagna": "Spain",
           "turchia": "Turkey", "lituania": "Lithuania", "australia": "Australia", "corea": "Korea",
-          "filippine": "Philippines", "porto rico": "Puerto Rico", "canada": "Canada", "europa": "Europe"}
+          "filippine": "Philippines", "porto rico": "Puerto Rico", "canada": "Canada", "europa": "Europe",
+          "svezia": "Sweden", "nuova zelanda": "New Zealand", "uruguay": "Uruguay", "indonesia": "Indonesia",
+          "nord europa": "Northern Europe", "spagna femminile": "Spain, women", "italia": "Italy",
+          "serbia": "Serbia", "croazia": "Croatia", "slovenia": "Slovenia", "montenegro": "Montenegro",
+          "cechia": "Czechia", "ungheria": "Hungary", "finlandia": "Finland", "danimarca": "Denmark",
+          "austria": "Austria", "portogallo": "Portugal", "belgio": "Belgium", "olanda": "Netherlands",
+          "paesi bassi": "Netherlands", "svizzera": "Switzerland", "norvegia": "Norway", "estonia": "Estonia",
+          "lettonia": "Latvia", "romania": "Romania", "bulgaria": "Bulgaria", "slovacchia": "Slovakia",
+          "cipro": "Cyprus", "messico": "Mexico", "cile": "Chile", "cina": "China", "taiwan": "Taiwan"}
 _RX_PAESI = re.compile(r"\((" + "|".join(sorted(_PAESI, key=len, reverse=True)) + r")\)", re.IGNORECASE)
 
 
@@ -234,6 +255,9 @@ def _paesi(testo: str) -> str:
 
 def _cerca(testo: str) -> str | None:
     fissi, modelli = _catalogo("en")
+    if _ORDINALE_EN.search(testo) and testo not in fissi:
+        # un pezzo già passato dall'inglese («12th su 18»): si torna a «12°» per trovare il modello
+        testo = _ORDINALE_EN.sub(lambda m: m.group(0)[:-2] + "°", testo)
     if testo in fissi:
         return fissi[testo]
     gia = _gia_inglesi("en")
@@ -266,8 +290,8 @@ def _cerca(testo: str) -> str | None:
             if chiave in fissi:
                 return _riempi(fissi[chiave], _NUM.findall(senza), nomi, nomi=True)
     con_paesi = _paesi(testo)
-    if con_paesi != testo:
-        return con_paesi
+    if con_paesi != testo and not _SEPARATORI.search(testo):
+        return con_paesi                             # solo «Nome (Paese)»: il resto si divide sui separatori
     return None
 
 
@@ -304,6 +328,14 @@ def traduci(testo):
         return "".join(p if p.startswith("<") and p.endswith(">") else traduci_pezzo(p)
                        for p in _TAG.split(testo))
     return traduci_pezzo(testo)
+
+
+def esatto(testo):
+    """Solo un testo che è nel catalogo così com'è (per i testi scritti dagli utenti: niente pezzi
+    tradotti a metà); altrimenti resta com'è."""
+    if not inglese() or not isinstance(testo, str):
+        return testo
+    return _catalogo("en")[0].get(testo.strip(), testo)
 
 
 def t(testo):
