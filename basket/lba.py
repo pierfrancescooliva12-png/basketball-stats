@@ -26,6 +26,7 @@ from . import config, db
 from . import lbf as F
 from . import pbp as P
 from .client import RateLimitedClient
+from .genius import dalla_fonte
 
 log = logging.getLogger("basket.lba")
 
@@ -289,6 +290,9 @@ def aggiorna(conn, client, stagione: str, giornate: set[int] | None = None) -> d
             try:
                 q = importa_partita(conn, client, g)
             except (requests.RequestException, RuntimeError, ValueError, KeyError, StopIteration) as exc:
+                if dalla_fonte(exc):                   # si riprova al prossimo aggiornamento
+                    log.warning("%s: %s (in attesa della fonte)", pid, exc)
+                    continue
                 log.error("%s: %s", pid, exc)
                 stats["errori"].append(f"{pid}: {exc}")
                 continue
