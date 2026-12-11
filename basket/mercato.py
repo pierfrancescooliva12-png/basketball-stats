@@ -56,19 +56,26 @@ def season_lines(conn, stagioni: list[str] | None = None) -> pd.DataFrame:
     return out
 
 
-CATEGORIE_M = ["EuroLeague", "EuroCup", "Serie A", "A2", "B Nazionale"]
-CATEGORIE_F = ["A1 Femminile", "A2 Femminile"]
+def _categorie(femminili: bool) -> list[str]:
+    """Le categorie nell'ordine: coppe europee e campionati italiani dal livello più alto, poi
+    gli altri campionati nell'ordine della configurazione; senza doppioni."""
+    italia = ["euroleague", "eurocup_a", "lba", "ita2", "ita3_a", "lbf_a1", "lbf_a2_a"]
+    ordine = [c for c in italia if c in config.CAMPIONATI] + [c for c in config.CAMPIONATI if c not in italia]
+    out = []
+    for c in ordine:
+        if (c in config.FEMMINILI) == femminili and config.categoria(c) not in out:
+            out.append(config.categoria(c))
+    return out
+
+
+CATEGORIE_M = _categorie(False)
+CATEGORIE_F = _categorie(True)
 
 
 def categoria(campionato: pd.Series) -> pd.Series:
     """Categoria del campionato. Maschile e femminile restano separati: il mercato
     e i confronti mostrano di default solo quelli dello stesso settore."""
-    c = campionato.astype(str)
-    return pd.Series(np.select([c == "euroleague", c.str.startswith("eurocup"), c == "lba", c == "ita2", c == "lbf_a1",
-                                c.str.startswith("lbf_a2")],
-                               ["EuroLeague", "EuroCup", "Serie A", "A2", "A1 Femminile", "A2 Femminile"],
-                               "B Nazionale"),
-                     index=campionato.index)
+    return campionato.astype(str).map(config.categoria)
 
 
 def estimate_role(p: pd.DataFrame) -> pd.Series:

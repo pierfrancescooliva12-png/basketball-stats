@@ -7,6 +7,7 @@ salva su disco: la piattaforma li legge in pochi decimi di secondo. Il file vale
 stesso database e la stessa versione del codice di analisi; altrimenti si ricalcola come prima.
 """
 
+import gc
 import hashlib
 import os
 import pickle
@@ -39,13 +40,26 @@ def _chiave(stagione: str) -> str:
     return h.hexdigest()[:20]
 
 
-def _file(stagione: str, parte: str = "") -> Path:
-    return CARTELLA / f"{stagione}-{_chiave(stagione)}{'-' + parte if parte else ''}.pkl"
+def _gruppo(famiglia: str | None) -> str:
+    return famiglia or "tutte"
 
 
-def prepara(stagione: str = config.STAGIONE, verifiche: bool = True, pigre: bool = True) -> Path:
-    """Calcola e salva le analisi della stagione; restituisce il file."""
-    ctx = Contesto(db.connect(config.DB_PATH, readonly=True), stagione)
+def _file(stagione: str, parte: str = "", famiglia: str | None = None) -> Path:
+    g = _gruppo(famiglia)
+    return CARTELLA / f"{stagione}-{g}-{_chiave(stagione + ':' + g)}{'-' + parte if parte else ''}.pkl"
+
+
+def famiglie(stagione: str = config.STAGIONE) -> list[str]:
+    """I gruppi di campionati (config.FAMIGLIE) con partite nella stagione."""
+    camps = [r[0] for r in db.connect(config.DB_PATH, readonly=True).execute(
+        "SELECT DISTINCT campionato_id FROM partite WHERE stagione = ?", (stagione,))]
+    return sorted({config.famiglia(c) for c in camps})
+
+
+def prepara(stagione: str = config.STAGIONE, verifiche: bool = True, pigre: bool = True,
+            famiglia: str | None = None) -> Path:
+    """Calcola e salva le analisi della stagione (di un gruppo di campionati); restituisce il file."""
+    ctx = Contesto(db.connect(config.DB_PATH, readonly=True), stagione, famiglia)
     for nome in DA_PREPARARE:
         getattr(ctx, nome)
     for camp in ctx.bs["campionato_id"].unique():      # forza delle squadre e fattore campo
@@ -60,11 +74,12 @@ def prepara(stagione: str = config.STAGIONE, verifiche: bool = True, pigre: bool
         impatto.storico(ctx)
     except Exception:  # noqa: BLE001
         pass
-    dati = {k: v for k, v in vars(ctx).items() if k not in ("conn", "stagione", "_prossime", "_vigilie", "_verifiche")}
+    dati = {k: v for k, v in vars(ctx).items()
+            if k not in ("conn", "stagione", "famiglia", "_prossime", "_vigilie", "_verifiche")}
     CARTELLA.mkdir(parents=True, exist_ok=True)
-    for vecchio in CARTELLA.glob(f"{stagione}-*.pkl"):
+    for vecchio in CARTELLA.glob(f"{stagione}-{_gruppo(famiglia)}-*.pkl"):
         vecchio.unlink(missing_ok=True)
-    f = _file(stagione)
+    f = _file(stagione, famiglia=famiglia)
     tmp = f.with_suffix(".tmp")
     with open(tmp, "wb") as out:
         pickle.dump(dati, out, protocol=pickle.HIGHEST_PROTOCOL)
@@ -73,20 +88,19 @@ def prepara(stagione: str = config.STAGIONE, verifiche: bool = True, pigre: bool
         from . import verifica_chiavi
         if not verifiche:
             raise RuntimeError("non richieste")
-        _scrivi(_file(stagione, "verifiche"), verifica_chiavi.prepara_tutte(ctx))
+        _scrivi(_file(stagione, "verifiche", famiglia), verifica_chiavi.prepara_tutte(ctx))
     except Exception:  # noqa: BLE001  (si calcoleranno alla prima apertura)
         pass
     ctx.__dict__.pop("_verifiche", None)
     # memoria: prima delle analisi pesanti si libera tutto quello che non serve a calcolarle
-    import gc
     del dati
-    tieni = {"conn", "stagione", "ev", "stints", "bs", "bg", "_prior", "_forze", "_hca"}
+    tieni = {"conn", "stagione", "famiglia", "ev", "stints", "bs", "bg", "_prior", "_forze", "_hca"}
     for k in [k for k in vars(ctx) if k not in tieni]:
         del ctx.__dict__[k]
     gc.collect()
     for nome in PIGRE if pigre else ():
         try:
-            _scrivi(_file(stagione, nome), getattr(ctx, nome))
+            _scrivi(_file(stagione, nome, famiglia), getattr(ctx, nome))
         except Exception:  # noqa: BLE001  (si calcolerà quando serve)
             pass
         if nome == "leverage_eventi":         # per i crediti basta la cronaca con gli swing
@@ -133,7 +147,7 @@ def storico():
 def pigra(ctx: Contesto, nome: str):
     """Un'analisi pesante preparata all'avvio, o None se va calcolata."""
     try:
-        f = _file(ctx.stagione, nome)
+        f = _file(ctx.stagione, nome, getattr(ctx, "famiglia", None))
         if f.exists():
             with open(f, "rb") as inp:
                 return pickle.load(inp)
@@ -145,7 +159,7 @@ def pigra(ctx: Contesto, nome: str):
 def carica(ctx: Contesto) -> bool:
     """Mette nel contesto le analisi salvate, se sono dello stesso database e codice."""
     try:
-        f = _file(ctx.stagione)
+        f = _file(ctx.stagione, famiglia=getattr(ctx, "famiglia", None))
         if not f.exists():
             return False
         with open(f, "rb") as inp:
@@ -164,13 +178,17 @@ if __name__ == "__main__":
     # PRECALCOLO_COMPLETO=1 (server con più memoria), altrimenti si calcolano quando servono
     completo = os.environ.get("PRECALCOLO_COMPLETO", "0") == "1"
     stagioni = sys.argv[1:] or [config.STAGIONE]
+    # un gruppo di campionati alla volta (config.FAMIGLIE): la piattaforma apre solo il gruppo
+    # del campionato scelto, e la memoria usata per prepararli resta quella del gruppo più grande
     for s in stagioni:
-        t = time.time()
-        try:
-            f = prepara(s, verifiche=completo, pigre=completo)
-            print(f"Analisi {s} pronte in {time.time() - t:.1f} s ({f.stat().st_size / 1e6:.1f} MB)")
-        except Exception as e:  # noqa: BLE001  (l'avvio non deve fermarsi: si calcola al primo accesso)
-            print(f"Analisi {s} non preparate: {e}")
+        for fam in famiglie(s):
+            t = time.time()
+            try:
+                f = prepara(s, verifiche=completo, pigre=completo, famiglia=fam)
+                print(f"Analisi {s} ({fam}) pronte in {time.time() - t:.1f} s ({f.stat().st_size / 1e6:.1f} MB)")
+            except Exception as e:  # noqa: BLE001  (l'avvio non deve fermarsi: si calcola al primo accesso)
+                print(f"Analisi {s} ({fam}) non preparate: {e}")
+            gc.collect()
     t = time.time()
     try:
         prepara_storico()

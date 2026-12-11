@@ -745,6 +745,15 @@ def short(name: str) -> str:
     return NOMI.nome_breve(name)
 
 
+def short_coppia(a: str, b: str) -> tuple[str, str]:
+    """I nomi brevi di due squadre che si affrontano; nel derby (stessa città) i nomi interi,
+    così le colonne delle tabelle con il nome della squadra restano distinte."""
+    x, y = short(a), short(b)
+    if x != y:
+        return x, y
+    return (a, b) if a != b else (f"{a} (casa)", f"{b} (ospite)")
+
+
 
 
 def hero(eyebrow: str, title: str, meta: str = "", small: bool = False):

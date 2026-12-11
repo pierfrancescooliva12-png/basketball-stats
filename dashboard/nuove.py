@@ -16,7 +16,7 @@ from basket.report_pdf import build_pdf, slug
 from . import analisi
 from .stato import App, partite_df, storico
 from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, documento, esc, hero, kpis, note_html, num, pills, quadrante,
-                 plot, section, short, show)
+                 plot, section, short, short_coppia, show)
 
 
 def _f(v, d=1, signed=False, suffix=""):
@@ -653,6 +653,7 @@ def render_anteprima(a: App):
                 ("Assist per palla persa", "ast_to"), ("% punti da 3", "quota_punti_3"),
                 ("% punti panchina", "quota_punti_panchina"), ("Punto a punto", "record_pp")]
     meglio_basso = {"drtg", "tov_pct"}
+    nc, no = short_coppia(nomi[casa], nomi[ospite])
     rows = []
     for lab, col in metriche:
         if col == "record":
@@ -668,13 +669,13 @@ def render_anteprima(a: App):
         if pd.notna(va) and pd.notna(vb) and col not in ("pace", "quota_punti_3",
                                                            "quota_punti_panchina"):
             better_a = va < vb if col in meglio_basso else va > vb
-            vantaggio = short(nomi[casa]) if better_a else short(nomi[ospite])
+            vantaggio = nc if better_a else no
         if col in N.CONTE:             # percentuale con il numero a partita tra parentesi
             rows.append((lab, N.con_numero(A_, col), N.con_numero(B_, col), vantaggio))
             continue
         rows.append((lab, _f(va), _f(vb), vantaggio))
     section("Confronto", "chi è meglio, voce per voce")
-    show(pd.DataFrame(rows, columns=["Voce", short(nomi[casa]), short(nomi[ospite]), "Vantaggio"]),
+    show(pd.DataFrame(rows, columns=["Voce", nc, no, "Vantaggio"]),
          voci=[])
 
     section("Four Factors incrociati", "attacco di una contro difesa dell'altra")
@@ -693,10 +694,9 @@ def render_anteprima(a: App):
         return N.con_numero(t, att) if att in N.CONTE else _f(t.get(att), 2 if att == "ft_rate" else 1)
     for lab, att, dif in ff:
         rows.append((lab, fa(A_, att), concede(B_, att, dif), fa(B_, att), concede(A_, att, dif)))
-    show(pd.DataFrame(rows, columns=["Fattore", f"Attacco {short(nomi[casa])}",
-                                     f"Difesa {short(nomi[ospite])} (concede)",
-                                     f"Attacco {short(nomi[ospite])}",
-                                     f"Difesa {short(nomi[casa])} (concede)"]),
+    nc, no = short_coppia(nomi[casa], nomi[ospite])
+    show(pd.DataFrame(rows, columns=["Fattore", f"Attacco {nc}", f"Difesa {no} (concede)",
+                                     f"Attacco {no}", f"Difesa {nc} (concede)"]),
          voci=[G["four_factors"]])
 
     c1, c2 = st.columns(2)

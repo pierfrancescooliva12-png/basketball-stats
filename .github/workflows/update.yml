@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       campionati:
-        description: "Campionati (es. ita2,ita3_a,ita3_b,lbf,lba; lba_nomi = corregge i nomi Serie A; foto = foto Serie A e femminile). Vuoto = tutti"
+        description: "Campionati (es. ita2,ita3_a,ita3_b,lbf,lba,euro,fiba; lba_nomi = corregge i nomi Serie A; foto = foto Serie A e femminile). Vuoto = tutti"
         required: false
         default: ""
       giornate:
@@ -80,8 +80,11 @@ jobs:
       - name: Test del parser
         run: python -m pytest -q tests/test_scraper.py tests/test_scraper_db.py tests/test_pbp.py
 
+      # Una volta al giorno (aggiornamento delle 22:17 UTC) e a ogni lancio a mano: non bloccano
+      # i dati e ripeterli a ogni esecuzione costava circa 2 minuti e mezzo ogni volta.
       - name: Altri test
         id: altri_test
+        if: github.event_name != 'schedule' || github.event.schedule == '17 22 * * *'
         continue-on-error: true
         run: python -m pytest -q tests
 
@@ -93,8 +96,13 @@ jobs:
           GIORNATE: ${{ inputs.giornate }}
           STAGIONI: ${{ inputs.stagioni }}
           ANAGRAFICA: ${{ inputs.anagrafica || '200' }}
+          PROGRAMMA: ${{ github.event.schedule }}
         run: |
           ARGS=()
+          # Il calendario delle giornate già note che si giocano tra più di 4 giorni si rilegge
+          # solo all'aggiornamento delle 22:17 UTC e a quelli lanciati a mano: con 10" tra le
+          # richieste al sito LNP rileggerlo ogni volta costava circa 13 minuti a esecuzione.
+          if [ -n "$PROGRAMMA" ] && [ "$PROGRAMMA" != "17 22 * * *" ]; then ARGS+=(--solo-vicine); fi
           if [ -n "$CAMPIONATI" ]; then ARGS+=(--campionati "$CAMPIONATI"); fi
           if [ -n "$GIORNATE" ]; then ARGS+=(--giornate "$GIORNATE"); fi
           RC=0
@@ -124,6 +132,40 @@ jobs:
               for S in ${STAGIONI//,/ }; do python -m basket.lba "${LBA_ARGS[@]}" --stagione "$S" || RC=1; done
             else
               python -m basket.lba "${LBA_ARGS[@]}" || RC=1
+            fi
+          fi
+          # EuroLeague ed EuroCup: con l'aggiornamento completo o se richieste (euro = tutte e due)
+          if [ -z "$CAMPIONATI" ] || [[ "$CAMPIONATI" == *euro* ]]; then
+            EURO_ARGS=()
+            if [ -n "$GIORNATE" ]; then EURO_ARGS+=(--giornate "$GIORNATE"); fi
+            if [[ "$CAMPIONATI" == *euroleague* ]] && [[ "$CAMPIONATI" != *eurocup* ]]; then
+              EURO_ARGS+=(--campionati euroleague)
+            elif [[ "$CAMPIONATI" == *eurocup* ]] && [[ "$CAMPIONATI" != *euroleague* ]]; then
+              EURO_ARGS+=(--campionati eurocup)
+            fi
+            if [ -n "$STAGIONI" ]; then
+              for S in ${STAGIONI//,/ }; do python -m basket.euroleague "${EURO_ARGS[@]}" --stagione "$S" || RC=1; done
+            else
+              python -m basket.euroleague "${EURO_ARGS[@]}" || RC=1
+            fi
+          fi
+          # Altri campionati con le statistiche FIBA LiveStats (config.CAMPIONATI_GENIUS): con
+          # l'aggiornamento completo o se richiesti (fiba = tutti, oppure i loro codici)
+          GENIUS=$(python -c "from basket import config; print(','.join(config.CAMPIONATI_GENIUS))")
+          if [ -n "$GENIUS" ]; then
+            SCELTI=""
+            if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,fiba,* ]]; then
+              SCELTI="$GENIUS"
+            else
+              for C in ${GENIUS//,/ }; do if [[ ",$CAMPIONATI," == *",$C,"* ]]; then SCELTI="$SCELTI,$C"; fi; done
+              SCELTI="${SCELTI#,}"
+            fi
+            if [ -n "$SCELTI" ]; then
+              if [ -n "$STAGIONI" ]; then
+                for S in ${STAGIONI//,/ }; do python -m basket.genius --campionati "$SCELTI" --stagione "$S" || RC=1; done
+              else
+                python -m basket.genius --campionati "$SCELTI" || RC=1
+              fi
             fi
           fi
           # Solo su richiesta (campionati = foto): anagrafica e foto dei giocatori di Serie A e delle
