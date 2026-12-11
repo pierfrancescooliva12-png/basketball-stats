@@ -93,7 +93,9 @@ def tabellino(fiba: dict, lega: str, nomi: tuple[str, str] | None = None) -> dic
     """Il box score nel formato di scraper.parse_boxscore, dal solo file FIBA.
 
     ``nomi`` (casa, ospite) sono i nomi del calendario della lega, se diversi da quelli FIBA."""
-    periodi = max([int(e.get("period") or 0) for e in fiba.get("pbp") or []] + [4])
+    # nel file FIBA i supplementari ricominciano da 1 («periodType» OVERTIME)
+    periodi = max([int(e.get("period") or 0) + (4 if e.get("periodType") == "OVERTIME" else 0)
+                   for e in fiba.get("pbp") or []] + [4])
     minuti = 200 + 25 * max(0, periodi - 4)
     box = {}
     for k, lato in (("1", "casa"), ("2", "ospite")):
@@ -161,7 +163,7 @@ def importa_partita(conn, client, g: dict, fiba: dict | None = None) -> dict:
         somma = sum(x["punti"] for x in box[lato]["giocatori"])
         if somma != tot:
             log.warning("%s: punti %s dei giocatori %d, totale %d", g["gameid"], lato, somma, tot)
-    url = PAGINA.format(org=g.get("org") or "ASSIST", id=g["genius_id"])
+    url = g.get("url") or PAGINA.format(org=g.get("org") or "ASSIST", id=g["genius_id"])
     db.save_partita(conn, g, box, url)
     if fiba.get("tm"):
         lbf.salva_foto(conn, fiba, lbf.abbina(fiba, box))
@@ -185,6 +187,9 @@ def importa_partita(conn, client, g: dict, fiba: dict | None = None) -> dict:
 # La scheda è quella di config.CAMPIONATI_GENIUS (con il codice in «codice»); la funzione si
 # registra con @calendario("nome") e la scheda la richiama con {"calendario": "nome"}.
 CALENDARI: dict = {}
+# Leghe che non pubblicano il file FIBA: una funzione (client, riga di calendario) -> partita nel
+# formato del file FIBA (tm, pbp), registrata con @scaricatore("nome") come il calendario.
+SCARICATORI: dict = {}
 
 
 def calendario(nome: str):
@@ -194,7 +199,20 @@ def calendario(nome: str):
     return registra
 
 
-def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None) -> dict:
+def scaricatore(nome: str):
+    def registra(fn):
+        SCARICATORI[nome] = fn
+        return fn
+    return registra
+
+
+def _carica_leghe() -> None:
+    """Importa i moduli delle leghe, che registrano calendari e scaricatori."""
+    from . import argentina, plk  # noqa: F401
+
+
+def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None,
+             scarica=None) -> dict:
     """Salva il calendario e importa le partite finite non ancora in archivio."""
     from . import config
     stats = {"nuove": 0, "errori": [], "loghi": {}}
@@ -211,7 +229,10 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
         if pid in gia or not giocata or g.get("stato") in ("cancelled", "postponed"):
             continue
         try:
-            q = importa_partita(conn, client, g)
+            dati = scarica(client, g) if scarica else None
+            if scarica and not dati:
+                raise ValueError("statistiche non disponibili")
+            q = importa_partita(conn, client, g, dati)
         except (requests.RequestException, ValueError, KeyError, StopIteration) as exc:
             if "non ancora finita" in str(exc):
                 continue
@@ -246,6 +267,7 @@ def main(argv=None) -> int:
     if not scelti:
         log.info("Nessun campionato FIBA LiveStats da aggiornare")
         return 0
+    _carica_leghe()
     client = RateLimitedClient(min_interval=lbf.INTERVALLO_S)
     conn = db.connect(args.db)
     errori = []
@@ -260,7 +282,8 @@ def main(argv=None) -> int:
         except (requests.RequestException, ValueError, KeyError) as exc:
             errori.append(f"{camp}: calendario non letto ({exc})")
             continue
-        s = aggiorna(conn, client, camp, args.stagione, partite)
+        s = aggiorna(conn, client, camp, args.stagione, partite,
+                     scarica=SCARICATORI.get(scheda.get("calendario", "")))
         log.info("%s: %d partite in calendario, %d nuove, %d errori", camp, len(partite), s["nuove"], len(s["errori"]))
         db.salva_loghi(conn, s["loghi"])
         errori += s["errori"]
@@ -274,4 +297,7 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # con «python -m» questo file è «__main__»: le leghe si registrano nel modulo basket.genius,
+    # quindi si usa la main di quel modulo
+    from basket.genius import main as _main
+    raise SystemExit(_main())

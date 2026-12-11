@@ -94,3 +94,10 @@ def test_calendari_registrati_per_nome():
         return []
     assert G.CALENDARI["prova_registro"] is _cal
     G.CALENDARI.pop("prova_registro")
+
+
+def test_minuti_di_squadra_con_i_supplementari():
+    f = _fiba()
+    f["pbp"] = [{"actionType": "period", "period": 1, "periodType": "OVERTIME"},
+                {"actionType": "game", "subType": "end", "period": 1, "periodType": "OVERTIME"}]
+    assert G.tabellino(f, "prova")["casa"]["totali"]["minuti"] == 225
