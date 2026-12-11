@@ -7,6 +7,7 @@ Esempi:
 
 import argparse
 import logging
+import re
 import sys
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -236,8 +237,9 @@ def backfill_pbp(conn, client, league: str, season: str, limit: int) -> int:
 
 
 def update_players(conn, client, limit: int) -> int:
-    """Anagrafica dei giocatori che non la hanno ancora (al massimo `limit` per esecuzione)."""
-    todo = db.players_without_info(conn)[:limit]
+    """Anagrafica dei giocatori che non la hanno ancora (al massimo `limit` per esecuzione). Solo i
+    giocatori LNP (codici come «A35…»): gli altri non hanno una scheda sul sito della LNP."""
+    todo = [g for g in db.players_without_info(conn) if re.match(r"[A-Z]\d", str(g))][:limit]
     for gid in todo:
         try:
             db.save_player_info(conn, gid, fetch_player(client, gid))
