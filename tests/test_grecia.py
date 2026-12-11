@@ -107,6 +107,11 @@ def test_fiba():
     assert box["casa"]["totali"]["punti"] == 3 and box["ospite"]["totali"]["punti"] == 2
 
 
+def test_id_partita():
+    assert GR.id_partita("09785B6D") == 0x09785B6D
+    assert GR.id_partita("DAA7CA1B") == -626537957
+
+
 def test_registrazione():
     G._carica_leghe()
     assert "gbl" in G.CALENDARI and "gbl" in G.SCARICATORI

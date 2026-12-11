@@ -363,9 +363,15 @@ def fiba(box: list[dict], cronaca: list[tuple[int, str, str, str]], g: dict) -> 
     return {"tm": tm, "pbp": pbp}
 
 
+def id_partita(esadecimale: str) -> int:
+    """Il codice della partita per i widget: l'esadecimale di esake.gr letto come intero con segno a 32 bit."""
+    n = int(esadecimale, 16)
+    return n - 2**32 if n >= 2**31 else n
+
+
 @G.scaricatore("gbl")
 def scarica(client, g: dict) -> dict | None:
-    gid = int(g["genius_id"], 16)
+    gid = id_partita(g["genius_id"])
     box = tabellini(_widget(client, gid, "boxscore"))
     if len(box) != 2 or not all(sq["giocatori"] for sq in box):
         return None
