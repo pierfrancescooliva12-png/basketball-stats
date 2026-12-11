@@ -28,12 +28,12 @@ class RateLimitedClient:
             time.sleep(self.min_interval - delta)
         self._last = time.monotonic()
 
-    def get(self, url: str, params: dict | None = None) -> requests.Response:
+    def get(self, url: str, params: dict | None = None, headers: dict | None = None) -> requests.Response:
         for attempt in range(1, self.retries + 1):
             self._wait()
             self.n_requests += 1
             try:
-                resp = self.session.get(url, params=params, timeout=30)
+                resp = self.session.get(url, params=params, headers=headers, timeout=30)
             except requests.RequestException as exc:
                 log.warning("Errore di rete su %s (tentativo %d): %s", url, attempt, exc)
             else:
