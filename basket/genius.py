@@ -215,6 +215,7 @@ def _carica_leghe() -> None:
         argentina,
         bbl,
         brasile,
+        francia,
         inghilterra,
         israele,
         plk,
