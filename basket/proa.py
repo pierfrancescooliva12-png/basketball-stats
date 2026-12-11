@@ -333,7 +333,38 @@ def fiba(init: dict, msg: list[list], g: dict) -> dict:
         fine = periodi[q]
         tm["1"][f"p{q}_score"], tm["2"][f"p{q}_score"] = fine[0] - prima[0], fine[1] - prima[1]
         prima = fine
+    ufficiale, parziali = _punteggio_ufficiale(msg)
+    for (q, k), v in parziali.items():                    # i parziali del live a fine periodo
+        tm[k][f"p{q}_score"] = v
+    if ufficiale:
+        tm["1"]["score"], tm["2"]["score"] = ufficiale
+        con_azioni = {_n(m[2]) for m in msg if m[0] == 1}
+        scarto = max(abs(a - b) for a, b in zip(punti, ufficiale, strict=True))
+        if scarto > _SCARTO_MAX or not {1, 2, 3, 4} <= con_azioni:
+            # la cronaca è incompleta (manca un periodo o troppi canestri): resta il tabellino
+            log.warning("%s: cronaca incompleta (punti %s, ufficiali %s)", g.get("gameid"), punti,
+                        list(ufficiale))
+            for k in ("1", "2"):
+                tm[k]["shot"] = []
+            pbp = [{"actionNumber": 1, "period": 4, "periodType": "REGULAR", "gt": "00:00", "tno": 0,
+                    "pno": 0, "actionType": "game", "subType": "end", "s1": ufficiale[0],
+                    "s2": ufficiale[1], "qualifier": []}]
     return {"tm": tm, "pbp": pbp}
+
+
+_SCARTO_MAX = 3            # punti di differenza tra cronaca e risultato oltre cui la cronaca si scarta
+
+
+def _punteggio_ufficiale(msg: list[list]) -> tuple[tuple[int, int] | None, dict[tuple[int, str], int]]:
+    """Il risultato (ultimo messaggio del punteggio) e i parziali dei periodi mandati dal live."""
+    finale = None
+    parziali: dict[tuple[int, str], int] = {}
+    for m in msg:
+        if m[0] == 0 and len(m) >= 6:
+            finale = (_n(m[4]), _n(m[5]))
+        elif m[0] == 3 and len(m) >= 7 and _n(m[4]) in (1, 2):
+            parziali[(_n(m[2]), "1")], parziali[(_n(m[2]), "2")] = _n(m[5]), _n(m[6])
+    return finale, parziali
 
 
 def _senza_tabellino(tm: dict, pbp: list[dict], anag: dict, g: dict) -> None:

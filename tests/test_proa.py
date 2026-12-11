@@ -126,3 +126,14 @@ def test_in_campo_a_inizio_periodo():
            _azione(4, 2, 1, 9, 0, 560, 3, 7, esito=0)]
     assert P._in_campo_a_inizio_periodo(msg) == {(2, "1"): [1, 3, 2]}
     assert P._entrati(msg, 2, "1") == {9}
+
+
+def test_cronaca_incompleta_resta_il_tabellino():
+    # il live non ha il primo periodo: la cronaca si scarta, punteggio e parziali sono quelli ufficiali
+    msg = [[3, 1, 2, 600, 0, 0, 0], _azione(2, 2, 1, 11, 0, 500, 3, 7, tiro=52, esito=1, x=140, y=40, ris=(12, 0)),
+           [3, 3, 2, 0, 1, 2, 0], [3, 4, 4, 0, 2, 0, 0], [0, 5, 4, 0, 12, 0],
+           _box(1, 11, 7, 12, (0, 0), (6, 6), (0, 0), 0, 0, 2400, 0, 0)]
+    f = P.fiba({"player": {}}, msg, {"squadra_casa": "A", "squadra_ospite": "B", "stagione": "x2627"})
+    assert (f["tm"]["1"]["score"], f["tm"]["2"]["score"]) == (12, 0)
+    assert [e["actionType"] for e in f["pbp"]] == ["game"] and G.finita(f)
+    assert f["tm"]["1"]["shot"] == [] and f["tm"]["1"]["p2_score"] == 2
