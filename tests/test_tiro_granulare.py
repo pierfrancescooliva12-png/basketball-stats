@@ -42,7 +42,8 @@ def test_secondo_per_secondo(ctx):
 
 def test_tiri_con_e_senza(ctx):
     sid, camp = _squadra(ctx)
-    g = ctx.players[ctx.players["squadra_id"] == sid].sort_values("minuti_pg", ascending=False).iloc[0]
+    # il giocatore con più minuti in totale (non di media: chi ha giocato poche partite tira meno)
+    g = ctx.players[ctx.players["squadra_id"] == sid].sort_values("minuti", ascending=False).iloc[0]
     c = TO.confronto(ctx, sid, g["giocatore_id"])
     assert c is not None
     con, senza = c["attacco"]["con"], c["attacco"]["senza"]
