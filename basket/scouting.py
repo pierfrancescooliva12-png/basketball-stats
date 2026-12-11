@@ -220,8 +220,34 @@ def to_markdown(r: ScoutingReport) -> str:
 
 
 def find_team(conn, query: str) -> list[tuple[int, str]]:
-    return conn.execute("SELECT squadra_id, nome FROM squadre WHERE nome LIKE ? ORDER BY nome",
-                        (f"%{query}%",)).fetchall()
+    """Le squadre il cui nome contiene `query`. Se sono più d'una si restringe, finché resta più
+    di una: al nome esatto, alle squadre con partite nella stagione in corso, a quelle che
+    giocano un campionato (non una coppa europea). Così un club che ha più identificativi
+    (stagioni passate, coppa) resta riconoscibile dal suo nome."""
+    trovate = conn.execute("SELECT squadra_id, nome FROM squadre WHERE nome LIKE ? ORDER BY nome",
+                           (f"%{query}%",)).fetchall()
+    if len(trovate) <= 1:
+        return trovate
+    esatte = [t for t in trovate if t[1].casefold() == query.strip().casefold()]
+    if esatte:
+        trovate = esatte
+    if len(trovate) > 1:
+        try:
+            ids = ",".join(str(int(t[0])) for t in trovate)
+            righe = conn.execute(
+                f"SELECT DISTINCT b.squadra_id, p.campionato_id FROM box_squadra b "
+                f"JOIN partite p ON p.partita_id = b.partita_id "
+                f"WHERE p.stagione = ? AND b.squadra_id IN ({ids})", (config.STAGIONE,)).fetchall()
+        except Exception:  # noqa: BLE001 - database senza le tabelle delle partite
+            righe = []
+        attive = {int(r[0]) for r in righe}
+        if attive:
+            trovate = [t for t in trovate if int(t[0]) in attive]
+        coppe = set(getattr(config, "CAMPIONATI_EURO", {}))
+        campionato = {int(r[0]) for r in righe if r[1] not in coppe}
+        if len(trovate) > 1 and campionato:
+            trovate = [t for t in trovate if int(t[0]) in campionato] or trovate
+    return trovate
 
 
 def main(argv=None) -> int:

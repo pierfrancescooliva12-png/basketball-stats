@@ -29,3 +29,27 @@ def test_connessione_limitata_ai_campionati(tmp_path):
     assert [r[0] for r in ro.execute("SELECT partita_id FROM partite")] == ["a"]
     # le altre connessioni (e il file) vedono tutto
     assert sqlite3.connect(f).execute("SELECT COUNT(*) FROM partite").fetchone()[0] == 3
+
+
+def test_find_team_sceglie_tra_identificativi_dello_stesso_club():
+    import sqlite3
+
+    from basket import config, scouting
+    c = sqlite3.connect(":memory:")
+    c.executescript("""
+        CREATE TABLE squadre(squadra_id INTEGER, nome TEXT);
+        CREATE TABLE partite(partita_id TEXT, stagione TEXT, campionato_id TEXT);
+        CREATE TABLE box_squadra(partita_id TEXT, squadra_id INTEGER);
+    """)
+    c.executemany("INSERT INTO squadre VALUES (?,?)",
+                  [(1, "Armani Olimpia Milano"), (2, "Olimpia Milano"), (3, "EA7 Olimpia Milano Vecchia"),
+                   (4, "Maxima Roma"), (5, "Maxima Roma")])
+    c.executemany("INSERT INTO partite VALUES (?,?,?)",
+                  [("a", config.STAGIONE, "lba"), ("b", config.STAGIONE, "euroleague"),
+                   ("c", "2020-21", "lba"), ("d", config.STAGIONE, "lba"), ("e", config.STAGIONE, "eurocup_b")])
+    c.executemany("INSERT INTO box_squadra VALUES (?,?)", [("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 5)])
+    assert [t[0] for t in scouting.find_team(c, "Armani Olimpia Milano")] == [1]
+    assert [t[0] for t in scouting.find_team(c, "Olimpia Milano")] == [2]        # nome esatto
+    assert [t[0] for t in scouting.find_team(c, "Maxima Roma")] == [4]           # campionato, non coppa
+    assert [t[0] for t in scouting.find_team(c, "Olimpia")] == [1]               # stagione in corso, campionato
+    assert scouting.find_team(c, "Nessuna") == []
