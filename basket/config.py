@@ -74,6 +74,12 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "gbl": {"nome": "Stoiximan GBL (Grecia)", "famiglia": "gbl", "calendario": "gbl"},
     "lnb": {"nome": "LNB Betclic Élite (Francia)", "famiglia": "lnb", "calendario": "lnb"},
     "lnb2": {"nome": "LNB Élite 2 (Francia)", "famiglia": "lnb", "calendario": "lnb"},
+    # Austria: stesso servizio Sportradar della LNB, con il codice sito della federazione
+    "bnxt": {"nome": "BNXT League (Paesi Bassi e Belgio)", "famiglia": "bnxt", "calendario": "bnxt"},
+    "atsl": {"nome": "Superliga (Austria)", "famiglia": "aut", "calendario": "lnb"},
+    "atslf": {"nome": "Damen Superliga (Austria)", "famiglia": "autf", "calendario": "lnb", "femminile": True},
+    "fikl": {"nome": "Korisliiga (Finlandia)", "famiglia": "fin", "calendario": "lnb"},
+    "fiklf": {"nome": "Naisten Korisliiga (Finlandia)", "famiglia": "finf", "calendario": "lnb", "femminile": True},
     "slb": {"nome": "Super League Basketball (Inghilterra)", "famiglia": "slb", "calendario": "slb"},
     "enbl": {"nome": "ENBL (Nord Europa)", "famiglia": "enbl", "calendario": "enbl"},
     "nznbl": {"nome": "NBL (Nuova Zelanda)", "famiglia": "nznbl", "calendario": "nznbl"},
@@ -81,6 +87,8 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "ibl": {"nome": "IBL (Indonesia)", "famiglia": "ibl", "calendario": "ibl"},
     "sbl": {"nome": "Basketligan (Svezia)", "famiglia": "sbl", "calendario": "sbl"},
     "sbld": {"nome": "Basketligan femminile (Svezia)", "famiglia": "sbld", "calendario": "sbld", "femminile": True},
+    "wbbl": {"nome": "WBBL (Regno Unito)", "famiglia": "wbbl", "calendario": "wbbl", "femminile": True},
+    "nbl1": {"nome": "NBL Division One (Inghilterra)", "famiglia": "nbl1", "calendario": "nbl1"},
     "bsn": {"nome": "BSN (Porto Rico)", "famiglia": "bsn", "calendario": "bsn"},
     # la cronaca ACB non ha le coordinate dei tiri né il tipo di tiro e di palla persa
     "acb": {"nome": "Liga Endesa (Spagna)", "famiglia": "esp", "calendario": "acb", "dettagliata": False},

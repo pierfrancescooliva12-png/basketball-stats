@@ -132,3 +132,29 @@ def test_omonimi_nella_stessa_partita_hanno_codici_diversi():
     ids = [g["giocatore_id"] for lato in ("casa", "ospite") for g in box[lato]["giocatori"]]
     assert len(ids) == len(set(ids))
     assert f["tm"]["2"]["pl"]["9"]["assistId"] in ids          # la cronaca la abbina con il codice
+
+
+def test_errori_della_fonte_non_fanno_fallire_l_aggiornamento():
+    import requests
+
+    def http(codice):
+        r = requests.Response()
+        r.status_code = codice
+        return requests.HTTPError(response=r)
+
+    assert G.dalla_fonte(ValueError("statistiche non disponibili"))
+    assert G.dalla_fonte(ValueError("punti ospite: FIBA 77, calendario 79"))
+    assert G.dalla_fonte(http(404)) and G.dalla_fonte(http(503)) and G.dalla_fonte(requests.ConnectionError())
+    assert not G.dalla_fonte(http(400)) and not G.dalla_fonte(KeyError("tm"))
+    assert not G.dalla_fonte(ValueError("could not convert string to float"))
+
+
+def test_partita_senza_statistiche_in_attesa_della_fonte(tmp_path):
+    from datetime import date
+
+    from basket import db
+    conn = db.connect(tmp_path / "prova.sqlite")
+    cal = [G.partita("prova", "prova_a", "x2627", 11, 1, "2026-11-01", "18:00", "Squadra Casa", "Squadra Ospite",
+                     stato="finished")]
+    s = G.aggiorna(conn, _Client({}), "prova_a", "x2627", cal, scarica=lambda c, g: None, oggi=date(2026, 12, 11))
+    assert s["nuove"] == 0 and not s["errori"] and len(s["dalla_fonte"]) == 1

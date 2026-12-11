@@ -143,6 +143,19 @@ def finita(fiba: dict | None) -> bool:
     return any(e.get("actionType") == "game" and e.get("subType") == "end" for e in pbp)
 
 
+_DALLA_FONTE = re.compile(r"statistiche (FIBA )?non disponibili|tabellino non disponibile|"
+                          r"punti (casa|ospite): FIBA \d+, calendario \d+")
+
+
+def dalla_fonte(exc: Exception) -> bool:
+    """L'errore viene dalla fonte (dati non ancora pubblicati o incoerenti, sito non raggiungibile),
+    non dal codice: la partita si riprova al prossimo aggiornamento."""
+    if isinstance(exc, requests.RequestException):
+        codice = getattr(getattr(exc, "response", None), "status_code", None)
+        return codice is None or codice in (403, 404, 408, 429) or codice >= 500
+    return isinstance(exc, ValueError) and bool(_DALLA_FONTE.search(str(exc)))
+
+
 def partita(lega: str, campionato: str, stagione: str, genius_id: int | str, giornata: int,
             data: str | None, ora: str | None, casa: str, ospite: str, **extra) -> dict:
     """Una riga di calendario nel formato ASSIST (le squadre per nome, codici ricavati dal nome)."""
@@ -220,6 +233,7 @@ def _carica_leghe() -> None:
         aba,
         argentina,
         bbl,
+        bnxt,
         brasile,
         feb,
         francia,
@@ -240,7 +254,7 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
              scarica=None) -> dict:
     """Salva il calendario e importa le partite finite non ancora in archivio."""
     from . import config
-    stats = {"nuove": 0, "errori": [], "loghi": {}}
+    stats = {"nuove": 0, "errori": [], "dalla_fonte": [], "loghi": {}}
     db.upsert_campionato(conn, camp, stagione, config.CAMPIONATI.get(camp, camp))
     for g in partite:
         stats["loghi"].update({k: v for k, v in g.get("loghi", {}).items() if v})
@@ -273,8 +287,12 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
             codice = getattr(getattr(exc, "response", None), "status_code", None)
             if codice in (403, 404) and g.get("stato") != "finished":
                 continue
-            log.error("%s: %s", pid, exc)
-            stats["errori"].append(f"{pid}: {exc}")
+            if dalla_fonte(exc):
+                log.warning("%s: %s", pid, exc)
+                stats["dalla_fonte"].append(f"{pid}: {exc}")
+            else:
+                log.error("%s: %s", pid, exc)
+                stats["errori"].append(f"{pid}: {exc}")
             continue
         g["stato"] = "finished"
         db.save_calendario(conn, [g])            # risultato e stato in calendario
@@ -308,7 +326,7 @@ def main(argv=None) -> int:
     _carica_leghe()
     client = RateLimitedClient(min_interval=lbf.INTERVALLO_S)
     conn = db.connect(args.db)
-    errori = []
+    errori, fonte = [], []
     for camp in scelti:
         scheda = {"codice": camp, **config.CAMPIONATI_GENIUS[camp]}
         fn = CALENDARI.get(scheda.get("calendario", ""))
@@ -320,15 +338,21 @@ def main(argv=None) -> int:
             extra = {"conn": conn} if "conn" in inspect.signature(fn).parameters else {}
             partite = fn(client, scheda, args.stagione, **extra)
         except (requests.RequestException, ValueError, KeyError) as exc:
-            errori.append(f"{camp}: calendario non letto ({exc})")
+            (fonte if dalla_fonte(exc) else errori).append(f"{camp}: calendario non letto ({exc})")
             continue
         s = aggiorna(conn, client, camp, args.stagione, partite,
                      scarica=SCARICATORI.get(scheda.get("calendario", "")))
         log.info("%s: %d partite in calendario, %d nuove, %d errori", camp, len(partite), s["nuove"], len(s["errori"]))
         db.salva_loghi(conn, s["loghi"])
         errori += s["errori"]
+        fonte += s["dalla_fonte"]
     conn.close()
     log.info("Richieste HTTP effettuate: %d", client.n_requests)
+    if fonte:
+        # problemi della fonte (statistiche non ancora pubblicate, punteggi diversi tra calendario e
+        # tabellino, sito irraggiungibile): si riprova a ogni aggiornamento e non fanno fallire l'esito
+        log.warning("Partite in attesa della fonte (%d), si riprova al prossimo aggiornamento:\n  %s",
+                    len(fonte), "\n  ".join(fonte))
     if errori:
         log.error("Partite non importate (%d):\n  %s", len(errori), "\n  ".join(errori))
         return 1

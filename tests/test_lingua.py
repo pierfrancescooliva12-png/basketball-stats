@@ -101,6 +101,7 @@ def test_esatto_non_traduce_a_pezzi(en):
 
 
 def test_attributi_html_tradotti(en):
+    pytest.importorskip("streamlit")                     # l'aggiornamento notturno non installa Streamlit
     from dashboard import lingua_ui
     out = lingua_ui._html('<summary aria-label="Spiegazione: Leve della partita">?</summary>')
     assert 'aria-label="Explanation: Game levers"' in out

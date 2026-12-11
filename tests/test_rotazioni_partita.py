@@ -48,6 +48,7 @@ def test_su_partite_reali(ctx):  # noqa: F811
 
 def test_quadranti():
     pytest.importorskip("plotly")                        # l'aggiornamento notturno non installa Plotly
+    pytest.importorskip("streamlit")
     from dashboard import quadranti_ui as Q
     righe = [{"campionato_id": "c", "squadra_id": i, "squadra": f"Squadra {i}", "t2a": 100, "t3a": 50 + i,
               **{k: 100 + i for k in Q.VOCI if k != "quota_3"}} for i in range(6)]
