@@ -72,6 +72,9 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "lnb": {"nome": "LNB Betclic Élite (Francia)", "famiglia": "lnb", "calendario": "lnb"},
     "lnb2": {"nome": "LNB Élite 2 (Francia)", "famiglia": "lnb", "calendario": "lnb"},
     "slb": {"nome": "Super League Basketball (Inghilterra)", "famiglia": "slb", "calendario": "slb"},
+    "enbl": {"nome": "ENBL (Nord Europa)", "famiglia": "enbl", "calendario": "enbl"},
+    "nznbl": {"nome": "NBL (Nuova Zelanda)", "famiglia": "nznbl", "calendario": "nznbl"},
+    "bsn": {"nome": "BSN (Porto Rico)", "famiglia": "bsn", "calendario": "bsn"},
     # la cronaca ACB non ha le coordinate dei tiri né il tipo di tiro e di palla persa
     "acb": {"nome": "Liga Endesa (Spagna)", "famiglia": "esp", "calendario": "acb", "dettagliata": False},
 }

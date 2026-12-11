@@ -43,3 +43,19 @@ class RateLimitedClient:
                 log.warning("HTTP %s su %s (tentativo %d)", resp.status_code, url, attempt)
             time.sleep(2 ** attempt)
         raise RuntimeError(f"Impossibile scaricare {url} dopo {self.retries} tentativi")
+
+    def post_json(self, url: str, dati: dict) -> requests.Response:
+        """POST con corpo JSON (es. le API GraphQL), con lo stesso limite e gli stessi tentativi di :meth:`get`."""
+        for attempt in range(1, self.retries + 1):
+            self._wait()
+            self.n_requests += 1
+            try:
+                resp = self.session.post(url, json=dati, timeout=30)
+            except requests.RequestException as exc:
+                log.warning("Errore di rete su %s (tentativo %d): %s", url, attempt, exc)
+            else:
+                if resp.status_code < 500:
+                    return resp
+                log.warning("HTTP %s su %s (tentativo %d)", resp.status_code, url, attempt)
+            time.sleep(2 ** attempt)
+        raise RuntimeError(f"Impossibile scaricare {url} dopo {self.retries} tentativi")
