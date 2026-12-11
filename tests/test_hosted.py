@@ -57,3 +57,17 @@ def test_registrazione():
     assert config.CAMPIONATI_GENIUS["enbl"]["calendario"] == "enbl"
     assert G.CALENDARI["enbl"] is hosted.calendario_enbl
     assert G.CALENDARI["nznbl"] is hosted.calendario_nznbl
+
+
+def test_leghe_extraeuropee_registrate():
+    G._carica_leghe()
+    for lega in ("lub", "ibl"):
+        assert config.CAMPIONATI_GENIUS[lega]["calendario"] == lega
+        assert G.CALENDARI[lega] is hosted.CALENDARI[lega]
+    assert "bal" not in config.CAMPIONATI_GENIUS and "geo" not in config.CAMPIONATI_GENIUS
+
+
+def test_svezia_registrata():
+    G._carica_leghe()
+    assert G.CALENDARI["sbl"] is hosted.CALENDARI["sbl"] and G.CALENDARI["sbld"] is hosted.CALENDARI["sbld"]
+    assert config.CAMPIONATI_GENIUS["sbld"]["femminile"] and not config.CAMPIONATI_GENIUS["sbl"].get("femminile")

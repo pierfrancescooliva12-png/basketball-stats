@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import sqlite3
 import unicodedata
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -98,18 +99,23 @@ def tabellino(fiba: dict, lega: str, nomi: tuple[str, str] | None = None) -> dic
                    for e in fiba.get("pbp") or []] + [4])
     minuti = 200 + 25 * max(0, periodi - 4)
     box = {}
+    visti = set()
     for k, lato in (("1", "casa"), ("2", "ospite")):
         t = fiba["tm"][k]
         nome = (nomi[0 if lato == "casa" else 1] if nomi else None) or t.get("name")
         giocatori = []
-        for p in t.get("pl", {}).values():
+        for n, p in t.get("pl", {}).items():
             riga = _riga(p)
             if not riga["minuti"] and not any(v for c, v in riga.items() if c != "valutazione"):
                 continue                                  # a referto ma non entrato
+            # «assistId»: codice già pronto, per le leghe con nomi abbreviati (possibili omonimi)
+            gid = p.get("assistId") or giocatore_id(lega, p.get("firstName", ""), p.get("familyName", ""))
+            if gid in visti:              # due giocatori con lo stesso nome nella partita: uno per codice
+                gid = p["assistId"] = giocatore_id(lega, p.get("firstName", ""),
+                                                   f"{p.get('familyName', '')} #{k}-{p.get('shirtNumber') or n}")
+            visti.add(gid)
             giocatori.append({
-                # «assistId»: codice già pronto, per le leghe con nomi abbreviati (possibili omonimi)
-                "giocatore_id": p.get("assistId") or giocatore_id(lega, p.get("firstName", ""),
-                                                                   p.get("familyName", "")),
+                "giocatore_id": gid,
                 "nome": f"{p.get('firstName', '')} {p.get('familyName', '')}".strip(),
                 "numero": p.get("shirtNumber"), "quintetto": bool(p.get("starter")), "oer": None, **riga})
         sq = {"rimb_off": t.get("tot_sReboundsTeamOffensive") or 0,
@@ -256,7 +262,9 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
             # gli scaricatori possono dare i loghi che il calendario non ha
             stats["loghi"].update({k: v for k, v in ((dati or {}).pop("loghi", None) or {}).items() if v})
             q = importa_partita(conn, client, g, dati)
-        except (requests.RequestException, ValueError, KeyError, StopIteration) as exc:
+        except (requests.RequestException, ValueError, KeyError, StopIteration, sqlite3.IntegrityError) as exc:
+            if isinstance(exc, sqlite3.IntegrityError):   # dati della partita incoerenti: solo lei salta
+                conn.rollback()
             if "non ancora finita" in str(exc):
                 continue
             # partita di oggi non ancora chiusa nel calendario: il file FIBA non è ancora pubblico
