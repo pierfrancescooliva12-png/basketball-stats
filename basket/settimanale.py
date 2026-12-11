@@ -19,7 +19,7 @@ import logging
 import os
 from datetime import date, datetime
 
-from . import config, scouting
+from . import config, lingua, scouting
 from . import invio_email as IE
 from .contesto import open_readonly
 
@@ -46,6 +46,27 @@ FUNZIONI = [
     ("Programmi di allenamento", "sedute ed esercizi del club, pronti da stampare", "allenamento"),
 ]
 
+FUNZIONI_EN = [
+    ("Opponent scouting", "strengths and weaknesses, key players, lineups and close finishes of the next "
+     "opponent, with the PDF report to share with the staff", "scouting"),
+    ("My team", "your advanced stats, the most effective lineups and the game-by-game trend, compared with "
+     "the league", "mia-squadra"),
+    ("Player development", "for each player what he does well, the areas to improve compared with players in "
+     "the same position and a realistic target, with the PDF sheet", "sviluppo"),
+    ("Play board", "your plays and your opponents' plays drawn and animated, to attach to the scouting "
+     "reports", "lavagna"),
+    ("Video board", "the play-by-play linked to your video, with your notes: the video stays on your device",
+     "video"),
+    ("Market", "the league's players compared by position and profile, to find the profiles the team needs",
+     "mercato"),
+    ("Games", "box score, advanced stats and score flow of every league game", "partite"),
+    ("Standings", "the standings with recent form, expected wins and strength of schedule", "classifica"),
+    ("Training programs", "the club's sessions and drills, ready to print", "allenamento"),
+]
+
+STOP_EN = ("You receive this email because your address is linked to your ASSIST account. To stop receiving it "
+           "reply «stop», or untick «Weekly summary» with the «Email» button at the top of the platform.")
+
 STOP = ("Ricevi questa email perché il tuo indirizzo è abbinato alla tua utenza ASSIST. Per non riceverla più "
         "rispondi «stop», oppure togli la spunta «Riepilogo settimanale» dal pulsante «Email» in alto nella "
         "piattaforma.")
@@ -56,27 +77,38 @@ def settimana(oggi: date | None = None) -> str:
     return f"{a}-W{s:02d}"
 
 
-def da_provare(oggi: date | None = None, quante: int = 2) -> list[tuple[str, str, str]]:
+def da_provare(oggi: date | None = None, quante: int = 2, en: bool = False) -> list[tuple[str, str, str]]:
     """Le funzioni della settimana: cambiano ogni settimana e girano tutte."""
     _, s, _ = (oggi or date.today()).isocalendar()
-    inizio = (s * quante) % len(FUNZIONI)
-    return [FUNZIONI[(inizio + i) % len(FUNZIONI)] for i in range(quante)]
+    elenco = FUNZIONI_EN if en else FUNZIONI
+    inizio = (s * quante) % len(elenco)
+    return [elenco[(inizio + i) % len(elenco)] for i in range(quante)]
 
 
 def _pct(m, a) -> str:
     return f"{100 * m / a:.0f}%" if a else "–"
 
 
-def _n(x: float) -> str:
-    return f"{x:.1f}".replace(".", ",")
+def _n(x: float, en: bool = False) -> str:
+    return f"{x:.1f}" if en else f"{x:.1f}".replace(".", ",")
 
 
-def ultima_partita(ctx, sid: int) -> list[str]:
+def ultima_partita(ctx, sid: int, en: bool = False) -> list[str]:
     """Righe sull'ultima partita giocata, con il confronto con la media della stagione."""
     mie = ctx.bs[ctx.bs["squadra_id"] == sid].sort_values(["data", "partita_id"])
     if mie.empty:
         return []
     u = mie.iloc[-1]
+    if en:
+        vinte = int(mie["vinta"].astype(bool).sum())
+        return [f"{u['squadra']} – {u['avversario']} {int(u['punti'])}-{int(u['punti_subiti'])} "
+                f"({'win' if bool(u['vinta']) else 'loss'}, round {int(u['giornata'])}). "
+                f"Record: {vinte} won and {len(mie) - vinte} lost.",
+                f"2-point {int(u['t2m'])}/{int(u['t2a'])} ({_pct(u['t2m'], u['t2a'])}), 3-point {int(u['t3m'])}/"
+                f"{int(u['t3a'])} ({_pct(u['t3m'], u['t3a'])}), free throws {int(u['tlm'])}/{int(u['tla'])}.",
+                f"Rebounds {int(u['rimb_tot'])} (average {_n(mie['rimb_tot'].mean(), True)}), assists "
+                f"{int(u['assist'])} (average {_n(mie['assist'].mean(), True)}), turnovers {int(u['perse'])} "
+                f"(average {_n(mie['perse'].mean(), True)})."]
     esito = "vittoria" if bool(u["vinta"]) else "sconfitta"
     vinte = int(mie["vinta"].astype(bool).sum())
     righe = [f"{u['squadra']} – {u['avversario']} {int(u['punti'])}-{int(u['punti_subiti'])} ({esito}, "
@@ -88,12 +120,25 @@ def ultima_partita(ctx, sid: int) -> list[str]:
     return righe
 
 
-def prossima_partita(ctx, sid: int, scouting_attivo: bool) -> list[str]:
+def prossima_partita(ctx, sid: int, scouting_attivo: bool, en: bool = False) -> list[str]:
     g = IE.stato_squadra(ctx, sid)["prossima"]
     if not g:
         return []
     avv_id = g["ospite_id"] if g["casa_id"] == sid else g["casa_id"]
     avv = ctx.nomi_squadre.get(avv_id, str(avv_id))
+    if en:
+        dove = "home" if g["casa_id"] == sid else "away"
+        quando = datetime.fromisoformat(g["data"]).strftime("%d/%m") + (f" at {g['ora'][:5]}" if g["ora"] else "")
+        righe = [f"{avv}, {dove}, round {g['giornata']}, {quando}."]
+        loro = ctx.bs[ctx.bs["squadra_id"] == avv_id]
+        if not loro.empty:
+            vinte = int(loro["vinta"].astype(bool).sum())
+            righe.append(f"{avv}: {vinte} won and {len(loro) - vinte} lost, {_n(loro['punti'].mean(), True)} points "
+                         f"scored and {_n(loro['punti_subiti'].mean(), True)} allowed per game.")
+        if scouting_attivo:
+            righe.append(f"The scouting report on {avv} reaches you by email as soon as they have played their last "
+                         "game before yours.")
+        return righe
     dove = "in casa" if g["casa_id"] == sid else "in trasferta"
     quando = datetime.fromisoformat(g["data"]).strftime("%d/%m") + (f" alle {g['ora'][:5]}" if g["ora"] else "")
     righe = [f"{avv}, {dove}, {g['giornata']}ª giornata, {quando}."]
@@ -108,6 +153,21 @@ def prossima_partita(ctx, sid: int, scouting_attivo: bool) -> list[str]:
     return righe
 
 
+_TESTI = {
+    "it": {"ultima": "L'ultima partita", "prossima": "La prossima partita", "settimana": "Questa settimana su ASSIST",
+           "oggetto_sq": "ASSIST · la settimana di {}", "oggetto": "ASSIST · la tua settimana", "ciao": "Buongiorno,",
+           "ecco": "ecco il riepilogo della settimana", "per": " per {}", "entra_testo": "Entra nella piattaforma",
+           "entra": "Entra in ASSIST",
+           "segnala": "Per segnalazioni o richieste rispondi a questa email: ogni suggerimento ci aiuta a migliorare "
+                      "ASSIST."},
+    "en": {"ultima": "The last game", "prossima": "The next game", "settimana": "This week on ASSIST",
+           "oggetto_sq": "ASSIST · the week of {}", "oggetto": "ASSIST · your week", "ciao": "Hello,",
+           "ecco": "here is the weekly summary", "per": " for {}", "entra_testo": "Open the platform",
+           "entra": "Open ASSIST",
+           "segnala": "For feedback or requests reply to this email: every suggestion helps us improve ASSIST."},
+}
+
+
 def componi(ctx, sub: dict, oggi: date | None = None) -> tuple[str, str, str]:
     """(oggetto, testo, html) del riepilogo per un destinatario."""
     squadra, sid, camp = None, None, None
@@ -117,21 +177,23 @@ def componi(ctx, sub: dict, oggi: date | None = None) -> tuple[str, str, str]:
             sid, squadra = teams[0]
             r = ctx.bs[ctx.bs["squadra_id"] == sid]
             camp = r["campionato_id"].iloc[0] if not r.empty else None
+    en = (sub.get("lingua") if sub.get("lingua") in ("it", "en")
+          else lingua.di_campionato(camp) if camp else "it") == "en"
     link = config.APP_URL + (f"/?stagione={config.STAGIONE}&campionato={camp}" if camp else "")
+    T = _TESTI["en" if en else "it"]
     blocchi = []
     if sid is not None:
-        blocchi.append(("L'ultima partita", ultima_partita(ctx, sid)))
-        blocchi.append(("La prossima partita", prossima_partita(ctx, sid, sub.get("scouting", True))))
-    funzioni = da_provare(oggi)
-    blocchi.append(("Questa settimana su ASSIST",
-                    [f"{t}: {d}. {config.APP_URL}/{p}" for t, d, p in funzioni]))
+        blocchi.append((T["ultima"], ultima_partita(ctx, sid, en)))
+        blocchi.append((T["prossima"], prossima_partita(ctx, sid, sub.get("scouting", True), en)))
+    funzioni = da_provare(oggi, en=en)
+    blocchi.append((T["settimana"], [f"{t}: {d}. {config.APP_URL}/{p}" for t, d, p in funzioni]))
     blocchi = [(t, r) for t, r in blocchi if r]
-    oggetto = f"ASSIST · la settimana di {squadra}" if squadra else "ASSIST · la tua settimana"
+    oggetto = T["oggetto_sq"].format(squadra) if squadra else T["oggetto"]
     firma = f"Team {config.BRAND} · {config.BRAND_TAGLINE}\n{config.CONTATTO} · https://{config.SITO}"
-    testo = ("Buongiorno,\n\necco il riepilogo della settimana" + (f" per {squadra}" if squadra else "") + ".\n\n"
+    stop = STOP_EN if en else STOP
+    testo = (T["ciao"] + "\n\n" + T["ecco"] + (T["per"].format(squadra) if squadra else "") + ".\n\n"
              + "\n\n".join(t.upper() + "\n" + "\n".join(f"- {x}" for x in r) for t, r in blocchi)
-             + f"\n\nEntra nella piattaforma: {link}\n\nPer segnalazioni o richieste rispondi a questa email: "
-             f"ogni suggerimento ci aiuta a migliorare ASSIST.\n\n{firma}\n\n{STOP}")
+             + f"\n\n{T['entra_testo']}: {link}\n\n{T['segnala']}\n\n{firma}\n\n{stop}")
     e = html.escape
 
     def voce(x: str) -> str:
@@ -146,12 +208,12 @@ def componi(ctx, sub: dict, oggi: date | None = None) -> tuple[str, str, str]:
               f'font-size:14px"><div style="background:#faf9f5;padding:16px 20px;border-radius:8px">'
               f'<div style="font-size:20px;font-weight:bold;letter-spacing:1px;color:#1f1f1f">ASSIST</div>'
               f'<div style="color:#777;font-size:12px">{e(config.BRAND_TAGLINE)}</div></div>'
-              f'<p>Buongiorno,</p><p>ecco il riepilogo della settimana{" per <b>" + e(squadra) + "</b>" if squadra else ""}.</p>'
+              f'<p>{e(T["ciao"])}</p><p>{e(T["ecco"])}'
+              f'{T["per"].format("<b>" + e(squadra) + "</b>") if squadra else ""}.</p>'
               f'{corpo}<p style="margin-top:24px"><a href="{e(link)}" style="background:#c2552d;color:#fff;'
-              f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Entra in ASSIST</a></p>'
-              f'<p>Per segnalazioni o richieste rispondi a questa email: ogni suggerimento ci aiuta a migliorare '
-              f'ASSIST.</p><p><b>Team ASSIST</b><br>{e(config.CONTATTO)} · <a href="https://{config.SITO}">'
-              f'{config.SITO}</a></p><p style="color:#999;font-size:11px">{e(STOP)}</p></div>')
+              f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">{e(T["entra"])}</a></p>'
+              f'<p>{e(T["segnala"])}</p><p><b>Team ASSIST</b><br>{e(config.CONTATTO)} · <a href="https://{config.SITO}">'
+              f'{config.SITO}</a></p><p style="color:#999;font-size:11px">{e(stop)}</p></div>')
     return oggetto, testo, pagina
 
 

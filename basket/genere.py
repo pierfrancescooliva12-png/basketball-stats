@@ -43,6 +43,8 @@ _SOSTITUZIONI = [
 
 
 def _maiuscola(da: str, a: str) -> str:
+    if len(da) > 1 and da.isupper():                 # COSA FA BENE / WHAT HE DOES WELL
+        return a.upper()
     return a[0].upper() + a[1:] if da[:1].isupper() else a
 
 
@@ -61,8 +63,26 @@ def attivo() -> bool:
     return _ATTIVO.get()
 
 
+_EN = [("with him", "with her"), ("without him", "without her"), ("him", "her"), ("his", "her"),
+       ("he", "she"), ("himself", "herself"), ("men's", "women's")]
+_RE_EN = re.compile(r"\b(" + "|".join(re.escape(d) for d, _ in sorted(_EN, key=lambda x: -len(x[0]))) + r")\b",
+                    re.IGNORECASE)
+_MAPPA_EN = dict(_EN)
+
+
+def volgi_en(testo):
+    """Il testo inglese volto al femminile (he/him/his → she/her)."""
+    if not isinstance(testo, str) or not testo:
+        return testo
+    return _RE_EN.sub(lambda m: _maiuscola(m.group(0), _MAPPA_EN[m.group(0).lower()]), testo)
+
+
 def t(testo):
-    """volgi(testo) solo se il femminile è attivo."""
+    """Il testo nella lingua attiva (:mod:`basket.lingua`), al femminile se il femminile è attivo."""
+    from . import lingua
+    if lingua.inglese():
+        testo = lingua.traduci(testo)
+        return volgi_en(testo) if _ATTIVO.get() else testo
     return volgi(testo) if _ATTIVO.get() else testo
 
 
@@ -95,6 +115,11 @@ def di_squadra(ctx, squadra_id) -> bool:
 
 # ------------------------------------------------------------------ aggancio a ReportLab
 
+def _inglese() -> bool:
+    from . import lingua
+    return lingua.inglese()
+
+
 _INSTALLATO = False
 
 
@@ -117,7 +142,7 @@ def _installa() -> None:
     init_t = Table.__init__
 
     def tab(self, data, *a, **k):
-        if _ATTIVO.get() and data is not None:
+        if data is not None and (_ATTIVO.get() or _inglese()):
             data = [[t(c) for c in riga] for riga in data]
         init_t(self, data, *a, **k)
     Table.__init__ = tab
@@ -138,15 +163,21 @@ def _installa() -> None:
 
 def report(fn):
     """Decoratore per i builder dei report (ctx, squadra_id/sid, ...): testi al femminile se la
-    squadra gioca in un campionato femminile."""
+    squadra gioca in un campionato femminile; ``lingua="en"`` per il report in inglese."""
     import functools
     import inspect
     firma = inspect.signature(fn)
 
     @functools.wraps(fn)
-    def avvolto(*a, **k):
+    def avvolto(*a, lingua=None, **k):
+        from . import lingua as L
         b = firma.bind_partial(*a, **k)
         sid = b.arguments.get("squadra_id", b.arguments.get("sid"))
-        with femminile(sid is not None and di_squadra(b.arguments.get("ctx"), sid)):
-            return fn(*a, **k)
+        ctx = b.arguments.get("ctx")
+        with femminile(sid is not None and di_squadra(ctx, sid)), L.in_lingua(lingua or L.attiva()):
+            if not L.inglese():
+                return fn(*a, **k)
+            altre = [b.arguments.get(x) for x in ("mia", "avversario_id")]
+            with L.con_nomi(L.nomi_del_contesto(ctx, [sid, *altre])):
+                return fn(*a, **k)
     return avvolto

@@ -6,7 +6,7 @@ grafici (disegnati dalla piattaforma con i colori di ASSIST) e il limite di doma
 import plotly.graph_objects as go
 import streamlit as st
 
-from basket import assistente as AS
+from basket import assistente as AS, lingua
 from basket import config
 
 from .stato import App
@@ -191,7 +191,8 @@ def guida_testo(admin: bool = False) -> str:
 
 
 @st.cache_data(show_spinner="Preparo il PDF della seduta…", max_entries=8)
-def _pdf_seduta(_ctx, sid: int, prog_json: str) -> bytes:
+def _pdf_seduta(_ctx, sid: int, prog_json: str, lg: str = "it") -> bytes:
+    lingua.imposta(lg)
     import json
     from basket.report_allenamento import build_programma
     return build_programma(_ctx, sid, json.loads(prog_json))
@@ -258,7 +259,7 @@ def _seduta(a: App, az: dict, chiave: str):
     c1, c2, c3 = st.columns(3)
     with c1:
         documento(f"{chiave}_pdf", "Prepara il PDF", "⬇ Scarica il PDF",
-                  lambda: _pdf_seduta(a.ctx, prog["squadra_id"], json.dumps(prog, sort_keys=True)),
+                  lambda: _pdf_seduta(a.ctx, prog["squadra_id"], json.dumps(prog, sort_keys=True), lg=lingua.attiva()),
                   nome_file(prog), "application/pdf", primario=True, largo=True)
     if c2.button("Apri e modifica", key=f"{chiave}_apri", icon=":material/edit:", width="stretch",
                  help="Apre la seduta in «Programmi di allenamento», dove ogni campo si modifica"):

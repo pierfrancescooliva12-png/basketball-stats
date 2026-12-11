@@ -35,7 +35,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 
-from . import config, scouting
+from . import config, lingua, scouting
 from .contesto import open_readonly
 from .report_extra import build_post_partita
 from .report_pdf import build_pdf, slug
@@ -271,6 +271,14 @@ def serve_aggiornare(ctx, subs: list[dict], adesso: datetime | None = None) -> b
     return False
 
 
+def lingua_di(ctx, sub: dict, squadra_id: int) -> str:
+    """La lingua delle email e dei report: quella scelta dall'utente, altrimenti quella del campionato."""
+    if sub.get("lingua") in ("it", "en"):
+        return sub["lingua"]
+    r = ctx.conn.execute("select campionato_id from squadre where squadra_id=?", (int(squadra_id),)).fetchone()
+    return lingua.di_campionato(r[0] if r else None)
+
+
 def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, str, list, str]]:
     """I report pronti per il destinatario: [(oggetto, testo, allegati, impronta)].
 
@@ -283,8 +291,12 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
         return []
     mia_id, mia = teams[0]
     adesso = adesso or datetime.now(ROMA).replace(tzinfo=None)
+    en = lingua_di(ctx, sub, mia_id) == "en"
+    lg = "en" if en else None
     firma = f"{config.BRAND} · {config.BRAND_TAGLINE}"
-    cambia = ("Ricevi questa email perché il tuo indirizzo è abbinato alla tua utenza ASSIST: puoi cambiarlo o "
+    cambia = ("You receive this email because your address is linked to your ASSIST account: you can change or "
+              "remove it with the «Email» button at the top of the platform, or reply «stop»." if en else
+              "Ricevi questa email perché il tuo indirizzo è abbinato alla tua utenza ASSIST: puoi cambiarlo o "
               "toglierlo dal pulsante «Email» in alto nella piattaforma, oppure rispondere «stop».")
     out = []
     mie = ctx.bs[ctx.bs["squadra_id"] == mia_id].sort_values(["data", "partita_id"])
@@ -298,13 +310,22 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
             try:
                 pdf = build_post_partita(ctx, mia_id, u["partita_id"],
                                          situazioni=situazioni_partita(sub, ctx, mia_id, u["partita_id"]),
-                                         personalizza=personalizza(sub, "post", f"{mia_id}:{u['partita_id']}"))
-                esito = "vittoria" if bool(u["vinta"]) else "sconfitta"
-                out.append((f"Post-partita {mia} · {u['avversario']} ({int(u['punti'])}-{int(u['punti_subiti'])})",
-                            f"Buongiorno,\n\nin allegato il report post-partita di {mia} contro {u['avversario']} "
-                            f"({esito} {int(u['punti'])}-{int(u['punti_subiti'])}, {int(u['giornata'])}ª giornata).\n\n"
-                            f"{cambia}\n\n{firma}",
-                            [(pdf, f"post_partita_{slug(mia)}.pdf")], impronta(sub["email"], "post", u["partita_id"])))
+                                         personalizza=personalizza(sub, "post", f"{mia_id}:{u['partita_id']}"),
+                                         lingua=lg)
+                ris = f"{int(u['punti'])}-{int(u['punti_subiti'])}"
+                if en:
+                    esito = "win" if bool(u["vinta"]) else "loss"
+                    oggetto = f"Post-game {mia} · {u['avversario']} ({ris})"
+                    testo = (f"Hello,\n\nattached is the post-game report of {mia} against {u['avversario']} "
+                             f"({esito} {ris}, round {int(u['giornata'])}).\n\n{cambia}\n\n{firma}")
+                    nome = f"post_game_{slug(mia)}.pdf"
+                else:
+                    esito = "vittoria" if bool(u["vinta"]) else "sconfitta"
+                    oggetto = f"Post-partita {mia} · {u['avversario']} ({ris})"
+                    testo = (f"Buongiorno,\n\nin allegato il report post-partita di {mia} contro {u['avversario']} "
+                             f"({esito} {ris}, {int(u['giornata'])}ª giornata).\n\n{cambia}\n\n{firma}")
+                    nome = f"post_partita_{slug(mia)}.pdf"
+                out.append((oggetto, testo, [(pdf, nome)], impronta(sub["email"], "post", u["partita_id"])))
             except ValueError:
                 pass
     if sub.get("scouting", True):
@@ -320,13 +341,21 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
             if pronta:
                 pdf = build_pdf(ctx, avv_id, mia_id, giochi_avversaria(sub, avv_id),
                                 situazioni=situazioni_avversaria(sub, ctx, avv_id),
-                                personalizza=personalizza(sub, "prepartita", avv_id))
-                dove = "in casa" if g["casa_id"] == mia_id else "in trasferta"
-                out.append((f"Scouting {avv} · {g['giornata']}ª giornata ({g['data']})",
-                            f"Buongiorno,\n\nin allegato il report di scouting su {avv}, prossima avversaria di "
-                            f"{mia} ({dove}, {g['giornata']}ª giornata, {g['data']} {g['ora'] or ''}). "
-                            f"È aggiornato all'ultima partita giocata da {avv}.\n\n{cambia}\n\n{firma}",
-                            [(pdf, f"scouting_{slug(avv)}.pdf")], impronta(sub["email"], "scouting", g["partita_id"])))
+                                personalizza=personalizza(sub, "prepartita", avv_id), lingua=lg)
+                if en:
+                    dove = "home" if g["casa_id"] == mia_id else "away"
+                    oggetto = f"Scouting {avv} · round {g['giornata']} ({g['data']})"
+                    testo = (f"Hello,\n\nattached is the scouting report on {avv}, next opponent of "
+                             f"{mia} ({dove}, round {g['giornata']}, {g['data']} {g['ora'] or ''}). "
+                             f"It is updated to the last game played by {avv}.\n\n{cambia}\n\n{firma}")
+                else:
+                    dove = "in casa" if g["casa_id"] == mia_id else "in trasferta"
+                    oggetto = f"Scouting {avv} · {g['giornata']}ª giornata ({g['data']})"
+                    testo = (f"Buongiorno,\n\nin allegato il report di scouting su {avv}, prossima avversaria di "
+                             f"{mia} ({dove}, {g['giornata']}ª giornata, {g['data']} {g['ora'] or ''}). "
+                             f"È aggiornato all'ultima partita giocata da {avv}.\n\n{cambia}\n\n{firma}")
+                out.append((oggetto, testo, [(pdf, f"scouting_{slug(avv)}.pdf")],
+                            impronta(sub["email"], "scouting", g["partita_id"])))
             else:
                 log.info("%s: scouting su %s non ancora pronto (si aspetta l'ultima partita)", mia, avv)
     return out

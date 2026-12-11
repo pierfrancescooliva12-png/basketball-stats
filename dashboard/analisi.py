@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from basket import approfondimenti as X
+from basket import approfondimenti as X, lingua
 from basket import luoghi
 from basket import report_extra as R
 from basket.report_pdf import slug  # noqa: F401  (riesportato per le pagine)
@@ -20,8 +20,9 @@ from .ui import (ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge_pos, esc
 
 @st.cache_data(show_spinner="Preparo il PDF post-partita…", max_entries=10)
 def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: tuple,
-              situazioni_json: str = "{}", personalizza_json: str = "{}") -> tuple[bytes, list]:
+              situazioni_json: str = "{}", personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
     """(PDF, sezioni trovate): il post-partita con le scelte dello staff (personalizza_json)."""
+    lingua.imposta(lg)
     import json
     opz = json.loads(personalizza_json)
     pdf = R.build_post_partita(_ctx, sid, pid, dict(obiettivi), situazioni=json.loads(situazioni_json),
@@ -30,7 +31,8 @@ def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: 
 
 
 @st.cache_data(show_spinner=False, max_entries=20)
-def _pdf_post_sintesi(_ctx, mtime: float, stagione: str, sid: int, pid: str, situazioni_json: str = "{}") -> bytes:
+def _pdf_post_sintesi(_ctx, mtime: float, stagione: str, sid: int, pid: str, situazioni_json: str = "{}", lg: str = "it") -> bytes:
+    lingua.imposta(lg)
     import json
     return R.build_post_sintesi(_ctx, sid, pid, situazioni=json.loads(situazioni_json))
 
@@ -46,7 +48,7 @@ def _situazioni_partita(a: App, sid: int, pid: str) -> str:
 
 
 def pdf_post_sintesi(a: App, sid: int, pid: str) -> bytes:
-    return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid, _situazioni_partita(a, sid, pid))
+    return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid, _situazioni_partita(a, sid, pid), lg=lingua.attiva())
 
 
 def pdf_post_partita(a: App, sid: int, pid: str, personalizza_json: str | None = None) -> bytes:
@@ -59,16 +61,17 @@ def pdf_post_partita_sez(a: App, sid: int, pid: str, personalizza_json: str | No
     if personalizza_json is None:
         personalizza_json = PU.json_salvate(a, "post", f"{sid}:{pid}")
     return _pdf_post(a.ctx, a.mtime, a.stagione, sid, pid, tuple(sorted(a.archivio.goals(a.club).items())),
-                     _situazioni_partita(a, sid, pid), personalizza_json)
+                     _situazioni_partita(a, sid, pid), personalizza_json, lg=lingua.attiva())
 
 
 @st.cache_data(show_spinner="Preparo il report del giocatore…", max_entries=20)
-def _pdf_giocatore(_ctx, _hist, mtime: float, stagione: str, gid: str, sid: int) -> bytes:
+def _pdf_giocatore(_ctx, _hist, mtime: float, stagione: str, gid: str, sid: int, lg: str = "it") -> bytes:
+    lingua.imposta(lg)
     return R.build_giocatore(_ctx, gid, sid, _hist)
 
 
 def pdf_giocatore(a: App, gid: str, sid: int, hist) -> bytes:
-    return _pdf_giocatore(a.ctx, hist, a.mtime, a.stagione, gid, sid)
+    return _pdf_giocatore(a.ctx, hist, a.mtime, a.stagione, gid, sid, lg=lingua.attiva())
 
 
 # ------------------------------------------------------------------ riposo e trasferte
