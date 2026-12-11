@@ -117,7 +117,10 @@ NCAA_CONFERENZE = {
 }
 for _c, (_gruppo, _nome) in NCAA_CONFERENZE.items():
     CAMPIONATI_GENIUS[f"ncaam_{_c}"] = {"nome": f"NCAA {_nome} (Stati Uniti)", "famiglia": f"ncaam_{_c}",
-                                        "calendario": "ncaa", "lega": "ncaam", "gruppo": _gruppo}
+                                        "calendario": "ncaa", "lega": "ncaam", "gruppo": _gruppo, "tempi": 2}
+# campionati che si giocano in due tempi da 20 minuti (in archivio ogni tempo vale due periodi da 10):
+# il bonus dei falli lì vale per tempo, non per periodo
+A_TEMPI = {k for k, v in CAMPIONATI_GENIUS.items() if v.get("tempi") == 2}
 # campionati con squadre «ospiti»: contengono anche le partite contro squadre di altri campionati,
 # che non entrano in classifiche, medie e graduatorie (tabella «iscritte»)
 CON_OSPITI = {k for k, v in CAMPIONATI_GENIUS.items() if v.get("calendario") == "ncaa"}
@@ -135,6 +138,7 @@ CATEGORIE = {"ita2": "A2", "ita3_a": "B Nazionale", "ita3_b": "B Nazionale", "lb
              "lbf_a1": "A1 Femminile", "lbf_a2_a": "A2 Femminile", "lbf_a2_b": "A2 Femminile",
              "euroleague": "EuroLeague", "eurocup_a": "EuroCup", "eurocup_b": "EuroCup",
              "eurocup_c": "EuroCup", "eurocup_d": "EuroCup"}
+CATEGORIE |= {c: "NCAA (Stati Uniti)" for c in CON_OSPITI}       # le conference insieme
 
 
 def categoria(campionato_id: str) -> str:

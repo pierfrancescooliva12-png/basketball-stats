@@ -24,13 +24,11 @@ class Contesto:
         if famiglia is not None:
             db.limita(conn, config.campionati_famiglia(famiglia))
             self._cronache_a_richiesta()
-        elif config.CON_OSPITI and db.ha_iscritte(conn):
-            # senza gruppo: tutti i campionati tranne quelli con squadre ospiti (le conference NCAA),
-            # che hanno migliaia di partite, ripetute nelle due conference, e si aprono solo con il
+        else:
+            # senza gruppo: tutti i campionati tranne le conference NCAA, che si aprono solo con il
             # loro gruppo (del_gruppo). «previsioni» resta la tabella vera: il registro delle
             # previsioni si scrive con questa connessione
-            db.limita(conn, [c for c in db.campionati_presenti(conn) if c not in config.CON_OSPITI],
-                      senza=("previsioni",))
+            db.senza_campionati_con_ospiti(conn, senza=("previsioni",))
 
     def _cronache_a_richiesta(self) -> None:
         """Le cronache che la piattaforma non scarica all'avvio (config.CRONACHE_A_RICHIESTA) si
@@ -194,7 +192,9 @@ class Contesto:
 
     @cached_property
     def bonus(self) -> pd.DataFrame:
-        return self._ev(P.team_fouls_bonus)
+        b = self._ev(P.team_fouls_bonus)
+        # dove si gioca in due tempi (NCAA maschile) il bonus vale per tempo: lì non si calcola
+        return b[~b["campionato_id"].isin(config.A_TEMPI)] if not b.empty else b
 
     @cached_property
     def timeouts_(self) -> pd.DataFrame:

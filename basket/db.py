@@ -209,6 +209,15 @@ def limita(conn: sqlite3.Connection, campionati, senza: tuple[str, ...] = ()) ->
     return conn
 
 
+def senza_campionati_con_ospiti(conn: sqlite3.Connection, senza: tuple[str, ...] = ()) -> sqlite3.Connection:
+    """La connessione non vede i campionati con squadre ospiti (le conference NCAA): hanno migliaia di
+    partite, ripetute nelle due conference, e si aprono solo con il loro gruppo di campionati.
+    Non cambia nulla se in archivio non ce ne sono."""
+    if config.CON_OSPITI and ha_iscritte(conn):
+        limita(conn, [c for c in campionati_presenti(conn) if c not in config.CON_OSPITI], senza)
+    return conn
+
+
 def partita_id(season: str, gameid: str) -> str:
     return f"{season}_{gameid}"
 

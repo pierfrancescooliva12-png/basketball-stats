@@ -38,6 +38,9 @@ def test_conference_in_configurazione():
     assert len(config.CON_OSPITI) == 32 and "ncaam_acc" in config.CON_OSPITI
     assert config.CAMPIONATI["ncaam_acc"] == "NCAA ACC (Stati Uniti)"
     assert config.famiglia("ncaam_acc") == "ncaam_acc" != config.famiglia("ncaam_sec")
+    # due tempi da 20 minuti, una sola categoria di mercato per tutte le conference
+    assert "ncaam_acc" in config.A_TEMPI and "lba" not in config.A_TEMPI
+    assert config.categoria("ncaam_acc") == config.categoria("ncaam_sec") == "NCAA (Stati Uniti)"
     assert config.CRONACHE_A_RICHIESTA == config.CON_OSPITI
     assert ncaa.anno("x2627") == 2027
 
@@ -225,6 +228,11 @@ def test_importazione_e_squadre_ospiti(tmp_path, monkeypatch):
     # il contesto generale non contiene le conference NCAA; del_gruppo apre quella della squadra
     tutto = Contesto(db.connect(tmp_path / "prova.sqlite", readonly=True), "x2627")
     assert tutto.bs.empty
+    senza = db.senza_campionati_con_ospiti(db.connect(tmp_path / "prova.sqlite", readonly=True))
+    assert senza.execute("SELECT COUNT(*) FROM partite").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM partite").fetchone()[0] == 1
+    # il bonus dei falli vale per tempo: nelle conference a due tempi non si calcola
+    assert ctx.bonus.empty
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "prova.sqlite")
     aperti = {}
     suo = del_gruppo(tutto, duke, aperti)
