@@ -125,20 +125,24 @@ def test_quando_partono_i_report(monkeypatch):
 
 
 def test_stato_squadra_e_controllo_orario():
-    from basket import config, db
+    from basket import config, db, scouting
     from basket import invio_email as I
     from basket.contesto import Contesto
     if not config.DB_PATH.exists():
         pytest.skip("database non disponibile")
     ctx = Contesto(db.connect(config.DB_PATH, readonly=True), config.STAGIONE)
     giocate = set(ctx.bs["partita_id"])
+    # la prima partita ancora da giocare di tutto il campionato: prima di lei nessuna squadra (e
+    # nessuna avversaria) ha partite senza dati, anche dove si gioca due volte a settimana (coppe)
+    prime = []
     for sid in ctx.bs["squadra_id"].unique():
         future = [g for g in I._calendario(ctx, int(sid)) if g["partita_id"] not in giocate]
-        if future:
-            break
-    else:
+        # nomi uguali in più campionati (es. maschile e femminile) non si possono seguire per nome
+        if future and len(scouting.find_team(ctx.conn, ctx.nomi_squadre[int(sid)])) == 1:
+            prime.append((future[0]["inizio"], int(sid), future[0]))
+    if not prime:
         pytest.skip("stagione finita")
-    sid, g = int(sid), future[0]
+    _, sid, g = min(prime, key=lambda x: (x[0], x[1]))
     sub = [{"email": "x@y.it", "squadra": ctx.nomi_squadre[sid]}]
     prima = g["inizio"] - timedelta(hours=2)
     assert I.stato_squadra(ctx, sid, prima) == {"in_attesa": None, "prossima": g}
