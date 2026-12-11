@@ -59,6 +59,7 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "proa": {"nome": "ProA (Germania)", "famiglia": "ger", "calendario": "proa"},
     "aba": {"nome": "ABA League (Lega adriatica)", "famiglia": "aba", "calendario": "aba"},
     "nbb": {"nome": "NBB (Brasile)", "famiglia": "nbb", "calendario": "nbb"},
+    "slb": {"nome": "Super League Basketball (Inghilterra)", "famiglia": "slb", "calendario": "slb"},
 }
 CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
               | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})

@@ -210,7 +210,16 @@ def scaricatore(nome: str):
 
 def _carica_leghe() -> None:
     """Importa i moduli delle leghe, che registrano calendari e scaricatori."""
-    from . import aba, argentina, bbl, brasile, israele, plk, proa  # noqa: F401
+    from . import (  # noqa: F401
+        aba,
+        argentina,
+        bbl,
+        brasile,
+        inghilterra,
+        israele,
+        plk,
+        proa,
+    )
 
 
 def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None,
@@ -237,6 +246,10 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
             q = importa_partita(conn, client, g, dati)
         except (requests.RequestException, ValueError, KeyError, StopIteration) as exc:
             if "non ancora finita" in str(exc):
+                continue
+            # partita di oggi non ancora chiusa nel calendario: il file FIBA non è ancora pubblico
+            codice = getattr(getattr(exc, "response", None), "status_code", None)
+            if codice in (403, 404) and g.get("stato") != "finished":
                 continue
             log.error("%s: %s", pid, exc)
             stats["errori"].append(f"{pid}: {exc}")
