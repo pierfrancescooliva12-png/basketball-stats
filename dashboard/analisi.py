@@ -13,7 +13,7 @@ from basket.report_pdf import slug  # noqa: F401  (riesportato per le pagine)
 
 from .stato import App
 from .ui import (ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge_pos, esc, it, kpis,
-                 note_html, num, plot, section, short, show)
+                 note_html, num, plot, section, short, short_coppia, show)
 
 
 # ------------------------------------------------------------------ PDF
@@ -596,10 +596,11 @@ def ultima_partita(a: App):
     from . import rotazioni_ui as RU
     riga = mine.set_index("partita_id").loc[pid]
     st.markdown("**Rotazioni e andamento della partita**")
-    RU.mostra_partita(a.ctx, sid, int(riga["avversario_id"]), pid, short(r["squadra"]), short(r["avversario"]))
+    nome, avversario = short_coppia(r["squadra"], r["avversario"])
+    RU.mostra_partita(a.ctx, sid, int(riga["avversario_id"]), pid, nome, avversario)
     from . import partita_avanzata_ui as PAU
     st.markdown("**Statistiche avanzate della partita**")
-    PAU.render(a, sid, int(riga["avversario_id"]), pid, short(r["squadra"]), short(r["avversario"]))
+    PAU.render(a, sid, int(riga["avversario_id"]), pid, nome, avversario)
     verifica_chiavi(a, sid, pid)
     c1, c2 = st.columns(2)
     c1.download_button("⬇ Report post-partita (PDF)", lambda: pdf_post_partita(a, sid, pid),

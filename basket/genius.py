@@ -19,6 +19,10 @@ import hashlib
 import logging
 import re
 import unicodedata
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import requests
 
 from . import db, lbf
 from . import pbp as P
@@ -164,6 +168,8 @@ def importa_partita(conn, client, g: dict, fiba: dict | None = None) -> dict:
     if not fiba.get("pbp"):
         return {"cronaca": False}
     eventi, _ = lbf.cronaca(fiba, box)
+    if not eventi:                               # cronaca vuota: resta il tabellino
+        return {"cronaca": False}
     pid = db.partita_id(g["stagione"], g["gameid"])
     qual = P.quality(eventi, (box["casa"]["totali"]["punti"], box["ospite"]["totali"]["punti"]))
     stints, q2 = lbf.quintetti(eventi, box)
@@ -173,3 +179,99 @@ def importa_partita(conn, client, g: dict, fiba: dict | None = None) -> dict:
              "errore_minuti": q2["errore_minuti"]}
     db.save_pbp(conn, pid, box["casa"]["id"], box["ospite"]["id"], {"eventi": eventi}, stints, qual)
     return {"cronaca": True, **qual}
+
+
+# Calendari: per ogni lega una funzione (client, scheda, stagione) -> righe di :func:`partita`.
+# La scheda è quella di config.CAMPIONATI_GENIUS (con il codice in «codice»); la funzione si
+# registra con @calendario("nome") e la scheda la richiama con {"calendario": "nome"}.
+CALENDARI: dict = {}
+
+
+def calendario(nome: str):
+    def registra(fn):
+        CALENDARI[nome] = fn
+        return fn
+    return registra
+
+
+def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None) -> dict:
+    """Salva il calendario e importa le partite finite non ancora in archivio."""
+    from . import config
+    stats = {"nuove": 0, "errori": [], "loghi": {}}
+    db.upsert_campionato(conn, camp, stagione, config.CAMPIONATI.get(camp, camp))
+    for g in partite:
+        stats["loghi"].update({k: v for k, v in g.get("loghi", {}).items() if v})
+    db.save_calendario(conn, partite)
+    conn.commit()
+    gia = db.downloaded_ids(conn)
+    oggi = (oggi or datetime.now(ZoneInfo("Europe/Rome")).date()).isoformat()
+    for g in partite:
+        pid = db.partita_id(stagione, g["gameid"])
+        giocata = g.get("stato") == "finished" or (g.get("data") or "9999") <= oggi
+        if pid in gia or not giocata or g.get("stato") in ("cancelled", "postponed"):
+            continue
+        try:
+            q = importa_partita(conn, client, g)
+        except (requests.RequestException, ValueError, KeyError, StopIteration) as exc:
+            if "non ancora finita" in str(exc):
+                continue
+            log.error("%s: %s", pid, exc)
+            stats["errori"].append(f"{pid}: {exc}")
+            continue
+        g["stato"] = "finished"
+        db.save_calendario(conn, [g])            # risultato e stato in calendario
+        conn.commit()
+        gia.add(pid)
+        stats["nuove"] += 1
+        log.info("%s %s: %s %s-%s %s · cronaca %s", camp, g["giornata"], g["squadra_casa"], g["punti_casa"],
+                 g["punti_ospite"], g["squadra_ospite"],
+                 ("quintetti esatti" if q.get("quintetti_ok") else "quintetti da verificare")
+                 if q.get("cronaca") else "assente")
+    return stats
+
+
+def main(argv=None) -> int:
+    import argparse
+    import sys
+
+    from . import config
+    from .client import RateLimitedClient
+    ap = argparse.ArgumentParser(description="Aggiorna i campionati con le statistiche FIBA LiveStats")
+    ap.add_argument("--campionati", default=",".join(config.CAMPIONATI_GENIUS))
+    ap.add_argument("--stagione", default=config.STAGIONE)
+    ap.add_argument("--db", default=str(config.DB_PATH))
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    scelti = [c.strip() for c in args.campionati.split(",") if c.strip() in config.CAMPIONATI_GENIUS]
+    if not scelti:
+        log.info("Nessun campionato FIBA LiveStats da aggiornare")
+        return 0
+    client = RateLimitedClient(min_interval=lbf.INTERVALLO_S)
+    conn = db.connect(args.db)
+    errori = []
+    for camp in scelti:
+        scheda = {"codice": camp, **config.CAMPIONATI_GENIUS[camp]}
+        fn = CALENDARI.get(scheda.get("calendario", ""))
+        if fn is None:
+            errori.append(f"{camp}: calendario «{scheda.get('calendario')}» non disponibile")
+            continue
+        try:
+            partite = fn(client, scheda, args.stagione)
+        except (requests.RequestException, ValueError, KeyError) as exc:
+            errori.append(f"{camp}: calendario non letto ({exc})")
+            continue
+        s = aggiorna(conn, client, camp, args.stagione, partite)
+        log.info("%s: %d partite in calendario, %d nuove, %d errori", camp, len(partite), s["nuove"], len(s["errori"]))
+        db.salva_loghi(conn, s["loghi"])
+        errori += s["errori"]
+    conn.close()
+    log.info("Richieste HTTP effettuate: %d", client.n_requests)
+    if errori:
+        log.error("Partite non importate (%d):\n  %s", len(errori), "\n  ".join(errori))
+        return 1
+    sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

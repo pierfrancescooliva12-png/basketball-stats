@@ -49,3 +49,48 @@ def test_minuti_e_partita_finita():
     assert G.finita(_fiba()) and not G.finita({"pbp": [{"actionType": "2pt"}]})
     g = G.partita("prova", "prova_a", "x2627", 123, 1, "2026-12-01", "20:00", "Squadra Casa", "Squadra Ospite")
     assert g["gameid"] == "prova_a_123" and g["squadra_casa_id"] == G.squadra_id("prova", "Squadra Casa")
+
+
+class _Risposta:
+    def __init__(self, dati):
+        self.dati, self.status_code = dati, 200 if dati else 404
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.dati
+
+
+class _Client:
+    n_requests = 0
+
+    def __init__(self, partite):
+        self.partite = partite
+
+    def get(self, url):
+        return _Risposta(next((v for k, v in self.partite.items() if f"/{k}/" in url), None))
+
+
+def test_aggiorna_importa_solo_le_partite_giocate(tmp_path):
+    from datetime import date
+
+    from basket import db
+    conn = db.connect(tmp_path / "prova.sqlite")
+    cal = [G.partita("prova", "prova_a", "x2627", 11, 1, "2026-11-01", "18:00", "Squadra Casa", "Squadra Ospite"),
+           G.partita("prova", "prova_a", "x2627", 12, 9, "2027-03-01", "18:00", "Squadra Ospite", "Squadra Casa")]
+    client = _Client({11: _fiba()})
+    s = G.aggiorna(conn, client, "prova_a", "x2627", cal, oggi=date(2026, 12, 11))
+    assert s["nuove"] == 1 and not s["errori"]
+    righe = conn.execute("SELECT giornata, stato, punti_casa, punti_ospite FROM calendario ORDER BY giornata").fetchall()
+    assert [tuple(r) for r in righe] == [(1, "finished", 10, 8), (9, "ready", None, None)]
+    # al giro successivo non si riscarica niente
+    assert G.aggiorna(conn, client, "prova_a", "x2627", cal, oggi=date(2026, 12, 11))["nuove"] == 0
+
+
+def test_calendari_registrati_per_nome():
+    @G.calendario("prova_registro")
+    def _cal(client, scheda, stagione):
+        return []
+    assert G.CALENDARI["prova_registro"] is _cal
+    G.CALENDARI.pop("prova_registro")

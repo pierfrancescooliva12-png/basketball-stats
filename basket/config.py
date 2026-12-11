@@ -1,6 +1,7 @@
 """Configurazione: stagione, campionati, percorsi."""
 
 import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,12 +47,32 @@ CAMPIONATI_LBA = {"lba": "Serie A"}
 # Coppe europee (basket/euroleague.py)
 CAMPIONATI_EURO = {"euroleague": "EuroLeague", "eurocup_a": "EuroCup - Gruppo A", "eurocup_b": "EuroCup - Gruppo B",
                    "eurocup_c": "EuroCup - Gruppo C", "eurocup_d": "EuroCup - Gruppo D"}
-CAMPIONATI = CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
-FEMMINILI = set(CAMPIONATI_LBF)
+# Altri campionati con le statistiche FIBA LiveStats (basket/genius.py). Per aggiungerne uno
+# basta una scheda qui e il suo calendario: codice -> {"nome", "famiglia", "femminile"}.
+# «famiglia» raggruppa i campionati dello stesso paese (es. prima e seconda serie).
+CAMPIONATI_GENIUS: dict[str, dict] = {}
+CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
+              | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})
+FEMMINILI = set(CAMPIONATI_LBF) | {k for k, v in CAMPIONATI_GENIUS.items() if v.get("femminile")}
 # campionati fuori dall'LNP: i loro giocatori si confrontano solo con il proprio campionato
-FUORI_LNP = set(CAMPIONATI_LBA) | FEMMINILI | set(CAMPIONATI_EURO)
+FUORI_LNP = set(CAMPIONATI) - set(CAMPIONATI_LNP)
+# Categoria del mercato giocatori: i gironi dello stesso livello stanno insieme. Un campionato
+# che non è qui ha come categoria il suo nome senza «- Girone …» / «- Gruppo …».
+CATEGORIE = {"ita2": "A2", "ita3_a": "B Nazionale", "ita3_b": "B Nazionale", "lba": "Serie A",
+             "lbf_a1": "A1 Femminile", "lbf_a2_a": "A2 Femminile", "lbf_a2_b": "A2 Femminile",
+             "euroleague": "EuroLeague", "eurocup_a": "EuroCup", "eurocup_b": "EuroCup",
+             "eurocup_c": "EuroCup", "eurocup_d": "EuroCup"}
+
+
+def categoria(campionato_id: str) -> str:
+    if campionato_id in CATEGORIE:
+        return CATEGORIE[campionato_id]
+    nome = CAMPIONATI.get(campionato_id, str(campionato_id))
+    return re.split(r"\s+-\s+(?:Girone|Gruppo|Group|Conference)\b", nome)[0]
+
+
 # cronaca con il tipo di tiro, di palla persa e di fallo (Le azioni nel dettaglio)
-CRONACA_DETTAGLIATA = set(CAMPIONATI_LBA) | FEMMINILI
+CRONACA_DETTAGLIATA = set(CAMPIONATI_LBA) | FEMMINILI | set(CAMPIONATI_GENIUS)
 
 # Gruppi di campionati che la piattaforma tiene in memoria insieme: si apre solo il gruppo del
 # campionato scelto, così la memoria non cresce con il numero di leghe. Un club in campionato e
@@ -61,6 +82,9 @@ FAMIGLIE = {
     "lba": tuple(CAMPIONATI_LBA) + tuple(CAMPIONATI_EURO),
     "lbf": tuple(CAMPIONATI_LBF),
 }
+for _k, _v in CAMPIONATI_GENIUS.items():
+    _f = _v.get("famiglia", _k)
+    FAMIGLIE[_f] = FAMIGLIE.get(_f, ()) + (_k,)
 
 
 def famiglia(campionato_id: str) -> str:

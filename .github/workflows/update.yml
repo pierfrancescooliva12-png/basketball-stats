@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       campionati:
-        description: "Campionati (es. ita2,ita3_a,ita3_b,lbf,lba,euro; lba_nomi = corregge i nomi Serie A; foto = foto Serie A e femminile). Vuoto = tutti"
+        description: "Campionati (es. ita2,ita3_a,ita3_b,lbf,lba,euro,fiba; lba_nomi = corregge i nomi Serie A; foto = foto Serie A e femminile). Vuoto = tutti"
         required: false
         default: ""
       giornate:
@@ -139,6 +139,25 @@ jobs:
               for S in ${STAGIONI//,/ }; do python -m basket.euroleague "${EURO_ARGS[@]}" --stagione "$S" || RC=1; done
             else
               python -m basket.euroleague "${EURO_ARGS[@]}" || RC=1
+            fi
+          fi
+          # Altri campionati con le statistiche FIBA LiveStats (config.CAMPIONATI_GENIUS): con
+          # l'aggiornamento completo o se richiesti (fiba = tutti, oppure i loro codici)
+          GENIUS=$(python -c "from basket import config; print(','.join(config.CAMPIONATI_GENIUS))")
+          if [ -n "$GENIUS" ]; then
+            SCELTI=""
+            if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,fiba,* ]]; then
+              SCELTI="$GENIUS"
+            else
+              for C in ${GENIUS//,/ }; do if [[ ",$CAMPIONATI," == *",$C,"* ]]; then SCELTI="$SCELTI,$C"; fi; done
+              SCELTI="${SCELTI#,}"
+            fi
+            if [ -n "$SCELTI" ]; then
+              if [ -n "$STAGIONI" ]; then
+                for S in ${STAGIONI//,/ }; do python -m basket.genius --campionati "$SCELTI" --stagione "$S" || RC=1; done
+              else
+                python -m basket.genius --campionati "$SCELTI" || RC=1
+              fi
             fi
           fi
           # Solo su richiesta (campionati = foto): anagrafica e foto dei giocatori di Serie A e delle
