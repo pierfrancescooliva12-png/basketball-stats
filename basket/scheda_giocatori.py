@@ -6,6 +6,7 @@ la giustifica. Niente indicazioni su come difendere: quelle sono dello staff.
 Le foto restano sul sito LNP: si scaricano quando si prepara il PDF e si tengono solo nella
 cache locale (non vanno nel repository)."""
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from urllib.error import HTTPError
@@ -69,7 +70,7 @@ def foto_url(gid: str, info: dict, stagione: str) -> str:
     url = info.get("foto_url")
     if isinstance(url, str) and url.strip():     # NaN dei giocatori non ancora riscaricati: schema
         return url.strip()
-    if str(gid).startswith(("LBA", "LBF")):     # Serie A e femminile: solo l'indirizzo salvato
+    if not re.match(r"[A-Z]\d", str(gid)):       # altre leghe (LBA, LBF, ELP, GS…): solo l'indirizzo salvato
         return ""
     return f"http://lnp.webpont.com/team/images/player/{stagione}/{gid}.jpg"
 
