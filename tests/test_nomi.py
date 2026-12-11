@@ -16,6 +16,9 @@ def test_nome_breve():
         "Elachem Vigevano 1955": "Vigevano",
         "Fiorenzuola Bees": "Fiorenzuola",
         "SAE Scientifica-Soevis Legnano Knights": "Legnano",
+        # Argentina: la sigla della città tra parentesi non è il nome
+        "Quilmes (MDP)": "Quilmes",
+        "Barrio Jardin (T)": "Barrio Jardin",
     }
     for nome, breve in attesi.items():
         assert nome_breve(nome) == breve, nome

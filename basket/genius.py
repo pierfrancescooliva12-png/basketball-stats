@@ -235,6 +235,10 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
         stats["loghi"].update({k: v for k, v in g.get("loghi", {}).items() if v})
     db.save_calendario(conn, partite)
     conn.commit()
+    if partite and config.CAMPIONATI_GENIUS.get(camp, {}).get("calendario_intero"):
+        tolte = db.togli_partite_sparite(conn, camp, stagione, {g["gameid"] for g in partite})
+        if tolte:
+            log.info("%s: %d partite non più in calendario tolte", camp, tolte)
     gia = db.downloaded_ids(conn)
     oggi = (oggi or datetime.now(ZoneInfo("Europe/Rome")).date()).isoformat()
     for g in partite:

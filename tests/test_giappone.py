@@ -23,7 +23,8 @@ def test_calendario():
               + _voce("506634", "琉球", "A東京", ("", ""), "")
               + _voce("506592", "信州", "茨城", ("20", "0"), "").replace("</a>", "<span>不戦勝／不戦敗</span></a>")
               + "</ul>"
-              '<ul class="round-list" id="schedule-b2">' + _voce("507188", "福島", "愛媛") + "</ul>")
+              '<ul class="round-list" id="schedule-b2">' + _voce("507188", "福島", "愛媛")
+              + _voce("507999", "B.BLACK", "B.WHITE") + "</ul>")
     assert J.giorni_del_mese(pagina) == ["04", "11"]
     a, b, c = J.calendario_da_pagina(pagina, "bleague", "x2627", "2026-12-11")
     assert c["stato"] == "cancelled"
@@ -33,6 +34,10 @@ def test_calendario():
     assert a["loghi"][G.squadra_id("bleague", "Altiri Chiba")] == "https://www.bleague.jp/files/user/common/img/logo/2026/s/ac.png"
     assert (b["squadra_casa"], b["squadra_ospite"], b["stato"], b["punti_casa"]) == \
         ("Ryukyu Golden Kings", "Alvark Tokyo", "ready", None)
+    # B.ONE: stessa pagina, lista della seconda divisione (senza l'All-Star)
+    (d,) = J.calendario_da_pagina(pagina, "bone", "x2627", "2026-12-11")
+    assert (d["genius_id"], d["campionato"], d["squadra_casa"], d["squadra_ospite"]) == \
+        ("507188", "bone", "Fukushima Firebonds", "Ehime Orange Vikings")
 
 
 def _box(squadra, base):
@@ -103,3 +108,4 @@ def test_registrazione():
     G._carica_leghe()
     assert "bleague" in G.CALENDARI and "bleague" in G.SCARICATORI
     assert config.CAMPIONATI_GENIUS["bleague"]["calendario"] == "bleague"
+    assert config.CAMPIONATI_GENIUS["bone"]["calendario"] == "bleague" and config.famiglia("bone") == "bleague"

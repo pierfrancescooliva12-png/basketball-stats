@@ -88,6 +88,28 @@ def test_aggiorna_importa_solo_le_partite_giocate(tmp_path):
     assert G.aggiorna(conn, client, "prova_a", "x2627", cal, oggi=date(2026, 12, 11))["nuove"] == 0
 
 
+def test_partite_sparite_tolte_solo_con_calendario_intero(tmp_path, monkeypatch):
+    from datetime import date
+
+    from basket import config, db
+    conn = db.connect(tmp_path / "prova.sqlite")
+    vera = G.partita("prova", "prova_a", "x2627", 11, 1, "2026-11-01", "18:00", "Squadra Casa", "Squadra Ospite")
+    stella = G.partita("prova", "prova_a", "x2627", 13, 9, "2027-01-15", "18:00", "Bianchi", "Neri")
+    client = _Client({11: _fiba()})
+    G.aggiorna(conn, client, "prova_a", "x2627", [vera, stella], oggi=date(2026, 12, 11))
+    # senza «calendario_intero» la partita che sparisce dalla fonte resta
+    G.aggiorna(conn, client, "prova_a", "x2627", [vera], oggi=date(2026, 12, 11))
+    assert conn.execute("SELECT COUNT(*) FROM calendario").fetchone()[0] == 2
+    monkeypatch.setitem(config.CAMPIONATI_GENIUS, "prova_a", {"calendario_intero": True})
+    G.aggiorna(conn, client, "prova_a", "x2627", [vera], oggi=date(2026, 12, 11))
+    assert [r[0] for r in conn.execute("SELECT gameid FROM calendario")] == [vera["gameid"]]
+    nomi = {r[0] for r in conn.execute("SELECT nome FROM squadre")}
+    assert nomi == {"Squadra Casa", "Squadra Ospite"}       # le squadre dell'esibizione escono
+    # la partita già giocata resta anche se la fonte non la elenca più
+    G.aggiorna(conn, client, "prova_a", "x2627", [stella], oggi=date(2026, 12, 11))
+    assert vera["gameid"] in {r[0] for r in conn.execute("SELECT gameid FROM calendario")}
+
+
 def test_calendari_registrati_per_nome():
     @G.calendario("prova_registro")
     def _cal(client, scheda, stagione):

@@ -23,10 +23,12 @@ log = logging.getLogger(__name__)
 
 SITO = "https://www.bleague.jp"
 LEGA = "bleague"
-CALENDARIO = SITO + "/schedule/?year={anno}&mon={mese:02d}&day={giorno}&event=2&club=&tab=1&ha=&fb="
-MESE = SITO + "/schedule/?year={anno}&mon={mese:02d}&event=2&club=&tab=1&ha=&fb="
+CALENDARIO = SITO + "/schedule/?year={anno}&mon={mese:02d}&day={giorno}&event=2&club=&tab={tab}&ha=&fb="
+MESE = SITO + "/schedule/?year={anno}&mon={mese:02d}&event=2&club=&tab={tab}&ha=&fb="
 PARTITA = SITO + "/game_detail/?ScheduleKey={id}&tab=4"
 MESI = (9, 10, 11, 12, 1, 2, 3, 4, 5)
+# divisione del calendario della lega, per campionato: 1 = B.PREMIER, 2 = B.ONE
+DIVISIONI = {"bleague": 1, "bone": 2}
 
 # sigla giapponese del calendario -> nome della squadra (dalla lega, in inglese)
 SQUADRE = {
@@ -39,6 +41,15 @@ SQUADRE = {
     "大阪": "Osaka Evessa", "神戸": "Kobe Storks", "島根": "Shimane Susanoo Magic",
     "広島": "Hiroshima Dragonflies", "佐賀": "Saga Ballooners", "長崎": "Nagasaki Velca",
     "琉球": "Ryukyu Golden Kings",
+    # B.ONE
+    "青森": "Aomori Wat's", "岩手": "Iwate Big Bulls", "山形": "Yamagata Wyverns", "福島": "Fukushima Firebonds",
+    "越谷": "Koshigaya Alphas", "埼玉": "Saitama Broncos", "八王子": "Tokyo Hachioji Bee Trains",
+    "立川": "Tachikawa Dice", "東京U": "Tokyo United", "東京Z": "Earthfriends Tokyo Z",
+    "横浜EX": "Yokohama Excellence", "新潟": "Niigata Albirex BB", "金沢": "Kanazawa Samuraiz",
+    "福井": "Fukui Blowinds", "静岡": "Veltex Shizuoka", "岐阜": "Gifu Swoops", "FE名古屋": "Fighting Eagles Nagoya",
+    "奈良": "Bambitious Nara", "岡山": "Tryhoop Okayama", "香川": "Kagawa Five Arrows",
+    "徳島": "Tokushima Gambarous", "愛媛": "Ehime Orange Vikings", "福岡": "Rizing Zephyr Fukuoka",
+    "熊本": "Kumamoto Volters", "鹿児島": "Kagoshima Rebnise",
 }
 
 
@@ -59,8 +70,9 @@ def giorni_del_mese(testo: str) -> list[str]:
 
 
 def calendario_da_pagina(testo: str, campionato: str, stagione: str, data: str) -> list[dict]:
-    """Le partite B.PREMIER della pagina di un giorno (``data`` = AAAA-MM-GG)."""
-    m = re.search(r'<ul class="round-list" id="schedule-b1">(.*?)</ul>', testo, re.DOTALL)
+    """Le partite della divisione del campionato nella pagina di un giorno (``data`` = AAAA-MM-GG)."""
+    tab = DIVISIONI.get(campionato, 1)
+    m = re.search(rf'<ul class="round-list" id="schedule-b{tab}">(.*?)</ul>', testo, re.DOTALL)
     if not m:
         return []
     inizio = dt.date(2000 + int(stagione[1:3]), 9, 1)
@@ -69,6 +81,11 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str, data: str) 
     for gid, corpo in re.findall(r'<li class="list-item" id="(\d+)">(.*?)</li>', m.group(1), re.DOTALL):
         sigle = re.findall(r'class="team-name">([^<]+)<', corpo)
         if len(sigle) != 2:
+            continue
+        ignote = [x.strip() for x in sigle if x.strip() not in SQUADRE]
+        if ignote:
+            # All-Star, selezioni giovanili, partite di esibizione (o una squadra nuova da aggiungere)
+            log.info("bleague %s: squadre fuori dal campionato %s, partita esclusa", gid, ignote)
             continue
         casa, osp = squadra(sigle[0]), squadra(sigle[1])
         punti = re.findall(r'class="number (?:home|away)-score[^"]*"><span>(\d+)</span>', corpo)
@@ -92,13 +109,14 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str, data: str) 
 @G.calendario("bleague")
 def calendario(client, scheda: dict, stagione: str) -> list[dict]:
     anno = 2000 + int(stagione[1:3])
+    tab = DIVISIONI.get(scheda["codice"], 1)
     out, visti = [], set()
     for mese in MESI:
         a = anno if mese >= 7 else anno + 1
-        r = client.get(MESE.format(anno=anno, mese=mese))
+        r = client.get(MESE.format(anno=anno, mese=mese, tab=tab))
         r.raise_for_status()
         for giorno in giorni_del_mese(r.content.decode("utf-8", "replace")):
-            rg = client.get(CALENDARIO.format(anno=anno, mese=mese, giorno=giorno))
+            rg = client.get(CALENDARIO.format(anno=anno, mese=mese, giorno=giorno, tab=tab))
             rg.raise_for_status()
             data = f"{a}-{mese:02d}-{int(giorno):02d}"
             for g in calendario_da_pagina(rg.content.decode("utf-8", "replace"), scheda["codice"], stagione, data):

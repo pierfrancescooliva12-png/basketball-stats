@@ -49,17 +49,25 @@ CAMPIONATI_EURO = {"euroleague": "EuroLeague", "eurocup_a": "EuroCup - Gruppo A"
                    "eurocup_c": "EuroCup - Gruppo C", "eurocup_d": "EuroCup - Gruppo D"}
 # Altri campionati con le statistiche FIBA LiveStats (basket/genius.py). Per aggiungerne uno
 # basta una scheda qui e il suo calendario: codice -> {"nome", "famiglia", "femminile", "dettagliata"}.
+# «calendario_intero»: la fonte dà sempre tutta la stagione, quindi le partite da giocare che
+# spariscono (All-Star, esibizioni) si tolgono dal calendario.
 # «famiglia» raggruppa i campionati dello stesso paese (es. prima e seconda serie).
 CAMPIONATI_GENIUS: dict[str, dict] = {
     "plk": {"nome": "PLK (Polonia)", "famiglia": "pol", "calendario": "plk"},
     # la cronaca argentina non ha il tipo di tiro, di palla persa e di fallo
     "arg": {"nome": "Liga Nacional (Argentina)", "famiglia": "arg", "calendario": "arg", "dettagliata": False},
+    "arg2": {"nome": "Liga Argentina (Argentina)", "famiglia": "arg", "calendario": "arg", "dettagliata": False},
+    "argf": {"nome": "Liga Femenina (Argentina)", "famiglia": "argf", "calendario": "arg", "dettagliata": False,
+             "femminile": True},
     "isr": {"nome": "Winner League (Israele)", "famiglia": "isr", "calendario": "isr"},
     "bbl": {"nome": "BBL (Germania)", "famiglia": "ger", "calendario": "bbl"},
     "proa": {"nome": "ProA (Germania)", "famiglia": "ger", "calendario": "proa"},
     "aba": {"nome": "ABA League (Lega adriatica)", "famiglia": "aba", "calendario": "aba"},
     "nbb": {"nome": "NBB (Brasile)", "famiglia": "nbb", "calendario": "nbb"},
-    "bleague": {"nome": "B.League Premier (Giappone)", "famiglia": "bleague", "calendario": "bleague"},
+    "bleague": {"nome": "B.League Premier (Giappone)", "famiglia": "bleague", "calendario": "bleague",
+                "calendario_intero": True},
+    "bone": {"nome": "B.League B.ONE (Giappone)", "famiglia": "bleague", "calendario": "bleague",
+             "calendario_intero": True},
     "gbl": {"nome": "Stoiximan GBL (Grecia)", "famiglia": "gbl", "calendario": "gbl"},
     "lnb": {"nome": "LNB Betclic Élite (Francia)", "famiglia": "lnb", "calendario": "lnb"},
     "lnb2": {"nome": "LNB Élite 2 (Francia)", "famiglia": "lnb", "calendario": "lnb"},

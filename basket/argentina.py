@@ -26,6 +26,8 @@ log = logging.getLogger(__name__)
 
 SITO = "https://www.laliganacional.com.ar"
 LEGA = "arg"
+# sezione del sito per campionato: Liga Nacional, Liga Argentina (seconda serie), Liga Femenina
+SEZIONI = {"arg": "laliga", "arg2": "laligaargentina", "argf": "lfb"}
 _DEC = json.JSONDecoder()
 
 
@@ -53,6 +55,7 @@ def _nome_squadra(s: str) -> str:
 
 def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dict]:
     """Le partite della pagina del calendario nel formato di :func:`genius.partita`."""
+    lega = "argf" if campionato == "argf" else LEGA    # squadre femminili con lo stesso nome di quelle maschili
     righe = []
     for r in _RIGA.findall(testo):
         sq, punti, data, link = _SQUADRA.findall(r), _PUNTI.findall(r), _DATA.search(r), _LINK.search(r)
@@ -74,11 +77,11 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dic
         giornata = giocate[id_c] = giocate.get(id_c, 0) + 1
         giocate[id_o] = giocate.get(id_o, 0) + 1
         finita = len(x["punti"]) == 2 and sum(x["punti"]) > 0
-        r = G.partita(LEGA, campionato, stagione, f"{id_c}-{id_o}-{n}", giornata, x["data"], x["ora"],
+        r = G.partita(lega, campionato, stagione, f"{id_c}-{id_o}-{n}", giornata, x["data"], x["ora"],
                       casa, osp, stato="finished" if finita else "ready",
                       punti_casa=x["punti"][0] if finita else None,
                       punti_ospite=x["punti"][1] if finita else None,
-                      loghi={G.squadra_id(LEGA, nome): SITO + s
+                      loghi={G.squadra_id(lega, nome): SITO + s
                              for nome, s in zip((casa, osp), x["scudi"][:2], strict=False)})
         r["url"] = x["url"]
         r["arg_casa"], r["arg_ospite"] = int(id_c), int(id_o)
@@ -89,7 +92,8 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dic
 @G.calendario("arg")
 def calendario(client, scheda: dict, stagione: str) -> list[dict]:
     dal, al = _periodo(stagione)
-    r = client.get(f"{SITO}/laliga/fixture", params={"handler": "ProximosPartidos", "fechaInicio": dal,
+    sezione = SEZIONI.get(scheda["codice"], "laliga")
+    r = client.get(f"{SITO}/{sezione}/fixture", params={"handler": "ProximosPartidos", "fechaInicio": dal,
                                                      "fechaFin": al})
     r.raise_for_status()
     return calendario_da_pagina(r.text, scheda["codice"], stagione)

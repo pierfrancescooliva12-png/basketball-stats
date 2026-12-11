@@ -264,6 +264,30 @@ def togli_doppioni_calendario(conn, campionato: str, stagione: str) -> int:
     return len(via)
 
 
+def togli_partite_sparite(conn, campionato: str, stagione: str, gameids: set[str]) -> int:
+    """Toglie dal calendario le partite da giocare che la fonte non pubblica più (es. All-Star o
+    esibizioni escluse dopo), con le loro previsioni e le squadre rimaste senza partite in nessun
+    campionato. Solo per le fonti che danno sempre il calendario intero. Righe tolte."""
+    rows = conn.execute(
+        "SELECT c.partita_id, c.gameid FROM calendario c LEFT JOIN partite p USING (partita_id) "
+        "WHERE c.campionato_id = ? AND c.stagione = ? AND p.partita_id IS NULL "
+        "AND COALESCE(c.stato, '') != 'finished'",
+        (campionato, stagione)).fetchall()
+    via = [r[0] for r in rows if r[1] not in gameids]
+    if not via:
+        return 0
+    conn.executemany("DELETE FROM calendario WHERE partita_id = ?", [(x,) for x in via])
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'previsioni'").fetchone():
+        conn.executemany("DELETE FROM previsioni WHERE partita_id = ?", [(x,) for x in via])
+    conn.execute(
+        "DELETE FROM squadre WHERE campionato_id = ? AND squadra_id NOT IN ("
+        "SELECT squadra_casa_id FROM calendario UNION SELECT squadra_ospite_id FROM calendario "
+        "UNION SELECT squadra_casa_id FROM partite UNION SELECT squadra_ospite_id FROM partite "
+        "UNION SELECT squadra_id FROM box_squadra)", (campionato,))
+    conn.commit()
+    return len(via)
+
+
 def downloaded_ids(conn) -> set[str]:
     return {r[0] for r in conn.execute("SELECT partita_id FROM partite")}
 

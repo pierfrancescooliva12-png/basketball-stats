@@ -29,10 +29,21 @@ def test_calendario_con_codici_stabili():
     assert (a["squadra_casa"], a["squadra_ospite"]) == ("Lanús", "Gimnasia (CR)")
     assert (a["data"], a["ora"], a["stato"], a["punti_casa"], a["punti_ospite"]) == ("2026-09-28", "22:05", "finished", 74, 92)
     assert cal[1]["stato"] == "ready" and cal[1]["punti_casa"] is None
+    # femminile: stessa pagina, squadre con codici distinti da quelle maschili omonime
+    f = A.calendario_da_pagina(pagina, "argf", "x2627")[0]
+    assert f["lega"] == "argf" and f["squadra_casa_id"] != a["squadra_casa_id"]
+
     assert [g["giornata"] for g in cal] == [1, 2, 3]
     assert a["url"].endswith("/laliga/partido/v2uno==/a-vs-b")
     assert a["loghi"][G.squadra_id("arg", "Lanús")].endswith("/escudos/1/10")
     assert A._periodo("x2627") == ("2026-08-01", "2027-07-31")
+
+
+def test_sezioni_e_schede():
+    assert A.SEZIONI == {"arg": "laliga", "arg2": "laligaargentina", "argf": "lfb"}
+    from basket import config
+    assert config.famiglia("arg2") == "arg" and config.CAMPIONATI_GENIUS["argf"].get("femminile")
+    assert "argf" in config.FEMMINILI and "arg2" not in config.FEMMINILI
 
 
 def _giocatore(id_eq, id_g, dorsale, nome, punti, quintetto):
