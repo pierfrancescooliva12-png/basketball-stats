@@ -107,7 +107,9 @@ def tabellino(fiba: dict, lega: str, nomi: tuple[str, str] | None = None) -> dic
             if not riga["minuti"] and not any(v for c, v in riga.items() if c != "valutazione"):
                 continue                                  # a referto ma non entrato
             giocatori.append({
-                "giocatore_id": giocatore_id(lega, p.get("firstName", ""), p.get("familyName", "")),
+                # «assistId»: codice già pronto, per le leghe con nomi abbreviati (possibili omonimi)
+                "giocatore_id": p.get("assistId") or giocatore_id(lega, p.get("firstName", ""),
+                                                                   p.get("familyName", "")),
                 "nome": f"{p.get('firstName', '')} {p.get('familyName', '')}".strip(),
                 "numero": p.get("shirtNumber"), "quintetto": bool(p.get("starter")), "oer": None, **riga})
         sq = {"rimb_off": t.get("tot_sReboundsTeamOffensive") or 0,
@@ -208,7 +210,7 @@ def scaricatore(nome: str):
 
 def _carica_leghe() -> None:
     """Importa i moduli delle leghe, che registrano calendari e scaricatori."""
-    from . import argentina, bbl, israele, plk, proa  # noqa: F401
+    from . import aba, argentina, bbl, brasile, israele, plk, proa  # noqa: F401
 
 
 def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None,

@@ -57,6 +57,8 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "isr": {"nome": "Winner League (Israele)", "famiglia": "isr", "calendario": "isr"},
     "bbl": {"nome": "BBL (Germania)", "famiglia": "ger", "calendario": "bbl"},
     "proa": {"nome": "ProA (Germania)", "famiglia": "ger", "calendario": "proa"},
+    "aba": {"nome": "ABA League (Lega adriatica)", "famiglia": "aba", "calendario": "aba"},
+    "nbb": {"nome": "NBB (Brasile)", "famiglia": "nbb", "calendario": "nbb"},
 }
 CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
               | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})

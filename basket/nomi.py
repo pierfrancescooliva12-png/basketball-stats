@@ -5,7 +5,7 @@ Dal nome ufficiale si tolgono sponsor e parole generiche e resta la città o il 
 Prendere solo l'ultima parola darebbe "Basket".
 """
 
-GENERICI = {"basket", "pallacanestro", "basketball", "knights", "bees", "sharks", "academy",
+GENERICI = {"basket", "pallacanestro", "basketball", "basquete", "knights", "bees", "sharks", "academy",
             "brianza"}
 # nomi ufficiali in cui la regola non basta
 FISSI = {"Virtus Roma GVM": "Virtus Roma",
@@ -17,9 +17,19 @@ FISSI = {"Virtus Roma GVM": "Virtus Roma",
          "Tofas Bursa": "Tofas", "U-BT Cluj": "Cluj", "Hapoel JLM": "Hapoel Jerusalem", "Le Mans Sarthe": "Le Mans",
          "Cedevita Olimp": "Cedevita Olimpija", "Maxima Roma": "Maxima Roma", "Riga Zelli": "Riga",
          "Turk Telekom": "Turk Telekom", "Cosea JL Bourg": "Bourg", "Reyer Venice": "Reyer Venezia",
-         "Derthona": "Derthona Tortona"}
+         "Derthona": "Derthona Tortona",
+         # ABA League: lo sponsor è in fondo al nome
+         "Spartak Office Shoes": "Spartak", "Borac Mozzart": "Borac", "FMP MrBit": "FMP",
+         "Igokea m:tel": "Igokea", "HKK Široki TT Kabeli": "Široki", "Partizan Mozzart Bet": "Partizan",
+         "Budućnost VOLI": "Budućnost", "SC Derby": "SC Derby", "Mega Superbet": "Mega",
+         "Cedevita Olimpija": "Cedevita Olimpija", "Crvena zvezda Meridianbet": "Crvena Zvezda",
+         "Bosna BH Telecom": "Bosna", "Dubai Basketball": "Dubai",
+         # NBB (Brasile)
+         "CAIXA/Brasília Basquete": "Brasília", "Itatiaiuçu Cruzeiro Basquete": "Cruzeiro",
+         "Minas Storm": "Minas", "Ceisc/União Corinthians": "União Corinthians",
+         "Basquete Cearense": "Cearense", "Sesi Franca": "Franca"}
 # la città è di due parole: "San Severo", "Reggio Calabria", "Piazza Armerina", "Napoli Est"
-PRIMA = {"san", "santa", "sant'", "santo", "reggio", "piazza", "porto", "castel", "borgo"}
+PRIMA = {"san", "santa", "sant'", "santo", "são", "reggio", "piazza", "porto", "castel", "borgo"}
 DOPO = {"est", "ovest", "nord", "sud"}
 
 

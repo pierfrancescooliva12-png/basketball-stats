@@ -217,7 +217,11 @@ def abbina(fiba: dict, box: dict) -> dict[str, dict[int, str]]:
         for g in box[lato]["giocatori"]:
             per_cognome.setdefault(_norm(g["nome"].split(" ")[-1]), []).append(g["giocatore_id"])
         mappa = {}
+        ids = {g["giocatore_id"] for g in box[lato]["giocatori"]}
         for n, p in fiba["tm"][k]["pl"].items():
+            if p.get("assistId") in ids:            # codice già pronto: niente abbinamento per nome
+                mappa[int(n)] = p["assistId"]
+                continue
             fam, first = _norm(p.get("familyName")), _norm(p.get("firstName"))
             # nome e cognome composti (es. «Marcos Nicolas» «Delia»): prima e ultima parola,
             # come nel nome del tabellino
