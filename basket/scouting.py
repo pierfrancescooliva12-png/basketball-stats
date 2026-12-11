@@ -175,7 +175,7 @@ def _next_game(conn, squadra_id: int, stagione: str) -> str | None:
            JOIN squadre so ON so.squadra_id = c.squadra_ospite_id
            WHERE c.stagione = ? AND (c.squadra_casa_id = ? OR c.squadra_ospite_id = ?)
              AND c.stato != 'finished'
-           ORDER BY c.data, c.ora LIMIT 1""", (stagione, squadra_id, squadra_id)).fetchone()
+           ORDER BY c.data IS NULL, c.data, c.ora LIMIT 1""", (stagione, squadra_id, squadra_id)).fetchone()
     if not row:
         return None
     data, ora, giornata, casa, ospite = row

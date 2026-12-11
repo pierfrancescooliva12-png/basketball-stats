@@ -184,8 +184,9 @@ def _bar(pos, width):
 def _header(r, prossima, S, width, stagione_label=config.STAGIONE_LABEL):
     meta = f"report del {date.today().strftime('%d/%m/%Y')}"
     if prossima:
-        meta = (f"{prossima['giornata']}ª giornata · {prossima['data'][8:10]}/{prossima['data'][5:7]} "
-                f"{prossima['ora'] or ''} · {prossima['casa']} – {prossima['ospite']}")
+        d = prossima.get("data")
+        quando = f"{d[8:10]}/{d[5:7]} {prossima.get('ora') or ''}" if d else "data da definire"
+        meta = (f"{prossima['giornata']}ª giornata · {quando} · {prossima['casa']} – {prossima['ospite']}")
         pv = prossima.get("previsione")
         if pv:
             p_team = pv["prob_casa"] if prossima["casa"] == r.squadra else 1 - pv["prob_casa"]
