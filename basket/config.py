@@ -53,6 +53,27 @@ FUORI_LNP = set(CAMPIONATI_LBA) | FEMMINILI | set(CAMPIONATI_EURO)
 # cronaca con il tipo di tiro, di palla persa e di fallo (Le azioni nel dettaglio)
 CRONACA_DETTAGLIATA = set(CAMPIONATI_LBA) | FEMMINILI
 
+# Gruppi di campionati che la piattaforma tiene in memoria insieme: si apre solo il gruppo del
+# campionato scelto, così la memoria non cresce con il numero di leghe. Un club in campionato e
+# in coppa resta nello stesso gruppo (Serie A con EuroLeague ed EuroCup).
+FAMIGLIE = {
+    "lnp": tuple(CAMPIONATI_LNP),
+    "lba": tuple(CAMPIONATI_LBA) + tuple(CAMPIONATI_EURO),
+    "lbf": tuple(CAMPIONATI_LBF),
+}
+
+
+def famiglia(campionato_id: str) -> str:
+    """Il gruppo di un campionato (un campionato sconosciuto fa gruppo a sé)."""
+    for nome, camps in FAMIGLIE.items():
+        if campionato_id in camps:
+            return nome
+    return campionato_id
+
+
+def campionati_famiglia(nome: str) -> tuple[str, ...]:
+    return FAMIGLIE.get(nome, (nome,))
+
 SITE_BASE = "https://www.legapallacanestro.com"
 DOMINO_URL = "https://lnpstat.domino.it/getstatisticsfiles"
 

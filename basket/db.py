@@ -167,6 +167,32 @@ def connect(path: Path | str = config.DB_PATH, readonly: bool = False) -> sqlite
     return conn
 
 
+# tabelle con le partite: per ognuna come restringerla ai campionati scelti
+_PER_CAMPIONATO = {
+    "partite": "campionato_id IN ({c})",
+    "calendario": "campionato_id IN ({c})",
+    "previsioni": "campionato_id IN ({c})",
+    "box_squadra": "partita_id IN (SELECT partita_id FROM main.partite WHERE campionato_id IN ({c}))",
+    "box_giocatore": "partita_id IN (SELECT partita_id FROM main.partite WHERE campionato_id IN ({c}))",
+    "pbp_qualita": "partita_id IN (SELECT partita_id FROM main.partite WHERE campionato_id IN ({c}))",
+}
+
+
+def limita(conn: sqlite3.Connection, campionati) -> sqlite3.Connection:
+    """La connessione vede solo le partite dei campionati scelti: viste temporanee con lo stesso
+    nome delle tabelle (in SQLite hanno la precedenza), anche su un database in sola lettura.
+    Squadre, giocatori e anagrafica restano interi."""
+    camps = [str(c) for c in campionati]
+    elenco = ",".join("'" + c.replace("'", "''") + "'" for c in camps)
+    esistenti = {r[0] for r in conn.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
+    for tabella, filtro in _PER_CAMPIONATO.items():
+        if tabella in esistenti:
+            conn.execute(f"DROP VIEW IF EXISTS temp.{tabella}")
+            conn.execute(f"CREATE TEMP VIEW {tabella} AS SELECT * FROM main.{tabella} "
+                         f"WHERE {filtro.format(c=elenco)}")
+    return conn
+
+
 def partita_id(season: str, gameid: str) -> str:
     return f"{season}_{gameid}"
 

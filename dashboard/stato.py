@@ -91,11 +91,23 @@ def loghi_piccoli(squadre: tuple) -> dict:
     return {s: memo.get(s) for s in squadre}
 
 
-# una sola stagione in memoria: due insieme (circa 240 MB in più) superano i 512 MB del server
-@st.cache_resource(show_spinner="Preparo le analisi…", max_entries=1)
-def contesto(db_mtime: float, stagione: str) -> Contesto:
+@st.cache_resource(max_entries=2)
+def indice(db_mtime: float, stagione: str) -> pd.DataFrame:
+    """Le squadre della stagione con il loro campionato (squadra_id, squadra, campionato_id), senza
+    caricare le analisi: serve a scegliere il campionato e quindi il gruppo da aprire."""
+    return pd.read_sql_query(
+        "SELECT DISTINCT b.squadra_id, COALESCE(s.nome, CAST(b.squadra_id AS TEXT)) AS squadra, "
+        "p.campionato_id FROM box_squadra b JOIN partite p USING (partita_id) "
+        "LEFT JOIN squadre s ON s.squadra_id = b.squadra_id WHERE p.stagione = ?",
+        db.connect(config.DB_PATH, readonly=True), params=(stagione,))
+
+
+# un gruppo di campionati per volta (config.FAMIGLIE): con tutte le leghe insieme la memoria
+# del server non basterebbe. Ne restano aperti al massimo tre (ad esempio LNP, Serie A e femminile)
+@st.cache_resource(show_spinner="Preparo le analisi…", max_entries=3)
+def contesto(db_mtime: float, stagione: str, famiglia: str | None = None) -> Contesto:
     from basket import precalcolo
-    ctx = Contesto(db.connect(config.DB_PATH, readonly=True), stagione)
+    ctx = Contesto(db.connect(config.DB_PATH, readonly=True), stagione, famiglia)
     if not precalcolo.carica(ctx):      # analisi preparate all'avvio (render_start.sh)
         _ = ctx.players, ctx.profile    # calcolo iniziale
     return ctx

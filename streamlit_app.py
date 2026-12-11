@@ -10,7 +10,7 @@ import streamlit as st
 
 from basket import accesso, config, genere, scouting
 from dashboard import pagine
-from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, secrets,
+from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, indice, secrets,
                              stagioni_disponibili, tema_club)
 from dashboard.ui import esc, inject_css, tip, topbar
 
@@ -80,24 +80,26 @@ barra = st.container()
 # contenitore con chiave: su telefono i filtri stanno su due colonne (dashboard/ui.py)
 f0, f1, f2, f3, f4 = st.container(key="filtri").columns([1, 1.25, 1.6, 1.8, 0.9], vertical_alignment="bottom")
 stagione = f0.selectbox("Stagione", stagioni, format_func=config.STAGIONI.get, key="f_stag")
-ctx = contesto(mtime, stagione)
-bs = ctx.bs
-if bs.empty:
+# le squadre della stagione con il loro campionato (senza caricare le analisi): le analisi si
+# aprono dopo, solo per il gruppo di campionati di quello scelto (config.FAMIGLIE)
+ind = indice(mtime, stagione)
+if ind.empty:
     st.warning("Nessuna partita nel database per la stagione scelta.")
     st.stop()
 
 # Squadra del club dell'utente
 if utente.get("club") and "squadra_id" not in utente:
-    trovate = scouting.find_team(ctx.conn, utente["club"])
+    from basket import db as _db
+    trovate = scouting.find_team(_db.connect(config.DB_PATH, readonly=True), utente["club"])
     utente["squadra_id"] = trovate[0][0] if len(trovate) == 1 else None
 # demo e amministratore senza club: la squadra si sceglie nella Home
 if (utente.get("demo") or not utente.get("club")) and st.session_state.get("mia_demo") is not None:
     utente["squadra_id"] = st.session_state["mia_demo"]
 
-camp_disp = [c for c in config.CAMPIONATI if c in set(bs["campionato_id"])]
+camp_disp = [c for c in config.CAMPIONATI if c in set(ind["campionato_id"])]
 mia_id = utente.get("squadra_id")
-mia_camp = (bs.loc[bs["squadra_id"] == mia_id, "campionato_id"].iloc[0]
-            if mia_id in set(bs["squadra_id"]) else None)
+mia_camp = (ind.loc[ind["squadra_id"] == mia_id, "campionato_id"].iloc[0]
+            if mia_id in set(ind["squadra_id"]) else None)
 pagina = nav.url_path
 entrata = st.session_state.get("_pagina") != pagina
 st.session_state["_pagina"] = pagina
@@ -109,8 +111,8 @@ club_fisso = bool(utente.get("club")) and not utente.get("demo") and mia_camp is
 mie_camp = {mia_camp: mia_id} if mia_camp is not None else {}
 if mia_camp is not None:
     from basket import competizioni
-    _pc = ctx.profile.set_index("squadra_id")["campionato_id"]
-    for _sid in competizioni.collegate(ctx.profile, mia_id):
+    _pc = ind.drop_duplicates("squadra_id").set_index("squadra_id")["campionato_id"]
+    for _sid in competizioni.collegate(ind.drop_duplicates("squadra_id"), mia_id):
         mie_camp.setdefault(_pc[_sid], _sid)
 if club_fisso:
     camp_disp = [c for c in camp_disp if c in mie_camp]
@@ -121,8 +123,8 @@ if st.session_state.get("f_camp") not in camp_disp:
     camp_default = camp_disp[0]
     if qp.get("campionato") in camp_disp and not club_fisso:
         camp_default = qp["campionato"]
-    elif utente.get("squadra_id") in set(bs["squadra_id"]):
-        camp_default = bs.loc[bs["squadra_id"] == utente["squadra_id"], "campionato_id"].iloc[0]
+    elif utente.get("squadra_id") in set(ind["squadra_id"]):
+        camp_default = ind.loc[ind["squadra_id"] == utente["squadra_id"], "campionato_id"].iloc[0]
     st.session_state["f_camp"] = camp_default
 camp = f1.selectbox("Campionato", camp_disp, format_func=lambda c: config.CAMPIONATI[c],
                     key="f_camp", disabled=club_fisso and len(camp_disp) < 2,
@@ -132,6 +134,8 @@ camp = f1.selectbox("Campionato", camp_disp, format_func=lambda c: config.CAMPIO
 if camp in mie_camp and mie_camp[camp] != mia_id:      # la squadra del club nell'altra competizione
     mia_id = mie_camp[camp]
     utente = {**utente, "squadra_id": mia_id}
+ctx = contesto(mtime, stagione, config.famiglia(camp))
+bs = ctx.bs
 genere.imposta(camp in config.FEMMINILI)        # testi al femminile per i campionati LBF
 players = ctx.players[ctx.players["campionato_id"] == camp]
 profile = ctx.profile[ctx.profile["campionato_id"] == camp]

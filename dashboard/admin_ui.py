@@ -36,8 +36,14 @@ def _sito() -> str:
         return SITO
 
 
+def _tutte(a: App):
+    """Le squadre di tutti i campionati della stagione (le analisi aperte sono solo di un gruppo)."""
+    from dashboard.stato import indice
+    return indice(a.mtime, a.stagione).drop_duplicates("squadra_id")
+
+
 def _squadre(a: App) -> list[str]:
-    nomi = a.ctx.bs.drop_duplicates("squadra_id")[["squadra", "campionato_id"]]
+    nomi = _tutte(a)[["squadra", "campionato_id"]]
     nomi = nomi.assign(c=nomi["campionato_id"].map(config.CAMPIONATI))
     return [f"{r.squadra} · {r.c}" for r in nomi.sort_values(["c", "squadra"]).itertuples()]
 
@@ -269,7 +275,7 @@ def _gestisci(a: App, da_secrets: dict, da_db: dict):
 
 def _brand(a: App):
     section("Brand dei club", "logo e colori della squadra sulla piattaforma e sull'accesso")
-    nomi = dict(a.ctx.bs.drop_duplicates("squadra_id")[["squadra_id", "squadra"]].values.tolist())
+    nomi = dict(_tutte(a)[["squadra_id", "squadra"]].values.tolist())
     ordine = sorted(nomi, key=lambda s: nomi[s])
     mia = a.utente.get("squadra_id")
     sid = st.selectbox("Squadra", ordine, index=ordine.index(mia) if mia in ordine else None,

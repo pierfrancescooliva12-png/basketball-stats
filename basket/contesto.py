@@ -14,9 +14,14 @@ from . import previsioni as F
 
 
 class Contesto:
-    def __init__(self, conn, stagione: str = config.STAGIONE):
+    def __init__(self, conn, stagione: str = config.STAGIONE, famiglia: str | None = None):
+        """famiglia: solo i campionati di quel gruppo (config.FAMIGLIE); None = tutti. Con un
+        gruppo la connessione va dedicata a questo contesto (vede solo quelle partite)."""
         self.conn = conn
         self.stagione = stagione
+        self.famiglia = famiglia
+        if famiglia is not None:
+            db.limita(conn, config.campionati_famiglia(famiglia))
 
     # ---------------------------------------------------------------- box score
     @cached_property
