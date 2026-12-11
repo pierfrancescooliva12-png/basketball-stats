@@ -24,10 +24,33 @@ log = logging.getLogger(__name__)
 
 LEGA = "lnb"
 API = "https://embed-api.eui.connect.sportradar.com/v1/embed/12/"
+# Lo stesso servizio serve altre leghe, ognuna con il suo codice sito: Austria (Superliga 260,
+# Superliga femminile 261) e Finlandia (Korisliiga e Naisten Korisliiga, sito 322, con il codice
+# della stagione). Senza codice della stagione il servizio dà quella in corso.
+SITI = {"atsl": 260, "atslf": 261, "fikl": 322, "fiklf": 322}
+LEGHE = {"atsl": "aut", "atslf": "autf", "fikl": "fin", "fiklf": "finf"}   # codici delle squadre: dentro la lega
+CORRENTE = {"atsl": "x2627", "atslf": "x2627"}
+SITI_WEB = {"atsl": "https://www.basketballaustria.at/index.html?bewerb=260",
+            "atslf": "https://www.basketballaustria.at/index.html?bewerb=261",
+            "fikl": "https://basket.fi/sarjat/sarjat/korisliiga/",
+            "fiklf": "https://basket.fi/sarjat/sarjat/naisten-korisliiga/"}
+
+
+def _api(campionato: str) -> str:
+    sito = SITI.get(campionato)
+    return f"https://embed-api.eui.connect.sportradar.com/v1/embed/{sito}/" if sito else API
+
+
+def _locale(campionato: str) -> str:
+    return "en" if campionato in SITI else "fr"
+
+
 # codice della stagione nel servizio, per campionato (Betclic Élite, Élite 2) e stagione
 STAGIONI = {
     "lnb": {"x2627": "4e3b2f66-6a4c-11f1-a5ad-25baed35874f", "x2526": "df310a05-51ad-11f0-bd89-c735508e1e09"},
     "lnb2": {"x2627": "95e6448b-6a4c-11f1-a9a9-4739aa510fe1"},
+    "fikl": {"x2627": "12a43729-9bb6-11f1-9fef-97a68955b80f"},
+    "fiklf": {"x2627": "d8401af6-a1ed-11f1-9649-4f3837a57c22"},
 }
 PAGINE = {"lnb": "elite", "lnb2": "elite-2"}
 
@@ -56,6 +79,7 @@ def _giornata(testo: str | None) -> int:
 
 def calendario_da_elenco(partite: list[dict], campionato: str, stagione: str) -> list[dict]:
     """Le partite dell'elenco del servizio nel formato del calendario ASSIST."""
+    lega = LEGHE.get(campionato, LEGA)
     out = []
     for x in partite:
         squadre = {c.get("isHome"): c for c in x.get("competitors") or []}
@@ -68,24 +92,30 @@ def calendario_da_elenco(partite: list[dict], campionato: str, stagione: str) ->
         punti = {}
         if finita and str(casa.get("score") or "").isdigit() and str(ospite.get("score") or "").isdigit():
             punti = {"punti_casa": int(casa["score"]), "punti_ospite": int(ospite["score"])}
-        r = G.partita(LEGA, campionato, stagione, x["fixtureId"], _giornata(x.get("round")),
+        r = G.partita(lega, campionato, stagione, x["fixtureId"], _giornata(x.get("round")),
                       quando[:10] or None, quando[11:16] or None, casa["name"], ospite["name"],
                       stato="finished" if finita else "ready", palazzetto=x.get("venue"),
-                      loghi={G.squadra_id(LEGA, casa["name"]): casa.get("logo"),
-                             G.squadra_id(LEGA, ospite["name"]): ospite.get("logo")}, **punti)
-        r["url"] = f"https://www.lnb.fr/{PAGINE.get(campionato, 'elite')}/game-center?fixtureId={x['fixtureId']}"
+                      loghi={G.squadra_id(lega, casa["name"]): casa.get("logo"),
+                             G.squadra_id(lega, ospite["name"]): ospite.get("logo")}, **punti)
+        r["url"] = SITI_WEB.get(campionato) or \
+            f"https://www.lnb.fr/{PAGINE.get(campionato, 'elite')}/game-center?fixtureId={x['fixtureId']}"
         out.append(r)
     return out
 
 
 @G.calendario("lnb")
 def calendario(client, scheda: dict, stagione: str) -> list[dict]:
-    sid = STAGIONI.get(scheda["codice"], {}).get(stagione)
-    if not sid:
+    camp = scheda["codice"]
+    sid = STAGIONI.get(camp, {}).get(stagione)
+    if sid:
+        filtro = f"seasonId={sid}&"
+    elif CORRENTE.get(camp) == stagione:
+        filtro = ""                                   # la stagione in corso
+    else:
         return []
     viste: dict[str, dict] = {}
     for sub in ("", "&sub=RESULTS"):
-        r = client.get(f"{API}fixtures?seasonId={sid}&locale=fr{sub}")
+        r = client.get(f"{_api(camp)}fixtures?{filtro}locale={_locale(camp)}{sub}")
         r.raise_for_status()
         for x in (r.json().get("data") or {}).get("fixtures") or []:
             viste[x.get("fixtureId")] = x
@@ -280,7 +310,8 @@ def scarica(client, g: dict) -> dict | None:
         raise ValueError("partita non ancora finita")
     parti = []
     for sub in ("", "&sub=pbp"):
-        r = client.get(f"{API}fixture_detail?fixtureId={g['genius_id']}&locale=fr{sub}")
+        r = client.get(f"{_api(g['campionato'])}fixture_detail?fixtureId={g['genius_id']}"
+                       f"&locale={_locale(g['campionato'])}{sub}")
         if r.status_code == 404:
             return None
         r.raise_for_status()

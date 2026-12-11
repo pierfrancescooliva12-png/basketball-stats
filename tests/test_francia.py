@@ -118,3 +118,15 @@ def test_partita_di_oggi_non_finita():
     import pytest
     with pytest.raises(ValueError, match="non ancora finita"):
         F.scarica(None, {"genius_id": "x", "stato": "ready"})
+
+
+def test_austria_e_finlandia():
+    G._carica_leghe()
+    assert F._api("atsl").endswith("/embed/260/") and F._api("lnb") == F.API
+    assert (F._locale("fikl"), F._locale("lnb")) == ("en", "fr")
+    for camp, lega in (("atsl", "aut"), ("atslf", "autf"), ("fikl", "fin"), ("fiklf", "finf")):
+        assert config.CAMPIONATI_GENIUS[camp]["calendario"] == "lnb"
+        g = F.calendario_da_elenco([_fixture("a", 3)], camp, "x2627")[0]
+        assert g["lega"] == lega and g["campionato"] == camp
+        assert g["loghi"][G.squadra_id(lega, "Nanterre")] == "https://x/ntr.png"
+    assert config.CAMPIONATI_GENIUS["atslf"]["femminile"] and config.CAMPIONATI_GENIUS["fiklf"]["femminile"]

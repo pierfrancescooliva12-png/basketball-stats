@@ -71,3 +71,20 @@ def test_svezia_registrata():
     G._carica_leghe()
     assert G.CALENDARI["sbl"] is hosted.CALENDARI["sbl"] and G.CALENDARI["sbld"] is hosted.CALENDARI["sbld"]
     assert config.CAMPIONATI_GENIUS["sbld"]["femminile"] and not config.CAMPIONATI_GENIUS["sbl"].get("femminile")
+
+
+def test_turni_wbbl():
+    W = "https://hosted.dcd.shared.geniussports.com/WBBL/en/competition/49542"
+    t = (f'<a href="{W}/schedule?phaseName=Championship&amp;roundNumber=1&amp;">1</a>'
+         f'<a href="{W}/schedule?phaseName=Championship&amp;roundNumber=2&amp;">2</a>'
+         f'<a href="{W}/schedule?phaseName=Championship&amp;roundNumber=0&amp;">tutti</a>')
+    assert hosted.turni(t) == {"phaseName=Championship&roundNumber=1": 1, "phaseName=Championship&roundNumber=2": 2}
+    assert hosted.turni(GIRONI) == {}
+    assert "wbbl" in hosted.PER_TURNO and "enbl" not in hosted.PER_TURNO
+
+
+def test_leghe_britanniche_registrate():
+    G._carica_leghe()
+    for lega in ("wbbl", "nbl1"):
+        assert G.CALENDARI[lega] is hosted.CALENDARI[lega]
+    assert config.CAMPIONATI_GENIUS["wbbl"]["femminile"] and not config.CAMPIONATI_GENIUS["nbl1"].get("femminile")

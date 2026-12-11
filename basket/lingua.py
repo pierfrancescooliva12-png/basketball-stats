@@ -230,7 +230,7 @@ def nomi_del_contesto(ctx, squadre) -> list[str]:
 
 
 _PAESI = {"giappone": "Japan", "grecia": "Greece", "francia": "France", "germania": "Germany",
-          "polonia": "Poland", "israele": "Israel", "brasile": "Brazil", "inghilterra": "England",
+          "polonia": "Poland", "israele": "Israel", "brasile": "Brazil", "inghilterra": "England", "regno unito": "United Kingdom",
           "lega adriatica": "Adriatic League", "argentina": "Argentina", "spagna": "Spain",
           "turchia": "Turkey", "lituania": "Lithuania", "australia": "Australia", "corea": "Korea",
           "filippine": "Philippines", "porto rico": "Puerto Rico", "canada": "Canada", "europa": "Europe",
@@ -239,7 +239,7 @@ _PAESI = {"giappone": "Japan", "grecia": "Greece", "francia": "France", "germani
           "serbia": "Serbia", "croazia": "Croatia", "slovenia": "Slovenia", "montenegro": "Montenegro",
           "cechia": "Czechia", "ungheria": "Hungary", "finlandia": "Finland", "danimarca": "Denmark",
           "austria": "Austria", "portogallo": "Portugal", "belgio": "Belgium", "olanda": "Netherlands",
-          "paesi bassi": "Netherlands", "svizzera": "Switzerland", "norvegia": "Norway", "estonia": "Estonia",
+          "paesi bassi": "Netherlands", "paesi bassi e belgio": "Netherlands and Belgium", "svizzera": "Switzerland", "norvegia": "Norway", "estonia": "Estonia",
           "lettonia": "Latvia", "romania": "Romania", "bulgaria": "Bulgaria", "slovacchia": "Slovakia",
           "cipro": "Cyprus", "messico": "Mexico", "cile": "Chile", "cina": "China", "taiwan": "Taiwan"}
 _RX_PAESI = re.compile(r"\((" + "|".join(sorted(_PAESI, key=len, reverse=True)) + r")\)", re.IGNORECASE)

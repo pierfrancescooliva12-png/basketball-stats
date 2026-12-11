@@ -220,6 +220,7 @@ def _carica_leghe() -> None:
         aba,
         argentina,
         bbl,
+        bnxt,
         brasile,
         feb,
         francia,

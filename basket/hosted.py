@@ -26,7 +26,11 @@ LEGHE = {
     "ibl": ("IBL", {"x2627": 47793}),
     "sbl": ("SBF", {"x2627": 48974}),         # Svezia, Basketligan (la stagione 2026/27 è «2026»)
     "sbld": ("SBF", {"x2627": 49288}),        # Svezia, Basketligan femminile
+    "wbbl": ("WBBL", {"x2627": 49542}),       # Regno Unito, WBBL femminile (Championship)
+    "nbl1": ("BBE", {"x2627": 50069}),        # Inghilterra, NBL Division One
 }
+# competizioni che mostrano una giornata per pagina (la pagina iniziale ha solo il turno corrente)
+PER_TURNO = {"wbbl"}
 
 
 def fasi(testo: str) -> list[str]:
@@ -38,6 +42,16 @@ def fasi(testo: str) -> list[str]:
     return visti
 
 
+def turni(testo: str) -> dict[str, int]:
+    """Le pagine dei singoli turni, quando la competizione mostra una giornata per pagina (WBBL):
+    {parametri della pagina: numero del turno}."""
+    out = {}
+    for q, n in re.findall(r"schedule\?((?:phaseName|poolNumber|matchType)[^\"']*?roundNumber=(\d+))&", testo):
+        if int(n) >= 1:
+            out[q.replace("&amp;", "&")] = int(n)
+    return out
+
+
 def calendario_lega(client, lega: str, campionato: str, stagione: str) -> list[dict]:
     codice, competizioni = LEGHE[lega]
     comp = competizioni.get(stagione)
@@ -47,6 +61,14 @@ def calendario_lega(client, lega: str, campionato: str, stagione: str) -> list[d
     base = f"{hosted}/competition/{comp}/schedule"
     r = client.get(base)
     r.raise_for_status()
+    if lega in PER_TURNO and (per_turno := turni(r.text)):
+        viste: dict[str, dict] = {}
+        for q, n in sorted(per_turno.items(), key=lambda x: x[1]):
+            p = client.get(f"{base}?{q}")
+            p.raise_for_status()
+            for x in H.calendario_da_pagina(p.text, campionato, stagione, n, lega=lega, hosted=hosted, comp=comp):
+                viste[x["gameid"]] = x
+        return list(viste.values())
     pagine = [r.text]
     for n in fasi(r.text):
         p = client.get(f"{base}?phaseName={quote(n)}")
