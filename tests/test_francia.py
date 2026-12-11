@@ -89,3 +89,21 @@ def test_supplementari():
     cronaca = {"periodData": [{"periodId": i, "events": []} for i in (1, 2, 3, 4)]
                + [{"periodId": 11, "isOvertime": True, "events": []}, {"periodId": 12, "events": []}]}
     assert [q for q, _ in F._periodi(cronaca)] == [1, 2, 3, 4, 5, 6]
+
+
+def test_giocatore_doppio_e_titolari():
+    """La fonte registra due volte lo stesso giocatore (stesso numero): resta quello della cronaca,
+    e i titolari tornano cinque."""
+    casa = [_persona(f"c{i}", f"Nome Casa{i}", str(i), i <= 5) for i in range(1, 6)]
+    osp = [_persona(f"o{i}", f"Nome Osp{i}", str(i), True) for i in range(1, 6)]
+    osp.append(_persona("o5bis", "Nome Osp5b", "5", True))
+    dettaglio = {"fixture": {"status": "CONFIRMED", "competitors": [{"entityId": CASA, "isHome": True},
+                                                                     {"entityId": OSP, "isHome": False}]},
+                 "statistics": {"data": {"base": {"home": {"persons": [{"rows": casa}]},
+                                                  "away": {"persons": [{"rows": osp}]}}}}}
+    cronaca = {"periodData": [{"periodId": 1, "events": [
+        _e("2pt", "layup", "PT9M0S", OSP, f"o{i}", False, 90, 50) for i in range(1, 6)]}]}
+    g = G.partita("lnb", "lnb", "x2627", "a", 1, "2026-12-05", "18:00", "Saint-Quentin", "Nanterre")
+    f = F.fiba(dettaglio, cronaca, g)
+    assert len(f["tm"]["2"]["pl"]) == 5
+    assert sum(x["starter"] for x in f["tm"]["2"]["pl"].values()) == 5

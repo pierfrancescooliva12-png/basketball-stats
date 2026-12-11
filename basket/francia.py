@@ -131,6 +131,28 @@ def _periodi(cronaca: dict) -> list[tuple[int, dict]]:
     return out
 
 
+def _titolari(tm: dict, numeri: dict, lati: dict, cronaca: dict) -> None:
+    """Se per una squadra i titolari del tabellino non sono cinque (capita che la fonte registri due
+    volte lo stesso giocatore), li ricava dalla cronaca: chi agisce o esce nel primo periodo prima di
+    essere entrato."""
+    for k in ("1", "2"):
+        if sum(x["starter"] for x in tm[k]["pl"].values()) == 5:
+            continue
+        visti, entrati = [], set()
+        primo = next((p for q, p in _periodi(cronaca) if q == 1), {})
+        for e in primo.get("events") or []:
+            pno = numeri.get(e.get("personId"))
+            if lati.get(e.get("entityId")) != k or not pno or str(pno) not in tm[k]["pl"]:
+                continue
+            if e.get("eventType") == "substitution" and e.get("eventSubType") == "in":
+                entrati.add(pno)
+            elif pno not in entrati and pno not in visti:
+                visti.append(pno)
+        if len(visti) >= 5:
+            for pno, x in tm[k]["pl"].items():
+                x["starter"] = int(int(pno) in visti[:5])
+
+
 def fiba(dettaglio: dict, cronaca: dict, g: dict) -> dict:
     """La partita nel formato del file FIBA LiveStats (tm, pbp) da tabellino e cronaca del servizio."""
     fx = dettaglio.get("fixture") or cronaca.get("fixture") or {}
@@ -140,13 +162,23 @@ def fiba(dettaglio: dict, cronaca: dict, g: dict) -> dict:
               "score": None, "tot_sReboundsTeamOffensive": 0, "tot_sReboundsTeamDefensive": 0,
               "tot_sTurnoversTeam": 0} for k in ("1", "2")}
     numeri: dict[str, int] = {}
+    in_cronaca = {e.get("personId") for p in cronaca.get("periodData") or [] for e in p.get("events") or []}
     for lato, k in (("home", "1"), ("away", "2")):
-        for gruppo in (base.get(lato) or {}).get("persons") or []:
-            for r in gruppo.get("rows") or []:
-                if not r.get("personId") or not r.get("participated"):
-                    continue
-                numeri[r["personId"]] = len(numeri) + 1
-                tm[k]["pl"][str(numeri[r["personId"]])] = _giocatore(r)
+        righe = [r for gruppo in (base.get(lato) or {}).get("persons") or [] for r in gruppo.get("rows") or []
+                 if r.get("personId") and r.get("participated")]
+        # la fonte a volte registra due volte lo stesso giocatore (stesso numero, statistiche uguali):
+        # resta quello che compare nella cronaca
+        maglie: dict[str, list[dict]] = {}
+        for r in righe:
+            maglie.setdefault(str(r.get("bib") or ""), []).append(r)
+        doppi = {id(r) for b, rr in maglie.items() if b and len(rr) > 1 and any(x["personId"] in in_cronaca for x in rr)
+                 for r in rr if r["personId"] not in in_cronaca}
+        for r in righe:
+            if id(r) in doppi:
+                continue
+            numeri[r["personId"]] = len(numeri) + 1
+            tm[k]["pl"][str(numeri[r["personId"]])] = _giocatore(r)
+    _titolari(tm, numeri, lati, cronaca)
     pbp, punti, n = [], [0, 0], 0
     periodi: dict[int, list[int]] = {}
 
