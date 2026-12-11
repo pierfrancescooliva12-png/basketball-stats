@@ -761,7 +761,7 @@ def _traduci_grafico(fig):
             tr.name = t(tr.name)
         if getattr(tr, "hovertemplate", None):
             tr.hovertemplate = t(tr.hovertemplate)
-        for campo in ("x", "y", "text", "labels"):      # categorie (es. «V · 2°» sotto le barre)
+        for campo in ("x", "y", "text", "labels", "theta"):      # categorie (es. «V · 2°» sotto le barre)
             v = getattr(tr, campo, None) if campo in tr else None
             if v is not None and not isinstance(v, str) and len(v) and all(isinstance(x, str) for x in v):
                 setattr(tr, campo, [t(x) for x in v])
@@ -770,6 +770,11 @@ def _traduci_grafico(fig):
 def plot(fig, height=380, key=None, **layout):
     if lingua.inglese():
         _traduci_grafico(fig)
+        tit = layout.get("title")                    # titolo passato qui, dopo la traduzione del grafico
+        if isinstance(tit, dict) and tit.get("text"):
+            layout["title"] = {**tit, "text": lingua.traduci(tit["text"])}
+        elif isinstance(tit, str):
+            layout["title"] = lingua.traduci(tit)
     fig.update_layout(height=height, paper_bgcolor="rgba(0,0,0,0)",
                       plot_bgcolor="rgba(0,0,0,0)", separators=".," if lingua.inglese() else ",.",
                       **layout)

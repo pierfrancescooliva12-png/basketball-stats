@@ -35,14 +35,26 @@ def _t(x):
 
 
 _TAG = re.compile(r"(<[^>]+>)")
+# attributi con testo che si legge (suggerimenti al passaggio, lettori di schermo, segnaposto)
+_ATTRIBUTI = re.compile(r'(\s(?:title|aria-label|placeholder|alt|data-tip)=")([^"]+)(")')
+
+
+def _attributi(tag: str) -> str:
+    if "=" not in tag:
+        return tag
+    return _ATTRIBUTI.sub(lambda m: m.group(1) + html.escape(L.traduci(html.unescape(m.group(2)))) + m.group(3),
+                          tag)
 
 
 def _testo_html(x: str) -> str:
-    """HTML senza blocchi protetti: si traduce il testo tra i tag (con le entità sciolte)."""
+    """HTML senza blocchi protetti: si traduce il testo tra i tag (con le entità sciolte) e i testi
+    degli attributi che si leggono (title, aria-label, placeholder, alt)."""
     out = []
     for p in _TAG.split(x):
-        if not p or (p.startswith("<") and p.endswith(">")):
+        if not p:
             out.append(p)
+        elif p.startswith("<") and p.endswith(">"):
+            out.append(_attributi(p))
         elif "&" in p:
             out.append(html.escape(L.traduci(html.unescape(p)), quote=False))
         else:

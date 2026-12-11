@@ -18,6 +18,8 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+from basket import lingua
+
 from .stato import App, partite_df
 from .ui import it, note_html
 
@@ -241,7 +243,7 @@ def render(a: App):
     valore = _lavagna_video(squadre=_squadre(a, sid, partita), partita_id=pid, partita_nome=nome,
                             giocatori=maglie(a, pid, chi), memoria=memoria or {},
                             etichette=etichette_club(a), tasti=tasti_utente(a),
-                            esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
+                            esito=st.session_state.get("telestrator_esito"), traduzioni=lingua.voci_componenti(), key="telestrator", default=None)
     _ricevi(a, valore, pid, sid)
     _consiglio()
     if pid:
@@ -308,7 +310,7 @@ def render_libero(a, avversarie: list[dict]):
               [{"id": f"m:{s}", "nome": escape(n), "mia": False} for s, n in nomi.items()]
     valore = _lavagna_video(squadre=squadre, partita_id=pid, partita_nome=nomi.get(scelta, ""),
                             giocatori=[], memoria=memoria or {}, etichette=etichette_club(a),
-                            tasti=tasti_utente(a), esito=st.session_state.get("telestrator_esito"), key="telestrator", default=None)
+                            tasti=tasti_utente(a), esito=st.session_state.get("telestrator_esito"), traduzioni=lingua.voci_componenti(), key="telestrator", default=None)
     _ricevi(a, valore, pid, "club")
     _consiglio()
 

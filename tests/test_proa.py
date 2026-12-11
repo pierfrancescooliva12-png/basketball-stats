@@ -137,3 +137,42 @@ def test_cronaca_incompleta_resta_il_tabellino():
     assert (f["tm"]["1"]["score"], f["tm"]["2"]["score"]) == (12, 0)
     assert [e["actionType"] for e in f["pbp"]] == ["game"] and G.finita(f)
     assert f["tm"]["1"]["shot"] == [] and f["tm"]["1"]["p2_score"] == 2
+
+
+_PROB = """
+<h3 class="av-special-heading-tag">ProB Nord</h3>
+<h3 class="slide-entry-title entry-title" itemprop="headline">Spieltag 1</h3>
+<table><tr class="myteam-table myteam-501 myteam-502">
+<td>26.09.2026</td><td>19:30 Uhr</td><td>Uni Baskets Münster</td><td>SC Rist Wedel</td>
+<td><a href="http://live.2basketballbundesliga.de/g/2007001?s=boxscore">71:49</a></td></tr></table>
+<h3 class="av-special-heading-tag">ProB Süd</h3>
+<h3 class="slide-entry-title entry-title" itemprop="headline">Spieltag 1</h3>
+<table><tr class="myteam-table myteam-601 myteam-602">
+<td>26.09.2026</td><td>19:30 Uhr</td><td>Dresden Titans</td><td>BBC Coburg</td><td>--:--</td></tr></table>
+"""
+
+
+def test_prob_gironi_separati():
+    nord = P.calendario_da_pagina(P.girone(_PROB, "ProB Nord"), "prob_nord", "x2627", lega="prob")
+    sud = P.calendario_da_pagina(P.girone(_PROB, "ProB Süd"), "prob_sued", "x2627", lega="prob")
+    assert [(p["squadra_casa"], p["stato"]) for p in nord] == [("Uni Baskets Münster", "finished")]
+    assert [(p["squadra_casa"], p["campionato"]) for p in sud] == [("Dresden Titans", "prob_sued")]
+    assert P.girone(_PROB, "ProA") == ""
+
+
+def test_prob_registrato():
+    G._carica_leghe()
+    for c in ("prob_nord", "prob_sued"):
+        assert config.CAMPIONATI_GENIUS[c]["calendario"] == "prob"
+    assert G.CALENDARI["prob"] is P.calendario_prob and "prob" in G.SCARICATORI
+
+
+def test_giocatore_senza_nome():
+    # il live non ha il nome: il giocatore ha un nome provvisorio e un identificativo suo
+    init = {"player": {"11": {"name": "", "sname": "", "num": "7"}, "12": {"name": "", "sname": "", "num": ""}}}
+    msg = [_box(1, 11, 7, 0, (0, 0), (0, 0), (0, 0), 0, 0, 600, 0, 0),
+           _box(1, 12, 0, 0, (0, 0), (0, 0), (0, 0), 0, 0, 600, 0, 0)]
+    g = {"squadra_casa": "A", "squadra_ospite": "B", "stagione": "x2627", "lega": "prob"}
+    pl = P.fiba(init, msg, g)["tm"]["1"]["pl"]
+    assert pl["11"]["familyName"] == "#7" and pl["12"]["familyName"] == "#12"
+    assert pl["11"]["assistId"] != pl["12"]["assistId"]

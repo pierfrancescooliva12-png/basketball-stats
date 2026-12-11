@@ -26,7 +26,10 @@ SITO = "https://www.aba-liga.com"
 LEGA = "aba"
 LOGO = SITO + "/images/club/100x100/{id}.png"
 FOTO = SITO + "/stats/img/foto/{id}.png"
-TIRI = SITO + "/live-match/rezultati-1718/create_shooting_chart.php?id={n}&sez={sez}&lea=1"
+TIRI = SITO + "/live-match/rezultati-1718/create_shooting_chart.php?id={n}&sez={sez}&lea={lea}"
+# campionato (ed etichetta delle sue squadre) -> (sito del calendario e delle partite, numero della lega
+# sul sito): la ABA 2 sta su un sottodominio, con loghi, foto e tiri sul sito principale
+LEGHE = {"aba": (SITO, "1"), "aba2": ("https://druga.aba-liga.com", "2")}
 
 
 def _sez(stagione: str) -> str:
@@ -43,26 +46,37 @@ def _testo(s: str) -> str:
 _SEZIONE = re.compile(r'<h4 class="panel-title">(.*?)</h4>(.*?)(?=<h4 class="panel-title">|\Z)', re.DOTALL)
 _RIGA = re.compile(r"<tr>(.*?)</tr>", re.DOTALL)
 _CELLA = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL)
-_PARTITA = re.compile(r'href="(https://www\.aba-liga\.com/match/(\d+)/(\d+)/1/)Overview/[^"]*"[^>]*>(.*?)</a>',
-                      re.DOTALL)
+_PARTITA = re.compile(r'href="(https://(?:www|druga)\.aba-liga\.com/match/(\d+)/(\d+)/(\d+)/)Overview/[^"]*"'
+                      r'[^>]*>(.*?)</a>', re.DOTALL)
 _SQUADRA = re.compile(r'/team/(\d+)/\d+/1/[^"]*"[^>]*>\s*([^<]{2,60}?)\s*<')
 
 
-def squadre_da_pagina(testo: str, sez: str) -> dict[str, str]:
+def squadre_da_pagina(testo: str, sez: str, lea: str = "1") -> dict[str, str]:
     """Nome della squadra -> codice del sito (per il logo), dai collegamenti della pagina."""
     out = {}
-    for i, nome in re.findall(_SQUADRA.pattern.replace(r"\d+/1/", f"{sez}/1/", 1), testo):
+    for i, nome in re.findall(_SQUADRA.pattern.replace(r"\d+/1/", f"{sez}/{lea}/", 1), testo):
         nome = _testo(nome)
         if len(nome) > 3:
             out.setdefault(nome, i)
+            out.setdefault(re.sub(r"^(?:KK|OKK|KD|BC)\s+", "", nome), i)     # ABA 2: «KK Borac WWIN»
     return out
 
 
-def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dict]:
+def _codice(codici: dict[str, str], nome: str) -> str | None:
+    """Il codice della squadra: per nome, o per l'ultima parola se una sola squadra la ha
+    («GGD Šenčur» e «KK Gorenjska gradbena družba Šenčur»)."""
+    if nome in codici:
+        return codici[nome]
+    ultima = nome.split()[-1].lower() if nome.split() else ""
+    trovati = {c for n, c in codici.items() if n.split() and n.split()[-1].lower() == ultima}
+    return trovati.pop() if len(trovati) == 1 else None
+
+
+def calendario_da_pagina(testo: str, campionato: str, stagione: str, lega: str = LEGA) -> list[dict]:
     """Le partite della pagina «Calendar» nel formato di :func:`genius.partita` (solo le giornate
     di campionato, non la Supercoppa)."""
-    sez = _sez(stagione)
-    codici = squadre_da_pagina(testo, sez)
+    sez, lea = _sez(stagione), LEGHE[lega][1]
+    codici = squadre_da_pagina(testo, sez, lea)
     out = []
     for titolo, corpo in _SEZIONE.findall(testo):
         m = re.match(r"ROUND\s+(\d+)\b", _testo(titolo), re.IGNORECASE)
@@ -73,8 +87,8 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dic
             celle = _CELLA.findall(riga)
             if len(celle) < 3:
                 continue
-            p = [x for x in _PARTITA.findall(celle[0]) if x[2] == sez]
-            nomi = [[_testo(y) for y in x[3].split("<span>:</span>")] for x in p]
+            p = [x for x in _PARTITA.findall(celle[0]) if x[2] == sez and x[3] == lea]
+            nomi = [[_testo(y) for y in x[4].split("<span>:</span>")] for x in p]
             nomi = [x for x in nomi if len(x) == 2 and all(x)]
             if not nomi:
                 continue
@@ -83,14 +97,14 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dic
             punti = re.search(r"(\d+)\s*:\s*(\d+)", _testo(celle[1]))
             quando = re.search(r"(\d{2})\.(\d{2})\.(\d{4})\s+(\d{1,2}:\d{2})?", _testo(celle[2]))
             finita = bool(punti) and int(punti.group(1)) + int(punti.group(2)) > 0
-            r = G.partita(LEGA, campionato, stagione, n, giornata,
+            r = G.partita(lega, campionato, stagione, n, giornata,
                           f"{quando.group(3)}-{quando.group(2)}-{quando.group(1)}" if quando else None,
                           quando.group(4) if quando else None, casa, osp,
                           stato="finished" if finita else "ready",
                           punti_casa=int(punti.group(1)) if finita else None,
                           punti_ospite=int(punti.group(2)) if finita else None,
-                          loghi={G.squadra_id(LEGA, nome): LOGO.format(id=codici[nome])
-                                 for nome in (casa, osp) if nome in codici})
+                          loghi={G.squadra_id(lega, nome): LOGO.format(id=_codice(codici, nome))
+                                 for nome in (casa, osp) if _codice(codici, nome)})
             r["url"] = p[0][0] + "Overview/"
             out.append(r)
     return out
@@ -98,9 +112,11 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dic
 
 @G.calendario("aba")
 def calendario(client, scheda: dict, stagione: str) -> list[dict]:
-    r = client.get(f"{SITO}/calendar/{_sez(stagione)}/1/")
+    lega = scheda["codice"] if scheda["codice"] in LEGHE else LEGA
+    sito, lea = LEGHE[lega]
+    r = client.get(f"{sito}/calendar/{_sez(stagione)}/{lea}/")
     r.raise_for_status()
-    return calendario_da_pagina(r.text, scheda["codice"], stagione)
+    return calendario_da_pagina(r.text, scheda["codice"], stagione, lega)
 
 
 # ------------------------------------------------------------------ tabellino
@@ -385,7 +401,8 @@ def scarica(client, g: dict) -> dict | None:
     r.raise_for_status()
     tiri = None
     try:
-        t = client.get(TIRI.format(n=g["genius_id"], sez=_sez(g["stagione"])))
+        lea = LEGHE.get(g.get("campionato") or LEGA, LEGHE[LEGA])[1]
+        t = client.get(TIRI.format(n=g["genius_id"], sez=_sez(g["stagione"]), lea=lea))
         if t.status_code == 200 and t.text.strip().startswith("["):
             tiri = t.json()
     except (OSError, ValueError) as e:                                     # i tiri sono un di più

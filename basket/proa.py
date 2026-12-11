@@ -48,7 +48,7 @@ _CELLA = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL)
 _LIVE = re.compile(r"live\.2basketballbundesliga\.de/g/(\d+)")
 
 
-def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dict]:
+def calendario_da_pagina(testo: str, campionato: str, stagione: str, lega: str = LEGA) -> list[dict]:
     """Le partite della pagina «Spielplan» nel formato di :func:`genius.partita` (solo le giornate
     del campionato, non la coppa)."""
     out = []
@@ -70,12 +70,12 @@ def calendario_da_pagina(testo: str, campionato: str, stagione: str) -> list[dic
             live = _LIVE.search(riga)
             finita = bool(punti and live) and int(punti.group(1)) + int(punti.group(2)) > 0
             n = incontri[(id_c, id_o)] = incontri.get((id_c, id_o), 0) + 1
-            r = G.partita(LEGA, campionato, stagione, f"{id_c}-{id_o}-{n}", giornata,
+            r = G.partita(lega, campionato, stagione, f"{id_c}-{id_o}-{n}", giornata,
                           f"{d.group(3)}-{d.group(2)}-{d.group(1)}", (re.search(r"\d{1,2}:\d{2}", ora) or [None])[0],
                           casa, osp, stato="finished" if finita else "ready",
                           punti_casa=int(punti.group(1)) if finita else None,
                           punti_ospite=int(punti.group(2)) if finita else None,
-                          loghi={G.squadra_id(LEGA, nome): FOTO.format(stagione=_stagione_lega(stagione),
+                          loghi={G.squadra_id(lega, nome): FOTO.format(stagione=_stagione_lega(stagione),
                                                                         tipo="lo", id=i)
                                  for nome, i in ((casa, id_c), (osp, id_o))})
             r["live"] = live.group(1) if live else None
@@ -91,6 +91,30 @@ def calendario(client, scheda: dict, stagione: str) -> list[dict]:
     r.raise_for_status()
     partite = calendario_da_pagina(r.text, scheda["codice"], stagione)
     # la pagina mostra solo la stagione in corso: per le altre non c'è calendario
+    if partite and partite[0]["data"][:4] not in (f"20{stagione[1:3]}", f"20{stagione[3:5]}"):
+        return []
+    return partite
+
+
+# ProB (terza serie): stessa lega, stesso live; una pagina con i due gironi uno dopo l'altro
+GIRONI_PROB = {"prob_nord": "ProB Nord", "prob_sued": "ProB Süd"}
+
+
+def girone(testo: str, titolo: str) -> str:
+    """La parte della pagina dei calendari ProB con il girone (dal suo titolo al titolo seguente)."""
+    i = testo.find(f">{titolo}</h3>")
+    if i < 0:
+        return ""
+    j = testo.find('<h3 class="av-special-heading-tag"', i + len(titolo))
+    return testo[i:j if j > 0 else len(testo)]
+
+
+@G.calendario("prob")
+def calendario_prob(client, scheda: dict, stagione: str) -> list[dict]:
+    r = client.get(f"{SITO}/spielplaene-prob/")
+    r.raise_for_status()
+    partite = calendario_da_pagina(girone(r.text, GIRONI_PROB[scheda["codice"]]), scheda["codice"], stagione,
+                                   lega="prob")
     if partite and partite[0]["data"][:4] not in (f"20{stagione[1:3]}", f"20{stagione[3:5]}"):
         return []
     return partite
@@ -208,6 +232,11 @@ def fiba(init: dict, msg: list[list], g: dict) -> dict:
                 "sAssists": _n(m[18]), "sTurnovers": _n(m[21]), "sSteals": _n(m[20]),
                 "sBlocks": _n(m[19]), "sBlocksReceived": 0,
                 "sFoulsPersonal": _n(m[16]), "sFoulsOn": 0}
+            if not (nome or cognome):
+                # il live a volte non ha il nome (succede in ProB): codice dal numero del live, così
+                # i giocatori senza nome non diventano lo stesso giocatore
+                pl[pid]["familyName"] = f"#{pl[pid]['shirtNumber'] or pid}"
+                pl[pid]["assistId"] = G.giocatore_id(g.get("lega") or LEGA, f"id{pid}", "")
         tm[k] = {"name": g["squadra_casa"] if k == "1" else g["squadra_ospite"], "pl": pl, "shot": [],
                  "score": None, "tot_sReboundsTeamOffensive": 0, "tot_sReboundsTeamDefensive": 0,
                  "tot_sTurnoversTeam": 0}
@@ -461,6 +490,7 @@ def storia(client, gid: str) -> str:
 
 
 @G.scaricatore("proa")
+@G.scaricatore("prob")
 def scarica(client, g: dict) -> dict | None:
     if not g.get("live"):
         return None

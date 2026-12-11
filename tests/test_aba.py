@@ -171,3 +171,19 @@ def test_registrata():
     G._carica_leghe()
     assert G.CALENDARI["aba"] is aba.calendario and G.SCARICATORI["aba"] is aba.scarica
     assert config.CAMPIONATI_GENIUS["aba"]["calendario"] == "aba"
+
+
+def test_aba2_sottodominio_e_nomi_con_kk():
+    D = "https://druga.aba-liga.com"
+    link = f"{D}/match/7/26/2/Overview/q1/1/home/x/"
+    pagina = (f'<a href="{D}/team/76/26/2/0/borac/">KK Borac WWIN</a>'
+              f'<a href="{D}/team/80/26/2/0/sencur/">KK Gorenjska gradbena družba Šenčur</a>'
+              '<h4 class="panel-title"><a>ROUND 1 <i></i></a></h4><table><tbody>'
+              f'<tr><td><p class="hidden-xs"><a href="{link}">Borac WWIN <span>:</span> GGD Šenčur</a></p></td>'
+              f'<td><a href="{link}">80 : 70</a></td><td>Sunday, 04.10.2026 18:00 CET</td></tr>'
+              '</tbody></table>')
+    (g,) = aba.calendario_da_pagina(pagina, "aba2", "x2627", "aba2")
+    assert g["lega"] == "aba2" and g["url"] == f"{D}/match/7/26/2/Overview/"
+    assert sorted(g["loghi"].values()) == [aba.LOGO.format(id=76), aba.LOGO.format(id=80)]
+    assert aba.calendario_da_pagina(pagina, "aba", "x2627") == []         # partite della ABA 2, non della ABA
+    assert config.CAMPIONATI_GENIUS["aba2"]["calendario"] == "aba"

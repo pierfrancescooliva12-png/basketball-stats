@@ -123,3 +123,12 @@ def test_minuti_di_squadra_con_i_supplementari():
     f["pbp"] = [{"actionType": "period", "period": 1, "periodType": "OVERTIME"},
                 {"actionType": "game", "subType": "end", "period": 1, "periodType": "OVERTIME"}]
     assert G.tabellino(f, "prova")["casa"]["totali"]["minuti"] == 225
+
+
+def test_omonimi_nella_stessa_partita_hanno_codici_diversi():
+    f = _fiba()
+    f["tm"]["2"]["pl"]["9"] = _giocatore("Ana", "Bianchi", 3, shirtNumber="9")     # omonima avversaria
+    box = G.tabellino(f, "prova")
+    ids = [g["giocatore_id"] for lato in ("casa", "ospite") for g in box[lato]["giocatori"]]
+    assert len(ids) == len(set(ids))
+    assert f["tm"]["2"]["pl"]["9"]["assistId"] in ids          # la cronaca la abbina con il codice

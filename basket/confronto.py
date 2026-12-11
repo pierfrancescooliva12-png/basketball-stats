@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from . import approfondimenti as X
-from . import mercato
+from . import lingua, mercato
 
 # dimensione: [(colonna, True se più alto è meglio, peso)]
 DIMENSIONI = {
@@ -36,6 +36,13 @@ RUOLO_DIMENSIONE = {
     "Realizzazione": "primo o secondo realizzatore", "Creazione": "organizzatore del gioco",
     "Tiro da fuori": "tiratore che allarga il campo", "Rimbalzo": "presenza sotto i tabelloni",
     "Difesa e attività": "specialista difensivo", "Impatto": "giocatore di sistema",
+}
+DIMENSIONI_EN = {"Realizzazione": "scoring", "Creazione": "creation", "Tiro da fuori": "outside shooting",
+                 "Rimbalzo": "rebounding", "Difesa e attività": "defense and activity", "Impatto": "impact"}
+RUOLO_DIMENSIONE_EN = {
+    "Realizzazione": "first or second scorer", "Creazione": "playmaker",
+    "Tiro da fuori": "floor-spacing shooter", "Rimbalzo": "presence on the boards",
+    "Difesa e attività": "defensive specialist", "Impatto": "system player",
 }
 # conversione B Nazionale -> A2 per le colonne che non hanno un fattore stimato direttamente
 CONVERSIONE = {"punti_p40": "punti_p40", "rimb_tot_p40": "rimb_tot_p40",
@@ -138,6 +145,8 @@ def scheda(hist: pd.DataFrame, giocatore_id: str, stagione: str, scala: str | No
         for col, alto, peso in voci:
             if col not in pool or pd.isna(r.get(col)) or pool[col].notna().sum() < 5:
                 continue
+            if col == "t3_pct" and not r.get("t3a"):     # nessuna tripla: conta solo il volume
+                continue
             p = _percentile(pool[col], r[col], alto)
             dettagli[col] = p
             tot += peso * p
@@ -175,7 +184,9 @@ def _cognome(nome: str) -> str:
 
 
 def _n(v, d=0) -> str:
-    return "–" if v is None or pd.isna(v) else f"{v:.{d}f}".replace(".", ",")
+    if v is None or pd.isna(v):
+        return "–"
+    return f"{v:.{d}f}" if lingua.inglese() else f"{v:.{d}f}".replace(".", ",")
 
 
 def verdetto(sa: dict, sb: dict) -> list[str]:
@@ -187,6 +198,8 @@ def verdetto(sa: dict, sb: dict) -> list[str]:
     meglio_a = [k for k, v in sorted(diff.items(), key=lambda x: -x[1]) if v >= 12][:2]
     meglio_b = [k for k, v in sorted(diff.items(), key=lambda x: x[1]) if v <= -12][:2]
     out = []
+    if lingua.inglese():
+        return _verdetto_en(sa, sb, na, nb, meglio_a, meglio_b)
 
     def lista(dims, s):
         return " e ".join(f"{d.lower()} ({_n(s['dimensioni'][d])})" for d in dims)
@@ -221,6 +234,45 @@ def verdetto(sa: dict, sb: dict) -> list[str]:
                 ruoli.append(f"{nome} come {RUOLO_DIMENSIONE[top]}")
     if ruoli:
         out.append("Più adatti: " + "; ".join(ruoli) + ".")
+    return out
+
+
+def _verdetto_en(sa, sb, na, nb, meglio_a, meglio_b) -> list[str]:
+    out = []
+
+    def lista(dims, s):
+        return " and ".join(f"{DIMENSIONI_EN.get(d, d)} ({_n(s['dimensioni'][d])})" for d in dims)
+    if meglio_a and meglio_b:
+        out.append(f"{na} is stronger in {lista(meglio_a, sa)}; {nb} in {lista(meglio_b, sb)}.")
+    elif meglio_a or meglio_b:
+        chi, dims, s, altro = (na, meglio_a, sa, nb) if meglio_a else (nb, meglio_b, sb, na)
+        out.append(f"{chi} is stronger in {lista(dims, s)}; the other areas are even, with none "
+                   f"where {altro} is clearly better.")
+    else:
+        out.append(f"Similar profiles: no area with more than 12 percentile points of difference "
+                   f"between {na} and {nb}.")
+    pa, pb = sa["possesso"], sb["possesso"]
+    if pd.notna(pa["punti_100"]) and pd.notna(pb["punti_100"]):
+        vol = (f"{na} uses {_n(pa['usati_p40'], 1)} possessions per 40', {nb} "
+               f"{_n(pb['usati_p40'], 1)}")
+        eff = pa["punti_100"] - pb["punti_100"]
+        if abs(eff) >= 5:
+            piu, meno = (na, nb) if eff > 0 else (nb, na)
+            out.append(f"{vol}; {piu} converts them better: {_n(max(pa['punti_100'], pb['punti_100']))} "
+                       f"points per 100 possessions used vs {_n(min(pa['punti_100'], pb['punti_100']))}"
+                       f" for {meno}.")
+        else:
+            out.append(f"{vol}, with similar efficiency ({_n(pa['punti_100'])} and "
+                       f"{_n(pb['punti_100'])} points per 100 possessions used).")
+    ruoli = []
+    for nome, s in ((na, sa), (nb, sb)):
+        dd = {k: v for k, v in s["dimensioni"].items() if pd.notna(v) and k != "Impatto"}
+        if dd:
+            top = max(dd, key=dd.get)
+            if dd[top] >= 60:
+                ruoli.append(f"{nome} as {RUOLO_DIMENSIONE_EN[top]}")
+    if ruoli:
+        out.append("Best fit: " + "; ".join(ruoli) + ".")
     return out
 
 
@@ -302,6 +354,8 @@ def frasi_affidabilita(aa: dict, ab: dict, na: str, nb: str) -> list[str]:
     out = []
     if not aa.get("partite") or not ab.get("partite"):
         return out
+    if lingua.inglese():
+        return _frasi_affidabilita_en(aa, ab, na, nb)
     sa, sb = aa["partite_storte"], ab["partite_storte"]
     if pd.notna(sa) and pd.notna(sb) and abs(sa - sb) >= 10:
         piu, meno = (na, nb) if sa < sb else (nb, na)
@@ -325,12 +379,39 @@ def frasi_affidabilita(aa: dict, ab: dict, na: str, nb: str) -> list[str]:
     return out
 
 
+def _frasi_affidabilita_en(aa: dict, ab: dict, na: str, nb: str) -> list[str]:
+    out = []
+    sa, sb = aa["partite_storte"], ab["partite_storte"]
+    if pd.notna(sa) and pd.notna(sb) and abs(sa - sb) >= 10:
+        piu, meno = (na, nb) if sa < sb else (nb, na)
+        out.append(f"{piu} is more consistent: {_n(min(sa, sb))}% of off games (below half of their "
+                   f"average) vs {_n(max(sa, sb))}% for {meno}.")
+    for nome, d in ((na, aa), (nb, ab)):
+        if pd.notna(d["forti_p40"]) and pd.notna(d["deboli_p40"]) and d["partite_forti"] >= 3 \
+                and d["partite_deboli"] >= 3 and d["deboli_p40"] > 0:
+            calo = d["forti_p40"] / d["deboli_p40"] - 1
+            if calo <= -0.25:
+                out.append(f"{nome} drops against strong teams ({_n(d['forti_p40'], 1)} Game Score "
+                           f"per 40' vs {_n(d['deboli_p40'], 1)} against weaker ones).")
+            elif calo >= 0.1:
+                out.append(f"{nome} also performs against strong teams ({_n(d['forti_p40'], 1)} "
+                           f"vs {_n(d['deboli_p40'], 1)} against weaker ones).")
+    for nome, d in ((na, aa), (nb, ab)):
+        if d["partite"] >= 8 and pd.notna(d["forma"]) and d["gs_p40"] and \
+                abs(d["forma"]) >= 0.2 * abs(d["gs_p40"]):
+            out.append(f"{nome} is {'trending up' if d['forma'] > 0 else 'trending down'} over the last 5 "
+                       f"games ({_n(d['ultime5_p40'], 1)} vs a {_n(d['gs_p40'], 1)} average).")
+    return out
+
+
 def frase_adattamento(fit: pd.DataFrame, chiavi: list, nomi: list[str]) -> str | None:
     if fit.empty:
         return None
     k1, k2 = chiavi
     validi = fit[fit[k1].notna() | fit[k2].notna()]
     if validi.empty:
+        if lingua.inglese():
+            return "Neither of them matches the profiles your team is missing."
         return "Nessuno dei due corrisponde ai profili che mancano alla vostra squadra."
     r = validi.iloc[0]
     a, b = r[k1], r[k2]
@@ -339,7 +420,13 @@ def frase_adattamento(fit: pd.DataFrame, chiavi: list, nomi: list[str]) -> str |
     elif pd.isna(a) or b - a >= 10:
         chi, v = nomi[1], b
     else:
+        if lingua.inglese():
+            return (f"For your team's main need ({lingua.traduci(r['bisogno']).lower()}) the two are "
+                    f"even ({_n(a)} and {_n(b)} out of 100).")
         return (f"Per il bisogno principale della vostra squadra ({r['bisogno'].lower()}) i due "
                 f"si equivalgono ({_n(a)} e {_n(b)} su 100).")
+    if lingua.inglese():
+        return (f"For your team's main need ({lingua.traduci(r['bisogno']).lower()}: "
+                f"{lingua.traduci(r['motivo'])}) {chi} is the better fit ({_n(v)} out of 100).")
     return (f"Per il bisogno principale della vostra squadra ({r['bisogno'].lower()}: "
             f"{r['motivo']}) è più adatto {chi} ({_n(v)} su 100).")

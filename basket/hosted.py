@@ -1,13 +1,13 @@
 """Leghe con calendario e statistiche nelle pagine «hosted» di Genius Sports, un girone (o una fase)
 per pagina e senza giornate: ENBL (European North Basketball League: Paesi Bassi, Paesi nordici,
-Baltico, Europa centrale) e NBL neozelandese.
+Baltico, Europa centrale), NBL neozelandese, LUB uruguaiana e IBL indonesiana.
 
 Come per la Super League inglese (:mod:`basket.inghilterra`) ogni partita ha il file FIBA
 LiveStats standard e serve solo il calendario: la pagina della competizione elenca le fasi,
 ognuna con tutte le sue partite. La giornata è la settimana dalla prima partita.
 
-La NBL neozelandese si gioca nell'anno solare (aprile-agosto): la stagione ASSIST 2026/27 è la
-NBL 2026, la più recente prima dell'inizio della stagione europea.
+NBL neozelandese e IBL si giocano nell'anno solare: la stagione ASSIST 2026/27 è quella del
+2026, la più recente prima dell'inizio della stagione europea.
 """
 from __future__ import annotations
 
@@ -22,6 +22,10 @@ BASE = "https://hosted.dcd.shared.geniussports.com/{codice}/en"
 LEGHE = {
     "enbl": ("ENBL", {"x2627": 50063}),
     "nznbl": ("NZNBL", {"x2627": 47827}),
+    "lub": ("FUBB", {"x2627": 48785}),
+    "ibl": ("IBL", {"x2627": 47793}),
+    "sbl": ("SBF", {"x2627": 48974}),         # Svezia, Basketligan (la stagione 2026/27 è «2026»)
+    "sbld": ("SBF", {"x2627": 49288}),        # Svezia, Basketligan femminile
 }
 
 
@@ -55,11 +59,13 @@ def calendario_lega(client, lega: str, campionato: str, stagione: str) -> list[d
     return H.per_settimana(list(viste.values()))
 
 
-@G.calendario("enbl")
-def calendario_enbl(client, scheda: dict, stagione: str) -> list[dict]:
-    return calendario_lega(client, "enbl", scheda["codice"], stagione)
+def _registra(lega: str):
+    def calendario(client, scheda: dict, stagione: str) -> list[dict]:
+        return calendario_lega(client, lega, scheda["codice"], stagione)
+    calendario.__name__ = f"calendario_{lega}"
+    return G.calendario(lega)(calendario)
 
 
-@G.calendario("nznbl")
-def calendario_nznbl(client, scheda: dict, stagione: str) -> list[dict]:
-    return calendario_lega(client, "nznbl", scheda["codice"], stagione)
+CALENDARI = {lega: _registra(lega) for lega in LEGHE}
+calendario_enbl = CALENDARI["enbl"]
+calendario_nznbl = CALENDARI["nznbl"]

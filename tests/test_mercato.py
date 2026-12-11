@@ -63,3 +63,11 @@ def test_fit_scores_shrink_small_samples():
     # 3/3 da 3 viene stimato prudentemente: sotto chi ha fatto 45/100
     assert fit.loc["pochi", "t3_pct"] < fit.loc["tanti", "t3_pct"]
     assert fit.loc["tanti", "adattamento"] == fit["adattamento"].max()
+
+
+def test_ruolo_stimato_con_il_tiro_da_3():
+    p = pd.DataFrame({"altezza_cm": [np.nan, np.nan, np.nan, 190.0],
+                      "trb_pct": [13.4, 16.9, 11.0, 15.0],      # centro che non tira da 3, ala rimbalzista
+                      "t3a_rate": [0.0, 50.0, 20.0, 0.0],       # che tira molto da 3, ala, guardia
+                      "ast_pct": [4.0, 12.0, 8.0, 25.0]})
+    assert list(mercato.estimate_role(p)) == ["Lungo", "Esterno / ala", "Esterno / ala", "Play / guardia"]

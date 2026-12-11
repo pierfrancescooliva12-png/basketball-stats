@@ -4,6 +4,7 @@
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from basket import lingua
 from basket import rotazioni_partita as RP
 from basket.grafici_pdf import dati_andamento
 
@@ -72,7 +73,7 @@ def figura_partita(ctx, sid: int, avv: int, pid: str, nome: str, avversario: str
                   f"Net {segno(g['net'])}")
             etichette.append(et)
             aggiungi(et, g["segmenti"], f"{g['giocatore']} ({titolo})")
-        et = f"<b>{titolo} · quintetti · {segno(sum(p for _, _, p in squadra))}</b>"
+        et = f"<b>{titolo} · {lingua.t('quintetti')} · {segno(sum(p for _, _, p in squadra))}</b>"
         etichette.append(et)
         aggiungi(et, squadra, f"{titolo}, stesso quintetto")
     fig.add_bar(x=bx, base=bb, y=by, orientation="h", marker=dict(color=bc, cornerradius=4), text=bl,
