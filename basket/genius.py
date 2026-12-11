@@ -218,9 +218,11 @@ def _carica_leghe() -> None:
         francia,
         giappone,
         grecia,
+        hosted,
         inghilterra,
         israele,
         plk,
+        portorico,
         proa,
         spagna,
     )
@@ -251,6 +253,8 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
             dati = scarica(client, g) if scarica else None
             if scarica and not dati:
                 raise ValueError("statistiche non disponibili")
+            # gli scaricatori possono dare i loghi che il calendario non ha
+            stats["loghi"].update({k: v for k, v in ((dati or {}).pop("loghi", None) or {}).items() if v})
             q = importa_partita(conn, client, g, dati)
         except (requests.RequestException, ValueError, KeyError, StopIteration) as exc:
             if "non ancora finita" in str(exc):

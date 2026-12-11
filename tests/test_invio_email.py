@@ -89,7 +89,8 @@ def test_quando_partono_i_report(monkeypatch):
         pytest.skip("stagione finita")
     sid = int(sid)
     nome = ctx.nomi_squadre[sid]
-    sub = {"email": "staff@club.it", "squadra": nome, "post_partita": True, "scouting": True}
+    # lingua fissata: la squadra può essere di un campionato estero (report in inglese)
+    sub = {"email": "staff@club.it", "squadra": nome, "post_partita": True, "scouting": True, "lingua": "it"}
     assert I.scouting.find_team(ctx.conn, nome)[0][0] == sid
     prossima = future[0]
     ultima = ctx.bs[ctx.bs["squadra_id"] == sid].sort_values(["data", "partita_id"]).iloc[-1]
