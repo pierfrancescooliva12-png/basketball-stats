@@ -447,7 +447,9 @@ def pdf_partita(ctx, sid: int, S, W, nome: str) -> list:
     # ritmo imposto o subito
     d, r = ritmo_partite(ctx.bs, sid)
     if not d.empty:
-        righe = [(f"G{int(x.giornata)} {nome_breve(x.avversario)[:8]}", x.ritmo, x.media_avversaria,
+        # senza ritmo abituale dell'avversaria (una sola partita in archivio, squadra ospite): solo il punto
+        righe = [(f"G{int(x.giornata)} {nome_breve(x.avversario)[:8]}", x.ritmo,
+                  None if pd.isna(x.media_avversaria) else x.media_avversaria,
                   f"{'V' if x.vinta else 'P'} {x.punti}-{x.punti_subiti}", bool(x.vinta))
                  for x in d.tail(16).itertuples()]
         media_sq = float(d["media_squadra"].dropna().iloc[-1]) if d["media_squadra"].notna().any() else r["media"]
