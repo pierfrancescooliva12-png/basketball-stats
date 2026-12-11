@@ -208,7 +208,7 @@ def scaricatore(nome: str):
 
 def _carica_leghe() -> None:
     """Importa i moduli delle leghe, che registrano calendari e scaricatori."""
-    from . import argentina, israele, plk, proa  # noqa: F401
+    from . import argentina, bbl, israele, plk, proa  # noqa: F401
 
 
 def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None,
@@ -253,6 +253,7 @@ def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: 
 
 def main(argv=None) -> int:
     import argparse
+    import inspect
     import sys
 
     from . import config
@@ -278,7 +279,9 @@ def main(argv=None) -> int:
             errori.append(f"{camp}: calendario «{scheda.get('calendario')}» non disponibile")
             continue
         try:
-            partite = fn(client, scheda, args.stagione)
+            # i calendari che lo chiedono leggono anche le partite già in archivio
+            extra = {"conn": conn} if "conn" in inspect.signature(fn).parameters else {}
+            partite = fn(client, scheda, args.stagione, **extra)
         except (requests.RequestException, ValueError, KeyError) as exc:
             errori.append(f"{camp}: calendario non letto ({exc})")
             continue
