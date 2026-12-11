@@ -9,6 +9,7 @@ import streamlit as st
 
 from basket import analysis as A
 from basket import approfondimenti as X
+from basket import lingua
 from basket import scouting
 from basket import views as V
 from basket.glossario import G
@@ -89,7 +90,7 @@ def classifica(a: App) -> pd.DataFrame:
     cl = A.standings(bs_c).merge(
         a.profile[["squadra_id", "pyth_pct", "fortuna", "record_pp", "sos"]], on="squadra_id")
     forma = (bs_c.sort_values(["data", "partita_id"]).groupby("squadra_id")["vinta"]
-             .apply(lambda s: " ".join("V" if v else "P" for v in s.tail(5))))
+             .apply(lambda s: " ".join(lingua.t("V") if v else lingua.t("P") for v in s.tail(5))))
     cl["forma"] = cl["squadra_id"].map(forma)
     return cl
 

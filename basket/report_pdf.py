@@ -1245,12 +1245,15 @@ def _approfondimenti(ctx: Contesto, sid: int, prossima, S, W) -> list:
                                             prossima["data"], casa.get(prossima["casa_id"]),
                                             casa.get(tid), tid == prossima["casa_id"])
                 nome = ctx.nomi_squadre.get(tid, str(tid))
-                riposo = info["giorni_riposo"]
-                righe.append(f"{nome}: {riposo if riposo is not None else '–'} giorni di riposo"
-                             + ("" if tid == prossima["casa_id"] else
-                                f", trasferta di circa {_fmt(info['km'], 0)} km"))
-            el += [Paragraph("Riposo e trasferta per la prossima partita", S["h2"]),
-                   Paragraph(" · ".join(righe) + ".", S["body"])]
+                riposo, km = info["giorni_riposo"], info["km"]
+                voci = ([f"{riposo} giorni di riposo"] if riposo is not None else []) + (
+                    [f"trasferta di circa {_fmt(km, 0)} km"]
+                    if tid != prossima["casa_id"] and km is not None and not pd.isna(km) else [])
+                if voci:                     # senza partite giocate o senza città note non c'è niente da dire
+                    righe.append(f"{nome}: " + ", ".join(voci))
+            if righe:
+                el += [Paragraph("Riposo e trasferta per la prossima partita", S["h2"]),
+                       Paragraph(" · ".join(righe) + ".", S["body"])]
     return el
 
 

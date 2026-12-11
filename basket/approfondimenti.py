@@ -273,9 +273,10 @@ def prossima_trasferta(cal_squadra_ultima: pd.Series | None, data: str, citta_pa
     """Riposo e km per la prossima partita di una squadra."""
     out = {"giorni_riposo": None, "km": 0.0 if in_casa else luoghi.distanza_km(citta_squadra,
                                                                               citta_partita)}
-    if cal_squadra_ultima is not None and data:
-        try:
-            out["giorni_riposo"] = (pd.Timestamp(data) - pd.Timestamp(cal_squadra_ultima)).days
+    if cal_squadra_ultima is not None and not pd.isna(cal_squadra_ultima) and data:
+        try:                                 # senza partite già giocate (o squadra ospite): nessun riposo
+            giorni = (pd.Timestamp(data) - pd.Timestamp(cal_squadra_ultima)).days
+            out["giorni_riposo"] = None if pd.isna(giorni) else int(giorni)
         except (ValueError, TypeError):
             pass
     return out
