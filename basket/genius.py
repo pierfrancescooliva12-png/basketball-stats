@@ -222,6 +222,7 @@ def _carica_leghe() -> None:
         israele,
         plk,
         proa,
+        spagna,
     )
 
 

@@ -168,6 +168,11 @@ jobs:
               fi
             fi
           fi
+          # Foto dalle rose dei siti delle leghe (femminile, Israele) per chi non le ha ancora: con
+          # l'aggiornamento delle 22:17 UTC, con quelli lanciati a mano e su richiesta (campionati = foto)
+          if [ -z "$PROGRAMMA" ] || [ "$PROGRAMMA" == "17 22 * * *" ] || [[ ",$CAMPIONATI," == *,foto,* ]]; then
+            python -m basket.foto_rose || RC=1
+          fi
           # Solo su richiesta (campionati = foto): anagrafica e foto dei giocatori di Serie A e delle
           # giocatrici già importate che non le hanno ancora (le partite nuove le salvano da sole)
           if [[ ",$CAMPIONATI," == *,foto,* ]]; then

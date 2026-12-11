@@ -26,6 +26,8 @@ LEGA = "bleague"
 CALENDARIO = SITO + "/schedule/?year={anno}&mon={mese:02d}&day={giorno}&event=2&club=&tab={tab}&ha=&fb="
 MESE = SITO + "/schedule/?year={anno}&mon={mese:02d}&event=2&club=&tab={tab}&ha=&fb="
 PARTITA = SITO + "/game_detail/?ScheduleKey={id}&tab=4"
+# foto del giocatore: cartella della squadra e della stagione, file dal codice del giocatore
+FOTO = "https://bleague.bl.kuroco-img.app/files/user/roster/{squadra}/{stagione}/{giocatore}_03.png"
 MESI = (9, 10, 11, 12, 1, 2, 3, 4, 5)
 # divisione del calendario della lega, per campionato: 1 = B.PREMIER, 2 = B.ONE
 DIVISIONI = {"bleague": 1, "bone": 2}
@@ -162,7 +164,7 @@ def _mmss(sec: int) -> str:
     return f"{sec // 60:02d}:{sec % 60:02d}"
 
 
-def _giocatore(b: dict) -> dict:
+def _giocatore(b: dict, stagione: str | None = None) -> dict:
     nome = str(b.get("PlayerNameE") or "").strip().split(" ", 1)
     m = re.match(r"(\d+):(\d+)", str(b.get("PlayTime") or ""))
     sec = int(m.group(1)) * 60 + int(m.group(2)) if m else 0
@@ -176,7 +178,10 @@ def _giocatore(b: dict) -> dict:
             "sReboundsOffensive": _n(b.get("RB_OFF")), "sReboundsDefensive": _n(b.get("RB_DEF")),
             "sReboundsTotal": _n(b.get("RB_TOT")), "sAssists": _n(b.get("AS")), "sSteals": _n(b.get("ST")),
             "sBlocks": _n(b.get("BS")), "sBlocksReceived": _n(b.get("BSON")), "sTurnovers": _n(b.get("TO")),
-            "sFoulsPersonal": _n(b.get("FOUL")), "sFoulsOn": _n(b.get("FOULON"))}
+            "sFoulsPersonal": _n(b.get("FOUL")), "sFoulsOn": _n(b.get("FOULON")),
+            "photoS": FOTO.format(squadra=_n(b.get("TeamID")), giocatore=_n(b.get("PlayerID")),
+                                  stagione=f"20{stagione[1:3]}-{stagione[3:5]}")
+            if stagione and b.get("TeamID") and b.get("PlayerID") else None}
 
 
 def fiba(dati: dict, g: dict) -> dict:
@@ -188,7 +193,7 @@ def fiba(dati: dict, g: dict) -> dict:
     for k, chiave in (("1", "HomeBoxscores"), ("2", "AwayBoxscores")):
         for b in dati.get(chiave) or []:
             if _n(b.get("PeriodCategory")) == _TOTALE and b.get("PlayerID"):
-                tm[k]["pl"][str(_n(b["PlayerID"]))] = _giocatore(b)
+                tm[k]["pl"][str(_n(b["PlayerID"]))] = _giocatore(b, g.get("stagione"))
     pbp, punti, n = [], [0, 0], 0
     iniziata = False
 

@@ -18,6 +18,8 @@ import logging
 import re
 import unicodedata
 
+import requests
+
 from . import genius as G
 from .plk import _falli_sul_tiro
 
@@ -363,6 +365,16 @@ def fiba(box: list[dict], cronaca: list[tuple[int, str, str, str]], g: dict) -> 
     return {"tm": tm, "pbp": pbp}
 
 
+def foto_da_pagina(testo: str) -> list[dict[str, str]]:
+    """Le foto dei giocatori nel tabellino della pagina della partita di esake.gr: per squadra
+    (casa, ospite, nell'ordine della pagina), numero di maglia -> indirizzo della foto."""
+    squadre: dict[str, dict[str, str]] = {}
+    for team, maglia, src in re.findall(
+            r'EsakeplayerView\?idplayer=\w+&mode=\d&idteam=(\w+)[^"]*">#(\d+)<div[^>]*>\s*<img src="([^"]+)"', testo):
+        squadre.setdefault(team, {}).setdefault(maglia, src if src.startswith("http") else SITO + src)
+    return list(squadre.values())[:2]
+
+
 def id_partita(esadecimale: str) -> int:
     """Il codice della partita per i widget: l'esadecimale di esake.gr letto come intero con segno a 32 bit."""
     n = int(esadecimale, 16)
@@ -383,4 +395,13 @@ def scarica(client, g: dict) -> dict | None:
     cronaca = righe_cronaca(azioni)
     if not cronaca:
         return None
-    return fiba(box, cronaca, g)
+    f = fiba(box, cronaca, g)
+    try:
+        r = client.get(PARTITA.format(id=g["genius_id"]))
+        foto = foto_da_pagina(r.content.decode("utf-8", "replace")) if r.status_code == 200 else []
+    except requests.RequestException:
+        foto = []
+    for k, per_maglia in zip(("1", "2"), foto, strict=False):
+        for p in f["tm"][k]["pl"].values():
+            p["photoS"] = per_maglia.get(str(p.get("shirtNumber")))
+    return f
