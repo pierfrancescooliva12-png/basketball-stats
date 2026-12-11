@@ -208,7 +208,7 @@ def scaricatore(nome: str):
 
 def _carica_leghe() -> None:
     """Importa i moduli delle leghe, che registrano calendari e scaricatori."""
-    from . import argentina, plk  # noqa: F401
+    from . import argentina, israele, plk, proa  # noqa: F401
 
 
 def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None,
