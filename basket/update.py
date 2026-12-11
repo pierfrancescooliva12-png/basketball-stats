@@ -8,6 +8,8 @@ Esempi:
 import argparse
 import logging
 import sys
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -52,8 +54,25 @@ def _round_complete(conn, league: str, season: str, giornata: int) -> list[dict]
 GIORNATE_MANCANTI_STOP = 4
 
 
+def _oggi() -> str:
+    return datetime.now(ZoneInfo("Europe/Rome")).date().isoformat()
+GIORNI_VICINI = 4               # con --solo-vicine si rilegge solo chi gioca entro questi giorni
+
+
+def _round_lontana(conn, league: str, season: str, giornata: int, oggi: str) -> bool:
+    """La giornata è già in calendario e si gioca tutta più avanti di GIORNI_VICINI giorni: il
+    suo calendario si può rileggere all'aggiornamento completo (una volta al giorno)."""
+    rows = conn.execute(
+        "SELECT c.data, c.stato FROM calendario c WHERE c.campionato_id = ? AND c.stagione = ? "
+        "AND c.giornata = ?", (league, season, giornata)).fetchall()
+    if not rows or any(not d or st == "finished" for d, st in rows):
+        return False
+    limite = (date.fromisoformat(oggi) + timedelta(days=GIORNI_VICINI)).isoformat()
+    return min(d for d, _ in rows) > limite
+
+
 def update_league(conn, client, league: str, season: str, giornate: set[int] | None,
-                  with_pbp: bool = True) -> dict:
+                  with_pbp: bool = True, solo_vicine: bool = False, oggi: str | None = None) -> dict:
     stats = {"giornate": 0, "nuove": 0, "errori": []}
     db.upsert_campionato(conn, league, season, config.CAMPIONATI.get(league, league))
     conn.commit()
@@ -67,6 +86,10 @@ def update_league(conn, client, league: str, season: str, giornate: set[int] | N
         if _round_complete(conn, league, season, giornata):
             log.info("%s giornata %d: già completa, salto", league, giornata)
             stats["giornate"] += 1
+            continue
+        if solo_vicine and _round_lontana(conn, league, season, giornata, oggi or _oggi()):
+            stats["giornate"] += 1
+            stats["lontane"] = stats.get("lontane", 0) + 1
             continue
 
         try:
@@ -249,6 +272,9 @@ def main(argv=None) -> int:
                         help="max partite già in archivio di cui scaricare la cronaca")
     parser.add_argument("--ricalcola-quintetti", action="store_true",
                         help="ricostruisce i quintetti dalle cronache salvate e termina")
+    parser.add_argument("--solo-vicine", action="store_true",
+                        help="non rileggere il calendario delle giornate già note che si giocano "
+                             f"tra più di {GIORNI_VICINI} giorni (lo rilegge l'aggiornamento completo)")
     parser.add_argument("--anagrafica", type=int, default=200,
                         help="max giocatori di cui scaricare l'anagrafica")
     args = parser.parse_args(argv)
@@ -263,9 +289,10 @@ def main(argv=None) -> int:
     errori = []
     for league in [c.strip() for c in args.campionati.split(",") if c.strip() in config.CAMPIONATI_LNP]:
         s = update_league(conn, client, league, args.stagione, giornate,
-                          with_pbp=not args.senza_cronaca)
-        log.info("%s: %d giornate, %d partite nuove, %d errori",
-                 league, s["giornate"], s["nuove"], len(s["errori"]))
+                          with_pbp=not args.senza_cronaca, solo_vicine=args.solo_vicine)
+        log.info("%s: %d giornate, %d partite nuove, %d errori%s",
+                 league, s["giornate"], s["nuove"], len(s["errori"]),
+                 f" ({s['lontane']} giornate lontane non rilette)" if s.get("lontane") else "")
         doppie = db.togli_doppioni_calendario(conn, league, args.stagione)
         if doppie:
             log.info("%s: tolte dal calendario %d partite doppie (stessa partita con un altro codice)",

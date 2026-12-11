@@ -162,3 +162,32 @@ def test_partite_doppie_tolte_dal_calendario(tmp_path):
     rimaste = [r[0] for r in conn.execute("SELECT partita_id FROM calendario ORDER BY partita_id")]
     assert rimaste == ["x2627_ita3_b_501", "x2627_ita3_b_512", "x2627_ita3_b_530"]
     assert db.togli_doppioni_calendario(conn, "ita3_b", "x2627") == 0
+
+
+def test_solo_vicine_salta_le_giornate_lontane_gia_note(monkeypatch, tmp_path):
+    """Con --solo-vicine il calendario delle giornate già note che si giocano più avanti non si
+    rilegge; quelle vicine, quelle mai lette e quelle con partite finite sì."""
+    conn = db.connect(tmp_path / "t.sqlite")
+
+    def riga(gameid, giornata, data, stato="ready"):
+        return {"gameid": gameid, "campionato": "ita2", "stagione": "x2627", "giornata": giornata,
+                "data": data, "ora": "18:00", "squadra_casa_id": 1, "squadra_casa": "Casa",
+                "squadra_ospite_id": 2, "squadra_ospite": "Ospite", "punti_casa": None, "punti_ospite": None,
+                "palazzetto": "", "stato": stato}
+    db.save_calendario(conn, [riga("ita2_1", 1, "2026-12-12"), riga("ita2_2", 2, "2026-12-20"),
+                              riga("ita2_3", 3, "2026-12-27"), riga("ita2_4", 3, None),
+                              riga("ita2_5", 4, "2027-01-03", "finished")])
+    oggi = "2026-12-11"
+    assert not update._round_lontana(conn, "ita2", "x2627", 1, oggi)     # entro 4 giorni
+    assert update._round_lontana(conn, "ita2", "x2627", 2, oggi)
+    assert not update._round_lontana(conn, "ita2", "x2627", 3, oggi)     # una partita senza data
+    assert not update._round_lontana(conn, "ita2", "x2627", 4, oggi)     # una partita finita
+    assert not update._round_lontana(conn, "ita2", "x2627", 5, oggi)     # mai letta
+    letti = []
+    monkeypatch.setattr(update, "fetch_schedule", lambda c, lega, n, st: letti.append(n) or [])
+    monkeypatch.setattr(update, "GIORNATE_MANCANTI_STOP", 9)
+    update.update_league(conn, None, "ita2", "x2627", {1, 2, 3, 4, 5}, with_pbp=False, solo_vicine=True, oggi=oggi)
+    assert letti == [1, 3, 4, 5]
+    letti.clear()
+    update.update_league(conn, None, "ita2", "x2627", {1, 2, 3, 4, 5}, with_pbp=False, oggi=oggi)
+    assert letti == [1, 2, 3, 4, 5]

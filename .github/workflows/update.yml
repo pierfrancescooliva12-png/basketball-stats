@@ -80,8 +80,11 @@ jobs:
       - name: Test del parser
         run: python -m pytest -q tests/test_scraper.py tests/test_scraper_db.py tests/test_pbp.py
 
+      # Una volta al giorno (aggiornamento delle 22:17 UTC) e a ogni lancio a mano: non bloccano
+      # i dati e ripeterli a ogni esecuzione costava circa 2 minuti e mezzo ogni volta.
       - name: Altri test
         id: altri_test
+        if: github.event_name != 'schedule' || github.event.schedule == '17 22 * * *'
         continue-on-error: true
         run: python -m pytest -q tests
 
@@ -93,8 +96,13 @@ jobs:
           GIORNATE: ${{ inputs.giornate }}
           STAGIONI: ${{ inputs.stagioni }}
           ANAGRAFICA: ${{ inputs.anagrafica || '200' }}
+          PROGRAMMA: ${{ github.event.schedule }}
         run: |
           ARGS=()
+          # Il calendario delle giornate già note che si giocano tra più di 4 giorni si rilegge
+          # solo all'aggiornamento delle 22:17 UTC e a quelli lanciati a mano: con 10" tra le
+          # richieste al sito LNP rileggerlo ogni volta costava circa 13 minuti a esecuzione.
+          if [ -n "$PROGRAMMA" ] && [ "$PROGRAMMA" != "17 22 * * *" ]; then ARGS+=(--solo-vicine); fi
           if [ -n "$CAMPIONATI" ]; then ARGS+=(--campionati "$CAMPIONATI"); fi
           if [ -n "$GIORNATE" ]; then ARGS+=(--giornate "$GIORNATE"); fi
           RC=0
