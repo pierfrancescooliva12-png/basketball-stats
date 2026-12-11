@@ -80,8 +80,12 @@ def categoria(campionato: pd.Series) -> pd.Series:
 
 def estimate_role(p: pd.DataFrame) -> pd.Series:
     """Ruolo stimato dai numeri (il sito non lo pubblica): lungo, esterno, play."""
-    alt = p.get("altezza_cm", pd.Series(np.nan, index=p.index))
-    lungo = (alt >= 203) | ((p["trb_pct"] >= 14) & ~(alt <= 193))
+    alt = p.get("altezza_cm", pd.Series(np.nan, index=p.index)).astype(float)
+    tre = p.get("t3a_rate", pd.Series(np.nan, index=p.index)).astype(float)     # % dei tiri presi da 3
+    # rimbalzista che non vive sul tiro da 3, oppure giocatore d'area che a rimbalzo va bene e da
+    # 3 non tira quasi mai (nei campionati dove i lunghi prendono meno rimbalzi, come la Liga Endesa)
+    lungo = (alt >= 203) | (~(alt <= 193) & (((p["trb_pct"] >= 14) & ~(tre >= 40))
+                                              | ((p["trb_pct"] >= 10) & (tre < 12))))
     play = ~lungo & ((p["ast_pct"] >= 22) | (alt <= 186))
     return pd.Series(np.select([lungo, play], ["Lungo", "Play / guardia"], "Esterno / ala"),
                      index=p.index)
