@@ -5,6 +5,8 @@ Dal nome ufficiale si tolgono sponsor e parole generiche e resta la città o il 
 Prendere solo l'ultima parola darebbe "Basket".
 """
 
+import re
+
 GENERICI = {"basket", "pallacanestro", "basketball", "basquete", "knights", "bees", "sharks", "academy",
             "brianza"}
 # nomi ufficiali in cui la regola non basta
@@ -29,7 +31,7 @@ FISSI = {"Virtus Roma GVM": "Virtus Roma",
          "Minas Storm": "Minas", "Ceisc/União Corinthians": "União Corinthians",
          "Basquete Cearense": "Cearense", "Sesi Franca": "Franca"}
 # la città è di due parole: "San Severo", "Reggio Calabria", "Piazza Armerina", "Napoli Est"
-PRIMA = {"san", "santa", "sant'", "santo", "são", "reggio", "piazza", "porto", "castel", "borgo"}
+PRIMA = {"san", "santa", "sant'", "santo", "são", "reggio", "piazza", "porto", "castel", "borgo", "barrio"}
 DOPO = {"est", "ovest", "nord", "sud"}
 
 
@@ -37,6 +39,8 @@ def nome_breve(nome) -> str:
     nome = str(nome)
     if nome in FISSI:
         return FISSI[nome]
+    # la sigla della città tra parentesi (Argentina: «Quilmes (MDP)») non è il nome
+    nome = re.sub(r"\s*\([^)]*\)", "", nome).strip() or nome
     parole = [p for p in nome.split() if not p.isdigit() and p.lower() not in GENERICI]
     if not parole:
         return nome
