@@ -167,9 +167,9 @@ MOMENTI = {
 }
 
 
-def momenti(ev: pd.DataFrame) -> pd.DataFrame:
+def momenti(ev: pd.DataFrame, ospiti=()) -> pd.DataFrame:
     """Punti fatti e subiti a partita in momenti chiave (dalla cronaca), con la posizione
-    nel campionato per differenza."""
+    nel campionato per differenza. ``ospiti``: squadre fuori dalla graduatoria (non iscritte)."""
     if ev is None or ev.empty:
         return pd.DataFrame()
     pt = ev[ev["punti"] > 0]
@@ -185,6 +185,8 @@ def momenti(ev: pd.DataFrame) -> pd.DataFrame:
         subiti = f.groupby(["campionato_id", "avversario_id"])["punti"].sum()
         subiti.index = subiti.index.set_names(["campionato_id", "squadra_id"])
         df = pd.DataFrame({"partite": n, "fatti": fatti, "subiti": subiti}).fillna(0)
+        if ospiti:
+            df = df[~df.index.get_level_values("squadra_id").isin(set(ospiti))]
         df["fatti_pg"] = df["fatti"] / df["partite"]
         df["subiti_pg"] = df["subiti"] / df["partite"]
         df["diff_pg"] = df["fatti_pg"] - df["subiti_pg"]

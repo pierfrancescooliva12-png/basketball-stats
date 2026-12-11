@@ -68,9 +68,9 @@ def anno(stagione: str) -> int:
 
 def _campionato(lega: str, gruppo) -> str | None:
     """Il campionato ASSIST di una conference di ESPN (None se non è tra quelle in piattaforma)."""
-    for codice, (g, _) in config.NCAA_CONFERENZE.items():
-        if str(g) == str(gruppo or ""):
-            return f"{lega}_{codice}"
+    for codice, scheda in config.CAMPIONATI_GENIUS.items():
+        if scheda.get("lega") == lega and str(scheda.get("gruppo")) == str(gruppo or ""):
+            return codice
     return None
 
 

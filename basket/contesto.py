@@ -139,20 +139,32 @@ class Contesto:
     def _ev(self, fn, *args):
         return fn(self.ev, *args) if not self.ev.empty else pd.DataFrame()
 
+    def _iscritte(self, t):
+        """Le tabelle per squadra della stagione senza le squadre ospiti (che hanno in archivio solo
+        le partite giocate contro questo campionato): niente posto in graduatorie e medie. La cronaca
+        (``ev``, ``stints``) e le tabelle partita per partita le tengono, per le viste della partita."""
+        if not self.ospiti:
+            return t
+        if isinstance(t, dict):
+            return {k: self._iscritte(v) for k, v in t.items()}
+        if isinstance(t, pd.DataFrame) and "squadra_id" in t.columns:
+            return t[~t["squadra_id"].isin(self.ospiti)].reset_index(drop=True)
+        return t
+
     @cached_property
     def on_off(self) -> pd.DataFrame:
-        return P.on_off(self.stints) if not self.stints.empty else pd.DataFrame()
+        return self._iscritte(P.on_off(self.stints)) if not self.stints.empty else pd.DataFrame()
 
     @cached_property
     def lineups(self) -> pd.DataFrame:
-        lu = P.lineups(self.stints) if not self.stints.empty else pd.DataFrame()
+        lu = self._iscritte(P.lineups(self.stints)) if not self.stints.empty else pd.DataFrame()
         if not lu.empty:
             lu["giocatori"] = lu["quintetto"].map(lambda q: P.name_lineup(q, self.nomi_giocatori))
         return lu
 
     @cached_property
     def clutch_players(self) -> pd.DataFrame:
-        c = self._ev(P.clutch_players)
+        c = self._iscritte(self._ev(P.clutch_players))
         if not c.empty:
             c["giocatore"] = c["giocatore_id"].map(self.nomi_giocatori)
         return c
@@ -163,7 +175,7 @@ class Contesto:
 
     @cached_property
     def assists(self) -> pd.DataFrame:
-        a = self._ev(P.assist_network)
+        a = self._iscritte(self._ev(P.assist_network))
         if not a.empty:
             a["da"] = a["assistente"].map(self.nomi_giocatori)
             a["a"] = a["realizzatore"].map(self.nomi_giocatori)
@@ -171,7 +183,7 @@ class Contesto:
 
     @cached_property
     def origins(self) -> pd.DataFrame:
-        return self._ev(P.possession_origins)
+        return self._iscritte(self._ev(P.possession_origins))
 
     @cached_property
     def azioni(self) -> pd.DataFrame:
@@ -181,11 +193,11 @@ class Contesto:
 
     @cached_property
     def runs_(self) -> pd.DataFrame:
-        return self._ev(P.runs)
+        return self._iscritte(self._ev(P.runs))
 
     @cached_property
     def fouls(self) -> pd.DataFrame:
-        f = self._ev(P.fouls)
+        f = self._iscritte(self._ev(P.fouls))
         if not f.empty:
             f["giocatore"] = f["giocatore_id"].map(self.nomi_giocatori)
         return f
@@ -198,11 +210,11 @@ class Contesto:
 
     @cached_property
     def timeouts_(self) -> pd.DataFrame:
-        return self._ev(P.timeouts)
+        return self._iscritte(self._ev(P.timeouts))
 
     @cached_property
     def shots(self) -> pd.DataFrame:
-        s = self._ev(P.shot_profile, self.zone_ok)
+        s = self._iscritte(self._ev(P.shot_profile, self.zone_ok))
         if not s.empty:
             s["giocatore"] = s["giocatore_id"].map(self.nomi_giocatori)
         return s
@@ -217,15 +229,15 @@ class Contesto:
 
     @cached_property
     def rotazioni(self) -> dict:
-        return X.rotazioni(self.stints)
+        return self._iscritte(X.rotazioni(self.stints))
 
     @cached_property
     def taglie(self) -> pd.DataFrame:
-        return X.taglia_quintetti(self.stints, self.altezze)
+        return self._iscritte(X.taglia_quintetti(self.stints, self.altezze))
 
     @cached_property
     def momenti(self) -> pd.DataFrame:
-        return X.momenti(self.ev)
+        return X.momenti(self.ev, self.ospiti)
 
     @cached_property
     def origini_partita(self) -> pd.DataFrame:
@@ -239,14 +251,14 @@ class Contesto:
         if self.ev.empty:
             return {}
         t = P.tiri_per_fase(self.ev)
-        return {"attacco": P.tiro_fasi(t), "difesa": P.tiro_fasi(t, "avversario_id"),
-                "lega": P.tiro_fasi_campionato(t), "sec_attacco": P.tiro_secondi(t),
-                "sec_difesa": P.tiro_secondi(t, "avversario_id"), "sec_lega": P.tiro_secondi(t, None),
-                "tiri": t}
+        return {"attacco": self._iscritte(P.tiro_fasi(t)), "difesa": self._iscritte(P.tiro_fasi(t, "avversario_id")),
+                "lega": P.tiro_fasi_campionato(t), "sec_attacco": self._iscritte(P.tiro_secondi(t)),
+                "sec_difesa": self._iscritte(P.tiro_secondi(t, "avversario_id")),
+                "sec_lega": P.tiro_secondi(t, None), "tiri": t}
 
     @cached_property
     def origini_concesse(self) -> pd.DataFrame:
-        return X.origini_concesse(self.origini_partita, self.ev) if not self.ev.empty \
+        return self._iscritte(X.origini_concesse(self.origini_partita, self.ev)) if not self.ev.empty \
             else pd.DataFrame()
 
     @cached_property

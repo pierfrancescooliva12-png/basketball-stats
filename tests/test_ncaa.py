@@ -35,7 +35,13 @@ EVENTI = [
 
 
 def test_conference_in_configurazione():
-    assert len(config.CON_OSPITI) == 32 and "ncaam_acc" in config.CON_OSPITI
+    assert len(config.CON_OSPITI) == 64 and {"ncaam_acc", "ncaaw_acc"} <= config.CON_OSPITI
+    # femminile: stessi gruppi di ESPN tranne la Summit League, quattro quarti, squadre distinte
+    assert "ncaaw_acc" in config.FEMMINILI and "ncaaw_acc" not in config.A_TEMPI
+    assert ncaa._campionato("ncaaw", 47) == "ncaaw_summit" and ncaa._campionato("ncaam", 49) == "ncaam_summit"
+    assert ncaa._campionato("ncaam", 47) is None
+    assert G.squadra_id("ncaam", "Duke Blue Devils") != G.squadra_id("ncaaw", "Duke Blue Devils")
+    assert config.categoria("ncaaw_acc") == "NCAA femminile (Stati Uniti)"
     assert config.CAMPIONATI["ncaam_acc"] == "NCAA ACC (Stati Uniti)"
     assert config.famiglia("ncaam_acc") == "ncaam_acc" != config.famiglia("ncaam_sec")
     # due tempi da 20 minuti, una sola categoria di mercato per tutte le conference
@@ -225,6 +231,12 @@ def test_importazione_e_squadre_ospiti(tmp_path, monkeypatch):
     ctx = Contesto(db.connect(tmp_path / "prova.sqlite", readonly=True), "x2627", "ncaam_acc")
     assert ctx.ospiti == {vermont} and set(ctx.bs_tutte["squadra_id"]) == {duke, vermont}
     assert set(ctx.players["squadra_id"]) == {duke}
+    # anche le tabelle della stagione ricavate dalla cronaca: l'ospite resta solo nella cronaca
+    assert set(ctx.ev["squadra_id"].dropna()) == {duke, vermont}
+    for tab in (ctx.origins, ctx.momenti, ctx.fasi_tiro["attacco"], ctx.fasi_tiro["difesa"], ctx.runs_,
+                ctx.on_off, ctx.lineups, ctx.shots, ctx.origini_concesse):
+        assert tab.empty or set(tab["squadra_id"]) == {duke}
+    assert not ctx.momenti.empty and set(ctx.momenti["squadre"]) == {1}
     # il contesto generale non contiene le conference NCAA; del_gruppo apre quella della squadra
     tutto = Contesto(db.connect(tmp_path / "prova.sqlite", readonly=True), "x2627")
     assert tutto.bs.empty
