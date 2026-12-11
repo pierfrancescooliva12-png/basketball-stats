@@ -59,6 +59,7 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "proa": {"nome": "ProA (Germania)", "famiglia": "ger", "calendario": "proa"},
     "aba": {"nome": "ABA League (Lega adriatica)", "famiglia": "aba", "calendario": "aba"},
     "nbb": {"nome": "NBB (Brasile)", "famiglia": "nbb", "calendario": "nbb"},
+    "gbl": {"nome": "Stoiximan GBL (Grecia)", "famiglia": "gbl", "calendario": "gbl"},
     "lnb": {"nome": "LNB Betclic Élite (Francia)", "famiglia": "lnb", "calendario": "lnb"},
     "slb": {"nome": "Super League Basketball (Inghilterra)", "famiglia": "slb", "calendario": "slb"},
 }
