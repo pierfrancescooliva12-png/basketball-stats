@@ -6,6 +6,9 @@ from basket import grafici_pdf as GR
 
 def test_grafici_semplici():
     from reportlab.lib.units import mm
+
+    from basket import report_pdf
+    report_pdf._fonts()                      # i grafici usano i caratteri dei report
     assert GR.margini([("G1", 5), ("G2", -3)], 100 * mm).width == 100 * mm
     assert GR.quarti([("Q1", 20, 18), ("Q2", 15, 22)], 100 * mm).width == 100 * mm
     assert GR.composizione_punti([("A", 40, 30, 10)], 100 * mm).width == 100 * mm

@@ -50,7 +50,9 @@ CAMPIONATI_EURO = {"euroleague": "EuroLeague", "eurocup_a": "EuroCup - Gruppo A"
 # Altri campionati con le statistiche FIBA LiveStats (basket/genius.py). Per aggiungerne uno
 # basta una scheda qui e il suo calendario: codice -> {"nome", "famiglia", "femminile"}.
 # «famiglia» raggruppa i campionati dello stesso paese (es. prima e seconda serie).
-CAMPIONATI_GENIUS: dict[str, dict] = {}
+CAMPIONATI_GENIUS: dict[str, dict] = {
+    "plk": {"nome": "PLK (Polonia)", "famiglia": "pol", "calendario": "plk"},
+}
 CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
               | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})
 FEMMINILI = set(CAMPIONATI_LBF) | {k for k, v in CAMPIONATI_GENIUS.items() if v.get("femminile")}
