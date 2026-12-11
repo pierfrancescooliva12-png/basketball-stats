@@ -126,6 +126,15 @@ CREATE TABLE IF NOT EXISTS giocatori_info (
     aggiornato_il TEXT
 );
 
+-- Squadre iscritte ai campionati che contengono anche partite contro squadre di altri campionati
+-- (conference NCAA): le altre squadre di quelle partite sono «ospiti»
+CREATE TABLE IF NOT EXISTS iscritte (
+    campionato_id TEXT NOT NULL,
+    stagione      TEXT NOT NULL,
+    squadra_id    INTEGER NOT NULL,
+    PRIMARY KEY (campionato_id, stagione, squadra_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_box_giocatore_giocatore ON box_giocatore(giocatore_id);
 CREATE INDEX IF NOT EXISTS idx_box_giocatore_squadra ON box_giocatore(squadra_id);
 CREATE INDEX IF NOT EXISTS idx_partite_campionato ON partite(campionato_id, stagione);
@@ -178,15 +187,22 @@ _PER_CAMPIONATO = {
 }
 
 
-def limita(conn: sqlite3.Connection, campionati) -> sqlite3.Connection:
+def campionati_presenti(conn: sqlite3.Connection) -> list[str]:
+    """I campionati con partite o calendario in archivio."""
+    return [r[0] for r in conn.execute("SELECT campionato_id FROM main.partite UNION "
+                                       "SELECT campionato_id FROM main.calendario")]
+
+
+def limita(conn: sqlite3.Connection, campionati, senza: tuple[str, ...] = ()) -> sqlite3.Connection:
     """La connessione vede solo le partite dei campionati scelti: viste temporanee con lo stesso
     nome delle tabelle (in SQLite hanno la precedenza), anche su un database in sola lettura.
-    Squadre, giocatori e anagrafica restano interi."""
+    Squadre, giocatori e anagrafica restano interi. ``senza``: tabelle da lasciare intere (quelle
+    su cui la stessa connessione deve scrivere)."""
     camps = [str(c) for c in campionati]
     elenco = ",".join("'" + c.replace("'", "''") + "'" for c in camps)
     esistenti = {r[0] for r in conn.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
     for tabella, filtro in _PER_CAMPIONATO.items():
-        if tabella in esistenti:
+        if tabella in esistenti and tabella not in senza:
             conn.execute(f"DROP VIEW IF EXISTS temp.{tabella}")
             conn.execute(f"CREATE TEMP VIEW {tabella} AS SELECT * FROM main.{tabella} "
                          f"WHERE {filtro.format(c=elenco)}")
@@ -222,10 +238,48 @@ def upsert_squadra(conn, squadra_id: int, nome: str, campionato_id: str, stagion
     )
 
 
+def salva_iscritte(conn, campionato_id: str, stagione: str, squadre) -> None:
+    """Le squadre iscritte a un campionato che contiene anche partite contro squadre di altri."""
+    conn.execute("DELETE FROM iscritte WHERE campionato_id = ? AND stagione = ?", (campionato_id, stagione))
+    conn.executemany("INSERT INTO iscritte VALUES (?, ?, ?)",
+                     [(campionato_id, stagione, int(s)) for s in sorted(squadre)])
+
+
+# le squadre di una partita che non sono iscritte al campionato della partita (solo per i campionati
+# che hanno iscritte): si usa nelle interrogazioni come «AND NOT <ospite>» con le tabelle p e b
+OSPITE_SQL = ("(EXISTS (SELECT 1 FROM main.iscritte i WHERE i.campionato_id = p.campionato_id "
+              "AND i.stagione = p.stagione) AND NOT EXISTS (SELECT 1 FROM main.iscritte i "
+              "WHERE i.campionato_id = p.campionato_id AND i.stagione = p.stagione "
+              "AND i.squadra_id = b.squadra_id))")
+
+
+def ha_iscritte(conn) -> bool:
+    """L'archivio ha campionati con squadre ospiti (tabella «iscritte» non vuota)."""
+    try:
+        return conn.execute("SELECT 1 FROM main.iscritte LIMIT 1").fetchone() is not None
+    except sqlite3.OperationalError:                 # archivio senza la tabella
+        return False
+
+
+def ospiti(conn, stagione: str | None = None) -> set[tuple[str, str, int]]:
+    """(stagione, campionato, squadra) delle squadre «ospiti»: giocano partite di un campionato a cui
+    non sono iscritte. Vuoto per i campionati senza iscritte (tutte le squadre sono del campionato)."""
+    if not ha_iscritte(conn):
+        return set()
+    righe = conn.execute(
+        "SELECT DISTINCT p.stagione, p.campionato_id, b.squadra_id FROM box_squadra b "
+        "JOIN partite p USING (partita_id) WHERE (:s IS NULL OR p.stagione = :s) AND " + OSPITE_SQL,
+        {"s": stagione}).fetchall()
+    return {(s, c, int(q)) for s, c, q in righe}
+
+
 def save_calendario(conn, games: list[dict]):
     for g in games:
-        upsert_squadra(conn, g["squadra_casa_id"], g["squadra_casa"], g["campionato"], g["stagione"])
-        upsert_squadra(conn, g["squadra_ospite_id"], g["squadra_ospite"], g["campionato"], g["stagione"])
+        # «campionato_casa/ospite»: il campionato della squadra, se diverso da quello della partita
+        upsert_squadra(conn, g["squadra_casa_id"], g["squadra_casa"],
+                       g.get("campionato_casa") or g["campionato"], g["stagione"])
+        upsert_squadra(conn, g["squadra_ospite_id"], g["squadra_ospite"],
+                       g.get("campionato_ospite") or g["campionato"], g["stagione"])
         conn.execute(
             "INSERT OR REPLACE INTO calendario (partita_id, gameid, campionato_id, stagione, "
             "giornata, data, ora, squadra_casa_id, squadra_ospite_id, punti_casa, punti_ospite, "

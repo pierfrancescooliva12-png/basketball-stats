@@ -13,7 +13,8 @@ export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
 # Al massimo 150 secondi (Render chiude la pubblicazione se la porta non si apre entro 5 minuti).
 # Senza database la piattaforma non parte: Render tiene online la versione precedente.
 if [ "${DATI_SU_RENDER:-0}" = "1" ]; then
-  timeout 150 python -m basket.dati_remoti scarica --obbligatorio || true
+  # le cronache delle conference NCAA (migliaia di file) si scaricano quando si apre la conference
+  timeout 150 python -m basket.dati_remoti scarica --obbligatorio --cronache-a-richiesta || true
 fi
 if [ ! -f data/lnp.sqlite ]; then
   echo "Database assente: controllare lo spazio dati e le variabili DATI_S3_* su Render" >&2

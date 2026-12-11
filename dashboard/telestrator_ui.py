@@ -174,7 +174,7 @@ def _etichetta(r) -> str:
 def maglie(a: App, pid: str | None, rif: int | None) -> list[dict]:
     """Giocatori a referto con il numero di maglia (dal tabellino della partita), per i suggerimenti dei
     dettagli: prima la squadra di riferimento (quella di «Partite di»), poi l'avversaria, per numero."""
-    bg = a.ctx.bg if pid else None
+    bg = a.ctx.bg_tutti if pid else None
     if bg is None or bg.empty or "numero" not in bg:
         return []
     righe = bg[bg["partita_id"] == pid]

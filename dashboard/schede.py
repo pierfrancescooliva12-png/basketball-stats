@@ -551,8 +551,8 @@ def scouting_coda(a: App):
 
 
 def render_partite(a: App):
-    bs = a.ctx.bs
-    bg = a.ctx.bg
+    bs = a.ctx.bs_tutte                       # le due squadre di ogni partita, anche le ospiti
+    bg = a.ctx.bg_tutti
     sq = a.sq
     camp = a.camp
     mtime = a.mtime

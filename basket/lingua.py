@@ -241,7 +241,7 @@ _PAESI = {"giappone": "Japan", "grecia": "Greece", "francia": "France", "germani
           "austria": "Austria", "portogallo": "Portugal", "belgio": "Belgium", "olanda": "Netherlands",
           "paesi bassi": "Netherlands", "paesi bassi e belgio": "Netherlands and Belgium", "svizzera": "Switzerland", "norvegia": "Norway", "estonia": "Estonia",
           "lettonia": "Latvia", "romania": "Romania", "bulgaria": "Bulgaria", "slovacchia": "Slovakia",
-          "cipro": "Cyprus", "messico": "Mexico", "cile": "Chile", "cina": "China", "taiwan": "Taiwan"}
+          "cipro": "Cyprus", "stati uniti": "United States", "messico": "Mexico", "cile": "Chile", "cina": "China", "taiwan": "Taiwan"}
 _RX_PAESI = re.compile(r"\((" + "|".join(sorted(_PAESI, key=len, reverse=True)) + r")\)", re.IGNORECASE)
 
 

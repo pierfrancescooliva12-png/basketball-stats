@@ -509,7 +509,7 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
 
     # 1. il tabellino classico, le due squadre
     g = r["giocatori"]
-    bg_avv = ctx.bg[(ctx.bg["partita_id"] == partita_id) & (ctx.bg["squadra_id"] == avv_id)]
+    bg_avv = ctx.bg_tutti[(ctx.bg_tutti["partita_id"] == partita_id) & (ctx.bg_tutti["squadra_id"] == avv_id)]
     bg_avv = bg_avv[bg_avv["minuti"] > 0].sort_values("minuti", ascending=False)
     el += [Paragraph(f"Il tabellino · {r['squadra']}", S["h2"]), _tabellino(g, riga, "", W, True)]
     if not bg_avv.empty:

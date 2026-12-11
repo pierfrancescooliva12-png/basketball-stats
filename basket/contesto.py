@@ -1,6 +1,7 @@
 """Contesto di analisi di una stagione: carica i dati una volta e calcola su richiesta
 tutte le analisi (box score, cronaca, previsioni, avvisi). Usato da dashboard e report PDF."""
 
+import logging
 from functools import cached_property
 
 import pandas as pd
@@ -22,6 +23,26 @@ class Contesto:
         self.famiglia = famiglia
         if famiglia is not None:
             db.limita(conn, config.campionati_famiglia(famiglia))
+            self._cronache_a_richiesta()
+        elif config.CON_OSPITI and db.ha_iscritte(conn):
+            # senza gruppo: tutti i campionati tranne quelli con squadre ospiti (le conference NCAA),
+            # che hanno migliaia di partite, ripetute nelle due conference, e si aprono solo con il
+            # loro gruppo (del_gruppo). «previsioni» resta la tabella vera: il registro delle
+            # previsioni si scrive con questa connessione
+            db.limita(conn, [c for c in db.campionati_presenti(conn) if c not in config.CON_OSPITI],
+                      senza=("previsioni",))
+
+    def _cronache_a_richiesta(self) -> None:
+        """Le cronache che la piattaforma non scarica all'avvio (config.CRONACHE_A_RICHIESTA) si
+        prendono dallo spazio dati la prima volta che si apre il gruppo."""
+        camps = set(config.campionati_famiglia(self.famiglia)) & set(config.CRONACHE_A_RICHIESTA)
+        if not camps:
+            return
+        try:
+            from . import dati_remoti
+            dati_remoti.assicura_cronache(camps, self.stagione)
+        except Exception as exc:  # noqa: BLE001  (spazio non raggiungibile: restano i tabellini)
+            logging.getLogger(__name__).warning("Cronache a richiesta non scaricate: %s", type(exc).__name__)
 
     # ---------------------------------------------------------------- box score
     @cached_property
@@ -31,6 +52,22 @@ class Contesto:
     @cached_property
     def bg(self) -> pd.DataFrame:
         return A.load_box_giocatore(self.conn, self.stagione)
+
+    @cached_property
+    def ospiti(self) -> set:
+        """Le squadre «ospiti» del gruppo: giocano partite di un campionato a cui non sono iscritte
+        (le avversarie fuori conference della NCAA). Non hanno righe in ``bs`` e ``bg``."""
+        return {q for _, _, q in db.ospiti(self.conn, self.stagione)}
+
+    @cached_property
+    def bs_tutte(self) -> pd.DataFrame:
+        """Come ``bs`` ma con le righe delle squadre ospiti: i tabellini di una singola partita."""
+        return A.load_box_squadra(self.conn, self.stagione, ospiti=True) if self.ospiti else self.bs
+
+    @cached_property
+    def bg_tutti(self) -> pd.DataFrame:
+        """Come ``bg`` ma con i giocatori delle squadre ospiti: i tabellini di una singola partita."""
+        return A.load_box_giocatore(self.conn, self.stagione, ospiti=True) if self.ospiti else self.bg
 
     @cached_property
     def quarters(self) -> pd.DataFrame:
@@ -335,3 +372,20 @@ class Contesto:
 
 def open_readonly(stagione: str = config.STAGIONE) -> Contesto:
     return Contesto(db.connect(config.DB_PATH, readonly=True), stagione)
+
+
+def del_gruppo(ctx: Contesto, squadra_id: int, aperti: dict | None = None) -> Contesto:
+    """Il contesto in cui la squadra ha tutta la sua stagione: ``ctx``, oppure quello del gruppo del
+    suo campionato quando è una conference NCAA (che il contesto generale non contiene e in cui le
+    squadre delle altre conference sono solo ospiti). ``aperti``: i gruppi già aperti, da riusare."""
+    r = ctx.conn.execute("SELECT campionato_id FROM squadre WHERE squadra_id = ?", (int(squadra_id),)).fetchone()
+    camp = r[0] if r else None
+    if camp not in config.CON_OSPITI or ctx.famiglia == config.famiglia(camp):
+        return ctx
+    fam = config.famiglia(camp)
+    aperti = aperti if aperti is not None else {}
+    if fam not in aperti:
+        while len(aperti) >= 2:                      # memoria: al massimo due gruppi aperti
+            aperti.pop(next(iter(aperti)))
+        aperti[fam] = Contesto(db.connect(config.DB_PATH, readonly=True), ctx.stagione, fam)
+    return aperti[fam]

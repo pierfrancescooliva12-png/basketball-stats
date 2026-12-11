@@ -303,9 +303,10 @@ def _cronaca(fiba: dict, pno: dict[str, dict[int, str]]) -> list[dict]:
     return eventi
 
 
-def quintetti(eventi: list[dict], box: dict) -> tuple[list[dict], dict]:
+def quintetti(eventi: list[dict], box: dict, tolleranza: float = 1.0) -> tuple[list[dict], dict]:
     """I tratti con gli stessi 5 in campo, dai cambi registrati (chi entra e chi esce): punti e possessi
-    come in pbp.reconstruct. Qualità: scarto massimo tra minuti calcolati e minuti del tabellino."""
+    come in pbp.reconstruct. Qualità: scarto massimo tra minuti calcolati e minuti del tabellino
+    (``tolleranza``, più larga per i tabellini con i minuti arrotondati all'intero)."""
     n = len(eventi)
     in_campo = {lato: {g["giocatore_id"] for g in box[lato]["giocatori"] if g["quintetto"]}
                 for lato in ("casa", "ospite")}
@@ -372,7 +373,7 @@ def quintetti(eventi: list[dict], box: dict) -> tuple[list[dict], dict]:
                            "punti_fatti": int(ds[k]), "punti_subiti": int(ds[1 - k]),
                            "poss_fatti": float(dp[k]), "poss_subiti": float(dp[1 - k])})
     err = max((abs(giocati.get(g, 0) / 60 - m) for g, m in minuti_box.items()), default=99)
-    ok = err <= 1.0 and all(len(s["quintetto"].split(",")) == 5 for s in stints)
+    ok = err <= tolleranza and all(len(s["quintetto"].split(",")) == 5 for s in stints)
     if ok:
         return stints, {"quintetti_ok": True, "errore_minuti": round(float(err), 2), "metodo": "cambi"}
     # qualche uscita non registrata: la ricostruzione usata per l'LNP (solo chi entra), se va meglio
