@@ -9,6 +9,7 @@ quale quintetto e con quali giocatori). Solo numeri con media e posizione in cam
 import pandas as pd
 
 from . import analysis as A
+from . import lingua
 from . import numeri as N
 
 CAMPIONI = {"Tutte le partite": None, "Ultime 5": 5, "Ultime 3": 3}
@@ -213,6 +214,14 @@ CONTRIBUTI = {
 }
 
 
+_QUOTA_EN = {
+    "punti": "share of points", "tiri da 3": "share of three-point attempts",
+    "tiri dal campo": "share of field goal attempts", "palle perse": "turnover share",
+    "rimbalzi offensivi": "offensive rebound share", "rimbalzi difensivi": "defensive rebound share",
+    "liberi tentati": "free throw attempt share", "recuperi": "steal share",
+}
+
+
 def contributi(bg: pd.DataFrame, sid: int, chiave: str, quanti: int = 3) -> list[dict]:
     """I giocatori che producono di più la voce (quota sul totale di squadra), con la loro percentuale
     quando conta (3P%, eFG%)."""
@@ -311,9 +320,14 @@ def riga_spaccato(v: dict) -> dict:
                            f"{cl['posizione']}ª su {cl['squadre']}, {cl['partite']} partite)")
     if len(v["quintetti"]) >= 2:
         q = sorted(v["quintetti"], key=lambda x: x["valore"])
-        righe["quintetti"] = (f"tra i quintetti più usati da {q[-1]['testo']} ({q[-1]['giocatori']}, "
-                              f"{N.it(q[-1]['minuti'], 0)}') a {q[0]['testo']} ({q[0]['giocatori']}, "
-                              f"{N.it(q[0]['minuti'], 0)}')")
+        if lingua.inglese():      # i nomi separati da « · » spezzano la frase: il catalogo non la ricompone
+            righe["quintetti"] = (f"among the most used lineups from {lingua.numero(q[-1]['testo'])} "
+                                  f"({q[-1]['giocatori']}, {N.it(q[-1]['minuti'], 0)}') to "
+                                  f"{lingua.numero(q[0]['testo'])} ({q[0]['giocatori']}, {N.it(q[0]['minuti'], 0)}')")
+        else:
+            righe["quintetti"] = (f"tra i quintetti più usati da {q[-1]['testo']} ({q[-1]['giocatori']}, "
+                                  f"{N.it(q[-1]['minuti'], 0)}') a {q[0]['testo']} ({q[0]['giocatori']}, "
+                                  f"{N.it(q[0]['minuti'], 0)}')")
     if v["giocatori"]:
         _, cosa = CONTRIBUTI[v["chiave"]]
         parti = []
@@ -322,7 +336,10 @@ def riga_spaccato(v: dict) -> dict:
             if "pct" in g:
                 p += f" ({N.it(g['pct'], 0)}%)"
             parti.append(p)
-        righe["giocatori"] = f"quota dei {cosa}: " + ", ".join(parti)
+        if lingua.inglese():      # con uno o due giocatori, o con la percentuale, il catalogo non ha la frase
+            righe["giocatori"] = f"{_QUOTA_EN.get(cosa, cosa)}: " + ", ".join(parti)
+        else:
+            righe["giocatori"] = f"quota dei {cosa}: " + ", ".join(parti)
     return righe
 
 
