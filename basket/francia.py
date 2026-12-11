@@ -24,7 +24,12 @@ log = logging.getLogger(__name__)
 
 LEGA = "lnb"
 API = "https://embed-api.eui.connect.sportradar.com/v1/embed/12/"
-STAGIONI = {"x2627": "4e3b2f66-6a4c-11f1-a5ad-25baed35874f", "x2526": "df310a05-51ad-11f0-bd89-c735508e1e09"}
+# codice della stagione nel servizio, per campionato (Betclic Élite, Élite 2) e stagione
+STAGIONI = {
+    "lnb": {"x2627": "4e3b2f66-6a4c-11f1-a5ad-25baed35874f", "x2526": "df310a05-51ad-11f0-bd89-c735508e1e09"},
+    "lnb2": {"x2627": "95e6448b-6a4c-11f1-a9a9-4739aa510fe1"},
+}
+PAGINE = {"lnb": "elite", "lnb2": "elite-2"}
 
 
 def _n(v) -> int:
@@ -68,14 +73,14 @@ def calendario_da_elenco(partite: list[dict], campionato: str, stagione: str) ->
                       stato="finished" if finita else "ready", palazzetto=x.get("venue"),
                       loghi={G.squadra_id(LEGA, casa["name"]): casa.get("logo"),
                              G.squadra_id(LEGA, ospite["name"]): ospite.get("logo")}, **punti)
-        r["url"] = f"https://www.lnb.fr/elite/game-center?fixtureId={x['fixtureId']}"
+        r["url"] = f"https://www.lnb.fr/{PAGINE.get(campionato, 'elite')}/game-center?fixtureId={x['fixtureId']}"
         out.append(r)
     return out
 
 
 @G.calendario("lnb")
 def calendario(client, scheda: dict, stagione: str) -> list[dict]:
-    sid = STAGIONI.get(stagione)
+    sid = STAGIONI.get(scheda["codice"], {}).get(stagione)
     if not sid:
         return []
     viste: dict[str, dict] = {}
@@ -270,6 +275,9 @@ def fiba(dettaglio: dict, cronaca: dict, g: dict) -> dict:
 
 @G.scaricatore("lnb")
 def scarica(client, g: dict) -> dict | None:
+    if g.get("stato") != "finished":
+        # partita di oggi non ancora confermata dal servizio: si riprende all'aggiornamento successivo
+        raise ValueError("partita non ancora finita")
     parti = []
     for sub in ("", "&sub=pbp"):
         r = client.get(f"{API}fixture_detail?fixtureId={g['genius_id']}&locale=fr{sub}")

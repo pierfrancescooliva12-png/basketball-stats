@@ -83,6 +83,11 @@ def test_registrazione():
     G._carica_leghe()
     assert "lnb" in G.CALENDARI and "lnb" in G.SCARICATORI
     assert config.CAMPIONATI_GENIUS["lnb"]["calendario"] == "lnb"
+    # Élite 2: stesso servizio e stessa lega (le squadre promosse o retrocesse restano le stesse)
+    assert config.CAMPIONATI_GENIUS["lnb2"]["calendario"] == "lnb" and config.famiglia("lnb2") == "lnb"
+    assert F.STAGIONI["lnb2"]["x2627"] and F.PAGINE["lnb2"] == "elite-2"
+    g = F.calendario_da_elenco([_fixture("a", 11)], "lnb2", "x2627")[0]
+    assert g["campionato"] == "lnb2" and "/elite-2/" in g["url"]
 
 
 def test_supplementari():
@@ -107,3 +112,9 @@ def test_giocatore_doppio_e_titolari():
     f = F.fiba(dettaglio, cronaca, g)
     assert len(f["tm"]["2"]["pl"]) == 5
     assert sum(x["starter"] for x in f["tm"]["2"]["pl"].values()) == 5
+
+
+def test_partita_di_oggi_non_finita():
+    import pytest
+    with pytest.raises(ValueError, match="non ancora finita"):
+        F.scarica(None, {"genius_id": "x", "stato": "ready"})

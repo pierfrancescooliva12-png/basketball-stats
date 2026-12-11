@@ -216,6 +216,7 @@ def _carica_leghe() -> None:
         bbl,
         brasile,
         francia,
+        giappone,
         grecia,
         inghilterra,
         israele,
