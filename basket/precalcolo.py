@@ -182,6 +182,8 @@ if __name__ == "__main__":
     # del campionato scelto, e la memoria usata per prepararli resta quella del gruppo più grande
     for s in stagioni:
         for fam in famiglie(s):
+            if set(config.campionati_famiglia(fam)) & set(config.CRONACHE_A_RICHIESTA):
+                continue                      # gruppi con le cronache a richiesta: si preparano all'apertura
             t = time.time()
             try:
                 f = prepara(s, verifiche=completo, pigre=completo, famiglia=fam)

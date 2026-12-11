@@ -104,7 +104,8 @@ def write_excel(sheets: dict[str, pd.DataFrame], path):
 
 
 def main() -> int:
-    conn = db.connect(config.DB_PATH, readonly=True)
+    # il riepilogo non comprende le conference NCAA (migliaia di partite, ripetute in due conference)
+    conn = db.senza_campionati_con_ospiti(db.connect(config.DB_PATH, readonly=True))
     sheets = build_sheets(conn)
     config.REPORTS_DIR.mkdir(exist_ok=True)
     out = config.REPORTS_DIR / f"riepilogo_{config.STAGIONE}.xlsx"

@@ -114,11 +114,11 @@ def _on_court(st: pd.DataFrame, gid: str) -> dict:
 
 
 def box_avanzato(ctx, sid: int, pid: str) -> pd.DataFrame:
-    bg = ctx.bg
+    bg, bs = ctx.bg_tutti, ctx.bs_tutte          # anche una squadra ospite (fuori conference)
     g = bg[(bg["partita_id"] == pid) & (bg["squadra_id"] == sid) & bg["giocata"]]
     if g.empty:
         return pd.DataFrame()
-    s = A.player_summary(g.assign(affidabile=True), ctx.bs[ctx.bs["partita_id"] == pid])
+    s = A.player_summary(g.assign(affidabile=True), bs[bs["partita_id"] == pid])
     s["poss_usati"] = s["fga"] + 0.44 * s["tla"] + s["perse"]
     s["ppp"] = s["punti"] / s["poss_usati"].where(s["poss_usati"] > 0)
     from .rotazioni_partita import stints_partita

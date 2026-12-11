@@ -281,14 +281,14 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.registra or args.salva:
         if args.salva:
-            bt = backtest(db.connect(config.DB_PATH, readonly=True))
+            bt = backtest(db.senza_campionati_con_ospiti(db.connect(config.DB_PATH, readonly=True)))
             bt.round(4).to_csv(FILE_VALIDAZIONE, index=False)
             print("Validazione salvata:", len(bt), "partite,",
                   f"accuratezza {metriche(bt)['accuratezza']:.1f}%")
         if args.registra:
             print("Previsioni registrate:", registra(db.connect(config.DB_PATH)))
         return 0
-    conn = db.connect(config.DB_PATH, readonly=True)
+    conn = db.senza_campionati_con_ospiti(db.connect(config.DB_PATH, readonly=True))
     bt = backtest(conn)
     m = metriche(bt)
     print({k: round(v, 3) if isinstance(v, float) else v for k, v in m.items()})

@@ -21,6 +21,8 @@ import sqlite3
 import numpy as np
 import pandas as pd
 
+from . import db
+
 COUNT_STATS = [
     "punti", "t2m", "t2a", "t3m", "t3a", "tlm", "tla", "rimb_off", "rimb_dif", "rimb_tot",
     "assist", "perse", "recuperate", "stoppate", "stoppate_subite",
@@ -44,7 +46,19 @@ PLAYER_ADV = ["fg_pct", "t2_pct", "t3_pct", "tl_pct", "efg_pct", "ts_pct", "usg_
 
 # ------------------------------------------------------------------ caricamento
 
-def load_box_giocatore(conn: sqlite3.Connection, stagione: str | None = None) -> pd.DataFrame:
+def _senza_ospiti(df: pd.DataFrame, conn: sqlite3.Connection, stagione: str | None) -> pd.DataFrame:
+    """Toglie le righe delle squadre ospiti (non iscritte al campionato della partita, db.ospiti)."""
+    fuori = db.ospiti(conn, stagione)
+    if not fuori or df.empty:
+        return df
+    chiavi = pd.MultiIndex.from_arrays([df["stagione"], df["campionato_id"], df["squadra_id"]])
+    return df[~chiavi.isin(fuori)].reset_index(drop=True)
+
+
+def load_box_giocatore(conn: sqlite3.Connection, stagione: str | None = None,
+                       ospiti: bool = False) -> pd.DataFrame:
+    """Una riga per giocatore e partita. Nei campionati con squadre ospiti (conference NCAA) le loro
+    righe restano fuori, se non si chiede ``ospiti=True`` (il tabellino di una singola partita)."""
     df = pd.read_sql_query(
         """
         SELECT b.*, g.nome AS giocatore, s.nome AS squadra,
@@ -68,11 +82,16 @@ def load_box_giocatore(conn: sqlite3.Connection, stagione: str | None = None) ->
     df = df.merge(game_quality(conn, stagione)[["partita_id", "affidabile"]], on="partita_id",
                   how="left")
     df["affidabile"] = df["affidabile"].fillna(True).astype(bool)
-    return df
+    return df if ospiti else _senza_ospiti(df, conn, stagione)
 
 
-def load_box_squadra(conn: sqlite3.Connection, stagione: str | None = None) -> pd.DataFrame:
-    """Una riga per squadra e partita, con le statistiche dell'avversario (prefisso opp_)."""
+def load_box_squadra(conn: sqlite3.Connection, stagione: str | None = None,
+                     ospiti: bool = False) -> pd.DataFrame:
+    """Una riga per squadra e partita, con le statistiche dell'avversario (prefisso opp_).
+
+    Nei campionati con squadre ospiti (conference NCAA) le righe delle ospiti restano fuori: le loro
+    statistiche ci sono comunque, come avversarie, nelle righe delle squadre iscritte. Con
+    ``ospiti=True`` restano tutte (le due righe di una singola partita)."""
     bs = pd.read_sql_query(
         """
         SELECT b.*, s.nome AS squadra, p.campionato_id, p.stagione, p.giornata, p.data, p.gameid
@@ -90,6 +109,8 @@ def load_box_squadra(conn: sqlite3.Connection, stagione: str | None = None) -> p
     bs = bs.rename(columns={"opp_squadra": "avversario"})
     bs["vinta"] = bs["punti"] > bs["punti_subiti"]
     bs = bs.merge(_quality(bs), on="partita_id", how="left")
+    if not ospiti:
+        bs = _senza_ospiti(bs, conn, stagione)
     return bs.sort_values(["data", "partita_id"]).reset_index(drop=True)
 
 
@@ -104,8 +125,8 @@ def _quality(bs: pd.DataFrame) -> pd.DataFrame:
 
 
 def game_quality(conn: sqlite3.Connection, stagione: str | None = None) -> pd.DataFrame:
-    return load_box_squadra(conn, stagione)[["partita_id", "pace_partita", "affidabile"]
-                                            ].drop_duplicates()
+    return load_box_squadra(conn, stagione, ospiti=True)[["partita_id", "pace_partita", "affidabile"]
+                                                         ].drop_duplicates()
 
 
 # ------------------------------------------------------------------ formule

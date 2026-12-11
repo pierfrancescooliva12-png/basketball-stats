@@ -95,11 +95,13 @@ def loghi_piccoli(squadre: tuple) -> dict:
 def indice(db_mtime: float, stagione: str) -> pd.DataFrame:
     """Le squadre della stagione con il loro campionato (squadra_id, squadra, campionato_id), senza
     caricare le analisi: serve a scegliere il campionato e quindi il gruppo da aprire."""
+    conn = db.connect(config.DB_PATH, readonly=True)
+    # le squadre ospiti (avversarie fuori conference della NCAA) restano nel loro campionato
     return pd.read_sql_query(
         "SELECT DISTINCT b.squadra_id, COALESCE(s.nome, CAST(b.squadra_id AS TEXT)) AS squadra, "
         "p.campionato_id FROM box_squadra b JOIN partite p USING (partita_id) "
-        "LEFT JOIN squadre s ON s.squadra_id = b.squadra_id WHERE p.stagione = ?",
-        db.connect(config.DB_PATH, readonly=True), params=(stagione,))
+        "LEFT JOIN squadre s ON s.squadra_id = b.squadra_id WHERE p.stagione = ?"
+        + (" AND NOT " + db.OSPITE_SQL if db.ha_iscritte(conn) else ""), conn, params=(stagione,))
 
 
 # un gruppo di campionati per volta (config.FAMIGLIE): con tutte le leghe insieme la memoria

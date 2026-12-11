@@ -167,9 +167,9 @@ MOMENTI = {
 }
 
 
-def momenti(ev: pd.DataFrame) -> pd.DataFrame:
+def momenti(ev: pd.DataFrame, ospiti=()) -> pd.DataFrame:
     """Punti fatti e subiti a partita in momenti chiave (dalla cronaca), con la posizione
-    nel campionato per differenza."""
+    nel campionato per differenza. ``ospiti``: squadre fuori dalla graduatoria (non iscritte)."""
     if ev is None or ev.empty:
         return pd.DataFrame()
     pt = ev[ev["punti"] > 0]
@@ -185,6 +185,8 @@ def momenti(ev: pd.DataFrame) -> pd.DataFrame:
         subiti = f.groupby(["campionato_id", "avversario_id"])["punti"].sum()
         subiti.index = subiti.index.set_names(["campionato_id", "squadra_id"])
         df = pd.DataFrame({"partite": n, "fatti": fatti, "subiti": subiti}).fillna(0)
+        if ospiti:
+            df = df[~df.index.get_level_values("squadra_id").isin(set(ospiti))]
         df["fatti_pg"] = df["fatti"] / df["partite"]
         df["subiti_pg"] = df["subiti"] / df["partite"]
         df["diff_pg"] = df["fatti_pg"] - df["subiti_pg"]
@@ -273,9 +275,10 @@ def prossima_trasferta(cal_squadra_ultima: pd.Series | None, data: str, citta_pa
     """Riposo e km per la prossima partita di una squadra."""
     out = {"giorni_riposo": None, "km": 0.0 if in_casa else luoghi.distanza_km(citta_squadra,
                                                                               citta_partita)}
-    if cal_squadra_ultima is not None and data:
-        try:
-            out["giorni_riposo"] = (pd.Timestamp(data) - pd.Timestamp(cal_squadra_ultima)).days
+    if cal_squadra_ultima is not None and not pd.isna(cal_squadra_ultima) and data:
+        try:                                 # senza partite già giocate (o squadra ospite): nessun riposo
+            giorni = (pd.Timestamp(data) - pd.Timestamp(cal_squadra_ultima)).days
+            out["giorni_riposo"] = None if pd.isna(giorni) else int(giorni)
         except (ValueError, TypeError):
             pass
     return out

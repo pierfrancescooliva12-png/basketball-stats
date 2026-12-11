@@ -102,6 +102,37 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "lnbf": {"nome": "Liga Națională feminină (Romania)", "famiglia": "romf", "calendario": "rom",
              "femminile": True},
 }
+# NCAA Division I maschile e femminile (basket.ncaa): una conference per campionato, con tutte le partite delle
+# sue squadre (anche fuori conference). codice -> (gruppo di ESPN, nome)
+NCAA_CONFERENZE = {
+    "acc": (2, "ACC"), "big12": (8, "Big 12"), "bigeast": (4, "Big East"), "big10": (7, "Big Ten"),
+    "sec": (23, "SEC"), "a10": (3, "Atlantic 10"), "american": (62, "American"), "mwc": (44, "Mountain West"),
+    "wcc": (29, "WCC"), "mvc": (18, "Missouri Valley"), "aeast": (1, "America East"), "asun": (46, "Atlantic Sun"),
+    "bigsky": (5, "Big Sky"), "bigsouth": (6, "Big South"), "bigwest": (9, "Big West"), "caa": (10, "CAA"),
+    "cusa": (11, "Conference USA"), "horizon": (45, "Horizon"), "ivy": (12, "Ivy League"),
+    "metro": (13, "Metro"), "mac": (14, "MAC"), "meac": (16, "MEAC"), "nec": (19, "NEC"),
+    "ovc": (20, "Ohio Valley"), "pac12": (21, "Pac-12"), "patriot": (22, "Patriot League"),
+    "socon": (24, "SoCon"), "southland": (25, "Southland"), "swac": (26, "SWAC"), "summit": (49, "Summit League"),
+    "sunbelt": (27, "Sun Belt"), "uac": (30, "UAC"),
+}
+NCAA_GRUPPI_F = {"summit": 47}          # femminile: gli stessi gruppi, tranne la Summit League
+for _c, (_gruppo, _nome) in NCAA_CONFERENZE.items():
+    CAMPIONATI_GENIUS[f"ncaam_{_c}"] = {"nome": f"NCAA {_nome} (Stati Uniti)", "famiglia": f"ncaam_{_c}",
+                                        "calendario": "ncaa", "lega": "ncaam", "gruppo": _gruppo, "tempi": 2}
+# la femminile si gioca in quattro quarti da 10 minuti
+for _c, (_gruppo, _nome) in NCAA_CONFERENZE.items():
+    CAMPIONATI_GENIUS[f"ncaaw_{_c}"] = {"nome": f"NCAA femminile {_nome} (Stati Uniti)",
+                                        "famiglia": f"ncaaw_{_c}", "calendario": "ncaa", "lega": "ncaaw",
+                                        "gruppo": NCAA_GRUPPI_F.get(_c, _gruppo), "femminile": True}
+# campionati che si giocano in due tempi da 20 minuti (in archivio ogni tempo vale due periodi da 10):
+# il bonus dei falli lì vale per tempo, non per periodo
+A_TEMPI = {k for k, v in CAMPIONATI_GENIUS.items() if v.get("tempi") == 2}
+# campionati con squadre «ospiti»: contengono anche le partite contro squadre di altri campionati,
+# che non entrano in classifiche, medie e graduatorie (tabella «iscritte»)
+CON_OSPITI = {k for k, v in CAMPIONATI_GENIUS.items() if v.get("calendario") == "ncaa"}
+# campionati le cui cronache la piattaforma scarica solo quando si apre il loro gruppo (sono
+# migliaia di file: all'avvio allungherebbero i tempi oltre il limite di Render)
+CRONACHE_A_RICHIESTA = frozenset(CON_OSPITI)
 CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
               | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})
 FEMMINILI = set(CAMPIONATI_LBF) | {k for k, v in CAMPIONATI_GENIUS.items() if v.get("femminile")}
@@ -113,6 +144,8 @@ CATEGORIE = {"ita2": "A2", "ita3_a": "B Nazionale", "ita3_b": "B Nazionale", "lb
              "lbf_a1": "A1 Femminile", "lbf_a2_a": "A2 Femminile", "lbf_a2_b": "A2 Femminile",
              "euroleague": "EuroLeague", "eurocup_a": "EuroCup", "eurocup_b": "EuroCup",
              "eurocup_c": "EuroCup", "eurocup_d": "EuroCup"}
+CATEGORIE |= {c: "NCAA femminile (Stati Uniti)" if c.startswith("ncaaw_") else "NCAA (Stati Uniti)"
+              for c in CON_OSPITI}                                 # le conference insieme
 
 
 def categoria(campionato_id: str) -> str:

@@ -886,7 +886,10 @@ def frase(titolo: str, voci: list[str]):
     """Riquadro "in una frase" con le caratteristiche più marcate."""
     if not voci:
         return
-    testo = voci[0] if len(voci) == 1 else ", ".join(voci[:-1]) + " e " + voci[-1]
+    e = " e "
+    if lingua.inglese():                              # ogni caratteristica è nel catalogo: si unisce in inglese
+        voci, e = [lingua.t(v) for v in voci], " and "
+    testo = voci[0] if len(voci) == 1 else ", ".join(voci[:-1]) + e + voci[-1]
     testo = testo[0].upper() + testo[1:]
     st.markdown(f'<div class="frase"><b>{esc(titolo)}</b>{esc(testo)}.</div>',
                 unsafe_allow_html=True)

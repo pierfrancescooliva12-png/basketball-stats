@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -46,6 +47,10 @@ DATABASE = "data/lnp.sqlite"
 STATO_LOCALE = config.ROOT / ".cache" / "dati_remoti.json"
 COMPRESSI = {".sqlite"}       # il database viaggia compresso (circa un quarto della dimensione)
 PARALLELI = 16                # trasferimenti insieme: le cronache sono migliaia di file piccoli
+# le cronache lasciate nello spazio all'avvio (campionati di config.CRONACHE_A_RICHIESTA): si
+# scaricano quando si apre il loro gruppo di campionati (assicura_cronache)
+A_RICHIESTA = config.ROOT / ".cache" / "cronache_a_richiesta.json"
+_blocco = threading.Lock()
 
 
 def configurato() -> bool:
@@ -164,35 +169,78 @@ def _etag_letto() -> str | None:
         return None
 
 
-def scarica(s3, bucket: str, root: Path = config.ROOT) -> dict:
-    """Porta in locale i file dello spazio mancanti o diversi. Restituisce un riepilogo."""
+def campionato_cronaca(rel: str) -> tuple[str, str] | None:
+    """(stagione, campionato) di un file di cronaca: data/cronaca/<stagione>/<campionato>_<partita>.json.gz."""
+    parti = rel.split("/")
+    if len(parti) != 4 or parti[:2] != ["data", "cronaca"] or "_" not in parti[3]:
+        return None
+    return parti[2], parti[3].rsplit("_", 1)[0]
+
+
+def _prendi(s3, bucket: str, root: Path, rel: str, info: dict) -> None:
+    dest = root / rel
+    dati = s3.get_object(Bucket=bucket, Key=info["key"])["Body"].read()
+    if info["key"].endswith(".gz") and not rel.endswith(".gz"):
+        dati = gzip.decompress(dati)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f"{dest.name}.{threading.get_ident()}.scarico")
+    tmp.write_bytes(dati)
+    tmp.replace(dest)
+
+
+def scarica(s3, bucket: str, root: Path = config.ROOT, a_richiesta=frozenset()) -> dict:
+    """Porta in locale i file dello spazio mancanti o diversi. Restituisce un riepilogo.
+
+    Le cronache dei campionati ``a_richiesta`` restano nello spazio: l'elenco si salva in locale e
+    ``assicura_cronache`` le scarica quando servono."""
     indice = leggi_indice(s3, bucket)
     _salva_stato(indice.etag)
     if indice.etag is None:
-        return {"vuoto": True, "scaricati": 0, "uguali": 0}
-    da_scaricare = []
+        return {"vuoto": True, "scaricati": 0, "uguali": 0, "rimandati": 0}
+    da_scaricare, rimandati = [], {}
     for rel, info in indice.file.items():
         dest = root / rel
         if dest.is_file() and dest.stat().st_size == info["size"] and impronta(dest) == info["md5"]:
             continue
+        c = campionato_cronaca(rel) if a_richiesta else None
+        if c and c[1] in a_richiesta:
+            rimandati[rel] = info
+            continue
         da_scaricare.append((rel, info))
 
-    def uno(voce):
-        rel, info = voce
-        dest = root / rel
-        dati = s3.get_object(Bucket=bucket, Key=info["key"])["Body"].read()
-        if info["key"].endswith(".gz") and not rel.endswith(".gz"):
-            dati = gzip.decompress(dati)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_name(dest.name + ".scarico")
-        tmp.write_bytes(dati)
-        tmp.replace(dest)
-
     with ThreadPoolExecutor(PARALLELI) as ex:
-        list(ex.map(uno, da_scaricare))
+        list(ex.map(lambda v: _prendi(s3, bucket, root, *v), da_scaricare))
+    if a_richiesta:
+        A_RICHIESTA.parent.mkdir(parents=True, exist_ok=True)
+        A_RICHIESTA.write_text(json.dumps({"file": rimandati}))
     scaricati = len(da_scaricare)
-    uguali = len(indice.file) - scaricati
-    return {"vuoto": False, "scaricati": scaricati, "uguali": uguali}
+    uguali = len(indice.file) - scaricati - len(rimandati)
+    return {"vuoto": False, "scaricati": scaricati, "uguali": uguali, "rimandati": len(rimandati)}
+
+
+def assicura_cronache(campionati, stagione: str | None = None, root: Path = config.ROOT) -> int:
+    """Scarica le cronache di questi campionati lasciate nello spazio all'avvio; quante ne ha prese.
+
+    Non fa nulla se all'avvio non è rimasto indietro niente (aggiornamenti, test, sviluppo)."""
+    camps = set(campionati) & set(config.CRONACHE_A_RICHIESTA)
+    if not camps or not A_RICHIESTA.is_file() or not configurato():
+        return 0
+    with _blocco:
+        try:
+            in_attesa = json.loads(A_RICHIESTA.read_text()).get("file", {})
+        except (OSError, ValueError):
+            return 0
+        scelti = []
+        for rel, info in in_attesa.items():
+            c = campionato_cronaca(rel)
+            if c and c[1] in camps and (stagione is None or c[0] == stagione) and not (root / rel).is_file():
+                scelti.append((rel, info))
+        if not scelti:
+            return 0
+        s3, bucket = client(), os.environ["DATI_S3_BUCKET"].strip()
+        with ThreadPoolExecutor(PARALLELI) as ex:
+            list(ex.map(lambda v: _prendi(s3, bucket, root, *v), scelti))
+        return len(scelti)
 
 
 class Conflitto(RuntimeError):
@@ -241,6 +289,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("azione", choices=("scarica", "carica", "stato"))
     ap.add_argument("--forza", action="store_true",
                     help="carica anche se i dati nello spazio sono cambiati dopo lo scaricamento")
+    ap.add_argument("--cronache-a-richiesta", action="store_true",
+                    help="lascia nello spazio le cronache dei campionati di config.CRONACHE_A_RICHIESTA: "
+                         "la piattaforma le scarica quando si apre il loro gruppo")
     ap.add_argument("--obbligatorio", action="store_true",
                     help="i dati stanno solo nello spazio: errore se non è configurato o se dopo lo "
                          "scaricamento manca il database")
@@ -275,11 +326,13 @@ def _esegui(a, s3, bucket: str) -> int:
               + (" (vuoto)" if indice.etag is None else ""))
         return 0
     if a.azione == "scarica":
-        r = scarica(s3, bucket)
+        r = scarica(s3, bucket, a_richiesta=frozenset(config.CRONACHE_A_RICHIESTA)
+                    if a.cronache_a_richiesta else frozenset())
         if r["vuoto"]:
             print("Spazio dati vuoto: restano i file locali (il prossimo salvataggio li copia).")
         else:
-            print(f"Dati scaricati: {r['scaricati']} file aggiornati, {r['uguali']} già uguali.")
+            print(f"Dati scaricati: {r['scaricati']} file aggiornati, {r['uguali']} già uguali"
+                  + (f", {r['rimandati']} cronache a richiesta." if r["rimandati"] else "."))
         if a.obbligatorio and not (config.ROOT / DATABASE).is_file():
             print("::error::Database assente dopo lo scaricamento dallo spazio dati.", file=sys.stderr)
             return 1

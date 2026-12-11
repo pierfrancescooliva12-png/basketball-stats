@@ -8,7 +8,7 @@ fermandola a un minuto qualsiasi, come allenamento o per preparare i finali.
 import pandas as pd
 import streamlit as st
 
-from basket import live
+from basket import lingua, live
 from basket import previsioni as F
 from basket.scraper import NonDisponibile
 
@@ -112,6 +112,26 @@ def _quando(delta: pd.Timedelta) -> str:
     return (f"tra 1 giorno" if g == 1 else f"tra {g} giorni") + (f" e {h} ore" if h and g < 3 else "")
 
 
+_GIORNI_EN = dict(zip(live.GIORNI, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], strict=True))
+
+
+def _giorno_en(giorno: str) -> str:
+    """«mercoledì 16/12» -> «Wednesday 16/12»."""
+    nome, _, data = str(giorno).partition(" ")
+    return f"{_GIORNI_EN.get(nome, nome)} {data}".strip()
+
+
+def _quando_en(delta) -> str:
+    def n(v, parola):
+        return f"{v} {parola}" + ("" if v == 1 else "s")
+    m = int(delta.total_seconds() // 60)
+    if m < 60: return f"in {n(m, 'minute')}"
+    h, m = divmod(m, 60)
+    if h < 24: return f"in {n(h, 'hour')} and {n(m, 'minute')}" if m else f"in {n(h, 'hour')}"
+    g, h = divmod(h, 24)
+    return f"in {n(g, 'day')}" + (f" and {n(h, 'hour')}" if h and g < 3 else "")
+
+
 def diretta(a: App, noi, nomi: dict):
     """Diretta della partita in corso: la pagina sa dal calendario quando si gioca (anche nei turni
     infrasettimanali e negli anticipi) e si apre da sola 20 minuti prima della palla a due."""
@@ -156,8 +176,12 @@ def diretta(a: App, noi, nomi: dict):
             st.info("Nessuna partita della vostra squadra nei prossimi 14 giorni.")
         else:
             r = prossima.iloc[0]
-            st.info(f"Prossima partita: {r.casa} – {r.ospite}, {r.giorno} alle {r.ora}. La diretta si apre da sola "
-                    f"{live.PRIMA} minuti prima della palla a due ({_quando(r.apre - ora)}): basta tenere aperta questa pagina.")
+            if lingua.inglese():
+                st.info(f"Next game: {r.casa} – {r.ospite}, {_giorno_en(r.giorno)} at {r.ora}. The live view opens by "
+                        f"itself {live.PRIMA} minutes before tip-off ({_quando_en(r.apre - ora)}): just keep this page open.")
+            else:
+                st.info(f"Prossima partita: {r.casa} – {r.ospite}, {r.giorno} alle {r.ora}. La diretta si apre da sola "
+                        f"{live.PRIMA} minuti prima della palla a due ({_quando(r.apre - ora)}): basta tenere aperta questa pagina.")
 
         # la pagina si ricarica quando si apre la prossima diretta (la vostra o un'altra di oggi)
         aperture = cal.loc[cal["fase"].isin(["oggi", "in programma"]), "apre"]

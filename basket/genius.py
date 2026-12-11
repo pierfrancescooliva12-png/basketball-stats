@@ -195,7 +195,8 @@ def importa_partita(conn, client, g: dict, fiba: dict | None = None) -> dict:
         return {"cronaca": False}
     pid = db.partita_id(g["stagione"], g["gameid"])
     qual = P.quality(eventi, (box["casa"]["totali"]["punti"], box["ospite"]["totali"]["punti"]))
-    stints, q2 = lbf.quintetti(eventi, box)
+    # «tolleranza_minuti»: le fonti con i minuti del tabellino arrotondati all'intero (NCAA)
+    stints, q2 = lbf.quintetti(eventi, box, fiba.get("tolleranza_minuti", 1.0))
     for s in stints:
         s["squadra_id"] = box[s["lato"]]["id"]
     qual |= {"zone_affidabili": True, "quintetti_ok": bool(q2["quintetti_ok"] and qual["punteggio_ok"]),
@@ -242,6 +243,7 @@ def _carica_leghe() -> None:
         hosted,
         inghilterra,
         israele,
+        ncaa,
         plk,
         portorico,
         proa,

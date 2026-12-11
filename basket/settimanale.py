@@ -257,7 +257,7 @@ def main(argv=None) -> int:
         if chiave in registro and not args.forza:
             continue
         try:
-            oggetto, testo, pagina = componi(ctx, sub)
+            oggetto, testo, pagina = componi(IE.contesto_destinatario(ctx, sub), sub)
         except Exception as e:                   # un destinatario che dà errore non ferma gli altri
             log.warning("Riepilogo non preparato per '%s': %s", sub.get("squadra"), e)
             continue

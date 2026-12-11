@@ -69,7 +69,34 @@ def test_carica_e_scarica_su_un_altra_macchina(ambiente):
                 "data/cronaca/x2627/p1.json.gz", "reports/riepilogo_x2627.xlsx"):
         assert (b / rel).read_bytes() == (a / rel).read_bytes()
     # di nuovo: niente da scaricare
-    assert DR.scarica(s3, "x", b) == {"vuoto": False, "scaricati": 0, "uguali": 4}
+    assert DR.scarica(s3, "x", b) == {"vuoto": False, "scaricati": 0, "uguali": 4, "rimandati": 0}
+
+
+def test_cronache_a_richiesta(ambiente, monkeypatch):
+    """All'avvio le cronache delle conference NCAA restano nello spazio; si scaricano all'apertura."""
+    s3, a, b = ambiente
+    monkeypatch.setattr(DR, "A_RICHIESTA", b / "a_richiesta.json")
+    monkeypatch.setattr(DR, "configurato", lambda: True)
+    monkeypatch.setattr(DR, "client", lambda: s3)
+    monkeypatch.setenv("DATI_S3_BUCKET", "x")
+    for nome in ("ncaam_acc_401.json.gz", "ncaam_sec_402.json.gz"):
+        (a / "data" / "cronaca" / "x2627" / nome).write_bytes(nome.encode())
+    DR.scarica(s3, "x", a)
+    DR.carica(s3, "x", a)
+    r = DR.scarica(s3, "x", b, a_richiesta=frozenset({"ncaam_acc", "ncaam_sec"}))
+    assert (r["scaricati"], r["rimandati"]) == (4, 2)
+    cronaca = b / "data" / "cronaca" / "x2627"
+    assert (cronaca / "p1.json.gz").exists() and not (cronaca / "ncaam_acc_401.json.gz").exists()
+    # si apre la ACC: arriva solo la sua cronaca, una volta sola
+    assert DR.assicura_cronache({"ncaam_acc"}, "x2627", b) == 1
+    assert (cronaca / "ncaam_acc_401.json.gz").read_bytes() == b"ncaam_acc_401.json.gz"
+    assert not (cronaca / "ncaam_sec_402.json.gz").exists()
+    assert DR.assicura_cronache({"ncaam_acc"}, "x2627", b) == 0
+    assert DR.assicura_cronache({"lba"}, "x2627", b) == 0            # campionati scaricati all'avvio
+    # un salvataggio dalla macchina senza quelle cronache non le toglie dallo spazio
+    DR.carica(s3, "x", b)
+    assert "dati/data/cronaca/x2627/ncaam_sec_402.json.gz" in s3.oggetti
+    assert "data/cronaca/x2627/ncaam_sec_402.json.gz" in DR.leggi_indice(s3, "x").file
 
 
 def test_carica_solo_i_file_cambiati(ambiente):

@@ -1,6 +1,7 @@
 """Contesto di analisi di una stagione: carica i dati una volta e calcola su richiesta
 tutte le analisi (box score, cronaca, previsioni, avvisi). Usato da dashboard e report PDF."""
 
+import logging
 from functools import cached_property
 
 import pandas as pd
@@ -22,6 +23,24 @@ class Contesto:
         self.famiglia = famiglia
         if famiglia is not None:
             db.limita(conn, config.campionati_famiglia(famiglia))
+            self._cronache_a_richiesta()
+        else:
+            # senza gruppo: tutti i campionati tranne le conference NCAA, che si aprono solo con il
+            # loro gruppo (del_gruppo). «previsioni» resta la tabella vera: il registro delle
+            # previsioni si scrive con questa connessione
+            db.senza_campionati_con_ospiti(conn, senza=("previsioni",))
+
+    def _cronache_a_richiesta(self) -> None:
+        """Le cronache che la piattaforma non scarica all'avvio (config.CRONACHE_A_RICHIESTA) si
+        prendono dallo spazio dati la prima volta che si apre il gruppo."""
+        camps = set(config.campionati_famiglia(self.famiglia)) & set(config.CRONACHE_A_RICHIESTA)
+        if not camps:
+            return
+        try:
+            from . import dati_remoti
+            dati_remoti.assicura_cronache(camps, self.stagione)
+        except Exception as exc:  # noqa: BLE001  (spazio non raggiungibile: restano i tabellini)
+            logging.getLogger(__name__).warning("Cronache a richiesta non scaricate: %s", type(exc).__name__)
 
     # ---------------------------------------------------------------- box score
     @cached_property
@@ -31,6 +50,22 @@ class Contesto:
     @cached_property
     def bg(self) -> pd.DataFrame:
         return A.load_box_giocatore(self.conn, self.stagione)
+
+    @cached_property
+    def ospiti(self) -> set:
+        """Le squadre «ospiti» del gruppo: giocano partite di un campionato a cui non sono iscritte
+        (le avversarie fuori conference della NCAA). Non hanno righe in ``bs`` e ``bg``."""
+        return {q for _, _, q in db.ospiti(self.conn, self.stagione)}
+
+    @cached_property
+    def bs_tutte(self) -> pd.DataFrame:
+        """Come ``bs`` ma con le righe delle squadre ospiti: i tabellini di una singola partita."""
+        return A.load_box_squadra(self.conn, self.stagione, ospiti=True) if self.ospiti else self.bs
+
+    @cached_property
+    def bg_tutti(self) -> pd.DataFrame:
+        """Come ``bg`` ma con i giocatori delle squadre ospiti: i tabellini di una singola partita."""
+        return A.load_box_giocatore(self.conn, self.stagione, ospiti=True) if self.ospiti else self.bg
 
     @cached_property
     def quarters(self) -> pd.DataFrame:
@@ -104,20 +139,32 @@ class Contesto:
     def _ev(self, fn, *args):
         return fn(self.ev, *args) if not self.ev.empty else pd.DataFrame()
 
+    def _iscritte(self, t):
+        """Le tabelle per squadra della stagione senza le squadre ospiti (che hanno in archivio solo
+        le partite giocate contro questo campionato): niente posto in graduatorie e medie. La cronaca
+        (``ev``, ``stints``) e le tabelle partita per partita le tengono, per le viste della partita."""
+        if not self.ospiti:
+            return t
+        if isinstance(t, dict):
+            return {k: self._iscritte(v) for k, v in t.items()}
+        if isinstance(t, pd.DataFrame) and "squadra_id" in t.columns:
+            return t[~t["squadra_id"].isin(self.ospiti)].reset_index(drop=True)
+        return t
+
     @cached_property
     def on_off(self) -> pd.DataFrame:
-        return P.on_off(self.stints) if not self.stints.empty else pd.DataFrame()
+        return self._iscritte(P.on_off(self.stints)) if not self.stints.empty else pd.DataFrame()
 
     @cached_property
     def lineups(self) -> pd.DataFrame:
-        lu = P.lineups(self.stints) if not self.stints.empty else pd.DataFrame()
+        lu = self._iscritte(P.lineups(self.stints)) if not self.stints.empty else pd.DataFrame()
         if not lu.empty:
             lu["giocatori"] = lu["quintetto"].map(lambda q: P.name_lineup(q, self.nomi_giocatori))
         return lu
 
     @cached_property
     def clutch_players(self) -> pd.DataFrame:
-        c = self._ev(P.clutch_players)
+        c = self._iscritte(self._ev(P.clutch_players))
         if not c.empty:
             c["giocatore"] = c["giocatore_id"].map(self.nomi_giocatori)
         return c
@@ -128,7 +175,7 @@ class Contesto:
 
     @cached_property
     def assists(self) -> pd.DataFrame:
-        a = self._ev(P.assist_network)
+        a = self._iscritte(self._ev(P.assist_network))
         if not a.empty:
             a["da"] = a["assistente"].map(self.nomi_giocatori)
             a["a"] = a["realizzatore"].map(self.nomi_giocatori)
@@ -136,7 +183,7 @@ class Contesto:
 
     @cached_property
     def origins(self) -> pd.DataFrame:
-        return self._ev(P.possession_origins)
+        return self._iscritte(self._ev(P.possession_origins))
 
     @cached_property
     def azioni(self) -> pd.DataFrame:
@@ -146,26 +193,28 @@ class Contesto:
 
     @cached_property
     def runs_(self) -> pd.DataFrame:
-        return self._ev(P.runs)
+        return self._iscritte(self._ev(P.runs))
 
     @cached_property
     def fouls(self) -> pd.DataFrame:
-        f = self._ev(P.fouls)
+        f = self._iscritte(self._ev(P.fouls))
         if not f.empty:
             f["giocatore"] = f["giocatore_id"].map(self.nomi_giocatori)
         return f
 
     @cached_property
     def bonus(self) -> pd.DataFrame:
-        return self._ev(P.team_fouls_bonus)
+        b = self._ev(P.team_fouls_bonus)
+        # dove si gioca in due tempi (NCAA maschile) il bonus vale per tempo: lì non si calcola
+        return b[~b["campionato_id"].isin(config.A_TEMPI)] if not b.empty else b
 
     @cached_property
     def timeouts_(self) -> pd.DataFrame:
-        return self._ev(P.timeouts)
+        return self._iscritte(self._ev(P.timeouts))
 
     @cached_property
     def shots(self) -> pd.DataFrame:
-        s = self._ev(P.shot_profile, self.zone_ok)
+        s = self._iscritte(self._ev(P.shot_profile, self.zone_ok))
         if not s.empty:
             s["giocatore"] = s["giocatore_id"].map(self.nomi_giocatori)
         return s
@@ -180,15 +229,15 @@ class Contesto:
 
     @cached_property
     def rotazioni(self) -> dict:
-        return X.rotazioni(self.stints)
+        return self._iscritte(X.rotazioni(self.stints))
 
     @cached_property
     def taglie(self) -> pd.DataFrame:
-        return X.taglia_quintetti(self.stints, self.altezze)
+        return self._iscritte(X.taglia_quintetti(self.stints, self.altezze))
 
     @cached_property
     def momenti(self) -> pd.DataFrame:
-        return X.momenti(self.ev)
+        return X.momenti(self.ev, self.ospiti)
 
     @cached_property
     def origini_partita(self) -> pd.DataFrame:
@@ -202,14 +251,14 @@ class Contesto:
         if self.ev.empty:
             return {}
         t = P.tiri_per_fase(self.ev)
-        return {"attacco": P.tiro_fasi(t), "difesa": P.tiro_fasi(t, "avversario_id"),
-                "lega": P.tiro_fasi_campionato(t), "sec_attacco": P.tiro_secondi(t),
-                "sec_difesa": P.tiro_secondi(t, "avversario_id"), "sec_lega": P.tiro_secondi(t, None),
-                "tiri": t}
+        return {"attacco": self._iscritte(P.tiro_fasi(t)), "difesa": self._iscritte(P.tiro_fasi(t, "avversario_id")),
+                "lega": P.tiro_fasi_campionato(t), "sec_attacco": self._iscritte(P.tiro_secondi(t)),
+                "sec_difesa": self._iscritte(P.tiro_secondi(t, "avversario_id")),
+                "sec_lega": P.tiro_secondi(t, None), "tiri": t}
 
     @cached_property
     def origini_concesse(self) -> pd.DataFrame:
-        return X.origini_concesse(self.origini_partita, self.ev) if not self.ev.empty \
+        return self._iscritte(X.origini_concesse(self.origini_partita, self.ev)) if not self.ev.empty \
             else pd.DataFrame()
 
     @cached_property
@@ -335,3 +384,20 @@ class Contesto:
 
 def open_readonly(stagione: str = config.STAGIONE) -> Contesto:
     return Contesto(db.connect(config.DB_PATH, readonly=True), stagione)
+
+
+def del_gruppo(ctx: Contesto, squadra_id: int, aperti: dict | None = None) -> Contesto:
+    """Il contesto in cui la squadra ha tutta la sua stagione: ``ctx``, oppure quello del gruppo del
+    suo campionato quando è una conference NCAA (che il contesto generale non contiene e in cui le
+    squadre delle altre conference sono solo ospiti). ``aperti``: i gruppi già aperti, da riusare."""
+    r = ctx.conn.execute("SELECT campionato_id FROM squadre WHERE squadra_id = ?", (int(squadra_id),)).fetchone()
+    camp = r[0] if r else None
+    if camp not in config.CON_OSPITI or ctx.famiglia == config.famiglia(camp):
+        return ctx
+    fam = config.famiglia(camp)
+    aperti = aperti if aperti is not None else {}
+    if fam not in aperti:
+        while len(aperti) >= 2:                      # memoria: al massimo due gruppi aperti
+            aperti.pop(next(iter(aperti)))
+        aperti[fam] = Contesto(db.connect(config.DB_PATH, readonly=True), ctx.stagione, fam)
+    return aperti[fam]

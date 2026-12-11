@@ -241,8 +241,11 @@ _PAESI = {"giappone": "Japan", "grecia": "Greece", "francia": "France", "germani
           "austria": "Austria", "portogallo": "Portugal", "belgio": "Belgium", "olanda": "Netherlands",
           "paesi bassi": "Netherlands", "paesi bassi e belgio": "Netherlands and Belgium", "svizzera": "Switzerland", "norvegia": "Norway", "estonia": "Estonia",
           "lettonia": "Latvia", "romania": "Romania", "bulgaria": "Bulgaria", "slovacchia": "Slovakia",
-          "cipro": "Cyprus", "messico": "Mexico", "cile": "Chile", "cina": "China", "taiwan": "Taiwan"}
+          "cipro": "Cyprus", "stati uniti": "United States", "messico": "Mexico", "cile": "Chile", "cina": "China", "taiwan": "Taiwan"}
 _RX_PAESI = re.compile(r"\((" + "|".join(sorted(_PAESI, key=len, reverse=True)) + r")\)", re.IGNORECASE)
+
+
+_RX_FEMMINILE = re.compile(r"\bfemminile\b", re.IGNORECASE)
 
 
 def _paesi(testo: str) -> str:
@@ -250,7 +253,10 @@ def _paesi(testo: str) -> str:
     def sost(m):
         en = _PAESI[m.group(1).lower()]
         return "(" + (en.upper() if m.group(1).isupper() else en) + ")"
-    return _RX_PAESI.sub(sost, testo)
+    fuori = _RX_PAESI.sub(sost, testo)
+    if fuori != testo:                               # nome di una lega: «X femminile (Paese)» -> «X Women (Country)»
+        fuori = _RX_FEMMINILE.sub(lambda m: "WOMEN" if m.group(0).isupper() else "Women", fuori)
+    return fuori
 
 
 def _cerca(testo: str) -> str | None:

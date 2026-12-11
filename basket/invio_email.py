@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 
 from . import config, lingua, scouting
-from .contesto import open_readonly
+from .contesto import del_gruppo, open_readonly
 from .report_extra import build_post_partita
 from .report_pdf import build_pdf, slug
 
@@ -233,6 +233,25 @@ def _calendario(ctx, sid: int) -> list[dict]:
     return out
 
 
+_GRUPPI: dict = {}           # i gruppi di campionati aperti oltre al contesto generale (conference NCAA)
+
+
+def contesto_destinatario(ctx, sub: dict):
+    """Il contesto del destinatario: quello generale o, per le squadre NCAA, la loro conference."""
+    teams = scouting.find_team(ctx.conn, sub["squadra"])
+    return del_gruppo(ctx, teams[0][0], _GRUPPI) if len(teams) == 1 else ctx
+
+
+def _stessa_partita(a: str, b: str) -> bool:
+    """La stessa partita: stesso codice, oppure la stessa partita NCAA vista dalle due conference
+    (x2627_ncaam_acc_401… e x2627_ncaam_sec_401…)."""
+    if a == b:
+        return True
+    ca, cb = (x.split("_", 1)[-1].rsplit("_", 1)[0] for x in (a, b))
+    return (ca in config.CON_OSPITI and cb in config.CON_OSPITI
+            and a.split("_", 1)[0] == b.split("_", 1)[0] and a.rsplit("_", 1)[-1] == b.rsplit("_", 1)[-1])
+
+
 def stato_squadra(ctx, sid: int, adesso: datetime | None = None) -> dict:
     """{in_attesa: partita cominciata di cui non ci sono ancora i dati, prossima: prima partita
     non ancora cominciata}. adesso è l'ora italiana (senza fuso)."""
@@ -260,12 +279,13 @@ def serve_aggiornare(ctx, subs: list[dict], adesso: datetime | None = None) -> b
         if len(teams) != 1:
             continue
         mia = teams[0][0]
-        squadre.add(mia)
-        pr = stato_squadra(ctx, mia, adesso)["prossima"]
+        mio = del_gruppo(ctx, mia, _GRUPPI)
+        squadre.add((mia, mio))
+        pr = stato_squadra(mio, mia, adesso)["prossima"]
         if pr:
-            squadre.add(pr["ospite_id"] if pr["casa_id"] == mia else pr["casa_id"])
-    for sid in squadre:
-        g = stato_squadra(ctx, sid, adesso)["in_attesa"]
+            squadre.add((pr["ospite_id"] if pr["casa_id"] == mia else pr["casa_id"], mio))
+    for sid, suo in squadre:
+        g = stato_squadra(suo, sid, adesso)["in_attesa"]
         if g and adesso - g["inizio"] >= timedelta(minutes=105):
             return True
     return False
@@ -290,6 +310,7 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
         log.warning("Squadra '%s' non trovata o ambigua: %s", sub["squadra"], teams)
         return []
     mia_id, mia = teams[0]
+    ctx = del_gruppo(ctx, mia_id, _GRUPPI)       # le squadre NCAA: il gruppo della loro conference
     adesso = adesso or datetime.now(ROMA).replace(tzinfo=None)
     en = lingua_di(ctx, sub, mia_id) == "en"
     lg = "en" if en else None
@@ -333,14 +354,16 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
         g = st_mia["prossima"]
         if g and not st_mia["in_attesa"]:
             avv_id = g["ospite_id"] if g["casa_id"] == mia_id else g["casa_id"]
-            st_avv = stato_squadra(ctx, avv_id, adesso)
+            # un'avversaria fuori conference (NCAA) ha la sua stagione nel gruppo della sua conference
+            suo = ctx if avv_id in set(ctx.bs["squadra_id"]) else del_gruppo(ctx, avv_id, _GRUPPI)
+            st_avv = stato_squadra(suo, avv_id, adesso)
             avv = ctx.nomi_squadre.get(avv_id, str(avv_id))
             pronta = (not st_avv["in_attesa"] and st_avv["prossima"]
-                      and st_avv["prossima"]["partita_id"] == g["partita_id"]
-                      and avv_id in set(ctx.bs["squadra_id"]))
+                      and _stessa_partita(st_avv["prossima"]["partita_id"], g["partita_id"])
+                      and avv_id in set(suo.bs["squadra_id"]))
             if pronta:
-                pdf = build_pdf(ctx, avv_id, mia_id, giochi_avversaria(sub, avv_id),
-                                situazioni=situazioni_avversaria(sub, ctx, avv_id),
+                pdf = build_pdf(suo, avv_id, mia_id, giochi_avversaria(sub, avv_id),
+                                situazioni=situazioni_avversaria(sub, suo, avv_id),
                                 personalizza=personalizza(sub, "prepartita", avv_id), lingua=lg)
                 if en:
                     dove = "home" if g["casa_id"] == mia_id else "away"
