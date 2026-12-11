@@ -54,6 +54,8 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "plk": {"nome": "PLK (Polonia)", "famiglia": "pol", "calendario": "plk"},
     # la cronaca argentina non ha il tipo di tiro, di palla persa e di fallo
     "arg": {"nome": "Liga Nacional (Argentina)", "famiglia": "arg", "calendario": "arg", "dettagliata": False},
+    "isr": {"nome": "Winner League (Israele)", "famiglia": "isr", "calendario": "isr"},
+    "proa": {"nome": "ProA (Germania)", "famiglia": "proa", "calendario": "proa"},
 }
 CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
               | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})
