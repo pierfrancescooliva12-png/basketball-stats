@@ -84,6 +84,15 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "bsn": {"nome": "BSN (Porto Rico)", "famiglia": "bsn", "calendario": "bsn"},
     # la cronaca ACB non ha le coordinate dei tiri né il tipo di tiro e di palla persa
     "acb": {"nome": "Liga Endesa (Spagna)", "famiglia": "esp", "calendario": "acb", "dettagliata": False},
+    # campionati della federazione: cronaca senza tipo di tiro e di palla persa, ma con la posizione dei tiri
+    "primerafeb": {"nome": "Primera FEB (Spagna)", "famiglia": "esp", "calendario": "feb", "dettagliata": False},
+    "lfendesa": {"nome": "Liga Femenina Endesa (Spagna)", "famiglia": "espf", "calendario": "feb",
+                 "dettagliata": False, "femminile": True},
+    "lfchallenge": {"nome": "LF Challenge (Spagna)", "famiglia": "espf", "calendario": "feb",
+                    "dettagliata": False, "femminile": True},
+    "lnbm": {"nome": "Liga Națională (Romania)", "famiglia": "rom", "calendario": "rom"},
+    "lnbf": {"nome": "Liga Națională feminină (Romania)", "famiglia": "romf", "calendario": "rom",
+             "femminile": True},
 }
 CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
               | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})

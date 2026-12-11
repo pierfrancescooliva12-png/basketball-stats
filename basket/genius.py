@@ -221,6 +221,7 @@ def _carica_leghe() -> None:
         argentina,
         bbl,
         brasile,
+        feb,
         francia,
         giappone,
         grecia,
@@ -230,6 +231,7 @@ def _carica_leghe() -> None:
         plk,
         portorico,
         proa,
+        romania,
         spagna,
     )
 
