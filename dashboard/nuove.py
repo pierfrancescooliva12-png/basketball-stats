@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from basket import numeri as N
+from basket import lingua, numeri as N
 from basket import avvisi as AV
 from basket import miglioramento as M
 from basket import config, mercato
@@ -33,8 +33,9 @@ def _team(df: pd.DataFrame, sid) -> pd.DataFrame:
 
 @st.cache_data(show_spinner="Preparo la sintesi…", max_entries=8)
 def _pdf_sintesi_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
-                     personalizza_json: str = "{}") -> tuple[bytes, list]:
+                     personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
     """(PDF, sezioni trovate): con le scelte dello staff (personalizza_json)."""
+    lingua.imposta(lg)
     import json
     from basket.report_pdf import build_sintesi
     opz = json.loads(personalizza_json)
@@ -43,14 +44,15 @@ def _pdf_sintesi_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | Non
 
 def _pdf_sintesi(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
                  personalizza_json: str = "{}") -> bytes:
-    return _pdf_sintesi_sez(_ctx, mtime, stagione, sid, mia, personalizza_json)[0]
+    return _pdf_sintesi_sez(_ctx, mtime, stagione, sid, mia, personalizza_json, lg=lingua.attiva())[0]
 
 
 @st.cache_data(show_spinner="Preparo il PDF…", max_entries=12)
 def _pdf_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
              giochi_json: str = "[]", note_json: str = "[]", situazioni_json: str = "[]",
-             personalizza_json: str = "{}") -> tuple[bytes, list]:
+             personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
     """(PDF, sezioni trovate): il report prepartita con le scelte dello staff (personalizza_json)."""
+    lingua.imposta(lg)
     import json
     opz = json.loads(personalizza_json)
     pdf = build_pdf(_ctx, sid, mia, json.loads(giochi_json), json.loads(note_json),
@@ -61,7 +63,7 @@ def _pdf_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None
 def _pdf(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
          giochi_json: str = "[]", note_json: str = "[]", situazioni_json: str = "[]",
          personalizza_json: str = "{}") -> bytes:
-    return _pdf_sez(_ctx, mtime, stagione, sid, mia, giochi_json, note_json, situazioni_json, personalizza_json)[0]
+    return _pdf_sez(_ctx, mtime, stagione, sid, mia, giochi_json, note_json, situazioni_json, personalizza_json, lg=lingua.attiva())[0]
 
 
 def situazioni_json(a: App, sid) -> str:
@@ -86,7 +88,8 @@ def note_json(a: App, sid) -> str:
 
 @st.cache_data(show_spinner="Preparo il PDF della squadra…", max_entries=8)
 def _pdf_mia_sez(_ctx, mtime: float, stagione: str, sid: int, obiettivi_json: str,
-                 giochi_json: str, situazioni_json: str = "{}", personalizza_json: str = "{}") -> tuple[bytes, list]:
+                 giochi_json: str, situazioni_json: str = "{}", personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
+    lingua.imposta(lg)
     import json
     from basket.report_mia import build_mia_squadra
     opz = json.loads(personalizza_json)
@@ -97,7 +100,7 @@ def _pdf_mia_sez(_ctx, mtime: float, stagione: str, sid: int, obiettivi_json: st
 
 def _pdf_mia(_ctx, mtime: float, stagione: str, sid: int, obiettivi_json: str,
              giochi_json: str, situazioni_json: str = "{}", personalizza_json: str = "{}") -> bytes:
-    return _pdf_mia_sez(_ctx, mtime, stagione, sid, obiettivi_json, giochi_json, situazioni_json, personalizza_json)[0]
+    return _pdf_mia_sez(_ctx, mtime, stagione, sid, obiettivi_json, giochi_json, situazioni_json, personalizza_json, lg=lingua.attiva())[0]
 
 
 def situazioni_mia_json(a: App, sid) -> str:
@@ -931,7 +934,7 @@ def render_mia_squadra(a: App):
                     "avvisi, le situazioni segnalate sul video e i giochi della lavagna.")
     PU.editor(a, "mia", sid,
               lambda pj: _pdf_mia_sez(a.ctx, a.mtime, a.stagione, sid, json.dumps(a.archivio.goals(a.club), sort_keys=True),
-                                      json.dumps(giochi), situazioni_mia_json(a, sid), pj),
+                                      json.dumps(giochi), situazioni_mia_json(a, sid), pj, lg=lingua.attiva()),
               f"mia_squadra_{slug(me['squadra'])}.pdf", "il PDF della squadra")
 
     from . import ultime_ui

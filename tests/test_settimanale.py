@@ -47,6 +47,17 @@ def test_componi_squadra_e_generico():
     assert ogg == "ASSIST · la tua settimana" and "ULTIMA PARTITA" not in testo
 
 
+def test_componi_in_inglese():
+    ctx = open_readonly()
+    ogg, testo, pagina = S.componi(ctx, {"email": "a@b.it", "squadra": "Moncada Energy Agrigento",
+                                         "scouting": True, "lingua": "en"})
+    assert ogg == "ASSIST · the week of Moncada Energy Agrigento"
+    assert "THE LAST GAME" in testo and "THIS WEEK ON ASSIST" in testo and "Record:" in testo
+    assert "Open ASSIST" in pagina and "Buongiorno" not in testo
+    assert len(S.FUNZIONI_EN) == len(S.FUNZIONI)
+    assert [p for *_, p in S.FUNZIONI_EN] == [p for *_, p in S.FUNZIONI]
+
+
 def test_una_volta_a_settimana(tmp_path, monkeypatch):
     from basket import invio_email as IE
     a = _archivio(tmp_path)

@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
-from basket import genere
+from basket import genere, lingua
 from basket import nomi as NOMI
 from basket.glossario import G, voci_per_colonne
 
@@ -587,8 +587,10 @@ _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 
 
 def it(testo) -> str:
-    """Testi all'italiana: decimali con la virgola ("75.8" -> "75,8") e date gg/mm/aaaa."""
-    return _DEC.sub(r"\1,\2", _ISO.sub(r"\3/\2/\1", str(testo)))
+    """Testi all'italiana: decimali con la virgola ("75.8" -> "75,8") e date gg/mm/aaaa
+    (in inglese i decimali restano con il punto)."""
+    testo = _ISO.sub(r"\3/\2/\1", str(testo))
+    return testo if lingua.inglese() else _DEC.sub(r"\1,\2", testo)
 
 
 def num(v, d: int = 1, signed: bool = False, suffix: str = "") -> str:
@@ -599,7 +601,7 @@ def num(v, d: int = 1, signed: bool = False, suffix: str = "") -> str:
         s = f"{float(v):+.{d}f}" if signed else f"{float(v):.{d}f}"
     except (TypeError, ValueError):
         return str(v)
-    return s.replace(".", ",") + suffix
+    return (s if lingua.inglese() else s.replace(".", ",")) + suffix
 
 
 def kpis(items: list[tuple[str, str, str]]):
@@ -687,10 +689,16 @@ def show(df: pd.DataFrame, height: int | None = None, progress: dict | None = No
     i valori mancanti sono mostrati come "–"."""
     spiegazioni = voci if voci is not None else voci_per_colonne(df.columns)
     df, progress, colori, rif = nomi_italiani(df, progress, colori, rif)
-    if genere.attivo():
-        df = df.rename(columns=lambda c: genere.volgi(c) if isinstance(c, str) else c)
-        progress, colori, rif = ({genere.volgi(k): v for k, v in d.items()} if d else d
+    if genere.attivo() or lingua.inglese():
+        df = df.rename(columns=lambda c: genere.t(c) if isinstance(c, str) else c)
+        progress, colori, rif = ({genere.t(k): v for k, v in d.items()} if d else d
                                  for d in (progress, colori, rif))
+    if lingua.inglese():                 # testi nelle celle (ruoli, esiti, situazioni): i nomi restano
+        df = df.copy()
+        for c in df.columns:
+            if not pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_datetime64_any_dtype(df[c]):
+                valori = {v: lingua.traduci(v) for v in df[c].dropna().unique() if isinstance(v, str)}
+                df[c] = df[c].map(lambda v, m=valori: m.get(v, v) if isinstance(v, str) else v)
     if spiegazioni:
         st.markdown(legend(spiegazioni), unsafe_allow_html=True)
     if len(df) <= TABELLA_MAX:
@@ -730,9 +738,41 @@ def show(df: pd.DataFrame, height: int | None = None, progress: dict | None = No
                  height=height or min(36 * (len(df) + 1) + 4, 640))
 
 
+def _traduci_grafico(fig):
+    """Titoli, assi, legenda, serie e note di un grafico Plotly in inglese."""
+    t = lingua.traduci
+    lay = fig.layout
+    if lay.title and lay.title.text:
+        lay.title.text = t(lay.title.text)
+    for nome in dir(lay):
+        if nome.startswith(("xaxis", "yaxis")):
+            asse = getattr(lay, nome, None)
+            if asse is not None and getattr(asse, "title", None) is not None and asse.title.text:
+                asse.title.text = t(asse.title.text)
+            if asse is not None and getattr(asse, "ticktext", None):
+                asse.ticktext = [t(x) for x in asse.ticktext]
+    if lay.legend and lay.legend.title and lay.legend.title.text:
+        lay.legend.title.text = t(lay.legend.title.text)
+    for a in lay.annotations or ():
+        if a.text:
+            a.text = t(a.text)
+    for tr in fig.data:
+        if getattr(tr, "name", None):
+            tr.name = t(tr.name)
+        if getattr(tr, "hovertemplate", None):
+            tr.hovertemplate = t(tr.hovertemplate)
+        for campo in ("x", "y", "text", "labels"):      # categorie (es. «V · 2°» sotto le barre)
+            v = getattr(tr, campo, None) if campo in tr else None
+            if v is not None and not isinstance(v, str) and len(v) and all(isinstance(x, str) for x in v):
+                setattr(tr, campo, [t(x) for x in v])
+
+
 def plot(fig, height=380, key=None, **layout):
+    if lingua.inglese():
+        _traduci_grafico(fig)
     fig.update_layout(height=height, paper_bgcolor="rgba(0,0,0,0)",
-                      plot_bgcolor="rgba(0,0,0,0)", separators=",.", **layout)
+                      plot_bgcolor="rgba(0,0,0,0)", separators=".," if lingua.inglese() else ",.",
+                      **layout)
     st.plotly_chart(fig, width="stretch", theme=None, key=key,
                     config={"displayModeBar": False})
 

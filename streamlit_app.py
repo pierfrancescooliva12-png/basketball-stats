@@ -8,8 +8,8 @@ sono nell'indirizzo). Accesso per club configurabile nei secrets di Streamlit.
 
 import streamlit as st
 
-from basket import accesso, config, genere, scouting
-from dashboard import pagine
+from basket import accesso, config, genere, lingua, scouting
+from dashboard import lingua_ui, pagine
 from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, indice, secrets,
                              stagioni_disponibili, tema_club)
 from dashboard.ui import esc, inject_css, tip, topbar
@@ -18,6 +18,7 @@ st.set_page_config(page_title=config.BRAND, page_icon=str(config.LOGO_DIR / "ass
                    layout="wide",
                    initial_sidebar_state="collapsed")
 inject_css()
+lingua_ui.installa()                     # testi in inglese per i club dei campionati esteri
 
 if not config.DB_PATH.exists():
     st.error("Database non trovato (data/lnp.sqlite). Esegui prima il workflow di aggiornamento.")
@@ -59,6 +60,7 @@ if utente.get("ruolo") == "interregionale":
 
 # ------------------------------------------------------------------ filtri (dall'indirizzo)
 
+lingua_ui.scegli(utente)
 # l'area Amministrazione e le Previsioni ci sono solo per gli admin veri (non in modalità demo)
 nav = st.navigation(pagine.mappa(admin=pagine.admin_vero(utente),
                                  club=bool(utente.get("club")) and not utente.get("demo")),
@@ -137,6 +139,8 @@ if camp in mie_camp and mie_camp[camp] != mia_id:      # la squadra del club nel
 ctx = contesto(mtime, stagione, config.famiglia(camp))
 bs = ctx.bs
 genere.imposta(camp in config.FEMMINILI)        # testi al femminile per i campionati LBF
+if lingua.inglese():                            # nomi di squadre e giocatori: restano com'è
+    lingua.imposta_nomi(lingua.nomi_del_contesto(ctx, ind.loc[ind["campionato_id"] == camp, "squadra_id"]))
 players = ctx.players[ctx.players["campionato_id"] == camp]
 profile = ctx.profile[ctx.profile["campionato_id"] == camp]
 squadre = profile.sort_values("squadra")
@@ -267,6 +271,11 @@ with barra:
             accesso_ui.cambia_password(utente, arch)
         if b2.button("Esci", key="logout"):
             accesso_ui.esci(arch)
+    altra = "it" if lingua.inglese() else "en"
+    if c2.button("Italiano" if altra == "it" else "English", key="cambia_lingua",
+                 help="Lingua della piattaforma e dei report"):
+        st.session_state["lingua"] = altra
+        st.rerun()
 
 # ------------------------------------------------------------------ pagine
 

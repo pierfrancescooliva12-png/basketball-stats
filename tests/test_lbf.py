@@ -73,7 +73,8 @@ def test_secondi_supplementari():
 
 def test_maschile_e_femminile_separati():
     import pandas as pd
-    assert config.FEMMINILI == set(config.CAMPIONATI_LBF)
+    assert set(config.CAMPIONATI_LBF) <= config.FEMMINILI          # più i campionati femminili esteri
+    assert "argf" in config.FEMMINILI and "arg2" not in config.FEMMINILI
     assert not (set(config.CAMPIONATI_LNP) & config.FEMMINILI)
     cat = mercato.categoria(pd.Series(["ita2", "ita3_a", "lbf_a1", "lbf_a2_b"]))
     assert list(cat) == ["A2", "B Nazionale", "A1 Femminile", "A2 Femminile"]

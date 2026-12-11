@@ -12,6 +12,7 @@ import re
 import pandas as pd
 import streamlit as st
 
+from basket import lingua
 from basket.figurine import maiuscole
 
 RIGA, TESTA, BARRA, LEGENDA = 38, 44, 53, 33
@@ -137,6 +138,14 @@ draw();
 FONT = '<link href="/app/static/fonts/fonts.css" rel="stylesheet">'   # caratteri ospitati da ASSIST
 
 
+
+# la stessa tabella per i club stranieri: numeri all'inglese e testi dei comandi in inglese
+JS_EN = JS
+for _it, _en in (('"it-IT"', '"en-US"'), ("Cerca…", "Search…"), ("Cerca nella tabella", "Search the table"),
+                 ("'Ordina per '", "'Sort by '"), ("'riga':'righe'", "'row':'rows'"), ("} di ${", "} of ${"),
+                 ("Nessuna riga corrisponde alla ricerca.", "No row matches the search.")):
+    JS_EN = JS_EN.replace(_it, _en)
+
 def _sigla(nome: str) -> str:
     from .ui import short
     parole = [p for p in short(nome).split() if p[:1].isalpha()]
@@ -203,13 +212,14 @@ def render(df: pd.DataFrame, height: int | None = None, progress: dict | None = 
         nome = str(c)
         spec = {"i": j, "l": nome}
         if pd.api.types.is_bool_dtype(s):
-            s = s.map({True: "Sì", False: "No"})
+            s = s.map({True: "Yes" if lingua.inglese() else "Sì", False: "No"})
         if pd.api.types.is_numeric_dtype(s):
             intero = pd.api.types.is_integer_dtype(s)
             due = any(k in nome for k in ("rate", "FTA/FGA", "Variabilità", "Brier", "Ass/Perse",
                                            "per palla persa", "AST/TO"))
             spec["d"] = 0 if intero else (2 if due else 1)
-            if nome.startswith(("Diff", "Net", "+/-", "On-Off", "Vittorie vs attese", "Margine", "Scarto")) \
+            if nome.startswith(("Diff", "Net", "+/-", "On-Off", "Vittorie vs attese", "Margine", "Scarto",
+                                "Wins vs expected", "Margin")) \
                     or nome in ("±", "Saldo"):
                 spec["segno"] = 1
             if nome.endswith("%") and not nome.startswith(("V%", "Prob")):
@@ -286,8 +296,11 @@ def render(df: pd.DataFrame, height: int | None = None, progress: dict | None = 
                        'la tua squadra</span>')
     n = len(righe)
     barra = True
+    legenda = "".join(legenda)
+    if lingua.inglese():
+        legenda = lingua.traduci(legenda)
     payload = {"cols": cols, "rows": righe, "loghi": loghi, "sigle": sigle, "barra": barra,
-               "cerca": n > 8, "legenda": "".join(legenda), "file": file}
+               "cerca": n > 8, "legenda": legenda, "file": file}
     stile = ""
     if tema.get("accent"):
         stile = (f":root{{--accent:{tema['accent']};--navy2:{tema.get('navy', '#2b2b29')};"
@@ -297,5 +310,5 @@ def render(df: pd.DataFrame, height: int | None = None, progress: dict | None = 
     dati_json = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("</", "<\\/")
     html = (f'<!doctype html><html lang="it"><head><meta charset="utf-8">{FONT}<style>{CSS}{stile}</style></head>'
             f'<body><div id="t" style="height:100%"></div><script type="application/json" id="dati">{dati_json}'
-            f'</script><script>{JS}</script></body></html>')
+            f'</script><script>{JS_EN if lingua.inglese() else JS}</script></body></html>')
     st.iframe(html, height=alto)

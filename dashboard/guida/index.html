@@ -50,6 +50,7 @@ function stile() {
 
 // ------------------------------------------------------------------ dove sta ogni parte della pagina
 const visibile = (e) => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 4;
+const U = (k, d) => (dati && dati.ui && dati.ui[k]) || d;      // testi dei comandi (inglese per i club stranieri)
 const testo = (e) => (e.innerText || e.textContent || "").replace(/\s+/g, " ").trim();
 const contenitore = (e) => e.closest('[data-testid="stElementContainer"]') || e;
 function conTesto(radice, sel, v) {
@@ -62,9 +63,9 @@ function cerca(s) {
   let el = null;
   if (tipo === "nav") el = D.querySelector('[data-testid="stHeader"]');
   else if (tipo === "filtri") {
-    const l = conTesto(D, '[data-testid="stWidgetLabel"]', "Stagione");
+    const l = conTesto(D, '[data-testid="stWidgetLabel"]', U("stagione", "Stagione"));
     el = l && l.closest('[data-testid="stHorizontalBlock"]');
-  } else if (tipo === "esperto") el = conTesto(D, '[data-testid="stCheckbox"], [data-testid="stToggle"]', "Esperto");
+  } else if (tipo === "esperto") el = conTesto(D, '[data-testid="stCheckbox"], [data-testid="stToggle"]', U("esperto", "Esperto"));
   else if (tipo === "pagina") el = D.querySelector(".pagina");
   else if (tipo === "sez") {
     // il titolo della sezione e, se non è troppo alto, il contenuto subito sotto (tabella, grafico)
@@ -141,9 +142,9 @@ function vai(n) {
   (attuale.scorri || (() => attuale.el.scrollIntoView({ block: "center", behavior: "smooth" })))();
   const c = D.getElementById("ag-carta");
   c.innerHTML = `<div class="ag-ey">${esc(dati.nome)}</div><h4>${esc(p.t)}</h4><p>${esc(p.x)}</p>
-    <div class="ag-piede"><button class="ag-b salta" data-a="salta">Salta la guida</button><span>${i + 1} di ${passi.length}</span>
-    ${i > 0 ? '<button class="ag-b" data-a="indietro">Indietro</button>' : ""}
-    <button class="ag-b si" data-a="avanti">${i === passi.length - 1 ? "Ho capito" : "Avanti"}</button></div>`;
+    <div class="ag-piede"><button class="ag-b salta" data-a="salta">${U("salta", "Salta la guida")}</button><span>${i + 1} ${U("di", "di")} ${passi.length}</span>
+    ${i > 0 ? '<button class="ag-b" data-a="indietro">' + U("indietro", "Indietro") + '</button>' : ""}
+    <button class="ag-b si" data-a="avanti">${i === passi.length - 1 ? U("capito", "Ho capito") : U("avanti", "Avanti")}</button></div>`;
   c.querySelector('[data-a="salta"]').onclick = () => chiudi(true);
   c.querySelector('[data-a="avanti"]').onclick = () => vai(i + 1);
   const ind = c.querySelector('[data-a="indietro"]'); if (ind) ind.onclick = () => vai(i - 1);
@@ -180,9 +181,9 @@ function pulsante() {
   let b = D.getElementById("ag-aiuto");
   if (!dati || !dati.passi.length) { if (b) b.remove(); return; }
   if (!b) { b = D.createElement("button"); b.id = "ag-aiuto"; b.className = "ag-aiuto"; D.body.appendChild(b); }
-  b.innerHTML = "?<span>&nbsp;Guida della pagina</span>";
-  b.setAttribute("aria-label", "Guida della pagina");
-  b.title = "Rivedi la demo guidata di questa pagina";
+  b.innerHTML = "?<span>&nbsp;" + esc(U("guida", "Guida della pagina")) + "</span>";
+  b.setAttribute("aria-label", U("guida", "Guida della pagina"));
+  b.title = U("rivedi", "Rivedi la demo guidata di questa pagina");
   b.onclick = () => { if (!aperto) avvia(); };
 }
 window.addEventListener("message", (ev) => {
@@ -190,7 +191,7 @@ window.addEventListener("message", (ev) => {
   if (d.type !== "streamlit:render") return;
   const a = d.args || {};
   const nuova = !dati || dati.chiave !== a.chiave;
-  dati = { chiave: a.chiave, nome: a.nome || "Guida", passi: Array.isArray(a.passi) ? a.passi : [] };
+  dati = { chiave: a.chiave, nome: a.nome || "Guida", passi: Array.isArray(a.passi) ? a.passi : [], ui: a.ui || {} };
   pulsante();
   // una volta per pagina e per sessione, anche se la pagina si ridisegna
   P.__assistGuida = P.__assistGuida || {};

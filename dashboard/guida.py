@@ -10,6 +10,8 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
+from basket import genere, lingua
+
 from .stato import App
 from .ui import esc, note_html, section, titolo_pagina
 
@@ -219,13 +221,34 @@ def _viste(a: App) -> set:
     return st.session_state[k]
 
 
+UI_EN = {"stagione": "Season", "esperto": "Expert", "salta": "Skip the guide", "di": "of", "indietro": "Back",
+         "capito": "Got it", "avanti": "Next", "guida": "Page guide", "rivedi": "Replay this page's guided demo"}
+
+
+def _bersaglio_en(b):
+    """«sez:Titolo» → «sez:Title»: il bersaglio con il testo che la pagina mostra in inglese
+    (anche un elenco di bersagli in ordine di preferenza)."""
+    if isinstance(b, (list, tuple)):
+        return [_bersaglio_en(x) for x in b]
+    if not isinstance(b, str):
+        return b
+    tipo, _, v = b.partition(":")
+    if tipo in ("sez", "btn", "tab", "exp", "sel") and v:
+        return f"{tipo}:{lingua.traduci(v)}"
+    return b
+
+
 def tour(a: App, chiave: str):
     """Demo guidata della pagina (in automatico solo la prima volta) e pulsante per rivederla."""
     if chiave not in TOUR:
         return
     viste = _viste(a)
     passi = [{"b": b, "t": t, "x": x} for b, t, x in TOUR[chiave]]
-    valore = _guida(chiave=chiave, nome=NOMI.get(chiave, "Guida"), passi=passi,
+    nome, ui = NOMI.get(chiave, "Guida"), {}
+    if lingua.inglese():                 # testi e bersagli come li mostra la pagina in inglese
+        passi = [{"b": _bersaglio_en(p["b"]), "t": genere.t(p["t"]), "x": genere.t(p["x"])} for p in passi]
+        nome, ui = genere.t(nome), UI_EN
+    valore = _guida(chiave=chiave, nome=nome, passi=passi, ui=ui,
                     auto=da_mostrare(a.utente, viste, chiave), key=f"guida_{chiave}", default=None)
     if isinstance(valore, dict) and valore.get("visto") == chiave and chiave not in viste:
         viste.add(chiave)

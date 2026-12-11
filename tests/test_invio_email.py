@@ -108,6 +108,13 @@ def test_quando_partono_i_report(monkeypatch):
     # chi ha scelto solo lo scouting
     solo = I.prepare(ctx, {**sub, "post_partita": False}, dopo)
     assert [o.split()[0] for o, *_ in solo] == ["Scouting"]
+    # in inglese (club estero o scelta dell'utente): oggetto, testo e report in inglese
+    lingue = []
+    monkeypatch.setattr(I, "build_post_partita", lambda *a, **k: lingue.append(k.get("lingua")) or b"%PDF post")
+    en = I.prepare(ctx, {**sub, "lingua": "en"}, dopo)
+    assert [o.split()[0] for o, *_ in en] == ["Post-game", "Scouting"]
+    assert en[0][1].startswith("Hello,") and "round" in en[1][0] and lingue == ["en"]
+    assert I.lingua_di(ctx, sub, sid) == "it"
 
     # l'avversaria deve ancora giocare un'altra partita prima: niente scouting
     altra = {**prossima, "partita_id": "altra"}
