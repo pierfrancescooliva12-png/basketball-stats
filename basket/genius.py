@@ -93,7 +93,9 @@ def tabellino(fiba: dict, lega: str, nomi: tuple[str, str] | None = None) -> dic
     """Il box score nel formato di scraper.parse_boxscore, dal solo file FIBA.
 
     ``nomi`` (casa, ospite) sono i nomi del calendario della lega, se diversi da quelli FIBA."""
-    periodi = max([int(e.get("period") or 0) for e in fiba.get("pbp") or []] + [4])
+    # nel file FIBA i supplementari ricominciano da 1 («periodType» OVERTIME)
+    periodi = max([int(e.get("period") or 0) + (4 if e.get("periodType") == "OVERTIME" else 0)
+                   for e in fiba.get("pbp") or []] + [4])
     minuti = 200 + 25 * max(0, periodi - 4)
     box = {}
     for k, lato in (("1", "casa"), ("2", "ospite")):
@@ -206,7 +208,7 @@ def scaricatore(nome: str):
 
 def _carica_leghe() -> None:
     """Importa i moduli delle leghe, che registrano calendari e scaricatori."""
-    from . import plk  # noqa: F401
+    from . import argentina, plk  # noqa: F401
 
 
 def aggiorna(conn, client, camp: str, stagione: str, partite: list[dict], oggi: date | None = None,

@@ -48,10 +48,12 @@ CAMPIONATI_LBA = {"lba": "Serie A"}
 CAMPIONATI_EURO = {"euroleague": "EuroLeague", "eurocup_a": "EuroCup - Gruppo A", "eurocup_b": "EuroCup - Gruppo B",
                    "eurocup_c": "EuroCup - Gruppo C", "eurocup_d": "EuroCup - Gruppo D"}
 # Altri campionati con le statistiche FIBA LiveStats (basket/genius.py). Per aggiungerne uno
-# basta una scheda qui e il suo calendario: codice -> {"nome", "famiglia", "femminile"}.
+# basta una scheda qui e il suo calendario: codice -> {"nome", "famiglia", "femminile", "dettagliata"}.
 # «famiglia» raggruppa i campionati dello stesso paese (es. prima e seconda serie).
 CAMPIONATI_GENIUS: dict[str, dict] = {
     "plk": {"nome": "PLK (Polonia)", "famiglia": "pol", "calendario": "plk"},
+    # la cronaca argentina non ha il tipo di tiro, di palla persa e di fallo
+    "arg": {"nome": "Liga Nacional (Argentina)", "famiglia": "arg", "calendario": "arg", "dettagliata": False},
 }
 CAMPIONATI = (CAMPIONATI_LNP | CAMPIONATI_LBA | CAMPIONATI_LBF | CAMPIONATI_EURO
               | {k: v["nome"] for k, v in CAMPIONATI_GENIUS.items()})
@@ -74,7 +76,8 @@ def categoria(campionato_id: str) -> str:
 
 
 # cronaca con il tipo di tiro, di palla persa e di fallo (Le azioni nel dettaglio)
-CRONACA_DETTAGLIATA = set(CAMPIONATI_LBA) | FEMMINILI | set(CAMPIONATI_GENIUS)
+CRONACA_DETTAGLIATA = (set(CAMPIONATI_LBA) | set(CAMPIONATI_LBF)
+                       | {k for k, v in CAMPIONATI_GENIUS.items() if v.get("dettagliata", True)})
 
 # Gruppi di campionati che la piattaforma tiene in memoria insieme: si apre solo il gruppo del
 # campionato scelto, così la memoria non cresce con il numero di leghe. Un club in campionato e

@@ -219,7 +219,10 @@ def abbina(fiba: dict, box: dict) -> dict[str, dict[int, str]]:
         mappa = {}
         for n, p in fiba["tm"][k]["pl"].items():
             fam, first = _norm(p.get("familyName")), _norm(p.get("firstName"))
-            gid = per_nome.get((fam, first))
+            # nome e cognome composti (es. «Marcos Nicolas» «Delia»): prima e ultima parola,
+            # come nel nome del tabellino
+            gid = per_nome.get((fam, first)) or per_nome.get(
+                (_norm((p.get("familyName") or "").split(" ")[-1]), _norm((p.get("firstName") or "").split(" ")[0])))
             if gid is None:                      # cognomi composti: confronto per contenimento
                 cand = [g["giocatore_id"] for g in box[lato]["giocatori"]
                         if fam and (fam in _norm(g["nome"]) or _norm(g["nome"]).endswith(fam))]
