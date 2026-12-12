@@ -173,11 +173,17 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
     el += fasi_tiro_pdf(ctx, sid, camp, S, W, propria=True)
 
     if not rg.empty:
-        rows = [["Voce", "Voi", "Media", "Posizione"]] + [
+        rg_naz = {}
+        if naz_r:                                    # le stesse voci su tutta la lega (NCAA)
+            tot = NZ.riepilogo(ctx.conn, config.lega(camp), ctx.stagione)
+            if not tot.empty and sid in set(tot["squadra_id"]):
+                rg_naz = {x.voce: x.posizione for x in M.punti_regalati(tot, None, sid).itertuples()}
+        rows = [["Voce", "Voi", "Media", "Posizione"] + ([naz_r["nome"]] if naz_r else [])] + [
             [x.voce, _fmt(x.valore), _fmt(x.media), f"{x.posizione}° su {x.squadre}"]
+            + ([f"{rg_naz[x.voce]}° su {naz_r['squadre']}" if x.voce in rg_naz else "–"] if naz_r else [])
             for x in rg.itertuples()]
         el += [_titolo("Falli, palle perse, rimbalzi offensivi concessi · a partita", S),
-               _table(rows, [80 * mm] + [(W - 80 * mm) / 3] * 3),
+               _table(rows, [80 * mm] + [(W - 80 * mm) / (len(rows[0]) - 1)] * (len(rows[0]) - 1)),
                Paragraph("Posizione: 1° = chi ne ha di meno.", S["small"])]
     if not dett.empty:
         rows = [["Giocatore", "Voce", "Dettaglio", "Punti/partita"]] + [

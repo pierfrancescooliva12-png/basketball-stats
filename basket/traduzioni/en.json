@@ -1176,5 +1176,12 @@
 "{n} su {n} nella conference · {n} su {n} in NCAA MBB": "{n} of {n} in the conference · {n} of {n} in NCAA MBB",
 "Posizioni nella conference e in tutta la NCAA WBB": "Ranks in the conference and across all of NCAA WBB",
 "conference: le squadre del gruppo aperto · NCAA WBB: tutte le {n} squadre insieme": "conference: the teams of the open group · NCAA WBB: all {n} teams together",
-"{n} su {n} nella conference · {n} su {n} in NCAA WBB": "{n} of {n} in the conference · {n} of {n} in NCAA WBB"
+"{n} su {n} nella conference · {n} su {n} in NCAA WBB": "{n} of {n} in the conference · {n} of {n} in NCAA WBB",
+"Profilo completo · posizione nel campionato e in tutta la NCAA MBB": "Full profile · rank in the conference and across all of NCAA MBB",
+"Profilo completo · posizione nel campionato e in tutta la NCAA WBB": "Full profile · rank in the conference and across all of NCAA WBB",
+"OREB%: {n}% ({n} a partita)": "OREB%: {n}% ({n} per game)",
+"DREB%: {n}% ({n} a partita)": "DREB%: {n}% ({n} per game)",
+"Opp. OREB%: {n}% ({n} a partita)": "Opp. OREB%: {n}% ({n} per game)",
+"Opp. DREB%: {n}% ({n} a partita)": "Opp. DREB%: {n}% ({n} per game)",
+"box score incompleto": "incomplete box score"
 }
