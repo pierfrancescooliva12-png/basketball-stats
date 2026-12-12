@@ -246,6 +246,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     # ---- 1. la squadra: la visione di squadra sta sempre in una pagina (si riduce se i testi sono lunghi)
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
     sint = SI.squadra(ctx, squadra_id, mia, r)
+    sint["nazionale"] = _nazionale(ctx, squadra_id)
     el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
     confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
     if confronto:
@@ -554,6 +555,13 @@ def _dove_spiccano(dove: list[dict], S, W, sez, titolo="Dove spiccano · le voci
                       "squadra, tra parentesi la loro percentuale.", S["small"])]
 
 
+def _nazionale(ctx, squadra_id: int) -> str | None:
+    """La riga con le posizioni su tutta la lega, per le squadre di una lega a conference (NCAA)."""
+    from . import nazionale as NZ
+    camp = ctx.profile.set_index("squadra_id")["campionato_id"].get(squadra_id)
+    return NZ.striscia(ctx.conn, camp, squadra_id, ctx.stagione) if camp else None
+
+
 def _sintesi(s: dict, r, S, W) -> list:
     """Prima pagina, visione di squadra: record, dove spiccano (con lo spaccato per quarto, quintetto e
     giocatore), come sono posizionati in campionato, i punti di attenzione su attacco e difesa."""
@@ -564,6 +572,8 @@ def _sintesi(s: dict, r, S, W) -> list:
     el = [Paragraph(_esc(s.get("sintesi", "")), grande)]
     el += _dove_spiccano(s.get("dove") or [], S, W, sez)
     el += [Paragraph("Come sono posizionati in campionato", sez), _semaforo(r.profilo, S, W, s.get("riga"))]
+    if s.get("nazionale"):                           # lega a conference: le stesse voci su tutta la lega
+        el.append(Paragraph(_esc(s["nazionale"]), ParagraphStyle("naz", parent=S["small"], spaceBefore=2)))
 
     def colonna(titolo_c, voci, colore, w):
         st_t = ParagraphStyle("ct", parent=S["h3"], fontSize=11, leading=13, textColor=colore,
@@ -1378,6 +1388,7 @@ def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None,
     el = [_header(r, prossima, S, W, config.STAGIONI.get(ctx.stagione, ctx.stagione)), Spacer(1, 6)]
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
     sint = SI.squadra(ctx, squadra_id, mia, r)
+    sint["nazionale"] = _nazionale(ctx, squadra_id)
     el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
     confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
     if confronto:

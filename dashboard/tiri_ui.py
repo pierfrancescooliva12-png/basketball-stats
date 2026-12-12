@@ -5,14 +5,14 @@ import streamlit as st
 
 from basket import tiri as T
 
-from .stato import App, partite_df
+from .stato import App, cache_ctx, partite_df
 from .ui import esc, it, note_html, num, section, show
 
 SCELTE = {"tutti": "Tutti i tiri", "area_tot": "Area", "media": "Media distanza",
           "tre": "Da 3", "schiacciata": "Schiacciate"}
 
 
-@st.cache_data(show_spinner="Preparo i tiri della stagione…", max_entries=2)
+@cache_ctx(show_spinner="Preparo i tiri della stagione…", max_entries=2)
 def _tiri(_ctx, mtime: float, stagione: str) -> pd.DataFrame:
     return T.tiri(_ctx.ev)
 

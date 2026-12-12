@@ -7,11 +7,11 @@ import streamlit as st
 from basket import lingua, sviluppo as SV
 from basket.report_pdf import build_sviluppo, slug
 
-from .stato import App, storico
+from .stato import App, cache_ctx, storico
 from .ui import documento, esc, note_html, section, show
 
 
-@st.cache_data(show_spinner="Analizzo i giocatori…", max_entries=8)
+@cache_ctx(show_spinner="Analizzo i giocatori…", max_entries=8)
 def _schede_calc(_ctx, mtime: float, stagione: str, sid: int, lg: str = "it") -> list[dict]:
     lingua.imposta(lg)
     return SV.squadra(_ctx, sid)
@@ -23,13 +23,13 @@ def _schede(_ctx, mtime: float, stagione: str, sid: int) -> list[dict]:
     return SG.completa_foto(_schede_calc(_ctx, mtime, stagione, sid, lg=lingua.attiva()))
 
 
-@st.cache_data(show_spinner="Preparo il PDF…", max_entries=8)
+@cache_ctx(show_spinner="Preparo il PDF…", max_entries=8)
 def _pdf(_ctx, mtime: float, stagione: str, sid: int, lg: str = "it") -> bytes:
     lingua.imposta(lg)
     return build_sviluppo(_ctx, sid)
 
 
-@st.cache_data(show_spinner=False, ttl=6 * 3600, max_entries=80)
+@cache_ctx(show_spinner=False, ttl=6 * 3600, max_entries=80)
 def _pdf_giocatore(_ctx, mtime: float, stagione: str, sid: int, gid: str, lg: str = "it") -> bytes:
     lingua.imposta(lg)
     from basket import report_giocatore as RG

@@ -315,3 +315,93 @@ def test_avversaria_fuori_conference_aggiunta_al_gruppo(tmp_path):
     assert config.campionati_famiglia(config.famiglia_con("ncaam_acc", 3)) == ("ncaam_acc",)
     assert config.lega("ncaam_acc") == "ncaam" and config.lega("lba") is None
     assert config.conferenza("ncaaw_bigeast") == "Big East"
+
+
+def _due_conference(tmp_path):
+    """Due conference con una partita in comune (la 20, in archivio due volte) e una squadra non iscritta."""
+    conn = db.connect(tmp_path / "prova.sqlite")
+    partite = [("ncaam_acc", 10, 1, 2), ("ncaam_acc", 20, 1, 3), ("ncaam_aeast", 20, 1, 3),
+               ("ncaam_aeast", 30, 3, 4), ("ncaam_aeast", 40, 5, 3)]
+    for camp in ("ncaam_acc", "ncaam_aeast"):
+        db.upsert_campionato(conn, camp, "x2627", camp)
+    for sq, camp in ((1, "ncaam_acc"), (2, "ncaam_acc"), (3, "ncaam_aeast"), (4, "ncaam_aeast"), (5, "ncaam_sec")):
+        db.upsert_squadra(conn, sq, f"Squadra {sq}", camp, "x2627")
+    for camp, n, casa, osp in partite:
+        pid = f"x2627_{camp}_{n}"
+        conn.execute("INSERT INTO partite (partita_id, gameid, campionato_id, stagione, giornata, data, "
+                     "squadra_casa_id, squadra_ospite_id, punti_casa, punti_ospite) VALUES (?,?,?,?,1,'2026-11-10',?,?,70,60)",
+                     (pid, f"{camp}_{n}", camp, "x2627", casa, osp))
+        conn.execute("INSERT INTO calendario (partita_id, gameid, campionato_id, stagione, giornata, data, "
+                     "squadra_casa_id, squadra_ospite_id) VALUES (?,?,?,?,1,'2026-11-10',?,?)",
+                     (pid, f"{camp}_{n}", camp, "x2627", casa, osp))
+        for sq, avv, c, pt, sub in ((casa, osp, 1, 70, 60), (osp, casa, 0, 60, 70)):
+            t3 = 6 + sq                               # tabellino completo, diverso da squadra a squadra
+            conn.execute(
+                "INSERT INTO box_squadra (partita_id, squadra_id, avversario_id, casa, minuti, punti, punti_subiti, "
+                "t2m, t2a, t3m, t3a, tlm, tla, rimb_off, rimb_dif, rimb_tot, assist, perse, recuperate, stoppate, "
+                "stoppate_subite, falli_commessi, falli_subiti, valutazione) "
+                "VALUES (?,?,?,?,200,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (pid, sq, avv, c, pt, sub, (pt - 3 * t3 - 10) // 2, 40, t3, 22, 10, 14, 8 + sq, 24, 32 + sq, 14,
+                 10 + sq, 6, 3, 2, 18, 17, pt))
+    db.salva_iscritte(conn, "ncaam_acc", "x2627", [1, 2])
+    db.salva_iscritte(conn, "ncaam_aeast", "x2627", [3, 4])
+    conn.commit()
+    conn.close()
+    return tmp_path / "prova.sqlite"
+
+
+def test_lega_intera_ogni_partita_una_volta(tmp_path):
+    """La vista nazionale: tutte le conference come un campionato solo (codice della lega), la partita tra
+    due conference una volta sola, iscritte tutte le squadre delle conference."""
+    percorso = _due_conference(tmp_path)
+    c = db.lega_intera(db.connect(percorso, readonly=True), "ncaam", ["ncaam_acc", "ncaam_aeast"])
+    ids = sorted(r[0] for r in c.execute("SELECT partita_id FROM partite"))
+    assert ids == ["x2627_ncaam_acc_10", "x2627_ncaam_acc_20", "x2627_ncaam_aeast_30", "x2627_ncaam_aeast_40"]
+    assert {r[0] for r in c.execute("SELECT campionato_id FROM partite")} == {"ncaam"}
+    assert sorted(r[0] for r in c.execute("SELECT partita_id FROM calendario")) == ids
+    assert c.execute("SELECT COUNT(*) FROM box_squadra").fetchone()[0] == 8
+    assert {q for _, _, q in db.ospiti(c, "x2627")} == {5}                  # non iscritta a nessuna conference
+    bs = A.load_box_squadra(c, "x2627")
+    assert bs.groupby("squadra_id").size().to_dict() == {1: 2, 2: 1, 3: 3, 4: 1}
+    assert set(bs["campionato_id"]) == {"ncaam"}
+    # la lega intera è un campionato «virtuale»: regole, genere e nome vengono dalle sue conference
+    assert config.lega("ncaam") == "ncaam" and config.conferenza("ncaam") == "Tutte"
+    assert "ncaam_acc" in config.conferenze("ncaam") and "ncaaw_acc" not in config.conferenze("ncaam")
+    assert config.scheda("ncaam").get("tempi") == 2 and not config.scheda("ncaaw").get("tempi")
+    assert "ncaaw" in config.FEMMINILI and "ncaam" not in config.FEMMINILI and "ncaam" in config.A_TEMPI
+    assert config.campionati_famiglia(config.famiglia("ncaam")) == ("ncaam",)
+
+
+def test_contesto_nazionale_senza_cronaca(tmp_path, monkeypatch):
+    """Il contesto della lega intera lavora sui soli tabellini: nessuna cronaca letta, classifica di tutte."""
+    percorso = _due_conference(tmp_path)
+    monkeypatch.setattr(config, "CRONACA_DIR", tmp_path / "cronaca")
+    monkeypatch.setitem(config.CAMPIONATI_GENIUS, "ncaam_aeast",
+                        dict(config.CAMPIONATI_GENIUS["ncaam_acc"], nome="America East"))
+    ctx = Contesto(db.connect(percorso, readonly=True), "x2627", "ncaam")
+    assert ctx.senza_cronaca and ctx.ev.empty and ctx.stints.empty
+    assert sorted(ctx.profile["squadra_id"]) == [1, 2, 3, 4]
+    assert set(ctx.profile["campionato_id"]) == {"ncaam"}
+    assert not Contesto(db.connect(percorso, readonly=True), "x2627", "ncaam_acc").senza_cronaca
+
+
+def test_posizioni_nazionali(tmp_path, monkeypatch):
+    """Le voci chiave di una squadra su tutta la lega, accanto a quelle di conference."""
+    from basket import lingua
+    from basket import nazionale as NZ
+    percorso = _due_conference(tmp_path)
+    monkeypatch.setitem(config.CAMPIONATI_GENIUS, "ncaam_aeast",
+                        dict(config.CAMPIONATI_GENIUS["ncaam_acc"], nome="America East"))
+    conn = db.connect(percorso, readonly=True)
+    tot = NZ.riepilogo(conn, "ncaam", "x2627")
+    assert sorted(tot["squadra_id"]) == [1, 2, 3, 4]
+    assert NZ.posizioni(conn, "a2", 1, "x2627") is None                      # non è una conference
+    assert NZ.posizioni(conn, "ncaam", 1, "x2627") is None                   # già la lega intera
+    assert NZ.posizioni(conn, "ncaam_acc", 5, "x2627") is None               # non iscritta
+    p = NZ.posizioni(conn, "ncaam_acc", 1, "x2627")
+    assert p["nome"] == "NCAA MBB" and p["squadre"] == 4
+    assert all(v["squadre"] == 4 and 1 <= v["posizione"] <= 4 for v in p["voci"])
+    testo = NZ.striscia(conn, "ncaam_aeast", 3, "x2627")
+    assert testo.startswith("Posizioni in tutta la NCAA MBB (4 squadre) · ")
+    with lingua.in_lingua("en"):
+        assert lingua.traduci(testo).startswith("Ranks across all of NCAA MBB (4 teams) · ")

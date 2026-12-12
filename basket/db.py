@@ -248,6 +248,42 @@ def aggiungi_squadra(conn: sqlite3.Connection, campionato: str, squadra_id: int)
     return suo
 
 
+def lega_intera(conn: sqlite3.Connection, lega: str, campionati) -> sqlite3.Connection:
+    """La connessione vede una lega a conference come un campionato solo, con il codice ``lega``: tutte
+    le partite e il calendario dei suoi ``campionati``, ognuna una volta (le partite tra conference
+    diverse sono in archivio due volte: resta la copia con il primo identificativo), e iscritte tutte
+    le squadre delle conference. Tabelle temporanee (anche su un database in sola lettura): si compongono
+    una volta per connessione. Classifiche e graduatorie nazionali della NCAA."""
+    q = "'" + lega.replace("'", "''") + "'"
+    elenco = ",".join("'" + str(c).replace("'", "''") + "'" for c in campionati)
+    esistenti = {r[0] for r in conn.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
+    # la stessa partita in due conference ha lo stesso numero in fondo (stagione_campionato_numero)
+    numero = "substr({a}.partita_id, length({a}.stagione) + length({a}.campionato_id) + 3)"
+    for tabella in ("partite", "calendario"):
+        colonne = [c[1] for c in conn.execute(f"PRAGMA main.table_info({tabella})")]
+        scelte = ", ".join(f"{q} AS campionato_id" if c == "campionato_id" else f"p.{c}" for c in colonne)
+        conn.execute(f"DROP VIEW IF EXISTS temp.{tabella}")
+        conn.execute(f"DROP TABLE IF EXISTS temp.{tabella}")
+        conn.execute(
+            f"CREATE TEMP TABLE {tabella} AS SELECT {scelte} FROM main.{tabella} p "
+            f"WHERE p.campionato_id IN ({elenco}) AND p.partita_id IN ("
+            f"SELECT MIN(x.partita_id) FROM main.{tabella} x WHERE x.campionato_id IN ({elenco}) "
+            f"GROUP BY x.stagione, {numero.format(a='x')})")
+        conn.execute(f"CREATE INDEX temp.ix_lega_{tabella} ON {tabella}(partita_id)")
+    for tabella in ("box_squadra", "box_giocatore", "pbp_qualita"):
+        if tabella in esistenti:
+            conn.execute(f"DROP VIEW IF EXISTS temp.{tabella}")
+            conn.execute(f"CREATE TEMP VIEW {tabella} AS SELECT * FROM main.{tabella} "
+                         "WHERE partita_id IN (SELECT partita_id FROM temp.partite)")
+    if "previsioni" in esistenti:
+        conn.execute("DROP VIEW IF EXISTS temp.previsioni")
+        conn.execute("CREATE TEMP VIEW previsioni AS SELECT * FROM main.previsioni WHERE 0")
+    conn.execute("DROP VIEW IF EXISTS temp.iscritte")
+    conn.execute(f"CREATE TEMP VIEW iscritte AS SELECT DISTINCT {q} AS campionato_id, stagione, squadra_id "
+                 f"FROM main.iscritte WHERE campionato_id IN ({elenco})")
+    return conn
+
+
 def squadra_aggiunta(conn: sqlite3.Connection) -> tuple[int, str] | None:
     """(squadra, campionato) della squadra aggiunta a un campionato su questa connessione
     (aggiungi_squadra); None se non ce n'è."""

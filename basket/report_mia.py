@@ -20,6 +20,7 @@ from . import config
 from . import genere
 from . import lavagna as L
 from . import miglioramento as M
+from . import nazionale as NZ
 from . import validazione as V
 from .contesto import Contesto, open_readonly
 from . import pdf_stile as ST
@@ -123,6 +124,9 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
         ("Punto a punto", str(me["record_pp"]), "margine fino a 5"),
         ("Vittorie vs attese", _fmt(me["fortuna"], signed=True), "vittorie reali − attese"),
     ], S, W))
+    naz = NZ.striscia(ctx.conn, camp, sid, ctx.stagione)
+    if naz:                                          # lega a conference: le voci chiave su tutta la lega
+        el += [Spacer(1, 3), Paragraph(naz, S["small"])]
 
     # ---- aree da migliorare
     pri = M.priorita(lega, sid)

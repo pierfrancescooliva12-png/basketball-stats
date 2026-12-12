@@ -14,9 +14,9 @@ from basket import scouting
 from basket import views as V
 from basket.glossario import G
 
-from .stato import App, partite_df, report
+from .stato import App, cache_ctx, partite_df, report
 from .ui import (ACQUA, ARANCIO, BLU, COURT_SVG, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
-                 documento, esc, frase, it, kpis, leader_cards, note_html, num, pills, plot, section,
+                 documento, esc, frase, it, kpis, leader_cards, note_html, num, pills, plot, posizioni_nazionali, section,
                  short, show, tip)
 
 
@@ -383,7 +383,7 @@ def render_giocatore(a: App):
              .drop(columns=["Campionato", "Giocatore", "Squadra"]))
 
 
-@st.cache_data(show_spinner="Valuto l'impatto dei giocatori…", max_entries=16)
+@cache_ctx(show_spinner="Valuto l'impatto dei giocatori…", max_entries=16)
 def _obiettivi(_ctx, mtime: float, stagione: str, sid: int, avversaria: bool = True) -> list[dict]:
     from basket import impatto as I
     return I.obiettivi(_ctx, sid, n=5 if avversaria else 6, avversaria=avversaria)
@@ -473,6 +473,8 @@ def render_scouting(a: App):
         n = SU.campione(sq)
         d = SU.dati(a.ctx, a.mtime, a.stagione, sq, n)
         SU.kpi_squadra(d, sq, n, pf)
+        if not n:
+            posizioni_nazionali(a.ctx, sq)
         SU.dove_spiccano(d, n)
         SU.tabella_momenti(d, n)
         SU.tabella_quintetti(d, n)
@@ -563,7 +565,7 @@ def render_partite(a: App):
     sq = a.sq
     camp = a.camp
     mtime = a.mtime
-    partite = partite_df(mtime, a.stagione)
+    partite = partite_df(mtime, a.stagione, camp if camp in config.LEGHE else None)
     pc = partite[partite["campionato_id"] == camp].sort_values(["giornata", "data"],
                                                                 ascending=False)
     if sq is not None:

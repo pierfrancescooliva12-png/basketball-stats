@@ -507,6 +507,8 @@
 "Posizione peggiore": "Worst rank",
 "Posizione: tra tutte le squadre del campionato, ciascuna sulle stesse partite (tutte o le sue ultime {n}); {n} = valore migliore, per Pace e 3PA rate = valore più alto. Differenza: ultime {n} meno tutte le partite (pt = punti percentuali).": "Rank: among all the league's teams, each on the same games (all or its last {n}); {n} = best value, for Pace and 3PA rate = highest value. Difference: last {n} minus all games (pt = percentage points).",
 "Posizione: {n} = chi ne ha di meno.": "Rank: {n} = fewest.",
+"Posizioni in tutta la NCAA MBB ({n} squadre)": "Ranks across all of NCAA MBB ({n} teams)",
+"Posizioni in tutta la NCAA WBB ({n} squadre)": "Ranks across all of NCAA WBB ({n} teams)",
 "Poss.": "Poss.",
 "Possessi": "Possessions",
 "Possessi della sua squadra ogni {n} minuti": "His team's possessions per {n} minutes",

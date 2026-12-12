@@ -14,9 +14,9 @@ from basket.glossario import G
 from basket.report_pdf import build_pdf, slug
 
 from . import analisi
-from .stato import App, partite_df, storico
+from .stato import App, cache_ctx, partite_df, storico
 from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, documento, esc, hero, kpis, note_html, num, pills, quadrante,
-                 plot, section, short, short_coppia, show)
+                 plot, posizioni_nazionali, section, short, short_coppia, show)
 
 
 def _f(v, d=1, signed=False, suffix=""):
@@ -31,7 +31,7 @@ def _team(df: pd.DataFrame, sid) -> pd.DataFrame:
     return df[df["squadra_id"] == sid]
 
 
-@st.cache_data(show_spinner="Preparo la sintesi…", max_entries=8)
+@cache_ctx(show_spinner="Preparo la sintesi…", max_entries=8)
 def _pdf_sintesi_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
                      personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
     """(PDF, sezioni trovate): con le scelte dello staff (personalizza_json)."""
@@ -47,7 +47,7 @@ def _pdf_sintesi(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = 
     return _pdf_sintesi_sez(_ctx, mtime, stagione, sid, mia, personalizza_json, lg=lingua.attiva())[0]
 
 
-@st.cache_data(show_spinner="Preparo il PDF…", max_entries=12)
+@cache_ctx(show_spinner="Preparo il PDF…", max_entries=12)
 def _pdf_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
              giochi_json: str = "[]", note_json: str = "[]", situazioni_json: str = "[]",
              personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
@@ -86,7 +86,7 @@ def note_json(a: App, sid) -> str:
         return "[]"
 
 
-@st.cache_data(show_spinner="Preparo il PDF della squadra…", max_entries=8)
+@cache_ctx(show_spinner="Preparo il PDF della squadra…", max_entries=8)
 def _pdf_mia_sez(_ctx, mtime: float, stagione: str, sid: int, obiettivi_json: str,
                  giochi_json: str, situazioni_json: str = "{}", personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
     lingua.imposta(lg)
@@ -723,7 +723,7 @@ def render_anteprima(a: App):
             "punti_casa": "PC", "punti_ospite": "PO", "ospite": "Ospite"}))
 
 
-@st.cache_data(show_spinner="Simulo il resto della stagione…", max_entries=4)
+@cache_ctx(show_spinner="Simulo il resto della stagione…", max_entries=4)
 def _simulation(_ctx, mtime: float, stagione: str, camp: str) -> pd.DataFrame:
     return _ctx.simulation(camp, n=5000)
 
@@ -919,6 +919,7 @@ def render_mia_squadra(a: App):
           ("Pace", _f(me["pace"]), f"{rank('pace')}° su {n}"),
           ("Punto a punto", me["record_pp"], "margine ≤ 5"),
           ("Vittorie vs attese", _f(me["fortuna"], signed=True), "vittorie reali − attese")])
+    posizioni_nazionali(a.ctx, sid)
 
     import json
     from . import lavagna_ui

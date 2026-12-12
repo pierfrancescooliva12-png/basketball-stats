@@ -106,6 +106,8 @@ if (utente.get("demo") or not utente.get("club")) and st.session_state.get("mia_
     utente["squadra_id"] = st.session_state["mia_demo"]
 
 camp_disp = [c for c in config.CAMPIONATI if c in set(ind["campionato_id"])]
+# leghe a conference (NCAA): c'è anche la lega intera, tutte le conference insieme (config.LEGHE)
+camp_disp += [k for k in config.LEGHE if any(config.lega(c) == k for c in camp_disp)]
 mia_id = utente.get("squadra_id")
 mia_camp = (ind.loc[ind["squadra_id"] == mia_id, "campionato_id"].iloc[0]
             if mia_id in set(ind["squadra_id"]) else None)
@@ -134,12 +136,19 @@ if (club_fisso and (st.session_state.get("f_camp") not in camp_disp
          and config.lega(st.session_state.get("f_camp")) == mia_lega):
     # anche lo scouting si riapre sulla conference della propria squadra (e sulla prossima avversaria)
     st.session_state["f_camp"] = mia_camp
+if st.session_state.get("f_camp") in config.LEGHE and pagina in pagine.SOLO_CONFERENCE:
+    # pagine che lavorano su un campionato intero con le previsioni: una conference alla volta
+    _conf = [c for c in camp_disp if config.lega(c) == st.session_state["f_camp"] and c not in config.LEGHE]
+    _ric = st.session_state.get(f"f_conf_{st.session_state['f_camp']}")
+    st.session_state["f_camp"] = mia_camp if mia_camp in _conf else _ric if _ric in _conf else _conf[0]
 if st.session_state.get("f_camp") not in camp_disp:
     camp_default = camp_disp[0]
     if qp.get("campionato") in camp_disp and not club_fisso:
         camp_default = qp["campionato"]
     elif utente.get("squadra_id") in set(ind["squadra_id"]):
         camp_default = ind.loc[ind["squadra_id"] == utente["squadra_id"], "campionato_id"].iloc[0]
+    if config.lega(camp_default) in camp_disp and utente.get("squadra_id") not in set(ind["squadra_id"]):
+        camp_default = config.lega(camp_default)        # senza una squadra: la lega intera
     st.session_state["f_camp"] = camp_default
 # Campionato: le leghe a conference (NCAA MBB, NCAA WBB) sono una voce sola, la conference si sceglie
 # accanto. «f_camp» resta il campionato vero (la conference); i due menu lo leggono e lo cambiano.
@@ -156,7 +165,8 @@ def _cambia_voce(disponibili: list, mio):
     if v in config.LEGHE:
         conf = [c for c in disponibili if config.lega(c) == v]
         ricordata = st.session_state.get(f"f_conf_{v}")
-        st.session_state["f_camp"] = (mio if mio in conf else ricordata if ricordata in conf else conf[0])
+        st.session_state["f_camp"] = (mio if mio in conf else ricordata if ricordata in conf
+                                      else v if v in conf else conf[0])      # di base tutta la lega
     else:
         st.session_state["f_camp"] = v
     st.session_state["_scelta"] = True
@@ -178,12 +188,15 @@ f1.selectbox("Campionato", voci, format_func=lambda v: config.LEGHE.get(v) or co
                    "Il campionato della tua squadra." if club_fisso else None))
 camp = st.session_state["f_camp"]
 if config.lega(camp):
-    conferenze = sorted((c for c in camp_disp if config.lega(c) == config.lega(camp)), key=config.conferenza)
+    conferenze = sorted((c for c in camp_disp if config.lega(c) == config.lega(camp)),
+                        key=lambda c: (c not in config.LEGHE, config.conferenza(c)))
     st.session_state["f_conf"] = camp
     fc.selectbox("Conference", conferenze, format_func=config.conferenza, key="f_conf",
                  on_change=_cambia_conferenza,
-                 help=("Classifiche, medie e graduatorie sono quelle della conference scelta. "
+                 help=("«Tutte»: classifiche e graduatorie su tutta la lega, dai tabellini. Con una conference: "
+                       "classifiche, medie e graduatorie di quella conference, con le analisi sulla cronaca. "
                        + ("Di base è quella della tua squadra." if club_fisso else "")).strip())
+nazionale = camp in config.LEGHE                # la lega intera: solo tabellini (Contesto.senza_cronaca)
 if camp in mie_camp and mie_camp[camp] != mia_id:      # la squadra del club nell'altra competizione
     mia_id = mie_camp[camp]
     utente = {**utente, "squadra_id": mia_id}
@@ -262,6 +275,22 @@ if st.session_state.get("f_g") not in opzioni_g:
     st.session_state["f_g"] = None
 gsel = f3.selectbox("Giocatore", opzioni_g, key="f_g",
                     format_func=lambda g: "Tutti" if g is None else g_names[g])
+# lega intera (NCAA): le pagine su una squadra o un giocatore usano la cronaca, che c'è solo per
+# conference. Scelta la squadra, il gruppo si riapre sulla sua conference; per il club che studia
+# un'avversaria, sulla propria conference con l'avversaria aggiunta (come per le avversarie di calendario)
+if nazionale and pagina not in pagine.NAZIONALI:
+    _sq = sq if sq is not None else (gsel[1] if gsel is not None else None)
+    _conf = ind[ind["campionato_id"].map(config.lega) == camp].drop_duplicates("squadra_id").set_index(
+        "squadra_id")["campionato_id"]
+    if _sq is not None and _sq in _conf.index:
+        if su_avversaria and mia_camp is not None and config.lega(mia_camp) == camp:
+            _fam = (config.famiglia(mia_camp) if _conf[_sq] == mia_camp
+                    else config.famiglia_con(mia_camp, _sq))
+            camp = mia_camp
+        else:
+            camp, _fam = _conf[_sq], config.famiglia(_conf[_sq])
+        ctx, bs, players, profile, sq_names = _apri(_fam)
+        mia_ok = mia_id in sq_names
 esperto = f4.toggle("Esperto", key="esperto",
                     help="Vista esperto: tutte le colonne e le metriche avanzate. "
                          "Spenta: solo le voci essenziali, con nomi per esteso.")

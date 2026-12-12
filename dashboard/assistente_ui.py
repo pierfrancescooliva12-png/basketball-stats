@@ -9,7 +9,7 @@ import streamlit as st
 from basket import assistente as AS, lingua
 from basket import config
 
-from .stato import App
+from .stato import App, cache_ctx
 from .ui import ARANCIO, ACQUA, BLU, GRIGIO, TESTO, TESTO_2, documento, note_html, plot, titolo_pagina
 
 COLORI = [BLU, ARANCIO, ACQUA, "#8a5cc2", "#c7a21c", "#d1497a", "#4f6b8a", GRIGIO]
@@ -190,7 +190,7 @@ def guida_testo(admin: bool = False) -> str:
     return "\n".join(righe)
 
 
-@st.cache_data(show_spinner="Preparo il PDF della seduta…", max_entries=8)
+@cache_ctx(show_spinner="Preparo il PDF della seduta…", max_entries=8)
 def _pdf_seduta(_ctx, sid: int, prog_json: str, lg: str = "it") -> bytes:
     lingua.imposta(lg)
     import json

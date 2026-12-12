@@ -14,7 +14,7 @@ from .ui import (ARANCIO, BLU, TESTO, esc, it, kpis, note_html, num, plot, secti
 
 
 @st.cache_data(show_spinner="Calcolo lo scarto rispetto al previsto di ogni partita…", max_entries=2)
-def _scarti_stagione(_conn, mtime: float, stagione: str) -> pd.DataFrame:
+def _scarti_stagione(_conn, mtime: float, stagione: str, gruppo: str | None = None) -> pd.DataFrame:
     bt = V.carica()
     if not bt.empty and stagione in set(bt["stagione"]):
         return bt[bt["stagione"] == stagione]
@@ -63,7 +63,7 @@ def render(a: App, avv: int):
     p0 = lv["prob_ora"].iloc[0]
     top = lv.iloc[0]
     lento, veloce = rt.iloc[0], rt.iloc[-1]
-    bt = _scarti_stagione(ctx.conn, a.mtime, a.stagione)
+    bt = _scarti_stagione(ctx.conn, a.mtime, a.stagione, ctx.famiglia)
     gc_avv = C.giocatori_chiave(ctx.bg, bt, avv, ctx.nomi_giocatori)
     if not gc_avv.empty:
         gc_avv = C.prob_giocatori(gc_avv[gc_avv["effetto"] >= 0.5], m0, True)
@@ -133,7 +133,7 @@ def _grafico_leve(lv: pd.DataFrame):
 
 
 def _quando_perdono(a: App, sid: int, nomi: dict, propria: bool = False):
-    qp = C.quando_perdono(a.ctx.bs, sid, _scarti_stagione(a.ctx.conn, a.mtime, a.stagione))
+    qp = C.quando_perdono(a.ctx.bs, sid, _scarti_stagione(a.ctx.conn, a.mtime, a.stagione, a.ctx.famiglia))
     t = C.testi_quando(qp, short(nomi[sid]), propria)
     section(t["titolo"], t["sottotitolo"], key="quando_perdono")
     if qp.empty:
@@ -150,7 +150,7 @@ def _quando_perdono(a: App, sid: int, nomi: dict, propria: bool = False):
 
 
 def _giocatori(a: App, sid: int, m0: float | None, nomi: dict, avversario: bool):
-    bt = _scarti_stagione(a.ctx.conn, a.mtime, a.stagione)
+    bt = _scarti_stagione(a.ctx.conn, a.mtime, a.stagione, a.ctx.famiglia)
     gc = C.giocatori_chiave(a.ctx.bg, bt, sid, a.ctx.nomi_giocatori)
     if avversario:
         section(f"Giocatori chiave di {short(nomi[sid])}", "come rendono rispetto al previsto "

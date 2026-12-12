@@ -11,7 +11,7 @@ from basket import previsioni as F
 from basket import validazione as V
 from basket.glossario import G
 
-from .stato import App
+from .stato import App, cache_ctx
 from .ui import (ARANCIO, BLU, GRIGIO, TESTO, badge, esc, kpis, note_html, num, plot, section,
                  short, show)
 
@@ -108,7 +108,7 @@ def scenari(a: App, forze, casa: int, ospite: int, hca: float, nomi: dict):
 
 # ------------------------------------------------------------------ proiezione classifica
 
-@st.cache_data(show_spinner="Simulo il resto della stagione…", max_entries=4)
+@cache_ctx(show_spinner="Simulo il resto della stagione…", max_entries=4)
 def _simulazione(_ctx, mtime: float, stagione: str, camp: str) -> pd.DataFrame:
     return _ctx.simulation(camp, n=5000)
 

@@ -265,7 +265,7 @@ def render(df: pd.DataFrame, height: int | None = None, progress: dict | None = 
                 nomi = sorted(set(x for x in col if x))
                 sigle.update({v: _sigla(v) for v in nomi})
                 ids = {v: sids[v] for v in nomi if v in sids}
-                if ids and len(ids) <= 40:
+                if ids and len(ids) <= 400:      # anche una lega intera a conference (NCAA: 365 squadre)
                     try:
                         from .stato import loghi_piccoli
                         mini = loghi_piccoli(tuple(sorted(set(ids.values()))))
