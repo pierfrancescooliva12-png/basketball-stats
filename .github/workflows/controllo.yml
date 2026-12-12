@@ -1,0 +1,40 @@
+name: Controllo di funzionamento
+
+# Ogni 3 ore (avviato dal programma su Cloudflare, con l'orario di GitHub come riserva): avvisa per
+# email se i dati non si aggiornano da più di 8 ore, se gli ultimi aggiornamenti sono falliti, se le
+# verifiche giornaliere non girano o falliscono, o se sito e piattaforma non rispondono.
+# Destinatario: segreto ALLARME_A, altrimenti l'indirizzo dei contatti. Servono i segreti SMTP_*.
+on:
+  schedule:
+    - cron: "41 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: controllo-funzionamento
+  cancel-in-progress: false
+
+jobs:
+  controllo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: basket
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Controlla aggiornamenti, verifiche e piattaforma
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MITTENTE: ${{ secrets.MITTENTE }}
+          ALLARME_A: ${{ secrets.ALLARME_A }}
+        run: python -m basket.controllo_servizio

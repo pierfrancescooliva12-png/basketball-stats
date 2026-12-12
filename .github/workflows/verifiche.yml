@@ -1,0 +1,63 @@
+name: Verifiche giornaliere
+
+# Una volta al giorno, dopo l'aggiornamento completo (avviate dal programma su Cloudflare, con
+# l'orario di GitHub come riserva): tutti i test della piattaforma e i report in inglese di alcune
+# leghe straniere (ogni giorno un gruppo diverso) senza testi rimasti in italiano. Erano dentro
+# l'aggiornamento dei dati e facevano aspettare i risultati fino a 20 minuti. Se falliscono, GitHub
+# manda la notifica e il controllo di funzionamento l'email.
+on:
+  schedule:
+    - cron: "29 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verifiche-giornaliere
+  cancel-in-progress: false
+
+jobs:
+  verifiche:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-update.txt
+
+      - name: Installa dipendenze
+        run: pip install -r requirements-update.txt
+
+      - name: Scarica i dati
+        env:
+          DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
+          DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
+          DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
+          DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
+        run: python -m basket.dati_remoti scarica --obbligatorio
+
+      - name: Test della piattaforma
+        id: test
+        continue-on-error: true
+        run: python -m pytest -q tests
+
+      - name: Controllo dell'inglese nei report
+        id: inglese
+        continue-on-error: true
+        run: python -m basket.controllo_inglese --quanti 4
+
+      - name: Esito
+        if: steps.test.outcome == 'failure' || steps.inglese.outcome == 'failure'
+        run: |
+          if [ "${{ steps.test.outcome }}" = "failure" ]; then
+            echo "::error::Alcuni test della piattaforma non passano: vedi il passo 'Test della piattaforma'"
+          fi
+          if [ "${{ steps.inglese.outcome }}" = "failure" ]; then
+            echo "::error::Nei report in inglese ci sono testi in italiano: vedi il passo 'Controllo dell'inglese nei report'"
+          fi
+          exit 1

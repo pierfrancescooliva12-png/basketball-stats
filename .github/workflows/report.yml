@@ -13,6 +13,14 @@ on:
     # ogni ora dalle 9:37 alle 00:37 ora solare italiana (minuti non tondi: meno ritardi di GitHub)
     - cron: "37 8-23 * * *"
   workflow_dispatch:
+    inputs:
+      # «no» per gli avvii a orario fisso del programma su Cloudflare: si invia solo se c'è una
+      # partita finita da scaricare, come con l'orario di GitHub
+      invia_comunque:
+        description: "Inviare comunque i report pronti non ancora inviati?"
+        type: choice
+        options: ["sì", "no"]
+        default: "sì"
 
 permissions:
   contents: read
@@ -67,5 +75,5 @@ jobs:
         run: python -m basket.update --anagrafica 0 --recupero-cronaca 30 --solo-vicine
 
       - name: Invia i report pronti
-        if: steps.controllo.outputs.aggiorna == 'si' || github.event_name == 'workflow_dispatch'
+        if: steps.controllo.outputs.aggiorna == 'si' || (github.event_name == 'workflow_dispatch' && inputs.invia_comunque != 'no')
         run: python -m basket.invio_email
