@@ -46,11 +46,18 @@ class RateLimitedClient:
 
     def post_json(self, url: str, dati: dict) -> requests.Response:
         """POST con corpo JSON (es. le API GraphQL), con lo stesso limite e gli stessi tentativi di :meth:`get`."""
+        return self._post(url, json=dati)
+
+    def post_form(self, url: str, campi: dict) -> requests.Response:
+        """POST dei campi di un modulo (es. la scelta in un menu a tendina di una pagina ASP.NET)."""
+        return self._post(url, data=campi)
+
+    def _post(self, url: str, **corpo) -> requests.Response:
         for attempt in range(1, self.retries + 1):
             self._wait()
             self.n_requests += 1
             try:
-                resp = self.session.post(url, json=dati, timeout=30)
+                resp = self.session.post(url, timeout=30, **corpo)
             except requests.RequestException as exc:
                 log.warning("Errore di rete su %s (tentativo %d): %s", url, attempt, exc)
             else:

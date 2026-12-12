@@ -214,6 +214,8 @@ CONTRIBUTI = {
 }
 
 
+_MOMENTI_EN = {"1° quarto": "1st quarter", "2° quarto": "2nd quarter", "3° quarto": "3rd quarter",
+               "4° quarto": "4th quarter", "Supplementari": "overtime"}
 _QUOTA_EN = {
     "punti": "share of points", "tiri da 3": "share of three-point attempts",
     "tiri dal campo": "share of field goal attempts", "palle perse": "turnover share",
@@ -312,7 +314,10 @@ def riga_spaccato(v: dict) -> dict:
         alto = max(quarti, key=lambda x: x["valore"])
         basso = min(quarti, key=lambda x: x["valore"])
         righe["momenti"] = " · ".join(f"{x['momento']} {x['testo']}" for x in quarti if x["momento"] != "Supplementari")
-        if alto is not basso:
+        if alto is not basso and lingua.inglese():   # con i supplementari il catalogo non ha la frase
+            righe["estremi"] = (f"highest: {_MOMENTI_EN[alto['momento']]} ({lingua.numero(alto['testo'])}); "
+                                f"lowest: {_MOMENTI_EN[basso['momento']]} ({lingua.numero(basso['testo'])})")
+        elif alto is not basso:
             righe["estremi"] = f"più alto: {alto['momento']} ({alto['testo']}); più basso: {basso['momento']} ({basso['testo']})"
     cl = next((x for x in m if x["momento"] == "Clutch" and x["partite"] >= 2), None)
     if cl:

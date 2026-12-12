@@ -25,15 +25,18 @@ log = logging.getLogger(__name__)
 LEGA = "lnb"
 API = "https://embed-api.eui.connect.sportradar.com/v1/embed/12/"
 # Lo stesso servizio serve altre leghe, ognuna con il suo codice sito: Austria (Superliga 260,
-# Superliga femminile 261) e Finlandia (Korisliiga e Naisten Korisliiga, sito 322, con il codice
-# della stagione). Senza codice della stagione il servizio dà quella in corso.
-SITI = {"atsl": 260, "atslf": 261, "fikl": 322, "fiklf": 322}
-LEGHE = {"atsl": "aut", "atslf": "autf", "fikl": "fin", "fiklf": "finf"}   # codici delle squadre: dentro la lega
-CORRENTE = {"atsl": "x2627", "atslf": "x2627"}
+# Superliga femminile 261, Zweite Liga 262) e Finlandia (Korisliiga, Naisten Korisliiga e
+# I-divisioona A, sito 322, con il codice della stagione). Senza codice della stagione il servizio dà quella in corso.
+SITI = {"atsl": 260, "atslf": 261, "atb2l": 262, "fikl": 322, "fiklf": 322, "fi1a": 322}
+# codici delle squadre: dentro la lega (la seconda serie ha le stesse squadre di chi sale e scende)
+LEGHE = {"atsl": "aut", "atslf": "autf", "atb2l": "aut", "fikl": "fin", "fiklf": "finf", "fi1a": "fin"}
+CORRENTE = {"atsl": "x2627", "atslf": "x2627", "atb2l": "x2627"}
 SITI_WEB = {"atsl": "https://www.basketballaustria.at/index.html?bewerb=260",
             "atslf": "https://www.basketballaustria.at/index.html?bewerb=261",
+            "atb2l": "https://www.basketballaustria.at/index.html?bewerb=262",
             "fikl": "https://basket.fi/sarjat/sarjat/korisliiga/",
-            "fiklf": "https://basket.fi/sarjat/sarjat/naisten-korisliiga/"}
+            "fiklf": "https://basket.fi/sarjat/sarjat/naisten-korisliiga/",
+            "fi1a": "https://basket.fi/sarjat/sarjat/miesten-i-divisioona-a/"}
 
 
 def _api(campionato: str) -> str:
@@ -51,6 +54,7 @@ STAGIONI = {
     "lnb2": {"x2627": "95e6448b-6a4c-11f1-a9a9-4739aa510fe1"},
     "fikl": {"x2627": "12a43729-9bb6-11f1-9fef-97a68955b80f"},
     "fiklf": {"x2627": "d8401af6-a1ed-11f1-9649-4f3837a57c22"},
+    "fi1a": {"x2627": "85b95a62-a1ef-11f1-9388-bf40fc38c4ea"},
 }
 PAGINE = {"lnb": "elite", "lnb2": "elite-2"}
 

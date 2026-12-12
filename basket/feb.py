@@ -1,4 +1,5 @@
-"""Spagna, campionati della federazione (FEB): Primera FEB, Liga Femenina Endesa e LF Challenge.
+"""Spagna, campionati della federazione (FEB): Primera FEB, Segunda FEB (gironi Oeste ed Este), Liga
+Femenina Endesa e LF Challenge.
 
 Calendario: la pagina «calendario» di baloncestoenvivo.feb.es (una tabella per giornata, con il
 risultato o il giorno della partita). Partita: il servizio LiveStats della FEB (intrafeb.feb.es), che
@@ -12,6 +13,7 @@ ma con la mappa di tiro.
 from __future__ import annotations
 
 import datetime as dt
+import html
 import logging
 import re
 import time
@@ -29,13 +31,19 @@ CALENDARIO = SITO + "/calendario.aspx?g={g}&t={anno}"
 PAGINA = SITO + "/partido/{id}"
 API = "https://intrafeb.feb.es/LiveStats.API/api/v1/{servizio}/{id}"
 # codice del campionato nel sito della FEB
-GRUPPI = {"primerafeb": 1, "lfendesa": 4, "lfchallenge": 67}
+GRUPPI = {"primerafeb": 1, "lfendesa": 4, "lfchallenge": 67, "segundafeb_oeste": 2, "segundafeb_este": 2}
+# campionati a più gironi: la lettera del girone nel menu «Liga Regular "A"» della pagina
+GIRONI = {"segundafeb_oeste": "A", "segundafeb_este": "B"}
+_MENU_GIRONI = "_ctl0:MainContentPlaceHolderMaster:gruposDropDownList"
+_MENU_STAGIONI = "_ctl0:MainContentPlaceHolderMaster:temporadasDropDownList"
 
 _PARTITA = re.compile(r"Partido\.aspx\?p=(\d+)'>([^<]*)<")
 _GIORNATA = re.compile(r"Jornada\s+(\d+)\s+(\d\d)/(\d\d)/(\d{4})")
 _SQUADRA = re.compile(r'Equipo\.aspx\?i=(\d+)">([^<]*)</a>')
 _RISULTATO = re.compile(r"^\s*(\d+)\s*-\s*(\d+)\s*$")
 _TOKEN = re.compile(r'id="_ctl0_token"\s+value="([^"]+)"')
+_NASCOSTO = re.compile(r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"')
+_OPZIONE = re.compile(r'<option(?P<sel>[^>]*)value="(?P<v>\d+)"[^>]*>(?P<nome>[^<]*)')
 _SIGLE = re.compile(r"^(?:[A-ZÀ-Ý]\.)+$|^[B-DF-HJ-NP-TV-Z]{2,4}$")
 
 
@@ -91,12 +99,48 @@ def calendario_da_pagina(html: str, campionato: str, stagione: str) -> list[dict
     return out
 
 
+def gironi_della_pagina(pagina: str) -> dict[str, tuple[str, bool]]:
+    """I gironi del menu della pagina: {lettera: (valore dell'opzione, è quello mostrato)}.
+    «Liga Regular "A"» -> «A»; le altre fasi (coppe, playoff) non hanno la lettera e restano fuori."""
+    m = re.search(r'gruposDropDownList"[^>]*>(.*?)</select>', pagina, re.DOTALL)
+    out = {}
+    for o in _OPZIONE.finditer(m.group(1) if m else ""):
+        nome = html.unescape(o.group("nome")).strip()
+        lettera = re.fullmatch(r'Liga Regular\s+"([A-Z])"', nome, re.IGNORECASE)
+        if lettera:
+            out[lettera.group(1).upper()] = (o.group("v"), "selected" in o.group("sel"))
+    return out
+
+
+def modulo_girone(pagina: str, valore: str, anno: int) -> dict:
+    """I campi da inviare per scegliere un girone nel menu della pagina (modulo ASP.NET)."""
+    campi = {n: html.unescape(v) for n, v in _NASCOSTO.findall(pagina)}
+    campi["__EVENTTARGET"] = _MENU_GIRONI.replace(":", "$")
+    campi[_MENU_STAGIONI] = str(anno)
+    campi[_MENU_GIRONI] = valore
+    return campi
+
+
 @G.calendario("feb")
 def calendario(client, scheda: dict, stagione: str) -> list[dict]:
     anno = 2000 + int(stagione[1:3])
-    r = client.get(CALENDARIO.format(g=GRUPPI[scheda["codice"]], anno=anno))
+    url = CALENDARIO.format(g=GRUPPI[scheda["codice"]], anno=anno)
+    r = client.get(url)
     r.raise_for_status()
-    return calendario_da_pagina(r.content.decode("utf-8", "replace"), scheda["codice"], stagione)
+    pagina = r.content.decode("utf-8", "replace")
+    lettera = GIRONI.get(scheda["codice"])
+    if lettera:
+        gironi = gironi_della_pagina(pagina)
+        if lettera not in gironi:
+            return []
+        valore, mostrato = gironi[lettera]
+        if not mostrato:                     # la pagina apre sul primo girone: l'altro si sceglie dal menu
+            r = client.post_form(url, modulo_girone(pagina, valore, anno))
+            r.raise_for_status()
+            pagina = r.content.decode("utf-8", "replace")
+            if not gironi_della_pagina(pagina).get(lettera, ("", False))[1]:
+                raise RuntimeError(f"{scheda['codice']}: il sito non ha mostrato il girone {lettera}")
+    return calendario_da_pagina(pagina, scheda["codice"], stagione)
 
 
 # ------------------------------------------------------------------ partita -> formato FIBA
