@@ -156,3 +156,13 @@ def test_calendario_del_secondo_girone():
         assert config.CAMPIONATI_GENIUS[camp]["calendario"] == "feb"
         assert config.categoria(camp) == "Segunda FEB (Spagna)"
         assert config.famiglia(camp) == "esp"
+
+
+def test_seconda_squadra_con_lo_stesso_nome_ha_un_altro_codice():
+    html = ("<h1> Jornada 1 03/10/2026 </h1><table><tr><th>Local</th></tr>"
+            + _riga(1, "MOVISTAR ESTUDIANTES", 5, "C.B. GETAFE", 6, "80-70") + "</table>")
+    prima = F.calendario_da_pagina(html, "primerafeb", "x2627")[0]
+    seconda = F.calendario_da_pagina(html, "segundafeb_oeste", "x2627")[0]
+    assert prima["squadra_casa"] == seconda["squadra_casa"] == "Movistar Estudiantes"
+    assert prima["squadra_casa_id"] != seconda["squadra_casa_id"]
+    assert seconda["squadra_casa_id"] == F.calendario_da_pagina(html, "segundafeb_este", "x2627")[0]["squadra_casa_id"]
