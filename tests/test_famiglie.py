@@ -11,7 +11,10 @@ def test_ogni_campionato_ha_un_gruppo():
     assert config.famiglia("lbf_a2_a") == "lbf"
     assert config.famiglia("nuova_lega") == "nuova_lega"
     tutti = [c for camps in config.FAMIGLIE.values() for c in camps]
-    assert sorted(tutti) == sorted(config.CAMPIONATI) and len(tutti) == len(set(tutti))
+    # le leghe intere (NCAA con tutte le conference) non sono in archivio: si aprono da sole, a richiesta
+    veri = [c for c in config.CAMPIONATI if c not in config.LEGHE]
+    assert sorted(tutti) == sorted(veri) and len(tutti) == len(set(tutti))
+    assert all(config.famiglia(k) == k and config.campionati_famiglia(k) == (k,) for k in config.LEGHE)
 
 
 def test_connessione_limitata_ai_campionati(tmp_path):
