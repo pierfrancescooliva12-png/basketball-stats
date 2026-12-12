@@ -8,7 +8,7 @@ sono nell'indirizzo). Accesso per club configurabile nei secrets di Streamlit.
 
 import streamlit as st
 
-from basket import accesso, config, genere, lingua, scouting
+from basket import accesso, config, genere, lingua, regolamento, scouting
 from dashboard import lingua_ui, pagine
 from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, indice, secrets,
                              stagioni_disponibili, tema_club)
@@ -139,6 +139,7 @@ if camp in mie_camp and mie_camp[camp] != mia_id:      # la squadra del club nel
 ctx = contesto(mtime, stagione, config.famiglia(camp))
 bs = ctx.bs
 genere.imposta(camp in config.FEMMINILI)        # testi al femminile per i campionati LBF
+regolamento.imposta(camp)                        # cronometro di tiro e tempi del campionato (NCAA maschile)
 if lingua.inglese():                            # nomi di squadre e giocatori: restano com'è
     lingua.imposta_nomi(lingua.nomi_del_contesto(ctx, ind.loc[ind["campionato_id"] == camp, "squadra_id"]))
 players = ctx.players[ctx.players["campionato_id"] == camp]

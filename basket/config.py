@@ -131,7 +131,8 @@ NCAA_CONFERENZE = {
 NCAA_GRUPPI_F = {"summit": 47}          # femminile: gli stessi gruppi, tranne la Summit League
 for _c, (_gruppo, _nome) in NCAA_CONFERENZE.items():
     CAMPIONATI_GENIUS[f"ncaam_{_c}"] = {"nome": f"NCAA {_nome} (Stati Uniti)", "famiglia": f"ncaam_{_c}",
-                                        "calendario": "ncaa", "lega": "ncaam", "gruppo": _gruppo, "tempi": 2}
+                                        "calendario": "ncaa", "lega": "ncaam", "gruppo": _gruppo, "tempi": 2,
+                                        "regole": "ncaam"}
 # la femminile si gioca in quattro quarti da 10 minuti
 for _c, (_gruppo, _nome) in NCAA_CONFERENZE.items():
     CAMPIONATI_GENIUS[f"ncaaw_{_c}"] = {"nome": f"NCAA femminile {_nome} (Stati Uniti)",

@@ -9,6 +9,7 @@ azione e ogni schema, quando attaccate voi e quando attaccano gli avversari.
 
 import pandas as pd
 
+from . import regolamento
 from .tiri import durata_periodo, inizio_periodo
 
 CANESTRI = {"tiro2_fatto": 2, "tiro3_fatto": 3}
@@ -24,6 +25,8 @@ COLONNE = ["partita_id", "id", "azione", "schema", "con_tempo", "attacco", "esit
            "zona", "x", "y", "nota", "sotto"]
 SBAGLIATI = {"tiro2_sbagliato", "tiro3_sbagliato"}
 PRIMA, FINESTRA = 3, 24        # secondi di gioco: la segnalazione arriva durante l'azione, il tiro entro 24"
+# fasce del cronometro di tiro che si possono indicare nella scheda dell'azione (24" e 30")
+FASCE_CRONOMETRO = {f for r in (regolamento.FIBA, *regolamento.REGOLE.values()) for f in r.fasce("-")}
 
 
 def esito(ev: pd.DataFrame, periodo: int, gs: float) -> dict | None:
@@ -37,7 +40,9 @@ def esito(ev: pd.DataFrame, periodo: int, gs: float) -> dict | None:
         if "squadra_casa_id" in ev else [int(x) for x in ev["squadra_id"].dropna().unique()]
     altra = lambda s: next((x for x in squadre if x != s), None)  # noqa: E731
     t0 = inizio_periodo(periodo) + gs
-    fine = min(t0 + FINESTRA, inizio_periodo(periodo) + durata_periodo(periodo))
+    finestra = (regolamento.di_campionato(ev["campionato_id"].iloc[0]).cronometro if "campionato_id" in ev
+                else FINESTRA)                      # 30 secondi dove il cronometro di tiro è di 30
+    fine = min(t0 + finestra, inizio_periodo(periodo) + durata_periodo(periodo))
     q = ev[(ev["periodo"] == periodo) & (ev["secondi"] >= t0 - PRIMA) & (ev["secondi"] <= fine)].sort_values("n")
     tiri = {}                   # tiri sbagliati nel possesso, per squadra (si continua dopo un rimbalzo offensivo)
     for r in q.itertuples():
@@ -94,7 +99,7 @@ def situazioni(memorie: dict, ev: pd.DataFrame, mia: int, tutte: bool = False) -
                  "attacco": None, "esito": None, "punti": 0, "tiri": 0, "canestri": 0, "fonte": None,
                  "periodo": p, "gs": gs, "t": s.get("t"), "prima": s.get("prima"), "dopo": s.get("dopo"),
                  "video": s.get("fp"), "giocatore": _testo(s.get("gioc")), "difensore": _testo(s.get("dif")),
-                 "assist": _testo(s.get("ass")), "cron24": s.get("cron") if s.get("cron") in ("24-16", "15-8", "7-0") else None,
+                 "assist": _testo(s.get("ass")), "cron24": s.get("cron") if s.get("cron") in FASCE_CRONOMETRO else None,
                  "zona": ZONE[s["zona"]] if isinstance(s.get("zona"), int) and 0 <= s["zona"] < len(ZONE) else None,
                  "x": s.get("x"), "y": s.get("y"), "nota": _testo(s.get("nota")),
                  "sotto": tuple(dict.fromkeys(t for t in (_testo(v) for v in (s.get("sotto") or [])

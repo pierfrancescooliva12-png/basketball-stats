@@ -390,7 +390,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
           <div class="campo"><span class="etich" id="etDif">Difensore</span><div class="chips" id="cDif"></div></div>
           <div class="campo" id="boxSchema"><span class="etich">Schema</span><div class="chips" id="cSchema"></div></div>
           <div class="riga2">
-            <div class="campo"><span class="etich">Cronometro dei 24</span><div class="seg" id="cCron"></div></div>
+            <div class="campo"><span class="etich" id="cCronEt">Cronometro dei 24</span><div class="seg" id="cCron"></div></div>
             <div class="campo"><label class="etich" for="cTempo">Tempo di gioco</label><input id="cTempo" type="text" class="mono" placeholder="es. 7:42" maxlength="6" style="width:90px"></div>
           </div>
           <div class="campo"><label class="etich" for="cNota">Nota</label><input id="cNota" type="text" placeholder="es. lettura sul cambio" maxlength="120"></div>
@@ -554,7 +554,8 @@ const ESITI = [
   { k: "Y", id: "o", nome: "Altro", pt: 0 },
 ];
 const QUARTI = ["1", "2", "3", "4", "S"];
-const CRON = ["24-16", "15-8", "7-0"];
+let CRON = ["24-16", "15-8", "7-0"];           // fasce del cronometro di tiro: 30-20, 19-10, 9-0 dove è di 30 secondi
+const nomeCron = () => "Cronometro dei " + CRON[0].split("-")[0];
 const ZONE = ["Vicino al canestro", "Pitturato", "Media sinistra", "Media centrale", "Media destra",
   "Angolo sinistro da 3", "45° sinistro da 3", "Frontale da 3", "45° destro da 3", "Angolo destro da 3"];
 const PRIME = [2, 3, 5, 8, 10, 15, 20], DOPI = [2, 3, 5, 8, 12, 15, 20, 30];
@@ -600,6 +601,12 @@ if (IN_APP) {
 const normale = (s) => s && s.et && !s.azione && !s.schema ? { ...s, azione: s.et } : s;
 function riceviDati(a) {
   if (Array.isArray(a.squadre)) cronaca.squadre = a.squadre;
+  if (Array.isArray(a.cron) && a.cron.length === 3 && a.cron.join() !== CRON.join()) {
+    CRON = a.cron.map(String);
+    $("cCronEt").textContent = nomeCron();
+    const voce = document.querySelector('#mPer option[value="cron"]');
+    if (voce) voce.textContent = "Per " + nomeCron().toLowerCase();
+  }
   if (Array.isArray(a.giocatori)) maglie = a.giocatori.filter((m) => m && typeof m.g === "string" && m.g);
   if (a.etichette && !etichetteRicevute) {
     const e = Array.isArray(a.etichette) ? { azioni: a.etichette } : a.etichette;
@@ -1035,7 +1042,7 @@ function matrice() {
     : per === "zona" ? ZONE.map((z, i) => [z, lt.filter((t) => t.zona === i)]).concat([["Senza zona", lt.filter((t) => t.zona == null)]])
     : per === "cron" ? CRON.map((c) => [c + " sul cronometro", lt.filter((t) => t.cron === c)]).concat([["Non indicato", lt.filter((t) => !t.cron)]])
     : QUARTI.map((q) => [q === "S" ? "Supplementare" : q + "° quarto", lt.filter((t) => qDaP(t.p) === q)]).concat([["Non indicato", lt.filter((t) => t.p == null)]]);
-  $("mTesta").textContent = { cat: "Tipo di gioco", sotto: "Sotto-situazione", catsotto: "Gioco › sotto-situazione", schema: "Schema", zona: "Zona", cron: "Cronometro dei 24", q: "Quarto" }[per];
+  $("mTesta").textContent = { cat: "Tipo di gioco", sotto: "Sotto-situazione", catsotto: "Gioco › sotto-situazione", schema: "Schema", zona: "Zona", cron: nomeCron(), q: "Quarto" }[per];
   const rig = gruppi.map(([c, ts]) => ({ c, a: aggrega(ts) })).filter((x) => x.a.n);
   if (per !== "zona" && per !== "cron" && per !== "q") rig.sort((x, y) => y.a.n - x.a.n);
   const max = Math.max(1, ...rig.map((x) => x.a.n));

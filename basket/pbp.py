@@ -17,6 +17,8 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
+from . import regolamento
+
 FT = 0.44
 CLUTCH_DA = 35 * 60          # ultimi 5 minuti del 4° quarto (e supplementari)
 CLUTCH_MARGINE = 5
@@ -652,8 +654,8 @@ FASI_TIRO = [("0-8", "Inizio azione", "24–16 (stima)"),
              ("8-16", "Metà azione", "15–8 (stima)"),
              ("16-24", "Fine azione", "7–0 (stima)"),
              ("seconda", "Dopo rimbalzo offensivo", "seconda occasione")]
-SECONDI_AZIONE = 24        # vista secondo per secondo: 0..24 secondi dall'inizio dell'azione
-_LIMITE_FASE = 24          # oltre: tempo non attendibile (24 ripartiti senza traccia nella cronaca)
+# Dove il cronometro di tiro non è di 24 secondi (basket.regolamento: NCAA maschile, 30 e 20 dopo un rimbalzo
+# offensivo) le tre fasce sono un terzo del cronometro ciascuna e il limite è il cronometro intero.
 ULTIMI_SECONDI = 4         # «di cui» negli ultimi secondi del cronometro dei 24 (stima)
 RITARDO_RIMESSA = 3        # secondi di rimessa dopo un canestro dal campo, a cronometro di gioco che corre
 
@@ -675,18 +677,25 @@ def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
     ha_gioc = "giocatore_id" in ev.columns
     for pid, g in ev.groupby("partita_id", sort=False):
         start, periodo = {}, None
+        reg = regolamento.di_campionato(g["campionato_id"].iloc[0])
+        ripartenza = reg.cronometro - reg.riparte
         for e in g.itertuples():
             sid, opp, t = e.squadra_id, e.avversario_id, e.secondi or 0
             if e.periodo != periodo:
-                periodo, start = e.periodo, {}
+                # con due tempi da 20' il passaggio dal 1° al 2° periodo (e dal 3° al 4°) non è una pausa
+                continuo = reg.tempi == 2 and periodo in (1, 3) and e.periodo == periodo + 1
+                periodo, start = e.periodo, (start if continuo else {})
             if e.tipo in TIRI:
                 tipo0, t0 = start.get(sid, ("periodo", _inizio_periodo(int(e.periodo))))
                 dt = max(0, t - t0)
                 seconda = tipo0 == "seconda"
-                fascia = "0-8" if dt < 8 else "8-16" if dt < 16 else "16-24" if dt <= _LIMITE_FASE else None
+                # tre fasce uguali sul cronometro di tiro (8 secondi con i 24, 10 con i 30): le chiavi restano
+                # «0-8», «8-16», «16-24» per tutte le regole
+                fascia = ("0-8" if dt < reg.blocco else "8-16" if dt < 2 * reg.blocco
+                          else "16-24" if dt <= reg.cronometro else None)
                 fase = "seconda" if seconda else fascia
-                # ultimi secondi del cronometro dei 24 (stima): dopo un rimbalzo offensivo ripartono da 14
-                ultimi = fascia is not None and dt >= (14 if seconda else 24) - ULTIMI_SECONDI
+                # ultimi secondi del cronometro di tiro (stima): dopo un rimbalzo offensivo riparte da 14 (20)
+                ultimi = fascia is not None and dt >= (reg.riparte if seconda else reg.cronometro) - ULTIMI_SECONDI
                 righe.append((e.campionato_id, pid, sid, opp, e.giocatore_id if ha_gioc else None, t,
                               e.tipo.startswith("tiro3"), e.tipo.endswith("_fatto"), dt, fase, fascia, seconda,
                               ultimi))
@@ -699,25 +708,26 @@ def tiri_per_fase(ev: pd.DataFrame) -> pd.DataFrame:
             elif e.tipo == "rimb_off":
                 start[sid] = ("seconda", t)
             elif e.tipo == "fallo" and opp in start:
-                # fallo della difesa: i 24" dell'attacco ripartono da 14 se ne restavano meno
+                # fallo della difesa: i 24" dell'attacco ripartono da 14 se ne restavano meno (30" e 20)
                 tipo0, t0 = start[opp]
-                if t - t0 > 10:
-                    start[opp] = (tipo0, t - 10)
+                if t - t0 > ripartenza:
+                    start[opp] = (tipo0, t - ripartenza)
             if e.punti:
-                start[opp] = ("rimessa", t + (RITARDO_RIMESSA if _cronometro_corre(e) else 0))
+                start[opp] = ("rimessa", t + (RITARDO_RIMESSA if _cronometro_corre(e, reg.fermo) else 0))
     return pd.DataFrame(righe, columns=colonne)
 
 
-def _cronometro_corre(e) -> bool:
+def _cronometro_corre(e, fermo: int = 120) -> bool:
     """Dopo questo canestro il cronometro di gioco continua a correre durante la rimessa: canestro dal campo,
-    non negli ultimi 2' del 4° quarto o di un supplementare."""
+    non negli ultimi 2' del 4° quarto o di un supplementare (fermo: 120 secondi; NCAA maschile solo l'ultimo
+    minuto)."""
     if e.tipo not in ("tiro2_fatto", "tiro3_fatto"):
         return False                                  # dopo i liberi il cronometro è fermo fino alla rimessa
     p = int(e.periodo)
     if p < 4:
         return True
     fine = _inizio_periodo(p) + (600 if p == 4 else 300)
-    return fine - (e.secondi or 0) > 120
+    return fine - (e.secondi or 0) > fermo
 
 
 def tiro_fasi(tiri: pd.DataFrame, chi: str = "squadra_id") -> pd.DataFrame:
@@ -748,7 +758,9 @@ def tiro_secondi(tiri: pd.DataFrame, chi: str = "squadra_id") -> pd.DataFrame:
     per squadra (chi come in tiro_fasi; chi=None: tutto il campionato) e secondo dall'inizio dell'azione
     (0..24): tiri, canestri, da 3, quota dei tiri, % dal campo e punti per tiro."""
     t = tiri[tiri["fase"].isin(["0-8", "8-16", "16-24"])]
-    t = t.assign(secondo=t["secondi_azione"].astype(float).clip(0, SECONDI_AZIONE).astype(int),
+    limite = t["campionato_id"].map({c: regolamento.di_campionato(c).cronometro
+                                     for c in t["campionato_id"].unique()}).astype(float)
+    t = t.assign(secondo=t["secondi_azione"].astype(float).clip(lower=0).clip(upper=limite).astype(int),
                  fgm=t["segnato"].astype(int), fg3a=t["tre"].astype(int), fg3m=(t["tre"] & t["segnato"]).astype(int))
     if chi is None:
         t = t.assign(squadra_id=0)

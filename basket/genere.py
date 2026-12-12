@@ -79,10 +79,11 @@ def volgi_en(testo):
 
 def t(testo):
     """Il testo nella lingua attiva (:mod:`basket.lingua`), al femminile se il femminile è attivo."""
-    from . import lingua
+    from . import lingua, regolamento
     if lingua.inglese():
-        testo = lingua.traduci(testo)
+        testo = lingua.traduci(testo)                 # adatta anche alle regole del campionato
         return volgi_en(testo) if _ATTIVO.get() else testo
+    testo = regolamento.prima(testo)                  # cronometro e tempi dove non valgono le regole FIBA
     return volgi(testo) if _ATTIVO.get() else testo
 
 
@@ -120,6 +121,11 @@ def _inglese() -> bool:
     return lingua.inglese()
 
 
+def _altre_regole() -> bool:
+    from . import regolamento
+    return regolamento.diverse()
+
+
 _INSTALLATO = False
 
 
@@ -142,7 +148,7 @@ def _installa() -> None:
     init_t = Table.__init__
 
     def tab(self, data, *a, **k):
-        if data is not None and (_ATTIVO.get() or _inglese()):
+        if data is not None and (_ATTIVO.get() or _inglese() or _altre_regole()):
             data = [[t(c) for c in riga] for riga in data]
         init_t(self, data, *a, **k)
     Table.__init__ = tab
@@ -163,7 +169,8 @@ def _installa() -> None:
 
 def report(fn):
     """Decoratore per i builder dei report (ctx, squadra_id/sid, ...): testi al femminile se la
-    squadra gioca in un campionato femminile; ``lingua="en"`` per il report in inglese."""
+    squadra gioca in un campionato femminile, adattati alle regole del suo campionato (cronometro di
+    tiro, tempi); ``lingua="en"`` per il report in inglese."""
     import functools
     import inspect
     firma = inspect.signature(fn)
@@ -171,10 +178,12 @@ def report(fn):
     @functools.wraps(fn)
     def avvolto(*a, lingua=None, **k):
         from . import lingua as L
+        from . import regolamento as R
         b = firma.bind_partial(*a, **k)
         sid = b.arguments.get("squadra_id", b.arguments.get("sid"))
         ctx = b.arguments.get("ctx")
-        with femminile(sid is not None and di_squadra(ctx, sid)), L.in_lingua(lingua or L.attiva()):
+        regole = R.di_squadra(ctx, sid) if sid is not None else R.attive()
+        with femminile(sid is not None and di_squadra(ctx, sid)), L.in_lingua(lingua or L.attiva()), R.con(regole):
             if not L.inglese():
                 return fn(*a, **k)
             altre = [b.arguments.get(x) for x in ("mia", "avversario_id")]

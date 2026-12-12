@@ -32,6 +32,8 @@ from contextvars import ContextVar
 from functools import cache, lru_cache
 from pathlib import Path
 
+from . import regolamento
+
 LINGUE = ("it", "en")
 _LINGUA: ContextVar[str] = ContextVar("lingua", default="it")
 _CARTELLA = Path(__file__).with_name("traduzioni")
@@ -112,7 +114,12 @@ def _componenti(lingua: str = "en") -> dict:
 def voci_componenti() -> dict | None:
     """Testi dei componenti HTML (lavagna, lavagna sul video, tocchi) nella lingua attiva:
     None in italiano. Il componente li sostituisce nella pagina (dashboard/traduttore_dom.js)."""
-    return _componenti("en") if inglese() else None
+    if not inglese():
+        return None
+    voci = _componenti("en")
+    if regolamento.diverse():                    # es. NCAA maschile: periodi al posto dei quarti
+        voci = {k: regolamento.dopo(v) for k, v in voci.items()}
+    return voci
 
 
 def ricarica() -> None:
@@ -330,10 +337,15 @@ def traduci(testo):
     """Il testo in inglese (ogni altro tipo di valore resta com'è)."""
     if not isinstance(testo, str) or not testo:
         return testo
+    altre = regolamento.diverse()                    # cronometro di tiro e tempi diversi da quelli FIBA
+    if altre:
+        testo = regolamento.prima(testo, inglese=True)
     if "<" in testo and ">" in testo:
-        return "".join(p if p.startswith("<") and p.endswith(">") else traduci_pezzo(p)
-                       for p in _TAG.split(testo))
-    return traduci_pezzo(testo)
+        out = "".join(p if p.startswith("<") and p.endswith(">") else traduci_pezzo(p)
+                      for p in _TAG.split(testo))
+    else:
+        out = traduci_pezzo(testo)
+    return regolamento.dopo(out) if altre else out
 
 
 def esatto(testo):
@@ -341,7 +353,10 @@ def esatto(testo):
     tradotti a metà); altrimenti resta com'è."""
     if not inglese() or not isinstance(testo, str):
         return testo
-    return _catalogo("en")[0].get(testo.strip(), testo)
+    out = _catalogo("en")[0].get(testo.strip())
+    if out is None:
+        return testo
+    return regolamento.dopo(out) if regolamento.diverse() else out
 
 
 def t(testo):
