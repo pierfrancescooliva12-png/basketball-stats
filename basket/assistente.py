@@ -30,6 +30,7 @@ import pandas as pd
 
 from . import limiti as L
 from . import lingua
+from . import pbp as P
 
 # Scelti con il banco di prova (basket/prova_assistente.py): Haiku 5.5 a effort medium supera le
 # domande tipiche quanto Sonnet 5.5 a circa un ventesimo del costo (≈ 0,1 centesimi a domanda).
@@ -655,7 +656,7 @@ class Dati:
             "punti_fatti": "pf", "punti_subiti": "ps", "poss_fatti": "poss_f", "poss_subiti": "poss_s"})
         quint = st["quintetto"].astype(str).str.split(",")
         dentro = pd.DataFrame({g: quint.map(lambda q, g=g: g in q) for g in ids})
-        cognome = {g: str(nomi[g]).split()[-1] for g in ids}
+        cognome = {g: P.cognome(nomi.get(g), g) for g in ids}
         somme = ["pf", "ps", "poss_f", "poss_s"] + [c for c in st.columns if c[:2] in ("f_", "s_")]
         righe = []
         for stato in itertools.product([True, False], repeat=len(ids)):

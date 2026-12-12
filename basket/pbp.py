@@ -325,13 +325,18 @@ def lineups(st: pd.DataFrame, min_minuti: float = 5.0) -> pd.DataFrame:
     return g.drop(columns="sec").sort_values("minuti", ascending=False)
 
 
+def cognome(nome, riserva: str = "?") -> str:
+    """Ultima parola del nome; la riserva se il nome è vuoto (succede nei tabellini LNP)."""
+    testo = str(nome or "").strip()
+    if testo.startswith("N. "):
+        return testo  # giocatore senza nome nel tabellino: «N. <maglia>»
+    parti = testo.split()
+    return parti[-1] if parti else riserva
+
+
 def name_lineup(quintetto: str, nomi: dict) -> str:
     """'A1,A2,...' -> 'Cognome, Cognome, ...'"""
-    out = []
-    for g in quintetto.split(","):
-        nome = nomi.get(g, g)
-        out.append(nome.split()[-1] if " " in nome else nome)
-    return " · ".join(out)
+    return " · ".join(cognome(nomi.get(g), g) for g in quintetto.split(","))
 
 
 # ------------------------------------------------------------------ eventi

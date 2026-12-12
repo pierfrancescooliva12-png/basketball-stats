@@ -106,7 +106,16 @@ class Contesto:
 
     @cached_property
     def nomi_giocatori(self) -> dict:
-        return dict(self.conn.execute("SELECT giocatore_id, nome FROM giocatori").fetchall())
+        """Nome di ogni giocatore; se il tabellino lo ha lasciato vuoto, «N. <maglia>»."""
+        nomi = dict(self.conn.execute("SELECT giocatore_id, nome FROM giocatori").fetchall())
+        vuoti = [g for g, n in nomi.items() if not str(n or "").strip()]
+        if vuoti:
+            maglie = dict(self.conn.execute(
+                "SELECT giocatore_id, numero FROM box_giocatore WHERE giocatore_id IN (%s) "
+                "AND numero IS NOT NULL ORDER BY partita_id" % ",".join("?" * len(vuoti)), vuoti).fetchall())
+            for g in vuoti:
+                nomi[g] = f"N. {maglie[g]}" if maglie.get(g) else str(g)
+        return nomi
 
     @cached_property
     def nomi_squadre(self) -> dict:

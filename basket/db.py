@@ -467,7 +467,8 @@ def save_partita(conn, game: dict, box: dict, url: str):
             for p in team["giocatori"]:
                 conn.execute(
                     "INSERT INTO giocatori VALUES (?, ?) "
-                    "ON CONFLICT(giocatore_id) DO UPDATE SET nome = excluded.nome",
+                    "ON CONFLICT(giocatore_id) DO UPDATE SET nome = CASE WHEN trim(excluded.nome) <> '' "
+                    "THEN excluded.nome ELSE giocatori.nome END",
                     (p["giocatore_id"], p["nome"]),
                 )
                 _insert(
