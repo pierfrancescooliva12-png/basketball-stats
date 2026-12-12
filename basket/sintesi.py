@@ -35,7 +35,7 @@ def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
     from . import attenzione as AT
     voci = AT.squadra(r.profilo)
     f = prof.loc[sid]
-    chi = f"{r.squadra}: {r.record}, {r.posizione}° posto · " + \
+    chi = f"{r.squadra}: {r.record}" + (f", {r.posizione}° posto" if r.posizione else "") + " · " + \
         f"{f['punti_pg']:.1f} punti fatti e {f['punti_subiti_pg']:.1f} subiti a partita".replace(".", ",")
     if ctx.clutch_teams is not None and not ctx.clutch_teams.empty and sid in set(ctx.clutch_teams["squadra_id"]):
         c = ctx.clutch_teams.set_index("squadra_id").loc[sid]

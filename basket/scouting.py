@@ -88,8 +88,12 @@ def build_report(conn, squadra_id: int, stagione: str = config.STAGIONE) -> Scou
     })
 
     periodi = _periods(conn, squadra_id, stagione)
-    pos = A.standings(bs_c)
-    posizione = int(pos.loc[pos["squadra_id"] == squadra_id, "pos"].iloc[0])
+    # un'avversaria fuori conference aggiunta al campionato (db.aggiungi_squadra) non ha un posto in
+    # classifica e non sposta quello delle altre
+    aggiunta = db.squadra_aggiunta(conn)
+    fuori = aggiunta[0] if aggiunta and aggiunta[1] == camp else None
+    pos = A.standings(bs_c[bs_c["squadra_id"] != fuori] if fuori is not None else bs_c)
+    posizione = None if squadra_id == fuori else int(pos.loc[pos["squadra_id"] == squadra_id, "pos"].iloc[0])
 
     return ScoutingReport(
         squadra=me["squadra"], campionato=config.CAMPIONATI.get(camp, camp),
@@ -205,7 +209,8 @@ def to_markdown(r: ScoutingReport) -> str:
 
     lines = [
         f"# Scouting: {r.squadra}",
-        f"{r.campionato} {config.STAGIONE_LABEL} · Record {r.record} · {r.posizione}° posto",
+        f"{r.campionato} {config.STAGIONE_LABEL} · Record {r.record}"
+        + (f" · {r.posizione}° posto" if r.posizione else ""),
     ]
     if r.prossima:
         lines.append(f"Prossima partita: {r.prossima}")

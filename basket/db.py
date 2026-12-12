@@ -209,6 +209,56 @@ def limita(conn: sqlite3.Connection, campionati, senza: tuple[str, ...] = ()) ->
     return conn
 
 
+def aggiungi_squadra(conn: sqlite3.Connection, campionato: str, squadra_id: int) -> str | None:
+    """Sulla connessione già ristretta a ``campionato`` (limita) la squadra di un altro campionato con
+    squadre ospiti entra come se fosse iscritta a questo, con tutta la sua stagione: le sue partite
+    dell'altro campionato compaiono qui (senza quelle già presenti, giocate contro le iscritte) e le sue
+    avversarie restano ospiti. Serve allo scouting di un'avversaria fuori conference della NCAA: il
+    confronto è con le squadre del campionato di chi la studia. Rende il campionato di provenienza
+    (None, senza cambiare nulla, se la squadra è già iscritta o non ha un campionato con ospiti)."""
+    sid = int(squadra_id)
+    r = conn.execute("SELECT campionato_id FROM main.iscritte WHERE squadra_id = ? AND campionato_id != ? "
+                     "ORDER BY stagione DESC LIMIT 1", (sid, campionato)).fetchone() if ha_iscritte(conn) else None
+    if r is None or conn.execute("SELECT 1 FROM main.iscritte WHERE squadra_id = ? AND campionato_id = ?",
+                                 (sid, campionato)).fetchone():
+        return None
+    suo = r[0]
+    qa, qs = "'" + campionato.replace("'", "''") + "'", "'" + suo.replace("'", "''") + "'"
+    # la stessa partita nei due campionati ha lo stesso numero in fondo all'identificativo
+    # (stagione_campionato_numero): si tiene la copia del campionato di chi studia
+    numero = "substr(p.partita_id, length(p.stagione) + length(p.campionato_id) + 3)"
+    for tabella in ("partite", "calendario"):
+        colonne = [c[1] for c in conn.execute(f"PRAGMA main.table_info({tabella})")]
+        scelte = ", ".join(f"{qa} AS campionato_id" if c == "campionato_id" else f"p.{c}" for c in colonne)
+        conn.execute(f"DROP VIEW IF EXISTS temp.{tabella}")
+        conn.execute(
+            f"CREATE TEMP VIEW {tabella} AS SELECT * FROM main.{tabella} WHERE campionato_id = {qa} "
+            f"UNION ALL SELECT {scelte} FROM main.{tabella} p WHERE p.campionato_id = {qs} "
+            f"AND (p.squadra_casa_id = {sid} OR p.squadra_ospite_id = {sid}) AND NOT EXISTS ("
+            f"SELECT 1 FROM main.{tabella} q WHERE q.campionato_id = {qa} AND q.stagione = p.stagione "
+            f"AND q.partita_id = p.stagione || '_' || {qa} || '_' || {numero})")
+    for tabella in ("box_squadra", "box_giocatore", "pbp_qualita"):
+        conn.execute(f"DROP VIEW IF EXISTS temp.{tabella}")
+        conn.execute(f"CREATE TEMP VIEW {tabella} AS SELECT * FROM main.{tabella} "
+                     "WHERE partita_id IN (SELECT partita_id FROM temp.partite)")
+    conn.execute("DROP VIEW IF EXISTS temp.iscritte")
+    conn.execute(f"CREATE TEMP VIEW iscritte AS SELECT campionato_id, stagione, squadra_id FROM main.iscritte "
+                 f"UNION SELECT {qa}, stagione, squadra_id FROM main.iscritte "
+                 f"WHERE campionato_id = {qs} AND squadra_id = {sid}")
+    return suo
+
+
+def squadra_aggiunta(conn: sqlite3.Connection) -> tuple[int, str] | None:
+    """(squadra, campionato) della squadra aggiunta a un campionato su questa connessione
+    (aggiungi_squadra); None se non ce n'è."""
+    try:
+        r = conn.execute("SELECT squadra_id, campionato_id FROM temp.iscritte EXCEPT "
+                         "SELECT squadra_id, campionato_id FROM main.iscritte").fetchone()
+    except sqlite3.OperationalError:                 # nessuna squadra aggiunta
+        return None
+    return (int(r[0]), r[1]) if r else None
+
+
 def senza_campionati_con_ospiti(conn: sqlite3.Connection, senza: tuple[str, ...] = ()) -> sqlite3.Connection:
     """La connessione non vede i campionati con squadre ospiti (le conference NCAA): hanno migliaia di
     partite, ripetute nelle due conference, e si aprono solo con il loro gruppo di campionati.
@@ -256,8 +306,9 @@ def salva_iscritte(conn, campionato_id: str, stagione: str, squadre) -> None:
 
 # le squadre di una partita che non sono iscritte al campionato della partita (solo per i campionati
 # che hanno iscritte): si usa nelle interrogazioni come «AND NOT <ospite>» con le tabelle p e b
-OSPITE_SQL = ("(EXISTS (SELECT 1 FROM main.iscritte i WHERE i.campionato_id = p.campionato_id "
-              "AND i.stagione = p.stagione) AND NOT EXISTS (SELECT 1 FROM main.iscritte i "
+# («iscritte» senza «main.»: una connessione con una squadra aggiunta ha la sua vista, aggiungi_squadra)
+OSPITE_SQL = ("(EXISTS (SELECT 1 FROM iscritte i WHERE i.campionato_id = p.campionato_id "
+              "AND i.stagione = p.stagione) AND NOT EXISTS (SELECT 1 FROM iscritte i "
               "WHERE i.campionato_id = p.campionato_id AND i.stagione = p.stagione "
               "AND i.squadra_id = b.squadra_id))")
 
