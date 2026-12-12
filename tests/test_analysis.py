@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from basket import analysis as A
@@ -92,3 +93,15 @@ def test_new_player_and_team_metrics(conn):
     assert f["diff_q1"] == 31 - 18
     pc = A.percentiles(p.reset_index(), w["giocatore_id"], w["squadra_id"])
     assert pc["Percentile"].between(0, 100).all()
+
+
+def test_team_profile_con_la_stessa_squadra_in_due_campionati(conn):
+    """Una seconda squadra con lo stesso nome (e codice) in un altro campionato non blocca il profilo."""
+    bs, bg = A.load_box_squadra(conn), A.load_box_giocatore(conn)
+    base = A.team_profile(bs, bg).set_index(["campionato_id", "squadra_id"])["sos"]
+    bs2 = pd.concat([bs, bs.assign(campionato_id="altro", punti=bs["punti"] + 5)], ignore_index=True)
+    bg2 = pd.concat([bg, bg.assign(campionato_id="altro")], ignore_index=True)
+    prof = A.team_profile(bs2, bg2).set_index(["campionato_id", "squadra_id"])
+    assert len(prof) == 2 * len(base)
+    # la forza del calendario guarda le avversarie nel loro campionato
+    pd.testing.assert_series_equal(prof.loc[base.index, "sos"], base)

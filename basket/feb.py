@@ -26,6 +26,9 @@ log = logging.getLogger(__name__)
 
 LEGA = "feb"
 LEGA_F = "febf"
+# La Segunda FEB ha codici a parte: le seconde squadre giocano con lo stesso nome della prima
+# (Movistar Estudiantes è sia in Primera FEB sia in Segunda FEB) e sono squadre diverse.
+LEGHE = {"segundafeb_oeste": "feb2", "segundafeb_este": "feb2"}
 SITO = "https://baloncestoenvivo.feb.es"
 CALENDARIO = SITO + "/calendario.aspx?g={g}&t={anno}"
 PAGINA = SITO + "/partido/{id}"
@@ -74,7 +77,8 @@ def calendario_da_pagina(html: str, campionato: str, stagione: str) -> list[dict
     """Le partite dalla pagina del calendario: le giornate con la data e, per ogni partita, le
     squadre e il risultato (o il giorno, se non è ancora giocata)."""
     # le squadre femminili hanno spesso lo stesso nome di quelle maschili (Movistar Estudiantes)
-    lega = LEGA_F if config.CAMPIONATI_GENIUS.get(campionato, {}).get("femminile") else LEGA
+    lega = LEGHE.get(campionato) or (
+        LEGA_F if config.CAMPIONATI_GENIUS.get(campionato, {}).get("femminile") else LEGA)
     out = []
     pezzi = _GIORNATA.split(html)
     # [prima, n, gg, mm, aaaa, blocco, n, gg, mm, aaaa, blocco, ...]

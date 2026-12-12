@@ -429,8 +429,12 @@ def team_profile(bs: pd.DataFrame, bg: pd.DataFrame, quarters: pd.DataFrame | No
     tot["record_pp"] = tot["vinte_pp"].astype(str) + "-" + (tot["partite_pp"]
                                                             - tot["vinte_pp"]).astype(str)
     # Forza del calendario: Net rating medio degli avversari affrontati
-    net = tot.set_index("squadra_id")["net_rtg"]
-    sos = bs.assign(opp_net=bs["avversario_id"].map(net)).groupby(keys)["opp_net"].mean()
+    # (l'avversaria si cerca nel suo campionato; se lì non c'è, con il solo codice della squadra)
+    net = tot.set_index(keys)["net_rtg"]
+    net_sq = tot.drop_duplicates("squadra_id").set_index("squadra_id")["net_rtg"]
+    nel_camp = net.reindex(pd.MultiIndex.from_arrays([bs["campionato_id"], bs["avversario_id"]])).to_numpy()
+    opp_net = pd.Series(nel_camp, index=bs.index).fillna(bs["avversario_id"].map(net_sq))
+    sos = bs.assign(opp_net=opp_net).groupby(keys)["opp_net"].mean()
     tot = tot.merge(sos.rename("sos").reset_index(), on=keys, how="left")
     # Distribuzione dei punti
     tot["quota_punti_2"] = 100 * _div(2 * tot["t2m"], tot["punti"])
