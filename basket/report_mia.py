@@ -25,7 +25,7 @@ from . import validazione as V
 from .contesto import Contesto, open_readonly
 from . import pdf_stile as ST
 from .report_extra import _data_it, _documento, _piede, _testata
-from .report_pdf import (Capitoli, _approfondimenti, _fmt, _fonts, _kpis, _styles, _table, slug,
+from .report_pdf import (Capitoli, _approfondimenti, _fmt, _fonts, _kpis, _styles, _table, larghezze, slug,
                          unisci_titoli)
 
 # stesse voci e nomi del pannello obiettivi della dashboard
@@ -116,11 +116,16 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
     cap = Capitoli(capitoli, W)
     el = [_testata(f"La mia squadra · {camp_nome} {stag}", nome, meta, S, W),
           ST.Sommario(W, capitoli), Spacer(1, 8)]
+    naz_r = NZ.ranghi_ctx(ctx, sid)                  # leghe a conference: anche la posizione su tutta la lega
+
+    def rk(col, asc=False):
+        t = NZ.testo(naz_r, col)
+        return _rank(lega, sid, col, asc) + (f"<br/>{t}" if t else "")
     el.append(_kpis([
-        ("Net rating", _fmt(me["net_rtg"], signed=True), _rank(lega, sid, "net_rtg")),
-        ("Offensive rating", _fmt(me["ortg"]), _rank(lega, sid, "ortg")),
-        ("Defensive rating", _fmt(me["drtg"]), _rank(lega, sid, "drtg", True)),
-        ("Pace", _fmt(me["pace"]), _rank(lega, sid, "pace")),
+        ("Net rating", _fmt(me["net_rtg"], signed=True), rk("net_rtg")),
+        ("Offensive rating", _fmt(me["ortg"]), rk("ortg")),
+        ("Defensive rating", _fmt(me["drtg"]), rk("drtg", True)),
+        ("Pace", _fmt(me["pace"]), rk("pace")),
         ("Punto a punto", str(me["record_pp"]), "margine fino a 5"),
         ("Vittorie vs attese", _fmt(me["fortuna"], signed=True), "vittorie reali − attese"),
     ], S, W))
@@ -149,13 +154,16 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
             f"({_fmt(tutte['guadagno_net'], 1, True)} punti ogni 100 possessi). Scenario "
             "migliore, da usare come obiettivo.", S["body"]))
 
-    rows = [["Voce", "Lato", "Voi", "Media", "Migliori", "Posizione", "Obiettivo", "Vittorie +"]]
+    rows = [["Voce", "Lato", "Voi", "Media", "Migliori", "Posizione"] + ([naz_r["nome"]] if naz_r else [])
+            + ["Obiettivo", "Vittorie +"]]
     for _, x in pri.iterrows():
+        nz = [f"{naz_r['colonne'][x['colonna']]}° su {naz_r['squadre']}"
+              if x["colonna"] in naz_r["colonne"] else "–"] if naz_r else []
         rows.append([x["voce"], x["lato"], M.leggibile(x, "valore"), M.leggibile(x, "media"),
-                     M.leggibile(x, "migliori"), f"{x['posizione']}° su {x['squadre']}",
-                     M.leggibile(x, "obiettivo"), f"+{_fmt(x['vittorie'], 1)}"])
+                     M.leggibile(x, "migliori"), f"{x['posizione']}° su {x['squadre']}"] + nz
+                    + [M.leggibile(x, "obiettivo"), f"+{_fmt(x['vittorie'], 1)}"])
     el += [_titolo("Priorità di lavoro · Four Factors", S),
-           _table(rows, [44 * mm, 18 * mm] + [(W - 62 * mm) / 6] * 6, align_left=(1,)),
+           _table(rows, larghezze(rows, W, prima=44 * mm), align_left=(1,)),
            Paragraph("Palle perse e rimbalzi: percentuale e, tra parentesi, numero a partita; tiro dal campo: percentuale con le triple che valgono 1,5; "
                      "tiri liberi: liberi segnati a partita. "
                      "Vittorie in più su 30 partite raggiungendo l'obiettivo: la media del "
@@ -165,18 +173,26 @@ def build_mia_squadra(ctx: Contesto, sid: int, obiettivi: dict | None = None,
     el += fasi_tiro_pdf(ctx, sid, camp, S, W, propria=True)
 
     if not rg.empty:
-        rows = [["Voce", "Voi", "Media", "Posizione"]] + [
+        rg_naz = {}
+        if naz_r:                                    # le stesse voci su tutta la lega (NCAA)
+            tot = NZ.riepilogo(ctx.conn, config.lega(camp), ctx.stagione)
+            if not tot.empty and sid in set(tot["squadra_id"]):
+                rg_naz = {x.voce: x.posizione for x in M.punti_regalati(tot, None, sid).itertuples()}
+        rows = [["Voce", "Voi", "Media", "Posizione"] + ([naz_r["nome"]] if naz_r else [])] + [
             [x.voce, _fmt(x.valore), _fmt(x.media), f"{x.posizione}° su {x.squadre}"]
+            + ([f"{rg_naz[x.voce]}° su {naz_r['squadre']}" if x.voce in rg_naz else "–"] if naz_r else [])
             for x in rg.itertuples()]
         el += [_titolo("Falli, palle perse, rimbalzi offensivi concessi · a partita", S),
-               _table(rows, [80 * mm] + [(W - 80 * mm) / 3] * 3),
+               _table(rows, [80 * mm] + [(W - 80 * mm) / (len(rows[0]) - 1)] * (len(rows[0]) - 1)),
                Paragraph("Posizione: 1° = chi ne ha di meno.", S["small"])]
     if not dett.empty:
-        rows = [["Giocatore", "Area", "Dettaglio", "Punti/partita"]] + [
+        rows = [["Giocatore", "Voce", "Dettaglio", "Punti/partita"]] + [
             [x.giocatore, x.area, Paragraph(x.dettaglio, S["cell"]),
              _fmt(x.punti_pg, 1) if pd.notna(x.punti_pg) else "–"] for x in dett.itertuples()]
+        # la colonna della voce larga quanto la voce più lunga (in inglese «Usage and shooting efficiency»)
+        voce_w = min(max(larghezze([[r[1]] for r in rows], 60 * mm)[0], 26 * mm), 60 * mm)
         el += [_titolo("Dettagli individuali · le voci lontane dalla media del campionato", S),
-               _table(rows, [38 * mm, 26 * mm, W - 88 * mm, 24 * mm], align_left=(1, 2))]
+               _table(rows, [38 * mm, voce_w, W - 62 * mm - voce_w, 24 * mm], align_left=(1, 2))]
 
     # ---- quintetti
     migliori, peggiori, soglia = M.quintetti_estremi(ctx.lineups, sid)

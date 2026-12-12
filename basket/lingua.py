@@ -46,7 +46,7 @@ _SEPARATORI = re.compile(r"(\s+·\s+|\n|\s+\|\s+|;\s+)")
 _GIORNATA = re.compile(r"^G\d+(?:\s|$)")
 _ORDINALE_EN = re.compile(r"\b\d+(?:st|nd|rd|th)\b")
 _NOME_PROPRIO = re.compile(r"^[^a-zà-ÿ]")
-_SEGNAPOSTO = re.compile(r"\{(n\d*|s)\}")
+_SEGNAPOSTO = re.compile(r"\{(n\d*|s|c)\}")   # {c}: il numero senza ordinale (6ª → 6)
 
 
 def attiva() -> str:
@@ -102,7 +102,7 @@ def _gia_inglesi(lingua: str = "en") -> frozenset:
     voci: dict[str, str] = {}
     for f in sorted(_CARTELLA.glob(f"{lingua}*.json")):
         voci.update(json.loads(f.read_text(encoding="utf-8")))
-    return frozenset(re.sub(r"\{n\d*\}", "{n}", v) for v in voci.values())
+    return frozenset(re.sub(r"\{(?:n\d*|c)\}", "{n}", v) for v in voci.values())
 
 
 @cache
@@ -162,6 +162,8 @@ def _riempi(modello: str, numeri: list[str], pezzi: list[str] | None = None, nom
             return p if nomi else traduci_pezzo(p)
         if k == "n":
             return numero(next(seq, ""))
+        if k == "c":
+            return next(seq, "").strip().rstrip("°ºª")
         i = int(k[1:])
         return numero(numeri[i]) if i < len(numeri) else ""
     return _SEGNAPOSTO.sub(sost, modello)

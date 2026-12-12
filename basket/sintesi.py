@@ -33,7 +33,9 @@ def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
     if mia is not None and (mia == sid or mia not in set(lega["squadra_id"])):
         mia = None
     from . import attenzione as AT
-    voci = AT.squadra(r.profilo)
+    from . import nazionale as NZ
+    naz = NZ.ranghi_ctx(ctx, sid)                    # leghe a conference: anche la posizione su tutta la lega
+    voci = AT.squadra(r.profilo, naz)
     f = prof.loc[sid]
     chi = f"{r.squadra}: {r.record}" + (f", {r.posizione}° posto" if r.posizione else "") + " · " + \
         f"{f['punti_pg']:.1f} punti fatti e {f['punti_subiti_pg']:.1f} subiti a partita".replace(".", ",")
@@ -47,7 +49,7 @@ def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
         dove = SP.dove_spiccano(ctx.bs, ctx.bg, ctx.ev, ctx.stints, sid, nomi=ctx.nomi_giocatori)
     except Exception:
         dove = []
-    return {"riga": prof.loc[sid].to_dict(), "sintesi": chi + ".", "dove": dove, "in_difesa": voci["attacco"][:5],
+    return {"riga": prof.loc[sid].to_dict(), "naz": naz, "sintesi": chi + ".", "dove": dove, "in_difesa": voci["attacco"][:5],
             "in_attacco": voci["difesa"][:5], "ritmo": voci["ritmo"][:4], "da_ricordare": [],
             "attenzione": "Inizio stagione: valori su poche partite, da confermare." if partite < 6 else ""}
 
@@ -70,9 +72,10 @@ A_PARTITA = {"TOV%": lambda f: f.get("perse_pg"),
              if f.get("t2a_pg") else None}
 
 
-def semaforo(profilo, squadra=None) -> list[dict]:
+def semaforo(profilo, squadra=None, naz=None) -> list[dict]:
     """Otto voci chiave con il valore e la posizione in campionato (senza giudizio). Con squadra
-    (riga del profilo) per palle perse e rimbalzi c'è anche il numero a partita."""
+    (riga del profilo) per palle perse e rimbalzi c'è anche il numero a partita. Con naz
+    (nazionale.ranghi) anche la posizione su tutta la lega ("naz": «226° su 365 in NCAA MBB»)."""
     pr = profilo.set_index("Metrica")
     out = []
     for etichetta, metrica, spiega in VOCI_SEMAFORO:
@@ -92,6 +95,8 @@ def semaforo(profilo, squadra=None) -> list[dict]:
                     spiega = f"% · {v:.1f} a partita".replace(".", ",")
             except (KeyError, ZeroDivisionError, TypeError):
                 pass
+        from .nazionale import testo
         out.append({"etichetta": etichetta, "valore": valore, "posizione": pos, "squadre": n,
-                    "giudizio": giudizio, "tipo": tipo, "spiega": spiega})
+                    "giudizio": giudizio, "tipo": tipo, "spiega": spiega,
+                    "naz": testo(naz, metrica, "metriche")})
     return out

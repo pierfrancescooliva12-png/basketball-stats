@@ -23,7 +23,7 @@ from . import config, lingua, mercato, scouting
 from . import genere
 from . import numeri as N
 from .contesto import Contesto, open_readonly
-from .report_pdf import (ARANCIO, BLU, GRIGIO, INK, ROSSO, _fmt, _fonts, _kpis, _styles,
+from .report_pdf import (ARANCIO, BLU, GRIGIO, INK, ROSSO, _fmt, _fonts, _kpis, _styles, larghezze,
                          _table, slug, unisci_titoli)
 
 FATTORI = [("efg_pct", "Tiro dal campo % (triple pesate)", True, 1),
@@ -420,8 +420,9 @@ def _tabellino(g: pd.DataFrame, riga, pre: str, W, con_media: bool):
                  _intero(riga.get(pre + "valutazione"))] + (["", "", ""] if con_media else []))
     rows.append([f"Dal campo {fm}/{fa} · {_pct_txt(fm, fa)}", "", "", "", "", "", "", "", "", "", "", "", "", "",
                  "", ""] + (["", "", ""] if con_media else []))
-    nome_w = 38 * mm
-    t_ = _table(rows, [nome_w] + [(W - nome_w) / (len(testa) - 1)] * (len(testa) - 1))
+    # larghezze sul testo: GmSc, Media (Average) e Diff non si sovrappongono; l'ultima riga (Dal campo…)
+    # occupa tutta la tabella e non conta
+    t_ = _table(rows, larghezze(rows[:-1], W, corpo=7.1))
     ultima = len(rows) - 2
     stile = [("FONTSIZE", (0, 1), (-1, -1), 7.1), ("TOPPADDING", (0, 0), (-1, -1), 2),
              ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("LEFTPADDING", (0, 0), (-1, -1), 2.5),

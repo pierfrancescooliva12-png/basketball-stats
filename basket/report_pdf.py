@@ -24,7 +24,7 @@ from reportlab.platypus import (Image, KeepInFrame, KeepTogether, PageBreak, Par
 
 from . import approfondimenti as X
 from . import lavagna as L
-from . import config, scouting
+from . import config, lingua, scouting
 from . import genere
 from . import pdf_stile as ST
 from .contesto import Contesto, open_readonly
@@ -129,6 +129,40 @@ def _table(rows, widths, header=True, align_right_from=1, zebra=True, align_left
     return t
 
 
+def larghezze(rows, W, prima=None, corpo=7.8, testa=6.8, pad=5.0, minimo=7 * mm):
+    """Larghezze di colonna che stanno in W senza sovrapporsi: ogni colonna larga almeno quanto il suo
+    testo più lungo (intestazione compresa, già tradotta nella lingua del report), lo spazio che avanza
+    diviso tra le colonne. prima: larghezza fissa della prima colonna (nomi); None = naturale."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    def larg(testo, font, size):
+        t = str(testo or "")
+        if lingua.inglese():
+            t = str(lingua.traduci(t))
+        return stringWidth(t, font, size)
+    n = max(len(r) for r in rows)
+    nat = []
+    for c in range(n):
+        celle = [r[c] for r in rows if c < len(r) and isinstance(r[c], (str, int, float))]
+        w = max([larg(rows[0][c], "Sans-Medium", testa)] + [larg(x, "Sans-Semi", corpo) for x in celle[1:]],
+                default=0)
+        nat.append(max(w + pad, minimo))
+    if prima is not None:
+        nat[0] = prima
+    resto = W - nat[0]
+    altre = sum(nat[1:])
+    if altre <= 0:
+        return nat
+    if altre <= resto:                               # avanza spazio: diviso in parti uguali
+        extra = (resto - altre) / (n - 1)
+        return [nat[0]] + [x + extra for x in nat[1:]]
+    if prima is None:                                # non ci sta: si stringe prima la colonna dei nomi
+        nat[0] = max(W - altre, 24 * mm)
+        resto = W - nat[0]
+    k = resto / altre
+    return [nat[0]] + [x * k for x in nat[1:]]
+
+
 def _kpis(items, S, width):
     cells = [[Paragraph(l.upper(), S["kpi_l"]), Paragraph(v, S["kpi_v"]),
               Paragraph(s, S["kpi_s"])] for l, v, s in items]
@@ -147,9 +181,10 @@ def _box(content):
     return t
 
 
-def _bar_rows(df, width_bar=38 * mm):
-    """Tabella Four Factors con barra squadra vs media."""
-    rows = [["Metrica", "Squadra", "Media", "Pos.", ""]]
+def _bar_rows(df, width_bar=38 * mm, naz=None):
+    """Tabella Four Factors con barra squadra vs media. naz (nazionale.ranghi, leghe a conference):
+    una colonna in più con la posizione su tutta la lega."""
+    rows = [["Metrica", "Squadra", "Media", "Pos."] + ([naz["nome"].split(" ")[0]] if naz else []) + [""]]   # «NCAA»
     for _, r in df.iterrows():
         d = 2 if "FT rate" in r["Metrica"] else 1
         v, m = _fmt(r["Valore"], d), _fmt(r["Media campionato"], d)
@@ -158,7 +193,9 @@ def _bar_rows(df, width_bar=38 * mm):
             v += f"% ({_fmt(r['A partita'])})"
         if pd.notna(r.get("Media a partita")):
             m += f"% ({_fmt(r['Media a partita'])})"
-        rows.append([r["Metrica"], v, m, r["Posizione"], _bar(r["Posizione"], width_bar)])
+        nz = [f"{naz['metriche'][r['Metrica']]}/{naz['squadre']}" if r["Metrica"] in naz["metriche"] else "–"] \
+            if naz else []
+        rows.append([r["Metrica"], v, m, r["Posizione"]] + nz + [_bar(r["Posizione"], width_bar)])
     return rows
 
 
@@ -246,7 +283,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     # ---- 1. la squadra: la visione di squadra sta sempre in una pagina (si riduce se i testi sono lunghi)
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
     sint = SI.squadra(ctx, squadra_id, mia, r)
-    sint["nazionale"] = _nazionale(ctx, squadra_id)
+    naz = sint.get("naz")                            # leghe a conference: posizioni su tutta la lega
     el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
     confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
     if confronto:
@@ -291,10 +328,20 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     from . import grafici_pdf as GR
     el += GR.pdf_squadra(ctx, squadra_id, camp, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")), r.periodi)
 
+    etichette = {lb: col for col, (lb, _) in scouting.FACTORS.items()}
+
+    def con_naz(x):
+        """Leghe a conference: accanto a «15° su 15» la posizione su tutta la lega."""
+        from .nazionale import testo
+        col = etichette.get(x.split(":")[0])
+        t = testo(naz, col) if naz and col else ""
+        return f"{x} · {t}" if t else x
+
     def lista(items, colore):
         if not items:
             return [Paragraph("Nessuno marcato (servono più partite).", S["small"])]
-        return [Paragraph(f'<font color="{colore}"><b>•</b></font>&nbsp;&nbsp;{x}', S["body"]) for x in items]
+        return [Paragraph(f'<font color="{colore}"><b>•</b></font>&nbsp;&nbsp;{con_naz(x)}', S["body"])
+                for x in items]
     fd = Table([[Paragraph("Statistiche a cui prestare attenzione", S["h2"]), ""],
                 [lista(r.punti_forza, "#141413"), lista(r.punti_deboli, "#141413")]],
                colWidths=[W / 2, W / 2])
@@ -312,7 +359,9 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
         for x in q.itertuples()]
     blocco = Table([[
         [Paragraph("Four Factors", S["h2"]),
-         _table(_bar_rows(ff, 20 * mm), [30 * mm, 24 * mm, 24 * mm, 14 * mm, 22 * mm])],
+         _table(_bar_rows(ff, 11 * mm if naz else 20 * mm, naz),
+                [28 * mm, 21 * mm, 21 * mm, 12 * mm, 17 * mm, 15 * mm] if naz
+                else [30 * mm, 24 * mm, 24 * mm, 14 * mm, 22 * mm])],
         [Paragraph("Quarto per quarto", S["h2"]),
          _table(qrows, [16 * mm, 14 * mm, 14 * mm, 14 * mm]),
          Spacer(1, 4),
@@ -460,9 +509,13 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
                   [18 * mm, 10 * mm, 50 * mm, 18 * mm, 22 * mm, 14 * mm, 14 * mm, 14 * mm,
                    26 * mm], align_left=(2, 3, 8))]
     prof_c = scouting.profilo_leggibile(r.profilo)
-    rows = [["Metrica", "Valore", "Media campionato", "Posizione"]] + prof_c.values.tolist()
-    el += [Paragraph("Profilo completo · posizione nel campionato", S["h2"]),
-           _table(rows, [80 * mm] + [(W - 80 * mm) / 3] * 3)]
+    rows = [["Metrica", "Valore", "Media campionato", "Posizione"] + ([naz["nome"]] if naz else [])]
+    for x in prof_c.values.tolist():
+        rows.append(x + ([f"{naz['metriche'][x[0]]}/{naz['squadre']}" if x[0] in naz["metriche"] else "–"]
+                         if naz else []))
+    el += [Paragraph("Profilo completo · posizione nel campionato"
+                     + (f" e in tutta la {naz['nome']}" if naz else ""), S["h2"]),
+           _table(rows, [80 * mm] + [(W - 80 * mm) / (len(rows[0]) - 1)] * (len(rows[0]) - 1))]
 
     al = ctx.alerts
     if al is not None and not al.empty:
@@ -504,11 +557,14 @@ VERDE_FORTE = colors.HexColor("#2a78d6")      # punto di forza (stesso blu dei p
 DEBOLE = colors.HexColor("#d95926")
 
 
-def _semaforo(profilo: pd.DataFrame, S, W, riga=None):
-    """Otto voci chiave con la posizione in campionato: tessere con barra della posizione."""
+def _semaforo(profilo: pd.DataFrame, S, W, riga=None, naz=None):
+    """Otto voci chiave con la posizione in campionato: tessere con barra della posizione (con naz,
+    leghe a conference, anche la posizione su tutta la lega)."""
     from . import sintesi as SI
     w = W / 4 - 4
-    celle = [ST.Tessera(w, v, _fmt(v["valore"])) for v in SI.semaforo(profilo, riga)]
+    voci = SI.semaforo(profilo, riga, naz)
+    alta = any(v.get("naz") for v in voci)
+    celle = [ST.Tessera(w, v, _fmt(v["valore"]), altezza=(27 if alta else 24) * mm) for v in voci]
     if not celle:
         return Spacer(1, 1)
     righe = [celle[i:i + 4] + [""] * (4 - len(celle[i:i + 4])) for i in range(0, len(celle), 4)]
@@ -555,13 +611,6 @@ def _dove_spiccano(dove: list[dict], S, W, sez, titolo="Dove spiccano · le voci
                       "squadra, tra parentesi la loro percentuale.", S["small"])]
 
 
-def _nazionale(ctx, squadra_id: int) -> str | None:
-    """La riga con le posizioni su tutta la lega, per le squadre di una lega a conference (NCAA)."""
-    from . import nazionale as NZ
-    camp = ctx.profile.set_index("squadra_id")["campionato_id"].get(squadra_id)
-    return NZ.striscia(ctx.conn, camp, squadra_id, ctx.stagione) if camp else None
-
-
 def _sintesi(s: dict, r, S, W) -> list:
     """Prima pagina, visione di squadra: record, dove spiccano (con lo spaccato per quarto, quintetto e
     giocatore), come sono posizionati in campionato, i punti di attenzione su attacco e difesa."""
@@ -571,9 +620,12 @@ def _sintesi(s: dict, r, S, W) -> list:
     voce = ParagraphStyle("voce", parent=S["body"], fontSize=8.6, leading=11.2, spaceAfter=4)
     el = [Paragraph(_esc(s.get("sintesi", "")), grande)]
     el += _dove_spiccano(s.get("dove") or [], S, W, sez)
-    el += [Paragraph("Come sono posizionati in campionato", sez), _semaforo(r.profilo, S, W, s.get("riga"))]
-    if s.get("nazionale"):                           # lega a conference: le stesse voci su tutta la lega
-        el.append(Paragraph(_esc(s["nazionale"]), ParagraphStyle("naz", parent=S["small"], spaceBefore=2)))
+    el += [Paragraph("Come sono posizionati in campionato", sez),
+           _semaforo(r.profilo, S, W, s.get("riga"), s.get("naz"))]
+    if s.get("naz"):                                 # lega a conference: sotto la barra, la posizione su tutta la lega
+        el.append(Paragraph(f"Sopra la barra la posizione nella conference, sotto quella in tutta la "
+                            f"{s['naz']['nome']} ({s['naz']['squadre']} squadre, tutte le conference insieme).",
+                            ParagraphStyle("naz", parent=S["small"], spaceBefore=2)))
 
     def colonna(titolo_c, voci, colore, w):
         st_t = ParagraphStyle("ct", parent=S["h3"], fontSize=11, leading=13, textColor=colore,
@@ -1291,7 +1343,7 @@ def avanzate_giocatori_pdf(ctx, squadra_id: int, S, W, n: int = 10) -> list:
             rows2.append([p.giocatore, _fmt(p.minuti_pg), _fmt(p.net_on, signed=True), _fmt(onoff, signed=True),
                           _fmt(p.usg_pct), _fmt(p.ts_pct), _fmt(p.efg_pct), _fmt(p.ast_pct), _fmt(p.to_ratio),
                           _fmt(p.trb_pct), _fmt(p.pie)])
-        w2 = [38 * mm] + [((W - 38 * mm) / (len(head2) - 1))] * (len(head2) - 1)
+        w2 = larghezze(rows2, W, prima=38 * mm)          # intestazioni lunghe in inglese senza sovrapporsi
         el += [KeepTogether([Paragraph("Giocatori · statistiche avanzate", S["h2"]),
                Paragraph("Saldo: punti di margine della squadra ogni 100 possessi con il giocatore in campo. Azioni: "
                          "quota dei tiri, liberi e palle perse della squadra che passa da lui (USG%). Tiro reale: "
@@ -1388,7 +1440,6 @@ def build_sintesi(ctx: Contesto, squadra_id: int, mia: int | None = None,
     el = [_header(r, prossima, S, W, config.STAGIONI.get(ctx.stagione, ctx.stagione)), Spacer(1, 6)]
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2
     sint = SI.squadra(ctx, squadra_id, mia, r)
-    sint["nazionale"] = _nazionale(ctx, squadra_id)
     el.append(KeepInFrame(W, libera, _sintesi(sint, r, S, W), mode="shrink"))
     confronto = confronto_pdf(ctx, squadra_id, S, W, dove=sint.get("dove"))
     if confronto:

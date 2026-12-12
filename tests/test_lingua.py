@@ -75,7 +75,7 @@ def test_catalogo_segnaposto_coerenti():
     assert len(voci) > 900
     for it, en in voci.items():
         a = re.findall(r"\{(?:n\d*|s)\}", it)
-        b = re.findall(r"\{(?:n\d*|s)\}", en)
+        b = [x.replace("{c}", "{n}") for x in re.findall(r"\{(?:n\d*|s|c)\}", en)]   # {c}: numero senza ordinale
         if any(x.startswith("{n") and x != "{n}" for x in b):
             continue                                   # ordine cambiato con {n0}, {n1}
         if it in ("Media · {n} destra", "Media · {n} sinistra"):
@@ -139,3 +139,13 @@ def test_locandina_in_inglese(en):
     with L.in_lingua("it"):
         assert locandina.giornata(6) == "6ª giornata"
         assert locandina.quando("2026-12-12", "17:00") == "Sabato 12 dicembre · ore 17:00"
+
+
+def test_giornata_maiuscola_senza_ordinale():
+    """Nelle intestazioni in maiuscolo «6ª GIORNATA» diventa «ROUND 6», non «ROUND 6th»."""
+    L.imposta("en")
+    try:
+        assert L.traduci("REPORT POST-PARTITA · 6ª GIORNATA · 08/12/2026") == "POST-GAME REPORT · ROUND 6 · 08/12/2026"
+        assert L.traduci("6ª giornata") == "6th round"
+    finally:
+        L.imposta(None)
