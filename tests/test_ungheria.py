@@ -143,4 +143,5 @@ def test_campionati_registrati():
         assert config.CAMPIONATI_GENIUS[camp]["calendario"] == "hun" and camp in U.NAT
         assert config.famiglia(camp) == "hun"
     assert "hunnb1f" in config.FEMMINILI and "hunnb1" not in config.FEMMINILI
+    assert not {"hunnb1", "hunnb1f"} & config.CRONACA_DETTAGLIATA      # niente tipo di tiro né di palla persa
     assert U.data_ungherese("2027. február 3.") == "2027-02-03" and U.data_ungherese("x") is None
