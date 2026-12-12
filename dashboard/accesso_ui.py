@@ -21,6 +21,7 @@ header[data-testid="stHeader"] {display: none;}
 .accesso-barra .marchio {display: flex; align-items: center; gap: 10px; color: var(--ink);}
 .accesso-barra .marchio svg {height: 20px; width: auto; border-radius: 0;}
 .accesso-barra .marchio img {height: 30px; width: auto; max-width: 120px; object-fit: contain;}
+.accesso-dx {display: flex; gap: 8px; align-items: center;}
 .accesso-barra a.pillola {display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 999px;
   background: var(--pill); border: 1px solid var(--linea); font: 500 14px var(--sans); color: var(--ink) !important;
   text-decoration: none;}
@@ -72,17 +73,50 @@ def _scritta(altezza: int = 20) -> str:
 PUNTI = ["Scouting dell'avversaria e report pre-partita in PDF personalizzabile",
          "Chiavi della partita e verifica dopo la gara",
          "Sviluppo dei tuoi giocatori, obiettivi e mercato",
-         "Dati di Serie A2 e B Nazionale aggiornati ogni giorno"]
+         "Oltre 50 campionati in Italia, in Europa e nel mondo, NCAA compresa, aggiornati ogni giorno"]
 
 
-def _barra(tema=None):
-    """Barra in alto: marchio ASSIST (o logo e nome del club) e il link alla pagina pubblica."""
+def lingua_accesso(club_campionato: str | None = None) -> str:
+    """La lingua della pagina di accesso, prima di sapere chi entra: quella scelta (?lingua=it/en o il
+    pulsante in alto), altrimenti quella del campionato del club del link, altrimenti quella del browser
+    (italiano solo per chi ha il browser in italiano: chi arriva dall'estero vede l'inglese)."""
+    from basket import lingua as L
+    if st.query_params.get("lingua") in ("it", "en"):
+        st.session_state["lingua"] = st.query_params["lingua"]
+    lg = st.session_state.get("lingua")
+    if lg not in ("it", "en") and club_campionato:
+        lg = L.di_campionato(club_campionato)
+    if lg not in ("it", "en"):
+        try:
+            browser = (st.context.headers.get("Accept-Language") or "").strip().lower()
+        except Exception:  # noqa: BLE001
+            browser = ""
+        lg = "it" if not browser or browser.startswith("it") else "en"
+    L.imposta(lg)
+    return lg
+
+
+def _link_lingua(lg: str) -> str:
+    """Il pulsante per passare all'altra lingua, con il link del club se c'è."""
+    altra = "it" if lg == "en" else "en"
+    club = st.query_params.get("club")
+    q = f"?lingua={altra}" + (f"&club={club}" if club else "")
+    nome = "Italiano" if altra == "it" else "English"
+    return (f'<a class="pillola" href="{esc(q)}" target="_self" hreflang="{altra}" lang="{altra}">'
+            f'{nome}</a>')
+
+
+def _barra(tema=None, lg: str | None = None):
+    """Barra in alto: marchio ASSIST (o logo e nome del club), la scelta della lingua e il link alla
+    pagina pubblica (quella inglese per chi vede la pagina in inglese)."""
     if tema is not None and tema.logo:
         sx = f'<img src="{tema.logo}" alt="">{_scritta()}'
     else:
         sx = _scritta()
-    st.markdown(f'<div class="accesso-barra"><div class="marchio">{sx}</div>'
-                f'<a class="pillola" href="https://{config.SITO}" target="_blank" rel="noopener">{esc(config.SITO)} ↗</a></div>',
+    sito = f"https://{config.SITO}/" + ("en/" if lg == "en" else "")
+    lingua_btn = _link_lingua(lg) if lg else ""
+    st.markdown(f'<div class="accesso-barra"><div class="marchio">{sx}</div><div class="accesso-dx">{lingua_btn}'
+                f'<a class="pillola" href="{sito}" target="_blank" rel="noopener">{esc(config.SITO)} ↗</a></div></div>',
                 unsafe_allow_html=True)
 
 
@@ -94,7 +128,7 @@ def _hero(tema=None):
                     f'giocatori, aggiornate ogni giorno.</h1><ul>{punti}</ul></div>', unsafe_allow_html=True)
         return
     st.markdown(f'<div class="accesso-hero"><h1><b>Area riservata agli staff tecnici.</b> Scouting dell\'avversaria, '
-                'chiavi della partita, sviluppo dei giocatori e mercato per la Serie A2 e la B Nazionale, aggiornati '
+                'chiavi della partita, sviluppo dei giocatori e mercato in oltre 50 campionati, aggiornati '
                 f'ogni giorno.</h1><ul>{punti}</ul></div>', unsafe_allow_html=True)
 
 
@@ -194,12 +228,23 @@ def login(utenti: dict, arch=None) -> None:
     """Mostra la schermata di accesso e ferma la pagina finché le credenziali non sono giuste."""
     scrivi_cookie()                       # dopo «Esci»: cancella l'accesso ricordato
     tema = _tema_link()                   # pagina di accesso con il brand del club
+    club = club_da_link()
+    camp_club = None
+    if club is not None:
+        try:
+            from basket import db
+            r = db.connect(config.DB_PATH, readonly=True).execute(
+                "SELECT campionato_id FROM squadre WHERE squadra_id = ? ORDER BY stagione DESC", (club[0],)).fetchone()
+            camp_club = r[0] if r else None
+        except Exception:  # noqa: BLE001
+            camp_club = None
+    lg = lingua_accesso(camp_club)          # italiano o inglese (chi arriva dall'estero)
     st.markdown(CSS, unsafe_allow_html=True)   # dopo il brand: fondo crema e pulsante scuro restano
     from . import icona_app
     icona_app.imposta(tema)               # "Aggiungi a Home" dal link del club: il suo logo
     from . import intro
     intro.mostra(tema)                    # intro animata, una volta per sessione
-    _barra(tema)
+    _barra(tema, lg)
     stato = st.session_state.setdefault("_accesso", {})
     c1, _, c2 = st.columns([1.2, 0.12, 0.9], vertical_alignment="top")
     with c1:
@@ -219,8 +264,8 @@ def login(utenti: dict, arch=None) -> None:
                 ok = accesso.authenticate(utenti, u, p)
                 st.session_state["_accesso"] = accesso.registra(stato, bool(ok), time.time())
                 if ok:
-                    for k in [k for k in st.session_state if k != "_accesso"]:
-                        del st.session_state[k]     # filtri e scelte di prima non valgono più
+                    for k in [k for k in st.session_state if k not in ("_accesso", "lingua")]:
+                        del st.session_state[k]     # filtri e scelte di prima non valgono più (la lingua sì)
                     st.query_params.clear()
                     st.session_state["utente"] = ok
                     ricorda(arch, ok["username"], utenti[ok["username"]].get("password_hash", ""))
@@ -302,17 +347,19 @@ def cambio_obbligatorio(utente: dict, arch) -> None:
     """Primo accesso con la password iniziale: prima di entrare si sceglie la propria."""
     from basket import brand
     tema = _tema_link(brand.slug(utente["club"])) if utente.get("club") else None
+    from .lingua_ui import scegli
+    lg = scegli(utente)                    # la lingua del club (o quella scelta all'accesso)
     st.markdown(CSS, unsafe_allow_html=True)
     from . import icona_app
     icona_app.imposta(tema)
-    _barra(tema)
+    _barra(tema, lg)
     c1, _, c2 = st.columns([1.2, 0.12, 0.9], vertical_alignment="top")
     with c1:
         _hero(tema)
     with c2:
         st.markdown('<div class="accesso-titolo">Scegli la tua password</div><div class="accesso-sotto">'
-                    f'Primo accesso di «{esc(utente["username"])}»: la password ricevuta è '
-                    'provvisoria. Scegline una tua: la conosci solo tu.</div>', unsafe_allow_html=True)
+                    f'Primo accesso di <b>{esc(utente["username"])}</b>. La password ricevuta è '
+                    'provvisoria: scegline una tua, la conosci solo tu.</div>', unsafe_allow_html=True)
         if _nuova_password(utente, arch, "pw_primo", vecchia_richiesta=False):
             st.session_state["utente"] = {**utente, "cambio": False}
             st.rerun()
