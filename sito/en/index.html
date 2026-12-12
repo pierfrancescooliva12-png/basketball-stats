@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASSIST · Scouting and analytics for basketball coaching staffs</title>
+<meta name="description" content="ASSIST is the scouting and analytics platform for basketball coaching staffs: more than 50 men's and women's leagues in Europe and around the world, NCAA included. Opponent scouting, keys to winning, player development, recruiting and reports ready for the staff meeting.">
+<link rel="alternate" hreflang="it" href="https://assistscouting.com/">
+<link rel="alternate" hreflang="en" href="https://assistscouting.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://assistscouting.com/en/">
+<meta property="og:title" content="ASSIST · Scouting and analytics for coaching staffs">
+<meta property="og:description" content="Prepare every game in less time, with the numbers that matter and in the format your staff actually uses.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://assistscouting.com/en/">
+<meta property="og:image" content="https://assistscouting.com/condivisione.png">
+<meta name="theme-color" content="#faf9f5">
+<script>document.documentElement.className = "js";</script>
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../icona-512.png">
+<link rel="preconnect" href="https://app.assistscouting.com">
+<link href="../fonts/fonts.css" rel="stylesheet">
+<style>
+:root {
+  --bg: #faf9f5; --pannello: #f3f1ea; --carta: #f5f4ed; --pill: #f0eee6; --linea: #e3e0d4; --linea-2: #d6d2c4;
+  --ink: #141413; --ink-2: #3d3d3a; --muted: #6f6d66; --accent: #e8631c; --accent-tinta: #f3d9c2; --sabbia: #e9dfc4;
+  --sans: 'Instrument Sans', system-ui, sans-serif; --serif: 'Newsreader', Georgia, serif;
+}
+* {box-sizing: border-box;}
+html {scroll-behavior: smooth;}
+body {margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased;}
+a {color: inherit;}
+svg {display: block;}
+.wrap {max-width: 1280px; margin: 0 auto; padding: 0 48px;}
+@media (max-width: 760px) {.wrap {padding: 0 16px;}}
+
+/* ------------------------------------------------------------ barra */
+.nav {position: sticky; top: 0; z-index: 30; background: rgba(250,249,245,.92); backdrop-filter: blur(8px);}
+.nav .wrap {display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 76px; gap: 16px;}
+.pills {display: flex; gap: 8px; flex-wrap: nowrap;}
+.pills.dx {justify-content: flex-end;}
+.pill {display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border-radius: 999px;
+  background: var(--pill); border: 1px solid var(--linea); font: 500 14px var(--sans); text-decoration: none; color: var(--ink);
+  white-space: nowrap; transition: background .15s ease, border-color .15s ease;}
+.pill:hover {background: #e8e5da; border-color: var(--linea-2);}
+.pill.scura {background: var(--ink); color: var(--bg); border-color: var(--ink);}
+.pill.scura:hover {background: #2b2b29;}
+.pill.lingua {padding: 0 11px; font-weight: 600; letter-spacing: .02em;}
+.pill svg {width: 11px; height: 11px;}
+.marchio {display: flex; align-items: center; gap: 10px; text-decoration: none;}
+.marchio svg {height: 20px; width: auto;}
+@media (max-width: 960px) {.nav .wrap {grid-template-columns: auto 1fr;} .pills.sx {display: none;} .marchio {order: -1;}}
+@media (max-width: 520px) {.pills.dx .pill:not(.scura):not(.lingua) {display: none;}}
+
+/* ------------------------------------------------------------ apertura */
+.apertura {padding: 64px 0 56px;}
+.apertura h1 {margin: 0; max-width: 1220px; font: 400 clamp(32px, 4.1vw, 56px)/1.16 var(--serif); letter-spacing: -.012em;}
+.apertura h1 b {font: 600 1em/1.16 var(--sans); letter-spacing: -.025em;}
+@media (max-width: 760px) {.apertura {padding: 36px 0 32px;}}
+
+/* ------------------------------------------------------------ riquadro in evidenza */
+.evidenza {background: var(--pannello); margin: 0 32px; border-radius: 4px; padding: 72px 24px 64px; position: relative;}
+@media (max-width: 760px) {.evidenza {margin: 0; padding: 40px 16px 48px;}}
+.giostra {max-width: 460px; margin: 0 auto; position: relative;}
+.scena {display: none;}
+.scena.attiva {display: block; animation: dissolvi .7s ease;}
+@keyframes dissolvi {from {opacity: 0;}}
+.scena .figura {aspect-ratio: 1; width: 100%; overflow: hidden;}
+.scena .figura svg {width: 100%; height: 100%;}
+.didascalia {background: #fff; border: 1px solid var(--linea); border-radius: 4px; padding: 14px 18px 16px; margin-top: 10px;}
+.didascalia small {font: 500 13px var(--sans); color: var(--muted);}
+.didascalia small b {font-weight: 500; color: var(--ink-2); margin-right: 4px;}
+.didascalia div {font: 400 32px/1.15 var(--serif); margin-top: 2px;}
+.puntini {display: flex; justify-content: center; gap: 8px; margin-top: 22px;}
+.puntini button {width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0; background: var(--linea-2); cursor: pointer;}
+.puntini button[aria-current="true"] {background: var(--ink);}
+.pausa {position: absolute; right: 22px; bottom: 22px; width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--linea-2);
+  background: var(--bg); cursor: pointer; display: grid; place-items: center;}
+.pausa svg {width: 12px; height: 12px;}
+
+/* ------------------------------------------------------------ schede */
+section.blocco {padding: 72px 0 0;}
+.schede {display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;}
+@media (max-width: 1000px) {.schede {grid-template-columns: 1fr;}}
+.scheda {background: var(--carta); border-radius: 12px; padding: 28px 30px 30px; display: flex; flex-direction: column;}
+.scheda .tag {display: flex; align-items: center; gap: 12px; font: 500 13px var(--sans); color: var(--muted);}
+.scheda .tag i {font-style: normal; background: #e7e4d9; border-radius: 999px; padding: 1px 9px; color: var(--ink-2); letter-spacing: .04em;}
+.scheda h3 {font: 600 23px/1.2 var(--sans); letter-spacing: -.01em; margin: 18px 0 8px;}
+.scheda p {margin: 0 0 26px; color: var(--ink-2); font-size: 15.5px;}
+.scheda .righe {margin-top: auto; border-top: 1px solid var(--linea);}
+.scheda .riga {display: flex; justify-content: space-between; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--linea);
+  font-size: 15px;}
+.scheda .riga span:last-child {color: var(--muted);}
+.scheda .bottone {margin-top: 16px; display: flex; justify-content: center; align-items: center; gap: 8px; height: 40px;
+  border-radius: 8px; background: #e7e4d9; text-decoration: none; font: 500 16px var(--sans); transition: background .15s ease;}
+.scheda .bottone:hover {background: #dcd8cb;}
+
+/* ------------------------------------------------------------ elenchi a righe */
+.titoletto {font: 600 15px var(--sans); padding: 18px 0; border-top: 1px solid var(--linea-2); border-bottom: 1px solid var(--linea-2);
+  margin: 0;}
+.elenco {list-style: none; margin: 0; padding: 0;}
+.elenco li {display: grid; grid-template-columns: 110px 1fr 1.4fr; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--linea);
+  align-items: baseline;}
+.elenco .g {font: 500 14px var(--sans); color: var(--accent); letter-spacing: .08em;}
+.elenco h3 {margin: 0; font: 400 26px/1.2 var(--serif);}
+.elenco p {margin: 0; color: var(--ink-2);}
+@media (max-width: 760px) {.elenco li {grid-template-columns: 1fr; gap: 4px; padding: 18px 0;}}
+
+/* numeri */
+.numeri {display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--linea);}
+.numeri div {padding: 30px 24px 30px 0;}
+.numeri div + div {padding-left: 24px; border-left: 1px solid var(--linea);}
+.numeri b {display: block; font: 400 clamp(40px, 4.6vw, 64px)/1 var(--serif); letter-spacing: -.02em;}
+.numeri b.parola {font-size: clamp(32px, 3.4vw, 46px); line-height: 1.38;}
+.numeri span {display: block; margin-top: 10px; color: var(--ink-2); font-size: 15px; max-width: 240px;}
+@media (max-width: 860px) {.numeri {grid-template-columns: 1fr 1fr;} .numeri div:nth-child(3) {padding-left: 0; border-left: 0;}
+  .numeri div:nth-child(n+3) {border-top: 1px solid var(--linea);}}
+.nota {color: var(--muted); font-size: 13.5px; margin: 14px 0 0;}
+
+/* club */
+.club {display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start;}
+.club h2 {margin: 0; font: 400 clamp(28px, 2.8vw, 38px)/1.2 var(--serif); letter-spacing: -.01em;}
+.club h2 b {font: 600 1em/1.15 var(--sans); letter-spacing: -.02em;}
+.club .elenco li {grid-template-columns: 1fr 1.3fr;}
+.club .elenco h3 {font: 600 17px/1.3 var(--sans);}
+@media (max-width: 900px) {.club {grid-template-columns: 1fr; gap: 28px;}}
+
+/* passi */
+.passi {display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;}
+@media (max-width: 900px) {.passi {grid-template-columns: 1fr;}}
+.passo {border-top: 1px solid var(--ink); padding-top: 18px;}
+.passo b {font: 500 14px var(--sans); color: var(--muted);}
+.passo h3 {font: 400 30px/1.15 var(--serif); margin: 8px 0 8px;}
+.passo p {margin: 0; color: var(--ink-2);}
+
+/* chiusura */
+.chiusura {padding: 110px 0 110px; text-align: left;}
+.chiusura h2 {margin: 0 0 30px; max-width: 980px; font: 400 clamp(32px, 4vw, 54px)/1.15 var(--serif); letter-spacing: -.012em;}
+.chiusura h2 b {font: 600 1em/1.15 var(--sans); letter-spacing: -.025em;}
+.grande {display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 24px; border-radius: 999px; background: var(--ink);
+  color: var(--bg); text-decoration: none; font: 500 16px var(--sans);}
+.grande:hover {background: #2b2b29;}
+.grande.chiara {background: var(--pill); color: var(--ink); border: 1px solid var(--linea-2); margin-left: 8px;}
+
+/* ------------------------------------------------------------ piè di pagina */
+footer {background: var(--ink); color: #b9b7ae; padding: 72px 0 40px; font-size: 14px;}
+footer .alto {display: grid; grid-template-columns: 1fr 2fr; gap: 48px; align-items: start;}
+footer .marchio svg {height: 22px;}
+footer ul {list-style: none; margin: 0; padding: 0; border-top: 1px solid #34342f;}
+footer li a {display: flex; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid #34342f; text-decoration: none;
+  color: #cfcdc4;}
+footer li a:hover {color: #fff;}
+footer .basso {display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; margin-top: 64px; align-items: end;}
+footer .basso h2 {margin: 0 0 4px; color: var(--bg); font: 500 14px var(--sans);}
+footer .basso p {margin: 0; line-height: 1.5;}
+footer .basso a {display: block; color: #cfcdc4; text-decoration: none; margin-top: 4px;}
+footer .basso a:hover {color: #fff;}
+@media (max-width: 860px) {footer .alto, footer .basso {grid-template-columns: 1fr; gap: 28px;}}
+
+/* comparsa al passaggio */
+.js .appare {opacity: 0; transform: translateY(18px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1);}
+.js .appare.visto {opacity: 1; transform: none;}
+@media (prefers-reduced-motion: reduce) {html {scroll-behavior: auto;} .js .appare {opacity: 1; transform: none; transition: none;}
+  .scena.attiva {animation: none;}}
+/* accessibilità: titolo solo per i lettori di schermo, salto al contenuto con la tastiera */
+.nascosto {position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;}
+.salta {position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--bg); text-decoration: none;}
+.salta:focus {top: 12px;}
+main:focus {outline: none;}
+</style>
+</head>
+<body>
+<a class="salta" href="#contenuto">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <nav class="pills sx" aria-label="Sections">
+      <a class="pill" href="#cosa-fa">What it does</a><a class="pill" href="#settimana">The week</a>
+      <a class="pill" href="#club">For your club</a><a class="pill" href="#partire">Getting started</a>
+    </nav>
+    <a class="marchio" href="#" aria-label="ASSIST"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3912 720" height="20" role="img" aria-label="ASSIST"><path fill="#141413" d="M28.0 720.0 291.0 0.0H442.0L705.0 720.0H562.0L366.5 185.0L171.0 720.0ZM1144.0 729.0Q1008.0 729.0 927.5 666.5Q847.0 604.0 833.0 490.0H958.0Q967.0 556.0 1017.0 592.5Q1067.0 629.0 1148.0 629.0Q1215.0 629.0 1250.5 604.5Q1286.0 580.0 1286.0 536.0Q1286.0 497.0 1264.0 473.0Q1242.0 449.0 1190.0 434.0L1060.0 395.0Q961.0 365.0 914.5 316.0Q868.0 267.0 868.0 193.0Q868.0 131.0 900.0 85.0Q932.0 39.0 990.5 14.0Q1049.0 -11.0 1127.0 -11.0Q1247.0 -11.0 1318.5 47.5Q1390.0 106.0 1400.0 206.0H1275.0Q1264.0 146.0 1225.0 117.5Q1186.0 89.0 1120.0 89.0Q1062.0 89.0 1028.0 112.0Q994.0 135.0 994.0 175.0Q994.0 208.0 1014.5 231.0Q1035.0 254.0 1091.0 271.0L1223.0 311.0Q1322.0 340.0 1367.0 390.0Q1412.0 440.0 1412.0 517.0Q1412.0 619.0 1341.5 674.0Q1271.0 729.0 1144.0 729.0ZM1851.0 729.0Q1715.0 729.0 1634.5 666.5Q1554.0 604.0 1540.0 490.0H1665.0Q1674.0 556.0 1724.0 592.5Q1774.0 629.0 1855.0 629.0Q1922.0 629.0 1957.5 604.5Q1993.0 580.0 1993.0 536.0Q1993.0 497.0 1971.0 473.0Q1949.0 449.0 1897.0 434.0L1767.0 395.0Q1668.0 365.0 1621.5 316.0Q1575.0 267.0 1575.0 193.0Q1575.0 131.0 1607.0 85.0Q1639.0 39.0 1697.5 14.0Q1756.0 -11.0 1834.0 -11.0Q1954.0 -11.0 2025.5 47.5Q2097.0 106.0 2107.0 206.0H1982.0Q1971.0 146.0 1932.0 117.5Q1893.0 89.0 1827.0 89.0Q1769.0 89.0 1735.0 112.0Q1701.0 135.0 1701.0 175.0Q1701.0 208.0 1721.5 231.0Q1742.0 254.0 1798.0 271.0L1930.0 311.0Q2029.0 340.0 2074.0 390.0Q2119.0 440.0 2119.0 517.0Q2119.0 619.0 2048.5 674.0Q1978.0 729.0 1851.0 729.0ZM2279.0 720.0V0.0H2409.0V720.0ZM2882.0 729.0Q2746.0 729.0 2665.5 666.5Q2585.0 604.0 2571.0 490.0H2696.0Q2705.0 556.0 2755.0 592.5Q2805.0 629.0 2886.0 629.0Q2953.0 629.0 2988.5 604.5Q3024.0 580.0 3024.0 536.0Q3024.0 497.0 3002.0 473.0Q2980.0 449.0 2928.0 434.0L2798.0 395.0Q2699.0 365.0 2652.5 316.0Q2606.0 267.0 2606.0 193.0Q2606.0 131.0 2638.0 85.0Q2670.0 39.0 2728.5 14.0Q2787.0 -11.0 2865.0 -11.0Q2985.0 -11.0 3056.5 47.5Q3128.0 106.0 3138.0 206.0H3013.0Q3002.0 146.0 2963.0 117.5Q2924.0 89.0 2858.0 89.0Q2800.0 89.0 2766.0 112.0Q2732.0 135.0 2732.0 175.0Q2732.0 208.0 2752.5 231.0Q2773.0 254.0 2829.0 271.0L2961.0 311.0Q3060.0 340.0 3105.0 390.0Q3150.0 440.0 3150.0 517.0Q3150.0 619.0 3079.5 674.0Q3009.0 729.0 2882.0 729.0ZM3515.0 720.0V103.0H3276.0V0.0H3884.0V103.0H3645.0V720.0Z"/></svg></a>
+    <div class="pills dx">
+      <a class="pill lingua" href="../?lingua=it" hreflang="it" lang="it" aria-label="Versione italiana"
+        onclick="try{localStorage.setItem('assist-lingua','it')}catch(e){}">IT</a>
+      <a class="pill" href="https://app.assistscouting.com/?lingua=en" rel="noopener">Staff login
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 9 9 3M4 3h5v5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
+      <a class="pill scura" href="mailto:info@assistscouting.com?subject=ASSIST%20demo">Request a demo</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenuto" tabindex="-1">
+<section class="apertura">
+  <div class="wrap">
+    <h1><b>Scouting and analytics for basketball coaching staffs.</b> ASSIST prepares every game with
+      the numbers that matter: your opponent, the keys to winning, player development and recruiting, across more than 50
+      leagues in Europe and around the world, NCAA included, updated every day.</h1>
+  </div>
+</section>
+
+<section class="evidenza" aria-label="The four functions of ASSIST">
+  <div class="giostra" id="giostra">
+    <!-- 1 · preparare la partita: lavagna con il gioco -->
+    <div class="scena attiva">
+      <div class="figura"><svg viewBox="0 0 460 460" aria-hidden="true">
+        <defs><pattern id="pt1" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#c9c2ac"/></pattern></defs>
+        <rect width="230" height="460" fill="#ebe6d6"/><rect width="230" height="460" fill="url(#pt1)"/><rect x="230" width="230" height="460" fill="#efc9a5"/>
+        <g fill="none" stroke="#141413" stroke-width="3"><path d="M30 60 H430"/><rect x="160" y="60" width="140" height="170"/><circle cx="230" cy="230" r="52"/>
+          <path d="M52 60 V140 A182 182 0 0 0 408 140 V60"/><circle cx="230" cy="98" r="12"/><path d="M200 82 H260"/><path d="M30 420 H430"/><path d="M178 420 A52 52 0 0 1 282 420"/></g>
+        <g fill="#141413" font-family="Instrument Sans, sans-serif" font-weight="600" font-size="17" text-anchor="middle">
+          <circle cx="230" cy="372" r="19" fill="#faf9f5" stroke="#141413" stroke-width="3"/><text x="230" y="378">1</text>
+          <circle cx="98" cy="300" r="19" fill="#faf9f5" stroke="#141413" stroke-width="3"/><text x="98" y="306">2</text>
+          <circle cx="362" cy="300" r="19" fill="#faf9f5" stroke="#141413" stroke-width="3"/><text x="362" y="306">3</text>
+          <circle cx="132" cy="150" r="19" fill="#faf9f5" stroke="#141413" stroke-width="3"/><text x="132" y="156">4</text>
+          <circle cx="318" cy="164" r="19" fill="#faf9f5" stroke="#141413" stroke-width="3"/><text x="318" y="170">5</text></g>
+        <g fill="none" stroke="#e8631c" stroke-width="3.5" stroke-linecap="round"><path d="M216 356 Q160 330 114 312" stroke-dasharray="7 8"/>
+          <path d="M350 284 Q330 220 324 186"/><path d="M147 140 Q190 110 222 112"/><path d="M372 280 l-2 -10 M372 280 l-10 -1" /></g>
+        <path d="M318 186 l-4 -10 l10 1 z" fill="#e8631c"/>
+      </svg></div>
+      <div class="didascalia"><small><b>Function 1</b>Prepare the game</small><div>Scouting your opponent</div></div>
+    </div>
+    <!-- 2 · rivedere la partita: chiavi raggiunte -->
+    <div class="scena">
+      <div class="figura"><svg viewBox="0 0 460 460" aria-hidden="true">
+        <defs><pattern id="pt2" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#c9c2ac"/></pattern></defs>
+        <rect width="460" height="460" fill="#ebe6d6"/><rect width="460" height="230" y="230" fill="url(#pt2)"/>
+        <g font-family="Instrument Sans, sans-serif" font-size="17" fill="#141413">
+          <g transform="translate(60 70)"><text y="0" font-weight="600">3-point shooting above 35%</text><rect y="14" width="340" height="14" rx="7" fill="#d9d1b9"/><rect y="14" width="268" height="14" rx="7" fill="#141413"/><circle cx="356" cy="21" r="13" fill="#e8631c"/><path d="M350 21 l4 5 l8 -10" fill="none" stroke="#faf9f5" stroke-width="3" stroke-linecap="round"/></g>
+          <g transform="translate(60 150)"><text y="0" font-weight="600">Turnovers under 13</text><rect y="14" width="340" height="14" rx="7" fill="#d9d1b9"/><rect y="14" width="300" height="14" rx="7" fill="#141413"/><circle cx="356" cy="21" r="13" fill="#e8631c"/><path d="M350 21 l4 5 l8 -10" fill="none" stroke="#faf9f5" stroke-width="3" stroke-linecap="round"/></g>
+          <g transform="translate(60 230)"><text y="0" font-weight="600">Offensive rebounds 30%</text><rect y="14" width="340" height="14" rx="7" fill="#d9d1b9"/><rect y="14" width="190" height="14" rx="7" fill="#141413"/><circle cx="356" cy="21" r="13" fill="none" stroke="#141413" stroke-width="3"/></g>
+          <text x="60" y="380" font-family="Newsreader, serif" font-size="64">+25</text><text x="190" y="372" font-size="18" fill="#3d3d3a">points of margin</text><text x="190" y="394" font-size="18" fill="#3d3d3a">moved by the keys</text></g>
+      </svg></div>
+      <div class="didascalia"><small><b>Function 2</b>Review the game</small><div>Did the keys work?</div></div>
+    </div>
+    <!-- 3 · far crescere i giocatori: figurina -->
+    <div class="scena">
+      <div class="figura"><svg viewBox="0 0 460 460" aria-hidden="true">
+        <rect width="230" height="460" fill="#efc9a5"/><rect x="230" width="230" height="460" fill="#ebe6d6"/>
+        <g transform="translate(130 50) rotate(-3 100 180)"><rect width="200" height="300" rx="12" fill="#141413"/>
+          <path d="M150 0 H200 V160 L120 160 Z" fill="#e8631c"/>
+          <text x="18" y="56" font-family="Newsreader, serif" font-size="52" fill="#e8631c">87</text>
+          <circle cx="100" cy="112" r="30" fill="#3a3a36"/><path d="M48 186 Q50 140 100 140 Q150 140 152 186 Z" fill="#3a3a36"/>
+          <text x="18" y="214" font-family="Instrument Sans, sans-serif" font-weight="600" font-size="22" fill="#faf9f5">YOUR</text>
+          <text x="18" y="238" font-family="Instrument Sans, sans-serif" font-weight="600" font-size="22" fill="#faf9f5">PLAYER</text>
+          <g fill="#e8631c"><rect x="18" y="256" width="72" height="5" rx="2.5"/><rect x="110" y="256" width="52" height="5" rx="2.5"/><rect x="18" y="272" width="64" height="5" rx="2.5"/><rect x="110" y="272" width="70" height="5" rx="2.5"/></g></g>
+        <g transform="translate(250 330) rotate(4)"><rect width="150" height="70" rx="6" fill="#faf9f5" stroke="#141413" stroke-width="2.5"/>
+          <text x="16" y="30" font-family="Instrument Sans, sans-serif" font-weight="600" font-size="16" fill="#141413">PDF report</text>
+          <text x="16" y="52" font-family="Instrument Sans, sans-serif" font-size="13" fill="#3d3d3a">to hand to the player</text></g>
+      </svg></div>
+      <div class="didascalia"><small><b>Function 3</b>Develop your players</small><div>Growth, position by position</div></div>
+    </div>
+    <!-- 4 · costruire la squadra: ricerca -->
+    <div class="scena">
+      <div class="figura"><svg viewBox="0 0 460 460" aria-hidden="true">
+        <defs><pattern id="pt4" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#c9c2ac"/></pattern></defs>
+        <rect width="460" height="460" fill="#ebe6d6"/><rect width="460" height="460" fill="url(#pt4)"/>
+        <g fill="#141413" opacity=".85"><circle cx="90" cy="110" r="9"/><circle cx="160" cy="80" r="9"/><circle cx="120" cy="190" r="9"/><circle cx="210" cy="150" r="9"/>
+          <circle cx="330" cy="100" r="9"/><circle cx="380" cy="190" r="9"/><circle cx="90" cy="300" r="9"/><circle cx="170" cy="350" r="9"/><circle cx="380" cy="360" r="9"/><circle cx="320" cy="400" r="9"/></g>
+        <circle cx="270" cy="250" r="96" fill="#efc9a5" stroke="#141413" stroke-width="6"/><path d="M338 318 L410 390" stroke="#141413" stroke-width="16" stroke-linecap="round"/>
+        <g fill="#e8631c"><circle cx="240" cy="230" r="11"/><circle cx="300" cy="270" r="11"/><circle cx="260" cy="290" r="11"/></g>
+        <g fill="#141413"><circle cx="300" cy="210" r="9"/></g>
+      </svg></div>
+      <div class="didascalia"><small><b>Function 4</b>Build the roster</small><div>Recruiting with the numbers</div></div>
+    </div>
+    <div class="puntini" role="group" aria-label="Choose the function"></div>
+  </div>
+  <button class="pausa" id="pausa" aria-label="Pause"><svg viewBox="0 0 12 12"><path d="M3.5 2v8M8.5 2v8" stroke="#141413" stroke-width="1.6"/></svg></button>
+</section>
+
+<section class="blocco" id="cosa-fa">
+  <div class="wrap">
+    <h2 class="nascosto">What ASSIST does</h2>
+    <div class="schede">
+      <article class="scheda appare"><div class="tag"><i>···</i>Before the game</div>
+        <h3>Prepare the game</h3>
+        <p>Scouting opens straight on your next opponent: keys to winning with numeric targets and targets for individual players.</p>
+        <div class="righe"><div class="riga"><span>Staff meeting report</span><span>PDF and Word</span></div>
+          <div class="riga"><span>The opponent</span><span>in 30 seconds</span></div></div>
+        <a class="bottone" href="mailto:info@assistscouting.com?subject=ASSIST%20demo">Request a demo →</a></article>
+      <article class="scheda appare"><div class="tag"><i>···</i>After the game</div>
+        <h3>Review the game</h3>
+        <p>The game plan against the court: every key reached or missed, and how many points it moved on the result.</p>
+        <div class="righe"><div class="riga"><span>Key check</span><span>automatic</span></div>
+          <div class="riga"><span>Above or below average</span><span>player by player</span></div></div>
+        <a class="bottone" href="mailto:info@assistscouting.com?subject=ASSIST%20demo">Request a demo →</a></article>
+      <article class="scheda appare"><div class="tag"><i>···</i>During the week</div>
+        <h3>Develop your players</h3>
+        <p>Every player compared with his or her position: what they do well, where they can grow, the target and the points at stake.</p>
+        <div class="righe"><div class="riga"><span>Individual report</span><span>one page</span></div>
+          <div class="riga"><span>Recruiting and similar players</span><span>across every league</span></div></div>
+        <a class="bottone" href="mailto:info@assistscouting.com?subject=ASSIST%20demo">Request a demo →</a></article>
+    </div>
+  </div>
+</section>
+
+<section class="blocco" id="settimana">
+  <div class="wrap">
+    <h2 class="titoletto">A typical week</h2>
+    <ul class="elenco">
+      <li class="appare"><span class="g">MONDAY</span><h3>Post-game</h3><p>Game report and check of the game-plan keys.</p></li>
+      <li class="appare"><span class="g">TUESDAY</span><h3>Development</h3><p>Areas to improve and individual targets for practice.</p></li>
+      <li class="appare"><span class="g">WEDNESDAY</span><h3>Scouting</h3><p>Your next opponent in 30 seconds, PDF and Word for the staff meeting.</p></li>
+      <li class="appare"><span class="g">THURSDAY</span><h3>Whiteboard</h3><p>Your opponent's plays and yours, step by step, in 3D too.</p></li>
+      <li class="appare"><span class="g">FRIDAY</span><h3>Preview</h3><p>Win probability and the keys to take into the locker room.</p></li>
+      <li class="appare"><span class="g">GAME DAY</span><h3>Live</h3><p>Score, fouls, bonus and live prompts for the staff.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="blocco">
+  <div class="wrap">
+    <h2 class="titoletto">The numbers behind ASSIST</h2>
+    <div class="numeri">
+      <div class="appare"><b>50+</b><span>men's and women's leagues: Italy, European cups, Europe, the Americas, Asia and the NCAA</span></div>
+      <div class="appare"><b>1,500+</b><span>teams in more than 25 countries, with box scores and play-by-play</span></div>
+      <div class="appare"><b>2</b><span>languages: platform and reports in English and Italian</span></div>
+      <div class="appare"><b class="parola">Every day</b><span>automatic updates, no work for the staff</span></div>
+    </div>
+    <p class="nota">Platform data, December 2026. Predictions are probabilities, not certainties: a tool for the coaching staff.</p>
+  </div>
+</section>
+
+<section class="blocco" id="club">
+  <div class="wrap club">
+    <h2 class="appare"><b>Built around your club.</b> Every staff logs in from its own link, with the team's logo and colours.
+      The staff makes the calls: ASSIST provides the data, not ready-made instructions.</h2>
+    <ul class="elenco">
+      <li class="appare"><h3>Private access</h3><p>Every staff member with their own password.</p></li>
+      <li class="appare"><h3>Club logo and colours</h3><p>The platform, the login page and the phone icon with your brand.</p></li>
+      <li class="appare"><h3>Private data</h3><p>Notes, targets, watch lists and plays are seen only by your club.</p></li>
+      <li class="appare"><h3>Anywhere</h3><p>iPad on the bench, computer in the office, phone on the road.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="blocco" id="partire">
+  <div class="wrap">
+    <h2 class="titoletto">Getting started</h2>
+    <div class="passi" style="margin-top:28px">
+      <div class="passo appare"><b>01</b><h3>30-minute demo</h3><p>On your team and your next opponent.</p></div>
+      <div class="passo appare"><b>02</b><h3>Trial access</h3><p>For the staff, with the club's logo and colours, for a few weeks of the season.</p></div>
+      <div class="passo appare"><b>03</b><h3>Season subscription</h3><p>Logins for the whole staff, updates and support included. A tailored offer by league and number of logins.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="chiusura">
+  <div class="wrap">
+    <h2 class="appare"><b>Let's try it on your team.</b> We'll show you ASSIST on your next game, in thirty minutes.</h2>
+    <a class="grande" href="mailto:info@assistscouting.com?subject=ASSIST%20demo">Request a demo →</a>
+    <a class="grande chiara" href="mailto:info@assistscouting.com">info@assistscouting.com</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="alto">
+      <a class="marchio" href="#" aria-label="ASSIST"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3912 720" height="22" role="img" aria-label="ASSIST"><path fill="#faf9f5" d="M28.0 720.0 291.0 0.0H442.0L705.0 720.0H562.0L366.5 185.0L171.0 720.0ZM1144.0 729.0Q1008.0 729.0 927.5 666.5Q847.0 604.0 833.0 490.0H958.0Q967.0 556.0 1017.0 592.5Q1067.0 629.0 1148.0 629.0Q1215.0 629.0 1250.5 604.5Q1286.0 580.0 1286.0 536.0Q1286.0 497.0 1264.0 473.0Q1242.0 449.0 1190.0 434.0L1060.0 395.0Q961.0 365.0 914.5 316.0Q868.0 267.0 868.0 193.0Q868.0 131.0 900.0 85.0Q932.0 39.0 990.5 14.0Q1049.0 -11.0 1127.0 -11.0Q1247.0 -11.0 1318.5 47.5Q1390.0 106.0 1400.0 206.0H1275.0Q1264.0 146.0 1225.0 117.5Q1186.0 89.0 1120.0 89.0Q1062.0 89.0 1028.0 112.0Q994.0 135.0 994.0 175.0Q994.0 208.0 1014.5 231.0Q1035.0 254.0 1091.0 271.0L1223.0 311.0Q1322.0 340.0 1367.0 390.0Q1412.0 440.0 1412.0 517.0Q1412.0 619.0 1341.5 674.0Q1271.0 729.0 1144.0 729.0ZM1851.0 729.0Q1715.0 729.0 1634.5 666.5Q1554.0 604.0 1540.0 490.0H1665.0Q1674.0 556.0 1724.0 592.5Q1774.0 629.0 1855.0 629.0Q1922.0 629.0 1957.5 604.5Q1993.0 580.0 1993.0 536.0Q1993.0 497.0 1971.0 473.0Q1949.0 449.0 1897.0 434.0L1767.0 395.0Q1668.0 365.0 1621.5 316.0Q1575.0 267.0 1575.0 193.0Q1575.0 131.0 1607.0 85.0Q1639.0 39.0 1697.5 14.0Q1756.0 -11.0 1834.0 -11.0Q1954.0 -11.0 2025.5 47.5Q2097.0 106.0 2107.0 206.0H1982.0Q1971.0 146.0 1932.0 117.5Q1893.0 89.0 1827.0 89.0Q1769.0 89.0 1735.0 112.0Q1701.0 135.0 1701.0 175.0Q1701.0 208.0 1721.5 231.0Q1742.0 254.0 1798.0 271.0L1930.0 311.0Q2029.0 340.0 2074.0 390.0Q2119.0 440.0 2119.0 517.0Q2119.0 619.0 2048.5 674.0Q1978.0 729.0 1851.0 729.0ZM2279.0 720.0V0.0H2409.0V720.0ZM2882.0 729.0Q2746.0 729.0 2665.5 666.5Q2585.0 604.0 2571.0 490.0H2696.0Q2705.0 556.0 2755.0 592.5Q2805.0 629.0 2886.0 629.0Q2953.0 629.0 2988.5 604.5Q3024.0 580.0 3024.0 536.0Q3024.0 497.0 3002.0 473.0Q2980.0 449.0 2928.0 434.0L2798.0 395.0Q2699.0 365.0 2652.5 316.0Q2606.0 267.0 2606.0 193.0Q2606.0 131.0 2638.0 85.0Q2670.0 39.0 2728.5 14.0Q2787.0 -11.0 2865.0 -11.0Q2985.0 -11.0 3056.5 47.5Q3128.0 106.0 3138.0 206.0H3013.0Q3002.0 146.0 2963.0 117.5Q2924.0 89.0 2858.0 89.0Q2800.0 89.0 2766.0 112.0Q2732.0 135.0 2732.0 175.0Q2732.0 208.0 2752.5 231.0Q2773.0 254.0 2829.0 271.0L2961.0 311.0Q3060.0 340.0 3105.0 390.0Q3150.0 440.0 3150.0 517.0Q3150.0 619.0 3079.5 674.0Q3009.0 729.0 2882.0 729.0ZM3515.0 720.0V103.0H3276.0V0.0H3884.0V103.0H3645.0V720.0Z"/></svg></a>
+      <ul>
+        <li><a href="#cosa-fa">What it does <span>↓</span></a></li><li><a href="#settimana">A typical week <span>↓</span></a></li>
+        <li><a href="#club">For your club <span>↓</span></a></li><li><a href="#partire">Getting started <span>↓</span></a></li>
+        <li><a href="mailto:info@assistscouting.com">Contact <span>↗</span></a></li>
+      </ul>
+    </div>
+    <div class="basso">
+      <div>© 2026 ASSIST</div>
+      <div><h2>Analytics and Scouting for Coaching Staffs</h2><p>Scouting, post-game, player development and recruiting for
+        the staffs of more than 50 leagues in Europe and around the world, updated every day.</p></div>
+      <div><h2>Log in</h2><a href="https://app.assistscouting.com/?lingua=en" rel="noopener">Staff login ↗</a><a href="../?lingua=it" hreflang="it" lang="it">Versione italiana ↗</a><a href="mailto:info@assistscouting.com">info@assistscouting.com</a></div>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // giostra delle funzioni: cambia da sola ogni 6 secondi, con i puntini e il pulsante pausa
+  var scene = document.querySelectorAll(".scena"), punti = document.querySelector(".puntini"),
+      pausa = document.getElementById("pausa"), i = 0, timer = null,
+      ridotto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  scene.forEach(function (_, k) {
+    var b = document.createElement("button"); b.setAttribute("aria-label", "Function " + (k + 1));
+    b.addEventListener("click", function () { mostra(k); ferma(); }); punti.appendChild(b);
+  });
+  function mostra(k) {
+    i = k; scene.forEach(function (s, j) { s.classList.toggle("attiva", j === k); });
+    punti.querySelectorAll("button").forEach(function (b, j) { b.setAttribute("aria-current", j === k ? "true" : "false"); });
+  }
+  function avvia() { if (!timer) timer = setInterval(function () { mostra((i + 1) % scene.length); }, 6000);
+    pausa.setAttribute("aria-label", "Pause"); pausa.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3.5 2v8M8.5 2v8" stroke="#141413" stroke-width="1.6"/></svg>'; }
+  function ferma() { clearInterval(timer); timer = null; pausa.setAttribute("aria-label", "Resume");
+    pausa.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3 2l7 4-7 4z" fill="#141413"/></svg>'; }
+  pausa.addEventListener("click", function () { timer ? ferma() : avvia(); });
+  mostra(0); if (ridotto) ferma(); else avvia();
+
+  // le sezioni compaiono al passaggio; senza JavaScript (o con il movimento ridotto) sono già visibili
+  var el = document.querySelectorAll(".appare");
+  if (!("IntersectionObserver" in window) || ridotto) { el.forEach(function (e) { e.classList.add("visto"); }); return; }
+  var io = new IntersectionObserver(function (voci) {
+    voci.forEach(function (v) { if (v.isIntersecting) { v.target.classList.add("visto"); io.unobserve(v.target); } });
+  }, {rootMargin: "0px 0px -8% 0px"});
+  el.forEach(function (e, k) { e.style.transitionDelay = (k % 3) * 70 + "ms"; io.observe(e); });
+})();
+</script>
+</body>
+</html>
