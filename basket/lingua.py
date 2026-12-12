@@ -43,9 +43,13 @@ _NUM = re.compile(r"(?<![\w.,])[-+−]?\d+(?:[.,]\d+)*(?:°|º|ª)?(?![\w°ºª]
 _SOLO_NUMERI = re.compile(r"^(?:[\s\-+−±()/:%x×°ºª.,\d]*\d[\s\-+−±()/:%x×°ºª.,\d]*|\d+(?:st|nd|rd|th))$")
 _TAG = re.compile(r"(<[^>]+>)")
 _SEPARATORI = re.compile(r"(\s+·\s+|\n|\s+\|\s+|;\s+)")
+# fine di una frase (punto e spazio, poi maiuscola): per tradurre un testo del catalogo seguito da una nota
+_FRASI = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý«(])")
 _GIORNATA = re.compile(r"^G\d+(?:\s|$)")
 _ORDINALE_EN = re.compile(r"\b\d+(?:st|nd|rd|th)\b")
 _NOME_PROPRIO = re.compile(r"^[^a-zà-ÿ]")
+# un {s} non contiene separatori né la fine di un elemento di un elenco («X (10 punti), Y»)
+_NON_NOME = re.compile(r"\s+·\s+|\n|\s+\|\s+|;\s+|\),\s")
 _SEGNAPOSTO = re.compile(r"\{(n\d*|s|c)\}")   # {c}: il numero senza ordinale (6ª → 6)
 
 
@@ -178,8 +182,23 @@ _PREFISSO = re.compile(r"^(?:&nbsp;|\s|[•·›»\-–*#]|\d{1,2}\.\s)+")
 _SUFFISSO = re.compile(r"(?:\s|\*\*|\*|_)+$")
 
 
+_RACCOGLI = {"attivo": False}
+
+
+@contextlib.contextmanager
+def raccogli():
+    """Dentro il blocco i testi senza traduzione si annotano (``mancanti()``), anche senza ASSIST_RACCOGLI."""
+    prima = _RACCOGLI["attivo"]
+    _RACCOGLI["attivo"] = True
+    _MANCANTI.clear()
+    try:
+        yield
+    finally:
+        _RACCOGLI["attivo"] = prima
+
+
 def _annota(testo: str) -> None:
-    if not os.environ.get("ASSIST_RACCOGLI") or not re.search(r"[A-Za-zÀ-ÿ]{2}", testo):
+    if not (_RACCOGLI["attivo"] or os.environ.get("ASSIST_RACCOGLI")) or not re.search(r"[A-Za-zÀ-ÿ]{2}", testo):
         return
     if re.fullmatch(r"[A-Z]{2}|G\d+ .*", testo):     # sigle dei giocatori, nomi accorciati nei grafici
         return
@@ -289,8 +308,9 @@ def _cerca(testo: str) -> str | None:
         m = rx.match(testo)
         if m:
             gruppi = m.groups()
-            if any(o == "{s}" and not _NOME_PROPRIO.match(g) for g, o in zip(gruppi, ordine, strict=False)):
-                continue                             # {s} è un nome: non inizia in minuscolo
+            if any(o == "{s}" and (not _NOME_PROPRIO.match(g) or _NON_NOME.search(g))
+                   for g, o in zip(gruppi, ordine, strict=False)):
+                continue                             # {s} è un nome: non inizia in minuscolo, non è un elenco
             pezzi = [g for g, o in zip(gruppi, ordine, strict=False) if o == "{s}"]
             nums = [g for g, o in zip(gruppi, ordine, strict=False) if o != "{s}"]
             return _riempi(en, nums, pezzi)
@@ -310,6 +330,25 @@ def _cerca(testo: str) -> str | None:
     return None
 
 
+def _cerca_maiuscole(testo: str) -> str | None:
+    """Lo stesso testo del catalogo con l'iniziale maiuscola («Resa dal campo…») o tutto in maiuscolo
+    («IL TUO PROFILO»): si traduce la forma del catalogo e si rimettono le maiuscole."""
+    lettere = [c for c in testo if c.isalpha()]
+    if not lettere:
+        return None
+    if all(c.isupper() for c in lettere) and len(lettere) > 1:
+        for forma in (testo.capitalize(), testo.lower()):
+            trovato = _cerca(forma)
+            if trovato is not None:
+                return trovato.upper()
+        return None
+    if testo[:1].isupper():
+        trovato = _cerca(testo[:1].lower() + testo[1:])
+        if trovato is not None:
+            return trovato[:1].upper() + trovato[1:]
+    return None
+
+
 def traduci_pezzo(testo: str) -> str:
     """Un pezzo di testo senza tag: intero, poi diviso sui separatori."""
     if not testo or not testo.strip():
@@ -326,11 +365,25 @@ def traduci_pezzo(testo: str) -> str:
     if _GIORNATA.match(nucleo):                      # G12 Boca → R12 Boca (giornata → round)
         return sx + "R" + nucleo[1:] + dx
     trovato = _cerca(nucleo)
+    if trovato is None:
+        trovato = _cerca_maiuscole(nucleo)
     if trovato is not None:
         return sx + trovato + dx
-    parti = _SEPARATORI.split(nucleo)
-    if len(parti) > 1:
-        return sx + "".join(p if i % 2 else traduci_pezzo(p) for i, p in enumerate(parti)) + dx
+    frasi = _FRASI.split(nucleo)
+    # testo del catalogo con una nota aggiunta in fondo: prima dei separatori solo se il testo del
+    # catalogo li contiene (altrimenti i separatori lo spezzerebbero), dopo in ogni caso
+    for con_separatori in (True, False):
+        for i in range(len(frasi) - 1, 0, -1):
+            testa = " ".join(frasi[:i])
+            if con_separatori and not _SEPARATORI.search(testa):
+                continue
+            trovato = _cerca(testa) or _cerca_maiuscole(testa)
+            if trovato is not None:
+                return sx + trovato + " " + traduci_pezzo(" ".join(frasi[i:])) + dx
+        if con_separatori:
+            parti = _SEPARATORI.split(nucleo)
+            if len(parti) > 1:
+                return sx + "".join(p if i % 2 else traduci_pezzo(p) for i, p in enumerate(parti)) + dx
     _annota(nucleo)
     return sx + _numeri_inglesi(nucleo) + dx
 
