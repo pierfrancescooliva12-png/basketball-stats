@@ -280,8 +280,10 @@ def login(utenti: dict, arch=None) -> None:
         elif attesa:
             st.warning(f"Troppi tentativi sbagliati: riprova tra {attesa} secondi.")
         st.markdown('<div class="accesso-piede">Credenziali personali e non cedibili. '
-                    f'Per un nuovo accesso scrivi a <a href="mailto:{config.CONTATTO}">{config.CONTATTO}</a>.</div>',
-                    unsafe_allow_html=True)
+                    f'Per un nuovo accesso scrivi a <a href="mailto:{config.CONTATTO}">{config.CONTATTO}</a>.</div>'
+                    '<div class="accesso-piede">Non è consentito accedere alla piattaforma con programmi di '
+                    'intelligenza artificiale o browser automatici, né usarli per copiarne contenuti, report '
+                    'e funzioni.</div>', unsafe_allow_html=True)
     st.stop()
 
 

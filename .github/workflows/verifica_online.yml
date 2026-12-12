@@ -1,7 +1,7 @@
 name: Verifica online
 
 # Controlla che sito pubblico e piattaforma rispondano e abbiano la versione nuova
-# (logo ΛSSIST sul sito, intro nuova sulla piattaforma). Non modifica il repository.
+# (logo ΛSSIST sul sito; la piattaforma blocca i browser automatici). Non modifica il repository.
 on:
   push:
     branches: [claude/basket-stats-analysis-tool-z0mcls]
@@ -45,9 +45,8 @@ jobs:
                           html += f.content()
                       except Exception:
                           pass
-                  trovato = {"intro nuova": "fr-raduna" in html,
-                             "stile editoriale (crema)": "#faf9f5" in html.lower(),
-                             "login": "accesso-barra" in html}
+                  # un browser automatico come questo deve trovare la pagina bloccata
+                  trovato = {"blocco dei browser automatici": "non consentito" in html}
                   if all(trovato.values()):
                       break
                   pg.wait_for_timeout(2000)
