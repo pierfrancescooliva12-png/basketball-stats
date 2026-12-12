@@ -620,9 +620,23 @@ def posizioni_nazionali(ctx, squadra_id: int):
     p = NZ.di_contesto(ctx, squadra_id)
     if p is None:
         return
-    section(f"In tutta la {p['nome']}", f"posizione tra le {p['squadre']} squadre, tutte le conference insieme")
+    conf = {}
+    try:                                    # la posizione nella conference (il gruppo aperto) accanto a quella nazionale
+        from basket import scouting
+        from basket import sintesi as SI
+        prof, _, _ = scouting.profilo_squadra(ctx.profile, squadra_id)
+        conf = {v["etichetta"]: v for v in SI.semaforo(prof)}
+    except Exception:  # noqa: BLE001
+        conf = {}
+    section(f"Posizioni nella conference e in tutta la {p['nome']}",
+            f"conference: le squadre del gruppo aperto · {p['nome']}: tutte le {p['squadre']} squadre insieme")
+
+    def sotto(v):
+        c = conf.get(v["etichetta"])
+        naz = f"{v['posizione']}° su {v['squadre']} in {p['nome']}"
+        return (f"{c['posizione']}° su {c['squadre']} nella conference · " if c else "") + naz
     kpis([(v["etichetta"], f"{v['valore']:.1f}".replace(".", ",") + ("%" if v["etichetta"].endswith("%") else ""),
-           f"{v['posizione']}° su {v['squadre']}") for v in p["voci"]])
+           sotto(v)) for v in p["voci"]])
 
 
 def leader_cards(cards: list[tuple[str, pd.DataFrame, str, str]]):

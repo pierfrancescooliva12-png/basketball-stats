@@ -286,12 +286,17 @@ class Tessera(Flowable):
         c.setFillColor(TESTO_TINTA[v["tipo"]])
         c.setFont("Sans-Semi", 6.8)
         c.drawString(x, h - 14.6 * mm, (f"{v['giudizio']} · " if v.get("giudizio") else "")
-                     + f"{v['posizione']}° su {v['squadre']} in campionato")
+                     + f"{v['posizione']}° su {v['squadre']} "
+                     + ("nella conference" if v.get("naz") else "in campionato"))
         n = max(v["squadre"], 1)
         seg_w = (w - 2 * x) / n
         for i in range(n):
             c.setFillColor(tinta if i + 1 == v["posizione"] else LINEA_2)
             c.roundRect(x + i * seg_w + 0.3, h - 18.4 * mm, seg_w - 0.8, 1.4 * mm, 0.4, stroke=0, fill=1)
+        if v.get("naz"):                             # leghe a conference: la posizione su tutta la lega
+            c.setFillColor(INK)
+            c.setFont("Sans-Semi", 6.4)
+            c.drawString(x, h - 21.9 * mm, v["naz"])
         c.setFillColor(GRIGIO)
         c.setFont("Sans", 6.1)
         c.drawString(x, 2.4 * mm, v["spiega"])

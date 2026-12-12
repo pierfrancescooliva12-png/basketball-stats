@@ -69,3 +69,45 @@ def di_contesto(ctx, squadra_id: int) -> dict | None:
     except KeyError:
         return None
     return posizioni(ctx.conn, camp, squadra_id, ctx.stagione)
+
+
+def ranghi(conn, campionato_id: str | None, squadra_id: int, stagione: str = config.STAGIONE) -> dict | None:
+    """Le posizioni su tutta la lega per ogni voce del profilo di squadra (non solo le otto chiave):
+    ``{"nome", "squadre", "colonne": {colonna: posizione}, "metriche": {metrica: posizione}}``.
+    Serve a scrivere, accanto alla posizione nella conference, quella su tutta la NCAA. None fuori
+    dalle leghe a conference."""
+    from . import scouting
+    lega = config.lega(campionato_id) if campionato_id else None
+    if lega is None or campionato_id in config.LEGHE:
+        return None
+    tot = riepilogo(conn, lega, stagione)
+    if tot.empty or squadra_id not in set(tot["squadra_id"]):
+        return None
+    profilo, _, _ = scouting.profilo_squadra(tot, squadra_id)
+    colonne, metriche = {}, {}
+    for _, x in profilo.iterrows():
+        try:
+            pos = int(str(x["Posizione"]).split("/")[0])
+        except ValueError:
+            continue
+        if x.get("Colonna"):
+            colonne[x["Colonna"]] = pos
+        metriche[x["Metrica"]] = pos
+    return {"nome": config.LEGHE[lega].split(" (")[0], "squadre": len(tot), "colonne": colonne,
+            "metriche": metriche}
+
+
+def ranghi_ctx(ctx, squadra_id: int) -> dict | None:
+    """ranghi() per una squadra del contesto (anche l'avversaria aggiunta da un'altra conference)."""
+    try:
+        camp = ctx.profile.set_index("squadra_id")["campionato_id"].get(squadra_id)
+    except KeyError:
+        return None
+    return ranghi(ctx.conn, camp, squadra_id, ctx.stagione) if camp else None
+
+
+def testo(naz: dict | None, chiave: str, per: str = "colonne") -> str:
+    """«354° su 365 in NCAA MBB» per una voce (colonna o metrica), stringa vuota se non c'è."""
+    if not naz or chiave not in naz.get(per, {}):
+        return ""
+    return f"{naz[per][chiave]}° su {naz['squadre']} in {naz['nome']}"

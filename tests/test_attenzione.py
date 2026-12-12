@@ -25,3 +25,15 @@ def test_nessuna_voce_agli_estremi_mostra_migliore_e_peggiore():
     assert v["difesa"][0].startswith("Posizione migliore · DREB%")
     assert v["difesa"][1].startswith("Posizione peggiore · Defensive rating")
     assert not any("3PA" in x for x in v["attacco"])
+
+
+def test_voce_con_posizione_nazionale():
+    """Nelle leghe a conference la voce ha la posizione nella conference e su tutta la lega."""
+    import pandas as pd
+    x = pd.Series({"Colonna": "ortg", "Metrica": "Offensive rating (ORtg)", "Valore": 91.6, "Posizione": "15/15",
+                   "Media campionato": 113.7})
+    naz = {"nome": "NCAA MBB", "squadre": 365, "colonne": {"ortg": 354}, "metriche": {}}
+    from basket import attenzione as AT
+    t = AT.voce(x, naz)
+    assert "15° su 15 nella conference" in t and "354° su 365 in NCAA MBB" in t
+    assert "nella conference" not in AT.voce(x) and "NCAA" not in AT.voce(x)
