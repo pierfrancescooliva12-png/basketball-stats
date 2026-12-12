@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from . import analysis as A
+from . import pbp as P
 
 TIRI = ["tiro2_fatto", "tiro2_sbagliato", "tiro3_fatto", "tiro3_sbagliato"]
 SITUAZIONI = [("canestro_subito", "Dopo un canestro subito"), ("rimbalzo_dif", "Dopo un rimbalzo difensivo"),
@@ -210,7 +211,7 @@ def quintetti(ctx, sid: int, pid: str, minuti_min: float = 0.0) -> pd.DataFrame:
         o_r = 100 * pf / pof if pof > 0 else None
         d_r = 100 * ps / pos if pos > 0 else None
         orb_c, drb_c = v["rimb_off"] + v["opp_rimb_dif"], v["rimb_dif"] + v["opp_rimb_off"]
-        righe.append({"quintetto": q, "giocatori": " · ".join(nomi.get(g, g).split()[-1] for g in str(q).split(",")),
+        righe.append({"quintetto": q, "giocatori": P.name_lineup(str(q), nomi),
                       "minuti": sec / 60, "punti_fatti": pf, "punti_subiti": ps, "piu_meno": pf - ps, **v,
                       "possessi": (pof + pos) / 2, "ortg": o_r, "drtg": d_r,
                       "net": o_r - d_r if o_r is not None and d_r is not None else None,

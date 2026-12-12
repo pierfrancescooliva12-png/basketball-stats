@@ -8,6 +8,7 @@ import streamlit as st
 
 from basket import approfondimenti as X, lingua
 from basket import luoghi
+from basket import pbp as P
 from basket import report_extra as R
 from basket.report_pdf import slug  # noqa: F401  (riesportato per le pagine)
 
@@ -152,7 +153,7 @@ def sezione_rotazioni(a: App, sid: int, nomi: dict):
         note_html(f"Il vantaggio medio di {nome} alla fine di ogni minuto, su {n_p} partite: sopra lo zero "
                   "in media avanti, sotto in media indietro. Passando sul grafico, in quante partite era avanti.")
         plot(fig, 260)
-    base = " · ".join(nomi.get(g, g).split()[-1] for g in str(s["quintetto"]).split(","))
+    base = P.name_lineup(str(s["quintetto"]), nomi)
     kpis([("Primo cambio", f"{num(s['minuto_primo_cambio'])}'", "minuto mediano"),
           ("Giocatori in rotazione", num(s["giocatori_rotazione"]), "con almeno 5' a partita"),
           ("Quintetto base", f"{num(s['quota_quintetto_base'], 0)}%", base)])
