@@ -1,17 +1,13 @@
 name: Aggiornamento dati
 
 on:
-  # Due volte al giorno, tutti i giorni (si gioca anche il sabato, il mercoledì e in altri
-  # giorni: anticipi, turni infrasettimanali):
-  # - 22:17 UTC (23:17 ora solare, 00:17 ora legale): dopo le partite della sera, comprese
-  #   quelle delle 20:45, così i risultati ci sono la sera stessa;
-  # - 04:23 UTC (05:23 ora solare, 06:23 ora legale): rete di sicurezza per cronache pubblicate
-  #   tardi e per il calendario (orari spostati), così la diretta parte all'ora giusta.
-  # - 23:51 e 06:47 UTC: riserve. GitHub a volte salta le esecuzioni programmate (il 10/12 ha
-  #   saltato sia quella delle 22:17 sia quella delle 04:23); un'esecuzione in più senza partite
-  #   nuove non salva nulla.
+  # Gli avvii a orario fisso arrivano dal programma su Cloudflare (cloudflare/avvio): GitHub fa
+  # partire le esecuzioni programmate con ore di ritardo e a volte le salta (il 12/12 quella delle
+  # 22:17 è partita alle 11:50 del giorno dopo). Gli orari qui sotto restano come riserva:
+  # - 22:17 UTC completo; 23:51, 04:23 e 06:47 UTC rapidi.
   # Minuti non tondi: GitHub ritarda di più le esecuzioni programmate allo scoccare dell'ora.
-  # I report per email partono appena sono pronti (vedi anche report.yml, controllo orario).
+  # I dati si salvano e arrivano sulla piattaforma subito dopo lo scaricamento; poi partono i
+  # report per email (vedi anche report.yml, controllo orario).
   schedule:
     - cron: "17 22 * * *"
     - cron: "51 23 * * *"
@@ -41,6 +37,13 @@ on:
         type: choice
         options: ["no", "sì"]
         default: "no"
+      # rapido: solo le giornate vicine, senza foto dalle rose (gli avvii a orario fisso dal
+      # programma su Cloudflare, tranne quello completo delle 4 UTC); completo: tutto
+      modo:
+        description: "Completo (tutto) o rapido (solo le giornate vicine)"
+        type: choice
+        options: ["completo", "rapido"]
+        default: "completo"
 
 permissions:
   contents: write
@@ -53,6 +56,10 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    env:
+      # rapido con le esecuzioni programmate da GitHub diverse da quella delle 22:17 UTC e con
+      # gli avvii del programma su Cloudflare che lo chiedono; completo negli altri casi
+      MODO: ${{ inputs.modo || (github.event_name == 'schedule' && github.event.schedule != '17 22 * * *' && 'rapido' || 'completo') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -80,13 +87,8 @@ jobs:
       - name: Test del parser
         run: python -m pytest -q tests/test_scraper.py tests/test_scraper_db.py tests/test_pbp.py
 
-      # Una volta al giorno (aggiornamento delle 22:17 UTC) e a ogni lancio a mano: non bloccano
-      # i dati e ripeterli a ogni esecuzione costava circa 2 minuti e mezzo ogni volta.
-      - name: Altri test
-        id: altri_test
-        if: github.event_name != 'schedule' || github.event.schedule == '17 22 * * *'
-        continue-on-error: true
-        run: python -m pytest -q tests
+      # Gli altri test e il controllo dell'inglese sono in verifiche.yml (una volta al giorno):
+      # qui facevano aspettare i risultati fino a 20 minuti.
 
       - name: Scarica le partite nuove
         id: update
@@ -96,13 +98,12 @@ jobs:
           GIORNATE: ${{ inputs.giornate }}
           STAGIONI: ${{ inputs.stagioni }}
           ANAGRAFICA: ${{ inputs.anagrafica || '200' }}
-          PROGRAMMA: ${{ github.event.schedule }}
         run: |
           ARGS=()
           # Il calendario delle giornate già note che si giocano tra più di 4 giorni si rilegge
-          # solo all'aggiornamento delle 22:17 UTC e a quelli lanciati a mano: con 10" tra le
-          # richieste al sito LNP rileggerlo ogni volta costava circa 13 minuti a esecuzione.
-          if [ -n "$PROGRAMMA" ] && [ "$PROGRAMMA" != "17 22 * * *" ]; then ARGS+=(--solo-vicine); fi
+          # solo negli aggiornamenti completi: con 10" tra le richieste al sito LNP rileggerlo
+          # ogni volta costava circa 13 minuti a esecuzione.
+          if [ "$MODO" = "rapido" ]; then ARGS+=(--solo-vicine); fi
           if [ -n "$CAMPIONATI" ]; then ARGS+=(--campionati "$CAMPIONATI"); fi
           if [ -n "$GIORNATE" ]; then ARGS+=(--giornate "$GIORNATE"); fi
           RC=0
@@ -169,8 +170,8 @@ jobs:
             fi
           fi
           # Foto dalle rose dei siti delle leghe (femminile, Israele) per chi non le ha ancora: con
-          # l'aggiornamento delle 22:17 UTC, con quelli lanciati a mano e su richiesta (campionati = foto)
-          if [ -z "$PROGRAMMA" ] || [ "$PROGRAMMA" == "17 22 * * *" ] || [[ ",$CAMPIONATI," == *,foto,* ]]; then
+          # gli aggiornamenti completi e su richiesta (campionati = foto)
+          if [ "$MODO" = "completo" ] || [[ ",$CAMPIONATI," == *,foto,* ]]; then
             python -m basket.foto_rose || RC=1
           fi
           # Solo su richiesta (campionati = foto): anagrafica e foto dei giocatori di Serie A e delle
@@ -205,34 +206,8 @@ jobs:
         run: |
           if [ -f data/lnp.sqlite ]; then python -m basket.export_excel; fi
 
-      # Report per email (post-partita e scouting): partono appena sono pronti, una volta sola per
-      # destinatario e partita. Destinatari: chi ha lasciato l'email nella piattaforma (segreto
-      # ARCHIVIO_URL) e la variabile ABBONATI. Il controllo orario è in report.yml.
-      - name: Invia i report pronti
-        continue-on-error: true
-        env:
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          MITTENTE: ${{ secrets.MITTENTE }}
-          ABBONATI: ${{ secrets.ABBONATI }}
-          ARCHIVIO_URL: ${{ secrets.ARCHIVIO_URL }}
-          INVIA_REPORT: ${{ inputs.invia_report }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$INVIA_REPORT" != "sì" ]; then
-            echo "Avvio manuale: report non inviati (scegli 'sì' in 'Inviare anche i report')"; exit 0
-          fi
-          python -m basket.invio_email
-
-      - name: Conserva i PDF generati
-        uses: actions/upload-artifact@v4
-        with:
-          name: report-pdf
-          path: reports/pdf/
-          if-no-files-found: ignore
-          retention-days: 14
-
+      # Subito dopo lo scaricamento, prima dei report: i risultati arrivano sulla piattaforma senza
+      # aspettare l'invio delle email (che può durare mezz'ora).
       # I dati stanno solo nello spazio privato (Cloudflare R2), non più nel repository pubblico.
       # Se il salvataggio non riesce l'aggiornamento risulta fallito: i dati nuovi si recuperano
       # con l'esecuzione successiva, che riparte da quelli nello spazio.
@@ -264,28 +239,67 @@ jobs:
           git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
-      # Una volta al giorno: i report in inglese di qualche campionato straniero (ogni giorno un
-      # gruppo diverso) non devono avere testi rimasti in italiano. Non blocca i dati; se trova
-      # italiano il workflow risulta fallito e GitHub manda la notifica.
-      - name: Controllo dell'inglese nei report
-        id: controllo_inglese
-        if: github.event_name != 'schedule' || github.event.schedule == '17 22 * * *'
+      # Report per email (post-partita e scouting): partono appena sono pronti, una volta sola per
+      # destinatario e partita. Destinatari: chi ha lasciato l'email nella piattaforma (segreto
+      # ARCHIVIO_URL) e la variabile ABBONATI. Il controllo orario è in report.yml.
+      - name: Invia i report pronti
         continue-on-error: true
-        run: python -m basket.controllo_inglese --quanti 4
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MITTENTE: ${{ secrets.MITTENTE }}
+          ABBONATI: ${{ secrets.ABBONATI }}
+          ARCHIVIO_URL: ${{ secrets.ARCHIVIO_URL }}
+          INVIA_REPORT: ${{ inputs.invia_report }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$INVIA_REPORT" != "sì" ]; then
+            echo "Avvio manuale: report non inviati (scegli 'sì' in 'Inviare anche i report')"; exit 0
+          fi
+          python -m basket.invio_email
+
+      - name: Conserva i PDF generati
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-pdf
+          path: reports/pdf/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Di nuovo alla fine, nel caso l'invio dei report abbia cambiato qualcosa (di solito nulla)
+      - name: Salva i dati nello spazio (dopo i report)
+        id: salva_fine
+        env:
+          DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
+          DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
+          DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
+          DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
+        run: |
+          python -m basket.dati_remoti carica | tee salvataggio_fine.log
+          if grep -q "Dati salvati: 0 file" salvataggio_fine.log; then
+            echo "cambiati=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "cambiati=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Render pubblica di nuovo la piattaforma a ogni modifica di main: con dati nuovi si salva
+      # solo un piccolo file con la data, così la piattaforma riparte e li scarica dallo spazio
+      - name: Avvisa la piattaforma dei dati nuovi (dopo i report)
+        if: steps.salva_fine.outputs.cambiati == 'si'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          date -u +%Y-%m-%dT%H:%M:%SZ > data/versione_dati.txt
+          git add data/versione_dati.txt
+          git commit -m "Dati aggiornati $(date -u +%Y-%m-%d)"
+          git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       # Le partite scaricate correttamente sono già salvate; il workflow risulta
-      # comunque fallito (e GitHub invia una notifica) se qualche partita non è stata importata
-      # o se un test non legato all'importazione non passa.
+      # comunque fallito (e GitHub invia una notifica) se qualche partita non è stata importata.
       - name: Esito aggiornamento
-        if: steps.update.outcome == 'failure' || steps.altri_test.outcome == 'failure' || steps.controllo_inglese.outcome == 'failure'
+        if: steps.update.outcome == 'failure'
         run: |
-          if [ "${{ steps.update.outcome }}" = "failure" ]; then
-            echo "::error::Alcune partite non sono state importate: vedi il log del passo 'Scarica le partite nuove'"
-          fi
-          if [ "${{ steps.altri_test.outcome }}" = "failure" ]; then
-            echo "::error::Dati aggiornati, ma alcuni test della piattaforma non passano: vedi il passo 'Altri test'"
-          fi
-          if [ "${{ steps.controllo_inglese.outcome }}" = "failure" ]; then
-            echo "::error::Dati aggiornati, ma nei report in inglese ci sono testi in italiano: vedi il passo 'Controllo dell'inglese nei report'"
-          fi
+          echo "::error::Alcune partite non sono state importate: vedi il log del passo 'Scarica le partite nuove'"
           exit 1
