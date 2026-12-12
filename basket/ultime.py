@@ -6,6 +6,7 @@ le oscillazioni sono normali e la colonna «simile» assorbe le differenze picco
 import pandas as pd
 
 from . import analysis as A
+from . import lingua
 
 # (colonna, etichetta, decimali, suffisso, True = più alto è meglio / False = più basso / None = nessun verso,
 #  soglia sotto cui la differenza è «simile»)
@@ -100,8 +101,14 @@ def principali(t: pd.DataFrame, quante: int = 3) -> list[str]:
     for r in t.itertuples():
         if r.verso in ("meglio", "peggio"):
             soglia = voci[r.chiave][5]
-            cand.append((abs(r.Differenza) / soglia, f"{r.Voce}: {r.testo_ultime} nelle ultime partite, "
-                                                     f"{r.testo_stagione} di media ({r.testo_diff})"))
+            if lingua.inglese():
+                diff = str(r.testo_diff).replace(" punti %", " percentage points")
+                testo = (f"{lingua.t(r.Voce)}: {r.testo_ultime} in the last games, "
+                         f"{r.testo_stagione} on average ({diff})")
+            else:
+                testo = (f"{r.Voce}: {r.testo_ultime} nelle ultime partite, "
+                         f"{r.testo_stagione} di media ({r.testo_diff})")
+            cand.append((abs(r.Differenza) / soglia, testo))
     return [x for _, x in sorted(cand, reverse=True)[:quante]]
 
 
@@ -119,7 +126,7 @@ def grafico_pdf(partite: pd.DataFrame, larghezza, altezza, media_fatti: float, m
         return dw
     basso, alto_area = 22.0, altezza - 14.0
     mx = max(partite["punti"].max(), partite["punti_subiti"].max(), media_fatti, media_subiti) * 1.12
-    y = lambda v: basso + (alto_area - basso) * v / mx                                  # noqa: E731
+    y = lambda v: basso + (alto_area - basso) * v / mx
     n = len(partite)
     passo = (larghezza - 10) / n
     bw = passo * 0.3
@@ -160,8 +167,11 @@ def pdf_squadra(bs: pd.DataFrame, sid: int, S, W, n: int = 5, titolo: str | None
         [x.Voce, x.testo_ultime, x.testo_stagione, x.testo_diff, x.verso] for x in t.itertuples()]
     voci = principali(t)
     el = [Paragraph(titolo or f"Le ultime {n} partite rispetto alla stagione", S["h2"]),
-          Paragraph(f"Ultime {n}: {r['vinte']} vinte e {n - r['vinte']} perse · stagione: {r['vinte_stagione']} vinte "
-                    f"su {r['giocate']}." + (" Differenze più marcate: " + "; ".join(voci) + "." if voci else ""),
+          Paragraph((f"Last {n}: {r['vinte']} won and {n - r['vinte']} lost · season: {r['vinte_stagione']} won "
+                     f"of {r['giocate']}." + (" Biggest differences: " + "; ".join(voci) + "." if voci else ""))
+                    if lingua.inglese() else
+                    (f"Ultime {n}: {r['vinte']} vinte e {n - r['vinte']} perse · stagione: {r['vinte_stagione']} vinte "
+                     f"su {r['giocate']}." + (" Differenze più marcate: " + "; ".join(voci) + "." if voci else "")),
                     S["small"]),
           grafico_pdf(r["partite"], W, 44 * mm, float(st_["punti_pg"]), float(st_["punti_subiti_pg"])),
           Spacer(1, 3),

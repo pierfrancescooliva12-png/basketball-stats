@@ -264,16 +264,28 @@ jobs:
           git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
+      # Una volta al giorno: i report in inglese di qualche campionato straniero (ogni giorno un
+      # gruppo diverso) non devono avere testi rimasti in italiano. Non blocca i dati; se trova
+      # italiano il workflow risulta fallito e GitHub manda la notifica.
+      - name: Controllo dell'inglese nei report
+        id: controllo_inglese
+        if: github.event_name != 'schedule' || github.event.schedule == '17 22 * * *'
+        continue-on-error: true
+        run: python -m basket.controllo_inglese --quanti 4
+
       # Le partite scaricate correttamente sono già salvate; il workflow risulta
       # comunque fallito (e GitHub invia una notifica) se qualche partita non è stata importata
       # o se un test non legato all'importazione non passa.
       - name: Esito aggiornamento
-        if: steps.update.outcome == 'failure' || steps.altri_test.outcome == 'failure'
+        if: steps.update.outcome == 'failure' || steps.altri_test.outcome == 'failure' || steps.controllo_inglese.outcome == 'failure'
         run: |
           if [ "${{ steps.update.outcome }}" = "failure" ]; then
             echo "::error::Alcune partite non sono state importate: vedi il log del passo 'Scarica le partite nuove'"
           fi
           if [ "${{ steps.altri_test.outcome }}" = "failure" ]; then
             echo "::error::Dati aggiornati, ma alcuni test della piattaforma non passano: vedi il passo 'Altri test'"
+          fi
+          if [ "${{ steps.controllo_inglese.outcome }}" = "failure" ]; then
+            echo "::error::Dati aggiornati, ma nei report in inglese ci sono testi in italiano: vedi il passo 'Controllo dell'inglese nei report'"
           fi
           exit 1

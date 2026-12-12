@@ -38,7 +38,8 @@ def test_nomi_propri_nei_modelli(en):
     assert L.t("Quilmes contro River") == "Quilmes vs River"
     assert L.t("Media Quilmes") == "Quilmes average"
     # {s} è un nome: un testo che inizia in minuscolo non è un nome
-    assert L.t("Media del campionato 88,4") == "Media del campionato 88.4"
+    # (e un testo del catalogo con l'iniziale maiuscola si traduce come quello in minuscolo)
+    assert L.t("Media del campionato 88,4") == "League average 88.4"
 
 
 def test_nomi_del_contesto_mascherati(en):

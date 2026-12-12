@@ -35,7 +35,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 
-from . import config, lingua, scouting
+from . import config, controllo_inglese, lingua, scouting
 from .contesto import con_avversaria, del_gruppo, open_readonly
 from .report_extra import build_post_partita
 from .report_pdf import build_pdf, slug
@@ -340,6 +340,7 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
                     testo = (f"Hello,\n\nattached is the post-game report of {mia} against {u['avversario']} "
                              f"({esito} {ris}, round {int(u['giornata'])}).\n\n{cambia}\n\n{firma}")
                     nome = f"post_game_{slug(mia)}.pdf"
+                    controllo_inglese.avvisa(pdf, f"post-game {mia}")
                 else:
                     esito = "vittoria" if bool(u["vinta"]) else "sconfitta"
                     oggetto = f"Post-partita {mia} · {u['avversario']} ({ris})"
@@ -372,6 +373,7 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
                     testo = (f"Hello,\n\nattached is the scouting report on {avv}, next opponent of "
                              f"{mia} ({dove}, round {g['giornata']}, {g['data']} {g['ora'] or ''}). "
                              f"It is updated to the last game played by {avv}.\n\n{cambia}\n\n{firma}")
+                    controllo_inglese.avvisa(pdf, f"scouting {avv}")
                 else:
                     dove = "in casa" if g["casa_id"] == mia_id else "in trasferta"
                     oggetto = f"Scouting {avv} · {g['giornata']}ª giornata ({g['data']})"

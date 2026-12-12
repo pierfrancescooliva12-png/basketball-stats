@@ -19,7 +19,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (Flowable, KeepInFrame, PageBreak, Paragraph, SimpleDocTemplate, Spacer,
                                 Table, TableStyle)
 
-from . import config
+from . import config, lingua
 from . import confronto as CF
 from . import figurine as FG
 from . import genere
@@ -50,7 +50,7 @@ class Barre(Flowable):
             y = self.h - (i + 1) * self.riga + 2.2 * mm
             c.setFillColor(INK)
             c.setFont("Sans-Semi", 8)
-            c.drawString(0, y, k.upper())
+            c.drawString(0, y, lingua.t(k).upper())
             c.setFillColor(SEGMENTO)
             c.roundRect(et, y - 0.2 * mm, bw, 2.6 * mm, 1.3 * mm, stroke=0, fill=1)
             ok = v is not None and not pd.isna(v)
@@ -244,8 +244,15 @@ TU = [("Con lui in campo", "Con te in campo"), ("con lui in campo", "con te in c
       ("quando è in campo", "quando sei in campo")]
 
 
+def _maiuscola(testo: str) -> str:
+    return testo[:1].upper() + testo[1:]
+
+
 def tu(testo) -> str:
+    """Il testo rivolto al giocatore («le tue partite»); in inglese resta com'è, così si traduce dal catalogo."""
     s = str(testo)
+    if lingua.inglese():
+        return s
     for a, b in TU:
         s = s.replace(a, b)
     return s
@@ -328,10 +335,12 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
         imp = barre.get("Impatto")
         ruolo = FG.PLURALE_RUOLO.get(p["ruolo"], p["ruolo"].lower())
         imp_txt = "–" if imp is None or pd.isna(imp) else str(int(round(imp)))
-        profilo = [tit(f'IL TUO PROFILO · <font color="#ff7a1a">IMPATTO {imp_txt}</font>'),
-                   Paragraph(f"Confronto con {p['pool']} {ruolo} di {p['scala']}: percentuale di giocatori del "
-                             "ruolo che fanno meno di te (tacca = metà del gruppo)."
-                             + (" Pochi minuti: valori da confermare." if p.get("pochi_dati") else ""), piccolo),
+        profilo = [tit(f'{lingua.t("Il tuo profilo").upper()} · '
+                       f'<font color="#ff7a1a">{lingua.t("Impatto").upper()} {imp_txt}</font>'),
+                   Paragraph(lingua.t(f"Confronto con {p['pool']} {ruolo} di {p['scala']}") + ": "
+                             + lingua.t("percentuale di giocatori del ruolo che fanno meno di te (tacca = metà del gruppo).")
+                             + (" " + lingua.t("Pochi minuti: valori da confermare.") if p.get("pochi_dati") else ""),
+                             piccolo),
                    Spacer(1, 3), Barre(HW - 18, barre, riga=5.4 * mm)]
     else:
         profilo = [tit("Il tuo profilo"), Paragraph("Confronto con il ruolo non disponibile.", piccolo)]
@@ -360,7 +369,8 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
                      and a["punti_pg"] >= 0.3 else "")
             celle.append([Paragraph(f"<b>{_esc(a['voce'])}</b>", ParagraphStyle("rg_av", parent=S["body"],
                                                                               fontSize=8, leading=10)),
-                          Paragraph(f"ora {_esc(a['valore'])} › obiettivo <b>{_esc(a['obiettivo'])}</b>{punti}",
+                          Paragraph(f"{'now' if lingua.inglese() else 'ora'} {_esc(lingua.t(a['valore']))} › "
+                                    f"{'target' if lingua.inglese() else 'obiettivo'} <b>{_esc(lingua.t(a['obiettivo']))}</b>{punti}",
                                     piccolo),
                           ST.Obiettivo(cw - 12, a["da"], a["a"], a["alto"])])
         coppie = [celle[i:i + 2] + [[Spacer(1, 1)]] * (2 - len(celle[i:i + 2])) for i in range(0, len(celle), 2)]
@@ -382,7 +392,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
         aree += [Paragraph(f'<font color="#ff7a1a"><b>LA PRESTAZIONE CHE SPOSTA IL RISULTATO</b></font> · '
                            f"<b>{_esc(o['obiettivo'])}</b> ({_esc(I.testo_vale(o))})",
                            ParagraphStyle("rg_ob", parent=S["body"], fontSize=8, leading=10)),
-                 Paragraph(_esc(tu(o["perche"][:1].upper() + o["perche"][1:])), piccolo)]
+                 Paragraph(_esc(_maiuscola(lingua.t(o["perche"]) if lingua.inglese() else tu(o["perche"]))), piccolo)]
     el += [_carta(aree, W - 4, bordo=ROSSO, pad=8), Spacer(1, 6)]
 
     # ---------------------------------------------------------------- andamento | piano e note
@@ -393,8 +403,9 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
         anda.append(Andamento(HW - 16, log.tail(12), altezza=38 * mm))
     piano = [tit("Gli obiettivi in ordine", BLU)]
     for i, a in enumerate(g["aree"][:3], 1):
-        piano.append(Paragraph(f"<b>{i}. {_esc(a['voce'])}</b>: da {_esc(a['valore'])} a "
-                               f"<b>{_esc(a['obiettivo'])}</b>", voce))
+        da, a_ = ("from", "to") if lingua.inglese() else ("da", "a")
+        piano.append(Paragraph(f"<b>{i}. {_esc(a['voce'])}</b>: {da} {_esc(lingua.t(a['valore']))} {a_} "
+                               f"<b>{_esc(lingua.t(a['obiettivo']))}</b>", voce))
     righe_note = Table([[""]] * 3, colWidths=[HW - 16], rowHeights=[6.5 * mm] * 3)
     righe_note.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, BORDO)]))
     piano += [Spacer(1, 4), Paragraph("<b>Note dello staff</b>", piccolo), righe_note]
