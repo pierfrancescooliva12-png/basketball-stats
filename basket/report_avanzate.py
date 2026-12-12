@@ -9,7 +9,7 @@ from . import grafici_pdf as GR
 from . import partita_avanzata as PA
 from . import rotazioni_partita as RP
 from .analisi_gioco import _it, _tabella_gruppi
-from .report_pdf import _table
+from .report_pdf import INK, _table
 
 AVV_LINEA = colors.HexColor("#8a8578")
 
@@ -93,41 +93,59 @@ def _box(ctx, sid, pid, S, W, nome) -> list:
     return [KeepTogether([Paragraph(f"Box score avanzato · {nome}", S["h2"]), t, Spacer(1, 4)])]
 
 
+# larghezze (punti) delle colonne di statistiche della tabella dei quintetti; il resto va alla colonna dei nomi
+_QUINTETTI = [("Min", 14), ("Punti", 25), ("+/-", 13.5), ("Da 2", 22.5), ("Da 3", 22.5), ("TL", 19.5), ("R.off", 18.5),
+              ("R.dif", 18.5), ("Ass", 13), ("Perse", 19), ("Rec", 13.5), ("Stopp.", 21.5), ("Poss.", 17.5), ("Off", 15.5),
+              ("Def", 15.5), ("Net", 18), ("eFG%", 19.5), ("TS%", 16), ("TOV%", 21), ("OR%", 16.5), ("DR%", 16.5),
+              ("×3", 10)]
+_QUINTETTI_CORPO, _QUINTETTI_MINIMO = 6.6, 5.5
+
+
 def _quintetti(ctx, sid, pid, S, W, nome) -> list:
-    """Ogni quintetto della partita: una riga con i giocatori e sotto le statistiche di base e avanzate."""
+    """Ogni quintetto della partita su una sola riga: i giocatori e accanto le statistiche di base e avanzate."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.platypus import TableStyle
     q, esclusi = PA.quintetti_analizzati(ctx, sid, pid)
     if q.empty:
         return []
-    testa = ["Min", "Punti", "+/-", "Da 2", "Da 3", "Liberi", "R.off", "R.dif", "Ass", "Perse", "Rec", "Stop",
-             "Poss.", "Off", "Def", "Net", "eFG%", "TS%", "TOV%", "OREB%", "DREB%", "×3"]
-    w = [W / len(testa)] * len(testa)
+    from reportlab.lib.styles import ParagraphStyle
+    nomi_lunghi = ParagraphStyle("quintetto", parent=S["small"], fontName="Sans-Semi", fontSize=6, leading=7,
+                                 textColor=INK)
+    testa = ["Quintetto"] + [t for t, _ in _QUINTETTI]
+    w = [W - sum(x for _, x in _QUINTETTI)] + [x for _, x in _QUINTETTI]
     righe, stile = [testa], []
     for x in q.itertuples():
-        righe.append([x.giocatori] + [""] * (len(testa) - 1))
-        r = len(righe) - 1
-        stile += [("SPAN", (0, r), (-1, r)), ("ALIGN", (0, r), (-1, r), "LEFT"), ("FONTNAME", (0, r), (-1, r), "Sans-Semi"),
-                  ("BACKGROUND", (0, r), (-1, r), colors.HexColor("#f1efe7")), ("TOPPADDING", (0, r), (-1, r), 2.5),
-                  ("BOTTOMPADDING", (0, r), (-1, r), 1)]
-        righe.append([_it(x.minuti, 1), f"{x.punti_fatti}-{x.punti_subiti}",
+        righe.append([x.giocatori, _it(x.minuti, 1), f"{x.punti_fatti}-{x.punti_subiti}",
                       f"{x.piu_meno:+d}" if x.piu_meno else "0", f"{x.t2m}/{x.t2a}", f"{x.t3m}/{x.t3a}",
                       f"{x.tlm}/{x.tla}", str(x.rimb_off), str(x.rimb_dif), str(x.assist), str(x.perse), str(x.recuperi),
                       str(x.stoppate), _it(x.possessi, 0), _it(x.ortg, 0), _it(x.drtg, 0), _it(x.net, 0, segno=True),
                       _it(x.efg_pct, 0), _it(x.ts_pct, 0), _it(x.tov_pct, 0), _it(x.orb_pct, 0), _it(x.drb_pct, 0),
                       str(x.stop3)])
-        r = len(righe) - 1
-        stile += [("TOPPADDING", (0, r), (-1, r), 1), ("BOTTOMPADDING", (0, r), (-1, r), 2.5)]
-    t = _table(righe, w, align_right_from=0, zebra=False)
-    t.setStyle(TableStyle([("FONTSIZE", (0, 1), (-1, -1), 6.6), ("FONTSIZE", (0, 0), (-1, 0), 6.2)] + stile))
+        # i nomi restano su una riga: se sono lunghi il corpo si riduce quanto serve
+        largo = stringWidth(x.giocatori, "Sans-Semi", _QUINTETTI_CORPO)
+        if largo > w[0] - 5:
+            corpo = _QUINTETTI_CORPO * (w[0] - 5) / largo
+            if corpo >= _QUINTETTI_MINIMO:
+                stile.append(("FONTSIZE", (0, len(righe) - 1), (0, len(righe) - 1), round(corpo - 0.02, 2)))
+            else:                                   # cognomi molto lunghi: a capo nella stessa riga
+                righe[-1][0] = Paragraph(x.giocatori, nomi_lunghi)
+    t = _table(righe, w, align_right_from=1)
+    t.setStyle(TableStyle([("FONTSIZE", (0, 1), (-1, -1), _QUINTETTI_CORPO), ("FONTSIZE", (0, 0), (-1, 0), 5.8),
+                           ("FONTNAME", (0, 1), (0, -1), "Sans-Semi"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 1.5), ("RIGHTPADDING", (0, 0), (-1, -1), 1.5),
+                           ("LEFTPADDING", (0, 0), (0, -1), 3), ("TOPPADDING", (0, 1), (-1, -1), 2.5),
+                           ("BOTTOMPADDING", (0, 1), (-1, -1), 2.5)] + stile))
     tot = PA.stop_totali(ctx, sid, pid)
-    return [Paragraph(f"I quintetti della partita · {nome}", S["h2"]), t,
+    return [KeepTogether([Paragraph(f"I quintetti della partita · {nome}", S["h2"]), t,
             Paragraph(f"I quintetti con almeno un minuto in campo, per minuti giocati. {esclusi} Punti: fatti-subiti con il quintetto in campo; "
                       "+/-: la differenza. "
-                      "Da 2, Da 3, Liberi: segnati/tentati. R.off e R.dif: rimbalzi offensivi e difensivi; Rec: recuperi; "
-                      "Stop: stoppate. Poss.: possessi giocati; Off e Def: punti segnati e subiti ogni 100 possessi; "
-                      "Net: la differenza. OREB% e DREB%: rimbalzi presi su quelli disponibili. ×3: tre difese di fila "
+                      "Da 2, Da 3, TL: segnati/tentati (TL: tiri liberi). R.off e R.dif: rimbalzi offensivi e difensivi; "
+                      "Rec: recuperi; Stopp.: stoppate. Poss.: possessi giocati; Off e Def: punti segnati e subiti ogni "
+                      "100 possessi; "
+                      "Net: la differenza. OR% e DR%: rimbalzi offensivi e difensivi presi su quelli disponibili. ×3: tre "
+                      "difese di fila "
                       f"senza subire punti (in tutta la partita {nome} {tot}). Con pochi possessi i valori oscillano "
-                      "molto." + RP.nota_scarto(ctx, pid), S["small"]), Spacer(1, 4)]
+                      "molto." + RP.nota_scarto(ctx, pid), S["small"])]), Spacer(1, 4)]
 
 
 def pdf(ctx, sid: int, avv: int, pid: str, S, W, noi: str, loro: str) -> list:
