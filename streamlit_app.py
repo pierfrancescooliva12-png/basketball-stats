@@ -9,7 +9,7 @@ sono nell'indirizzo). Accesso per club configurabile nei secrets di Streamlit.
 import streamlit as st
 
 from basket import accesso, config, genere, lingua, regolamento, scouting
-from dashboard import lingua_ui, pagine
+from dashboard import agenti_ia, lingua_ui, pagine
 from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, indice, secrets,
                              stagioni_disponibili, tema_club)
 from dashboard.ui import esc, inject_css, tip, topbar
@@ -19,6 +19,7 @@ st.set_page_config(page_title=config.BRAND, page_icon=str(config.LOGO_DIR / "ass
                    initial_sidebar_state="collapsed")
 inject_css()
 lingua_ui.installa()                     # testi in inglese per i club dei campionati esteri
+agenti_ia.blocca()                       # niente programmi di intelligenza artificiale o browser automatici
 
 if not config.DB_PATH.exists():
     st.error("Database non trovato (data/lnp.sqlite). Esegui prima il workflow di aggiornamento.")
