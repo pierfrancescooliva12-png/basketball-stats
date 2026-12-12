@@ -10,7 +10,7 @@ FIX = Path(__file__).parent / "fixtures"
 
 
 def _partita(conn, box):
-    game = dict(gameid="ita2_412", campionato="ita2", stagione="x2627", giornata=2,
+    game = dict(gameid="ita2_412", campionato="ita2", stagione="x2627", giornata=2,  # noqa: C408
                 data="2026-10-03", ora="20:30", squadra_casa_id=10050,
                 squadra_casa="Unieuro Forlì", squadra_ospite_id=100118,
                 squadra_ospite="Sella Cento", punti_casa=80, punti_ospite=73,
