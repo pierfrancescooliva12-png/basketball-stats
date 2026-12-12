@@ -202,12 +202,13 @@ def main(argv=None) -> int:
     # l'elenco prima del contesto: il contesto limita la connessione ai campionati che carica
     squadre = squadre_da_controllare(db.connect(config.DB_PATH, readonly=True), args.tutti, quanti=args.quanti)
     ctx = Contesto(db.connect(config.DB_PATH, readonly=True), config.STAGIONE)
-    trovati = 0
+    trovati = errori = 0
     for camp, sid, nome in squadre:
         try:
             problemi = controlla(ctx, sid)
-        except Exception as e:  # noqa: BLE001
-            print(f"::warning::{camp} · {nome}: report non generato ({type(e).__name__}: {e})")
+        except Exception as e:  # noqa: BLE001  (un report che non si genera è un problema da segnalare)
+            print(f"::error::{camp} · {nome}: report non generato ({type(e).__name__}: {e})")
+            errori += 1
             continue
         trovati += len(problemi)
         print(f"{camp} · {nome}: {'nessun testo italiano' if not problemi else f'{len(problemi)} testi in italiano'}")
@@ -216,8 +217,9 @@ def main(argv=None) -> int:
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
-            f.write(f"### Controllo dell'inglese\n\n{trovati} testi in italiano trovati nei report in inglese.\n")
-    return 1 if trovati else 0
+            f.write(f"### Controllo dell'inglese\n\n{trovati} testi in italiano trovati nei report in inglese; "
+                    f"{errori} squadre con report non generati.\n")
+    return 1 if trovati or errori else 0
 
 
 if __name__ == "__main__":

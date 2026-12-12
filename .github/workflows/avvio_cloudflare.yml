@@ -1,0 +1,44 @@
+name: Pubblica avvio su Cloudflare
+
+# Pubblica il programma che avvia gli aggiornamenti all'ora giusta (cloudflare/avvio) con i suoi
+# orari, e gli passa il token GitHub per avviarli. Segreti del repository:
+# - CLOUDFLARE_API_TOKEN: token Cloudflare con il modello «Edit Cloudflare Workers»;
+# - AVVIO_GITHUB_TOKEN: token GitHub fine-grained, solo questo repository, Actions in lettura e
+#   scrittura (nel Worker diventa il segreto GITHUB_TOKEN).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/basket-stats-analysis-tool-z0mcls]
+    paths: [cloudflare/avvio/**, .github/workflows/avvio_cloudflare.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avvio-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Segreti presenti?
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH: ${{ secrets.AVVIO_GITHUB_TOKEN }}
+        run: |
+          if [ -z "$CF" ] || [ -z "$GH" ]; then
+            echo "::error::Mancano i segreti CLOUDFLARE_API_TOKEN e/o AVVIO_GITHUB_TOKEN (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+      - name: Pubblica il programma con i suoi orari
+        uses: cloudflare/wrangler-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.AVVIO_GITHUB_TOKEN }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          workingDirectory: cloudflare/avvio
+          secrets: |
+            GITHUB_TOKEN
