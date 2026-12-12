@@ -1183,5 +1183,15 @@
 "DREB%: {n}% ({n} a partita)": "DREB%: {n}% ({n} per game)",
 "Opp. OREB%: {n}% ({n} a partita)": "Opp. OREB%: {n}% ({n} per game)",
 "Opp. DREB%: {n}% ({n} a partita)": "Opp. DREB%: {n}% ({n} per game)",
-"box score incompleto": "incomplete box score"
+"box score incompleto": "incomplete box score",
+"Liberi segnati (in attacco): {n} liberi segnati a partita, {n} su {n}; arrivare alla media ({n} a partita) vale circa {n} vittorie su {n} partite": "Free throws made (on offense): {n} free throws made per game, {n} of {n}; reaching the average ({n} per game) is worth about {n} wins in {n} games",
+"Liberi segnati (in attacco): {n}, {n} su {n}; arrivare alla media ({n}) vale circa {n} vittorie su {n} partite": "Free throws made (on offense): {n}, {n} of {n}; reaching the average ({n}) is worth about {n} wins in {n} games",
+"{n}. Liberi segnati (in attacco): {n} liberi segnati a partita, {n} su {n}; arrivare alla media ({n} a partita) vale circa {n} vittorie su {n} partite": "{n}. Free throws made (on offense): {n} free throws made per game, {n} of {n}; reaching the average ({n} per game) is worth about {n} wins in {n} games",
+"{n}. Liberi segnati (in attacco): {n}, {n} su {n}; arrivare alla media ({n}) vale circa {n} vittorie su {n} partite": "{n}. Free throws made (on offense): {n}, {n} of {n}; reaching the average ({n}) is worth about {n} wins in {n} games",
+"Tiri liberi concessi (in difesa): {n} liberi concessi a partita, {n} su {n}; arrivare alla media ({n} a partita) vale circa {n} vittorie su {n} partite": "Free throws allowed (on defense): {n} free throws allowed per game, {n} of {n}; reaching the average ({n} per game) is worth about {n} wins in {n} games",
+"Tiri liberi concessi (in difesa): {n}, {n} su {n}; arrivare alla media ({n}) vale circa {n} vittorie su {n} partite": "Free throws allowed (on defense): {n}, {n} of {n}; reaching the average ({n}) is worth about {n} wins in {n} games",
+"{n}. Tiri liberi concessi (in difesa): {n} liberi concessi a partita, {n} su {n}; arrivare alla media ({n} a partita) vale circa {n} vittorie su {n} partite": "{n}. Free throws allowed (on defense): {n} free throws allowed per game, {n} of {n}; reaching the average ({n} per game) is worth about {n} wins in {n} games",
+"{n}. Tiri liberi concessi (in difesa): {n}, {n} su {n}; arrivare alla media ({n}) vale circa {n} vittorie su {n} partite": "{n}. Free throws allowed (on defense): {n}, {n} of {n}; reaching the average ({n}) is worth about {n} wins in {n} games",
+"Palle perse: {n} a partita contro {n} di media": "Turnovers: {n} per game vs {n} on average",
+"{n}. Palle perse: {n} a partita contro {n} di media": "{n}. Turnovers: {n} per game vs {n} on average"
 }
