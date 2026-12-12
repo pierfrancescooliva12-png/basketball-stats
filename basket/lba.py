@@ -385,7 +385,16 @@ def main(argv=None) -> int:
         conn.close()
         log.info("Serie A %s: %d nomi corretti", args.stagione, n)
         return 0
-    s = aggiorna(conn, client, args.stagione, parse_giornate(args.giornate))
+    try:
+        s = aggiorna(conn, client, args.stagione, parse_giornate(args.giornate))
+    except RuntimeError as e:
+        if not str(e).startswith("Impossibile scaricare"):
+            raise
+        # sito della lega che non risponde nemmeno per l'elenco delle giornate: si riprova al
+        # prossimo aggiornamento senza far fallire l'esito
+        conn.close()
+        log.warning("Serie A: sito della lega non raggiungibile, si riprova al prossimo aggiornamento (%s)", e)
+        return 0
     db.salva_loghi(conn, s["loghi"])
     if args.anagrafica:
         log.info("Serie A: anagrafica e foto di %d giocatori", anagrafica(conn, client, args.anagrafica))

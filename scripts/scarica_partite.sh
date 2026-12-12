@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scarica le partite nuove di tutte le leghe, con i gruppi di leghe in parallelo.
 #
-# Ogni gruppo (LNP, Serie A, coppe europee, femminile e FIBA LiveStats, NCAA) parla con siti diversi
+# Ogni gruppo (LNP, Serie A, coppe europee, femminile e FIBA LiveStats, NCAA, Giappone) parla con siti diversi
 # e lavora su una propria copia del database (basket/unisci_dati.py): in sequenza l'aggiornamento
 # durava 40-70 minuti, in parallelo dura quanto il gruppo più lento (la LNP, con 10" tra le
 # richieste). Alla fine le copie tornano nel database principale; i passi che toccano più leghe
@@ -95,11 +95,13 @@ gruppo_fiba() {
   return $rc
 }
 gruppo_ncaa() { _genius "$NCAA"; }
+gruppo_giappone() { _genius "$GIAPPONE"; }
 
 # ---------------------------------------------------------------- quali gruppi
 
 # i campionati FIBA LiveStats scelti (config.CAMPIONATI_GENIUS): tutti con l'aggiornamento completo
-# o con «fiba», altrimenti quelli indicati; la NCAA (ncaam_*, ncaaw_*) è un gruppo a parte
+# o con «fiba», altrimenti quelli indicati; la NCAA (ncaam_*, ncaaw_*) e il Giappone (B.League e
+# B.ONE, sul sito della lega: circa 4 minuti) sono gruppi a parte
 GENIUS=$(python -c "from basket import config; print(','.join(config.CAMPIONATI_GENIUS))")
 SCELTI=""
 if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,fiba,* ]]; then
@@ -107,11 +109,15 @@ if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,fiba,* ]]; then
 else
   for C in ${GENIUS//,/ }; do if [[ ",$CAMPIONATI," == *",$C,"* ]]; then SCELTI="$SCELTI,$C"; fi; done
 fi
-FIBA=""; NCAA=""
+FIBA=""; NCAA=""; GIAPPONE=""
 for C in ${SCELTI//,/ }; do
-  if [[ "$C" == ncaa* ]]; then NCAA="$NCAA,$C"; else FIBA="$FIBA,$C"; fi
+  case "$C" in
+    ncaa*) NCAA="$NCAA,$C" ;;
+    bleague|bone) GIAPPONE="$GIAPPONE,$C" ;;
+    *) FIBA="$FIBA,$C" ;;
+  esac
 done
-FIBA="${FIBA#,}"; NCAA="${NCAA#,}"
+FIBA="${FIBA#,}"; NCAA="${NCAA#,}"; GIAPPONE="${GIAPPONE#,}"
 
 LBF="no"
 if [ -z "$CAMPIONATI" ] || [[ "$CAMPIONATI" == *lbf* ]]; then LBF="si"; fi
@@ -121,6 +127,7 @@ if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,lba,* ]]; then GRUPPI+=(lba);
 if [ -z "$CAMPIONATI" ] || [[ "$CAMPIONATI" == *euro* ]]; then GRUPPI+=(euro); fi
 if [ "$LBF" = "si" ] || [ -n "$FIBA" ]; then GRUPPI+=(fiba); fi
 if [ -n "$NCAA" ]; then GRUPPI+=(ncaa); fi
+if [ -n "$GIAPPONE" ]; then GRUPPI+=(giappone); fi
 
 # ---------------------------------------------------------------- in parallelo
 
