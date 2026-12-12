@@ -1,5 +1,6 @@
 """Stato condiviso della dashboard: dati in cache, filtri, utente, archivio note."""
 
+import functools
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -84,7 +85,7 @@ def loghi_piccoli(squadre: tuple) -> dict:
                 return sid, brand.miniatura(brand.logo(sid, url.get(sid)))
             except Exception:
                 return sid, None
-        with ThreadPoolExecutor(max_workers=8) as ex:
+        with ThreadPoolExecutor(max_workers=8 if len(mancanti) <= 40 else 24) as ex:
             for sid, uri in ex.map(uno, mancanti):
                 if uri:
                     memo[sid] = uri
@@ -102,6 +103,25 @@ def indice(db_mtime: float, stagione: str) -> pd.DataFrame:
         "p.campionato_id FROM box_squadra b JOIN partite p USING (partita_id) "
         "LEFT JOIN squadre s ON s.squadra_id = b.squadra_id WHERE p.stagione = ?"
         + (" AND NOT " + db.OSPITE_SQL if db.ha_iscritte(conn) else ""), conn, params=(stagione,))
+
+
+def cache_ctx(**opzioni):
+    """``st.cache_data`` per le funzioni che prendono il contesto come primo argomento (``_ctx``, che non
+    entra nella chiave): la chiave tiene conto anche del gruppo di campionati del contesto. La stessa
+    squadra può essere vista in gruppi diversi (la sua conference, quella di chi la studia, un'altra
+    competizione), con medie e posizioni diverse."""
+    def decora(f):
+        @functools.wraps(f)
+        def interna(_ctx, *args, gruppo=None, **kwargs):
+            return f(_ctx, *args, **kwargs)
+        memo = st.cache_data(**opzioni)(interna)
+
+        @functools.wraps(f)
+        def esterna(ctx, *args, **kwargs):
+            return memo(ctx, *args, gruppo=getattr(ctx, "famiglia", None), **kwargs)
+        esterna.clear = memo.clear
+        return esterna
+    return decora
 
 
 # un gruppo di campionati per volta (config.FAMIGLIE): con tutte le leghe insieme la memoria
@@ -192,8 +212,12 @@ def report(db_mtime: float, stagione: str, squadra_id: int, famiglia: str | None
 
 
 @st.cache_data(max_entries=2)
-def partite_df(db_mtime: float, stagione: str) -> pd.DataFrame:
+def partite_df(db_mtime: float, stagione: str, lega: str | None = None) -> pd.DataFrame:
+    """Le partite della stagione con i nomi delle squadre. ``lega``: una lega a conference per intero
+    (config.LEGHE), ogni partita una volta con il codice della lega come campionato."""
     conn = db.connect(config.DB_PATH, readonly=True)
+    if lega:
+        db.lega_intera(conn, lega, config.conferenze(lega))
     cols = {r[1] for r in conn.execute("PRAGMA table_info(calendario)")}
     stream = "c.stream_url" if "stream_url" in cols else "NULL AS stream_url"
     return pd.read_sql_query(

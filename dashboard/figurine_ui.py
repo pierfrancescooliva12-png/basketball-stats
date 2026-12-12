@@ -8,7 +8,7 @@ import streamlit as st
 
 from basket import figurine as FG
 
-from .stato import App, storico
+from .stato import App, cache_ctx, storico
 from .ui import esc, note_html, section, short
 
 # la carta è disegnata su 380 px di larghezza: tutte le misure in cqw (1cqw = 3,8 px)
@@ -130,7 +130,7 @@ def carta(c: dict, squadra: str, i: int = 0, pdf: bool = False) -> str:
             f'<div class="stats">{stats}</div><div class="piede">{esc(c["piede"])}</div></div>')
 
 
-@st.cache_data(show_spinner="Preparo le figurine…", ttl=6 * 3600, max_entries=10)
+@cache_ctx(show_spinner="Preparo le figurine…", ttl=6 * 3600, max_entries=10)
 def _carte(_ctx, mtime: float, stagione: str, sid: int) -> list[dict]:
     return FG.carte(_ctx, storico(mtime), sid)
 

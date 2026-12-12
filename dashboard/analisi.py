@@ -11,14 +11,14 @@ from basket import luoghi
 from basket import report_extra as R
 from basket.report_pdf import slug  # noqa: F401  (riesportato per le pagine)
 
-from .stato import App
+from .stato import App, cache_ctx
 from .ui import (ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge_pos, esc, it, kpis,
                  note_html, num, plot, section, short, short_coppia, show)
 
 
 # ------------------------------------------------------------------ PDF
 
-@st.cache_data(show_spinner="Preparo il PDF post-partita…", max_entries=10)
+@cache_ctx(show_spinner="Preparo il PDF post-partita…", max_entries=10)
 def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: tuple,
               situazioni_json: str = "{}", personalizza_json: str = "{}", lg: str = "it") -> tuple[bytes, list]:
     """(PDF, sezioni trovate): il post-partita con le scelte dello staff (personalizza_json)."""
@@ -30,7 +30,7 @@ def _pdf_post(_ctx, mtime: float, stagione: str, sid: int, pid: str, obiettivi: 
     return pdf, opz.get("_sezioni", [])
 
 
-@st.cache_data(show_spinner=False, max_entries=20)
+@cache_ctx(show_spinner=False, max_entries=20)
 def _pdf_post_sintesi(_ctx, mtime: float, stagione: str, sid: int, pid: str, situazioni_json: str = "{}", lg: str = "it") -> bytes:
     lingua.imposta(lg)
     import json
@@ -64,7 +64,7 @@ def pdf_post_partita_sez(a: App, sid: int, pid: str, personalizza_json: str | No
                      _situazioni_partita(a, sid, pid), personalizza_json, lg=lingua.attiva())
 
 
-@st.cache_data(show_spinner="Preparo il report del giocatore…", max_entries=20)
+@cache_ctx(show_spinner="Preparo il report del giocatore…", max_entries=20)
 def _pdf_giocatore(_ctx, _hist, mtime: float, stagione: str, gid: str, sid: int, lg: str = "it") -> bytes:
     lingua.imposta(lg)
     return R.build_giocatore(_ctx, gid, sid, _hist)
@@ -621,7 +621,7 @@ def ultima_partita(a: App):
               f"post_partita_{slug(r['squadra'])}_{pid}.pdf", "il report post-partita")
 
 
-@st.cache_data(show_spinner="Confronto le chiavi della vigilia con la partita…", max_entries=12)
+@cache_ctx(show_spinner="Confronto le chiavi della vigilia con la partita…", max_entries=12)
 def _verifica(_ctx, mtime: float, stagione: str, sid: int, pid: str):
     from basket import verifica_chiavi as VK
     v = VK.verifica(_ctx, sid, pid)

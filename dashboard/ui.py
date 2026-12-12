@@ -614,6 +614,17 @@ def kpis(items: list[tuple[str, str, str]]):
     st.markdown(f'<div class="kpis">{cards}</div>', unsafe_allow_html=True)
 
 
+def posizioni_nazionali(ctx, squadra_id: int):
+    """Lega a conference (NCAA): le otto voci chiave della squadra con la posizione su tutta la lega."""
+    from basket import nazionale as NZ
+    p = NZ.di_contesto(ctx, squadra_id)
+    if p is None:
+        return
+    section(f"In tutta la {p['nome']}", f"posizione tra le {p['squadre']} squadre, tutte le conference insieme")
+    kpis([(v["etichetta"], f"{v['valore']:.1f}".replace(".", ",") + ("%" if v["etichetta"].endswith("%") else ""),
+           f"{v['posizione']}° su {v['squadre']}") for v in p["voci"]])
+
+
 def leader_cards(cards: list[tuple[str, pd.DataFrame, str, str]]):
     """cards: (titolo, dataframe, colonna valore, formato)"""
     out = []

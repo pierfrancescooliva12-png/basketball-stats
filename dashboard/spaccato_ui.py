@@ -8,7 +8,7 @@ from basket import numeri as N
 from basket import scouting
 from basket import spaccato as S
 
-from .stato import App
+from .stato import App, cache_ctx
 from .ui import badge_pos, esc, kpis, note_html, section, show
 
 SPIEGA = ("Il campione vale per tutti i numeri di questa sezione: KPI, dove spicca, momenti, quintetti, Four "
@@ -23,7 +23,7 @@ def campione(sq: int) -> int | None:
     return S.CAMPIONI[scelta]
 
 
-@st.cache_data(show_spinner="Calcolo lo spaccato della squadra…", max_entries=48)
+@cache_ctx(show_spinner="Calcolo lo spaccato della squadra…", max_entries=48)
 def dati(_ctx, mtime: float, stagione: str, sq: int, n: int | None) -> dict:
     ctx = _ctx
     bs, bg = ctx.bs, ctx.bg
@@ -44,7 +44,7 @@ def dati(_ctx, mtime: float, stagione: str, sq: int, n: int | None) -> dict:
     }
 
 
-@st.cache_data(show_spinner=False, max_entries=24)
+@cache_ctx(show_spinner=False, max_entries=24)
 def andamento(_ctx, mtime: float, stagione: str, sq: int) -> pd.DataFrame:
     return S.andamento_giocatori(_ctx.bg, _ctx.bs, sq)
 

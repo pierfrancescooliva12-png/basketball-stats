@@ -47,7 +47,7 @@ _ATTIVE: ContextVar[Regole] = ContextVar("regole", default=FIBA)
 
 def di_campionato(campionato: str | None) -> Regole:
     """Le regole del campionato (config: ``"regole": "ncaam"``); FIBA se non indicato."""
-    return REGOLE.get((config.CAMPIONATI_GENIUS.get(campionato) or {}).get("regole"), FIBA)
+    return REGOLE.get(config.scheda(campionato).get("regole"), FIBA)
 
 
 def di_squadra(ctx, squadra_id) -> Regole:

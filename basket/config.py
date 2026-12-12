@@ -163,16 +163,43 @@ CATEGORIE = {"ita2": "A2", "ita3_a": "B Nazionale", "ita3_b": "B Nazionale", "lb
 # Leghe divise in conference: nei menu la lega è una sola voce e la conference si sceglie a parte
 LEGHE = {"ncaam": "NCAA MBB (Stati Uniti)", "ncaaw": "NCAA WBB (Stati Uniti)"}
 CATEGORIE |= {c: LEGHE[CAMPIONATI_GENIUS[c]["lega"]] for c in CON_OSPITI}      # le conference insieme
+# La lega intera (tutte le conference insieme, ogni partita una volta sola) è un campionato «virtuale»
+# con il codice della lega: non è in archivio, lo compone db.lega_intera dai tabellini delle conference.
+# Serve alle classifiche e alle graduatorie nazionali; le analisi sulla cronaca restano per conference.
+CAMPIONATI |= LEGHE
+FEMMINILI |= {k for k in LEGHE if any(v.get("lega") == k and v.get("femminile") for v in CAMPIONATI_GENIUS.values())}
+A_TEMPI |= {k for k in LEGHE if any(v.get("lega") == k and v.get("tempi") == 2 for v in CAMPIONATI_GENIUS.values())}
+FUORI_LNP |= set(LEGHE)
 
 
 def lega(campionato_id: str) -> str | None:
-    """La lega a conference di un campionato («ncaam», «ncaaw»); None per gli altri campionati."""
+    """La lega a conference di un campionato («ncaam», «ncaaw»), anche per la lega intera; None per
+    gli altri campionati."""
+    if campionato_id in LEGHE:
+        return campionato_id
     v = CAMPIONATI_GENIUS.get(campionato_id) or {}
     return v.get("lega") if v.get("lega") in LEGHE else None
 
 
+def conferenze(lega_id: str) -> tuple[str, ...]:
+    """I campionati (le conference) di una lega."""
+    return tuple(k for k, v in CAMPIONATI_GENIUS.items() if v.get("lega") == lega_id)
+
+
+def scheda(campionato_id: str) -> dict:
+    """La scheda di un campionato (CAMPIONATI_GENIUS); per la lega intera quella delle sue conference
+    (regole, tempi, femminile). Vuota per gli altri campionati."""
+    if campionato_id in LEGHE:
+        prima = next((v for v in CAMPIONATI_GENIUS.values() if v.get("lega") == campionato_id), {})
+        return {k: v for k, v in prima.items() if k in ("lega", "regole", "tempi", "femminile", "dettagliata")}
+    return CAMPIONATI_GENIUS.get(campionato_id) or {}
+
+
 def conferenza(campionato_id: str) -> str:
-    """Il nome della conference di un campionato NCAA («ACC»); per gli altri il nome del campionato."""
+    """Il nome della conference di un campionato NCAA («ACC»; «Tutte» per la lega intera); per gli
+    altri il nome del campionato."""
+    if campionato_id in LEGHE:
+        return "Tutte"
     codice = str(campionato_id).split("_", 1)[-1]
     if lega(campionato_id) and codice in NCAA_CONFERENZE:
         return NCAA_CONFERENZE[codice][1]

@@ -22,7 +22,12 @@ class Contesto:
         self.stagione = stagione
         self.famiglia = famiglia
         self.aggiunta = None        # (squadra, suo campionato) aggiunta al gruppo: config.famiglia_con
-        if famiglia is not None:
+        # la lega intera (tutte le conference NCAA insieme): solo i tabellini, senza cronaca. Con le
+        # cronache di tutte le partite la memoria del server non basterebbe
+        self.senza_cronaca = famiglia in config.LEGHE
+        if self.senza_cronaca:
+            db.lega_intera(conn, famiglia, config.conferenze(famiglia))
+        elif famiglia is not None:
             camps = config.campionati_famiglia(famiglia)
             db.limita(conn, camps)
             altri = ()
@@ -110,10 +115,14 @@ class Contesto:
     # ---------------------------------------------------------------- cronaca
     @cached_property
     def ev(self) -> pd.DataFrame:
+        if self.senza_cronaca:
+            return pd.DataFrame()
         return P.load_events(self.conn, self.stagione)
 
     @cached_property
     def stints(self) -> pd.DataFrame:
+        if self.senza_cronaca:
+            return P.load_stints(self.conn, self.stagione, base=config.CRONACA_DIR / "_nessuna")
         return P.load_stints(self.conn, self.stagione)
 
     def stints_partita(self, pid: str) -> pd.DataFrame:

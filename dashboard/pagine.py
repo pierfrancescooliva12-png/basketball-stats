@@ -25,6 +25,12 @@ MIE = {"mia-squadra", "sviluppo", "allenamento", "live", "lavagna", "avvisi", "a
 AVVERSARIA = {"scouting", "lavagna-avversaria"}
 # previsioni (anteprima con le probabilità, pronostici e proiezione): solo per l'amministratore
 SOLO_ADMIN = {"anteprima", "proiezione"}
+# lega a conference (NCAA) aperta per intero, «Tutte»: le pagine che restano su tutta la lega (dai
+# tabellini). Le altre lavorano sulla cronaca: scelta una squadra, si aprono sulla sua conference
+NAZIONALI = {"", "home", "chiedi", "guida", "giocatori", "mercato", "classifica", "squadre", "partite",
+             "amministrazione"}
+# pagine su un campionato intero con le previsioni: con «Tutte» passano a una conference
+SOLO_CONFERENCE = {"anteprima", "proiezione"}
 
 
 def admin_vero(utente: dict | None) -> bool:
@@ -52,6 +58,9 @@ def scegli_squadra(a: App, motivo: str):
     note_html(motivo)
     # in ordine alfabetico del nome mostrato (la città), non del nome con lo sponsor
     teams = sorted(a.profile.itertuples(), key=lambda r: short(r.squadra).lower())
+    if len(teams) > 60:         # tutta una lega (NCAA): troppe per una griglia, si sceglie dal filtro
+        note_html("Scegli la squadra dal filtro in alto: puoi scrivere parte del nome.")
+        return
     cols = st.container(key="scegli_squadra").columns(4)
     for i, r in enumerate(teams):
         cols[i % 4].button(short(r.squadra), key=f"pick_{r.squadra_id}", width="stretch",
