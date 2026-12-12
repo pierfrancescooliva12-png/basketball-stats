@@ -355,7 +355,7 @@ def pagina(a: App):
     if not vista:
         st.markdown("**Qualche esempio**")
         cols = st.columns(2)
-        for i, e in enumerate(ESEMPI):
+        for i, e in enumerate(lingua.t(e) for e in ESEMPI):      # in inglese anche la domanda che parte
             if cols[i % 2].button(e, key=f"assistente_es_{i}", width="stretch"):
                 st.session_state["assistente_domanda"] = e
                 st.rerun()
@@ -425,7 +425,7 @@ def riquadro_home(a: App):
                                               "90' con 30' di pick and roll»")
             invia = c2.form_submit_button("Chiedi", type="primary", width="stretch")
         cols = st.columns(3)
-        scelta = next((e for i, e in enumerate(ESEMPI[:3])
+        scelta = next((e for i, e in enumerate(lingua.t(e) for e in ESEMPI[:3])
                        if cols[i].button(e, key=f"assistente_home_es_{i}", width="stretch", type="tertiary")), None)
         domanda = (testo.strip() if invia else "") or scelta
         if domanda:
