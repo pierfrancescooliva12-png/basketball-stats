@@ -179,9 +179,16 @@ class App:
 
 
 @st.cache_resource(max_entries=12)
-def report(db_mtime: float, stagione: str, squadra_id: int):
+def report(db_mtime: float, stagione: str, squadra_id: int, famiglia: str | None = None):
+    """``famiglia``: il gruppo con un'avversaria fuori conference aggiunta (config.famiglia_con), per
+    leggere la squadra come la vede quel gruppo; None = nel suo campionato."""
     from basket import scouting
-    return scouting.build_report(db.connect(config.DB_PATH, readonly=True), squadra_id, stagione)
+    conn = db.connect(config.DB_PATH, readonly=True)
+    if famiglia and "+" in famiglia:
+        camps = config.campionati_famiglia(famiglia)
+        db.limita(conn, camps)
+        db.aggiungi_squadra(conn, camps[0], int(famiglia.split("+")[1]))
+    return scouting.build_report(conn, squadra_id, stagione)
 
 
 @st.cache_data(max_entries=2)

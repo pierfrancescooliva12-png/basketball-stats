@@ -236,6 +236,12 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     cap = Capitoli(capitoli, W)
     el = [_header(r, prossima, S, W, config.STAGIONI.get(ctx.stagione, ctx.stagione)),
           ST.Sommario(W, capitoli), Spacer(1, 8)]
+    if ctx.aggiunta and ctx.aggiunta[0] == squadra_id:
+        # avversaria fuori conference (NCAA): ha tutta la sua stagione, confrontata con la conference di chi la studia
+        el[-1:] = [Spacer(1, 3), Paragraph(
+            f"Avversaria di un'altra conference ({config.conferenza(ctx.aggiunta[1])}): medie e posizioni sono "
+            f"calcolate tra le squadre della {config.conferenza(camp)} più {nome_breve(r.squadra)}.", S["small"]),
+            Spacer(1, 5)]
 
     # ---- 1. la squadra: la visione di squadra sta sempre in una pagina (si riduce se i testi sono lunghi)
     libera = A4[1] - 26 * mm - sum(x.wrap(W, A4[1])[1] for x in el) - 2

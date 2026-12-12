@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 
 from . import config, lingua, scouting
-from .contesto import del_gruppo, open_readonly
+from .contesto import con_avversaria, del_gruppo, open_readonly
 from .report_extra import build_post_partita
 from .report_pdf import build_pdf, slug
 
@@ -354,8 +354,9 @@ def prepare(ctx, sub: dict, adesso: datetime | None = None) -> list[tuple[str, s
         g = st_mia["prossima"]
         if g and not st_mia["in_attesa"]:
             avv_id = g["ospite_id"] if g["casa_id"] == mia_id else g["casa_id"]
-            # un'avversaria fuori conference (NCAA) ha la sua stagione nel gruppo della sua conference
-            suo = ctx if avv_id in set(ctx.bs["squadra_id"]) else del_gruppo(ctx, avv_id, _GRUPPI)
+            # un'avversaria fuori conference (NCAA) si aggiunge al gruppo della squadra con tutta la sua
+            # stagione: il report ha anche probabilità e chiavi della partita rispetto alla squadra
+            suo = con_avversaria(ctx, mia_id, avv_id, _GRUPPI)
             st_avv = stato_squadra(suo, avv_id, adesso)
             avv = ctx.nomi_squadre.get(avv_id, str(avv_id))
             pronta = (not st_avv["in_attesa"] and st_avv["prossima"]

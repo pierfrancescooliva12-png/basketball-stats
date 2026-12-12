@@ -199,8 +199,10 @@ def diretta(a: App, noi, nomi: dict):
         show(pd.DataFrame({"Giorno": vis["giorno"], "Ora": vis["ora"],
                            "Partita": vis["casa"] + " – " + vis["ospite"],
                            "In casa": ["sì" if c == noi else "no" for c in vis["squadra_casa_id"]],
-                           "Diretta": [{"in corso": "in corso", "oggi": "oggi, si apre " + _quando(x.apre - ora),
-                                        "in programma": "si apre " + _quando(x.apre - ora)}.get(x.fase, "")
+                           "Diretta": [({"in corso": "in progress", "oggi": "today, opens " + _quando_en(x.apre - ora),
+                                         "in programma": "opens " + _quando_en(x.apre - ora)} if lingua.inglese() else
+                                        {"in corso": "in corso", "oggi": "oggi, si apre " + _quando(x.apre - ora),
+                                         "in programma": "si apre " + _quando(x.apre - ora)}).get(x.fase, "")
                                        for x in vis.itertuples()]}), voci=[])
     oggi = cal[cal["inizio"].dt.date == ora.date()]
     if not oggi.empty:

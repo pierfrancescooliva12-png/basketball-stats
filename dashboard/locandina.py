@@ -4,7 +4,7 @@ ora e campo. Colori e logo arrivano dal brand di ogni squadra (dal suo logo)."""
 
 import streamlit as st
 
-from basket import brand
+from basket import brand, lingua
 
 from .stato import App, tema_squadra
 from .ui import esc, short
@@ -85,12 +85,19 @@ def quando(data, ora=None) -> str:
         d = pd.Timestamp(str(data)[:10])
     except (ValueError, TypeError):
         return str(data or "")
+    if lingua.inglese():                              # "Tuesday, October 21 · 20:30"
+        return f"{d.day_name()}, {d.month_name()} {d.day}" + (f" · {str(ora)[:5]}" if ora else "")
     testo = f"{GIORNI[d.weekday()]} {d.day} {MESI[d.month - 1]}"
     return testo + (f" · ore {str(ora)[:5]}" if ora else "")
 
 
+def giornata(n) -> str:
+    """«6ª giornata»; in inglese «Round 6»."""
+    return f"Round {n}" if lingua.inglese() else f"{n}ª giornata"
+
+
 def info_partita(ng: dict) -> list[str]:
-    return [f"{ng['giornata']}ª giornata", quando(ng.get("data"), ng.get("ora")), ng.get("palazzetto") or ""]
+    return [giornata(ng["giornata"]), quando(ng.get("data"), ng.get("ora")), ng.get("palazzetto") or ""]
 
 
 def _iniziali(nome: str) -> str:

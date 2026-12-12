@@ -8,7 +8,7 @@ sono nell'indirizzo). Accesso per club configurabile nei secrets di Streamlit.
 
 import streamlit as st
 
-from basket import accesso, config, genere, lingua, scouting
+from basket import accesso, config, genere, lingua, regolamento, scouting
 from dashboard import lingua_ui, pagine
 from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, indice, secrets,
                              stagioni_disponibili, tema_club)
@@ -80,7 +80,14 @@ if "f_stag" not in st.session_state and qp.get("stagione") in stagioni:
 
 barra = st.container()
 # contenitore con chiave: su telefono i filtri stanno su due colonne (dashboard/ui.py)
-f0, f1, f2, f3, f4 = st.container(key="filtri").columns([1, 1.25, 1.6, 1.8, 0.9], vertical_alignment="bottom")
+# (una lega a conference, come la NCAA, ha accanto al campionato la scelta della conference)
+_lega_prima = config.lega(st.session_state.get("f_camp") or "")
+if _lega_prima:
+    f0, f1, fc, f2, f3, f4 = st.container(key="filtri").columns([0.95, 1.2, 1.0, 1.5, 1.7, 0.9],
+                                                                vertical_alignment="bottom")
+else:
+    f0, f1, f2, f3, f4 = st.container(key="filtri").columns([1, 1.25, 1.6, 1.8, 0.9], vertical_alignment="bottom")
+    fc = f1
 stagione = f0.selectbox("Stagione", stagioni, format_func=config.STAGIONI.get, key="f_stag")
 # le squadre della stagione con il loro campionato (senza caricare le analisi): le analisi si
 # aprono dopo, solo per il gruppo di campionati di quello scelto (config.FAMIGLIE)
@@ -116,10 +123,16 @@ if mia_camp is not None:
     _pc = ind.drop_duplicates("squadra_id").set_index("squadra_id")["campionato_id"]
     for _sid in competizioni.collegate(ind.drop_duplicates("squadra_id"), mia_id):
         mie_camp.setdefault(_pc[_sid], _sid)
+mia_lega = config.lega(mia_camp) if mia_camp is not None else None
 if club_fisso:
-    camp_disp = [c for c in camp_disp if c in mie_camp]
-if (club_fisso and st.session_state.get("f_camp") not in mie_camp) or \
-        (mia_camp is not None and pagina in ("", "home") and entrata):
+    # una lega a conference (NCAA): il club può aprire anche le altre conference della sua lega
+    camp_disp = [c for c in camp_disp if c in mie_camp or (mia_lega and config.lega(c) == mia_lega)]
+if (club_fisso and (st.session_state.get("f_camp") not in camp_disp
+                    or (pagina in pagine.MIE and st.session_state.get("f_camp") not in mie_camp))) or \
+        (mia_camp is not None and pagina in ("", "home") and entrata) or \
+        (mia_lega and pagina in pagine.AVVERSARIA and entrata and not esplicita
+         and config.lega(st.session_state.get("f_camp")) == mia_lega):
+    # anche lo scouting si riapre sulla conference della propria squadra (e sulla prossima avversaria)
     st.session_state["f_camp"] = mia_camp
 if st.session_state.get("f_camp") not in camp_disp:
     camp_default = camp_disp[0]
@@ -128,23 +141,68 @@ if st.session_state.get("f_camp") not in camp_disp:
     elif utente.get("squadra_id") in set(ind["squadra_id"]):
         camp_default = ind.loc[ind["squadra_id"] == utente["squadra_id"], "campionato_id"].iloc[0]
     st.session_state["f_camp"] = camp_default
-camp = f1.selectbox("Campionato", camp_disp, format_func=lambda c: config.CAMPIONATI[c],
-                    key="f_camp", disabled=club_fisso and len(camp_disp) < 2,
-                    help=("Le competizioni della tua squadra: ogni report è confrontato con la media della sua lega."
-                          if club_fisso and len(camp_disp) > 1 else
-                          "Il campionato della tua squadra." if club_fisso else None))
+# Campionato: le leghe a conference (NCAA MBB, NCAA WBB) sono una voce sola, la conference si sceglie
+# accanto. «f_camp» resta il campionato vero (la conference); i due menu lo leggono e lo cambiano.
+if config.lega(st.session_state["f_camp"]) != _lega_prima:
+    st.rerun()                                  # le colonne dei filtri seguono la lega scelta
+
+
+def _voce(c: str) -> str:
+    return config.lega(c) or c
+
+
+def _cambia_voce(disponibili: list, mio):
+    v = st.session_state["f_voce"]
+    if v in config.LEGHE:
+        conf = [c for c in disponibili if config.lega(c) == v]
+        ricordata = st.session_state.get(f"f_conf_{v}")
+        st.session_state["f_camp"] = (mio if mio in conf else ricordata if ricordata in conf else conf[0])
+    else:
+        st.session_state["f_camp"] = v
+    st.session_state["_scelta"] = True
+
+
+def _cambia_conferenza():
+    st.session_state["f_camp"] = st.session_state["f_conf"]
+    st.session_state[f"f_conf_{config.lega(st.session_state['f_conf'])}"] = st.session_state["f_conf"]
+    st.session_state["_scelta"] = True
+
+
+voci = list(dict.fromkeys(_voce(c) for c in camp_disp))
+st.session_state["f_voce"] = _voce(st.session_state["f_camp"])
+f1.selectbox("Campionato", voci, format_func=lambda v: config.LEGHE.get(v) or config.CAMPIONATI[v],
+             key="f_voce", disabled=club_fisso and len(voci) < 2, on_change=_cambia_voce,
+             args=(camp_disp, mia_camp),
+             help=("Le competizioni della tua squadra: ogni report è confrontato con la media della sua lega."
+                   if club_fisso and len(voci) > 1 else
+                   "Il campionato della tua squadra." if club_fisso else None))
+camp = st.session_state["f_camp"]
+if config.lega(camp):
+    conferenze = sorted((c for c in camp_disp if config.lega(c) == config.lega(camp)), key=config.conferenza)
+    st.session_state["f_conf"] = camp
+    fc.selectbox("Conference", conferenze, format_func=config.conferenza, key="f_conf",
+                 on_change=_cambia_conferenza,
+                 help=("Classifiche, medie e graduatorie sono quelle della conference scelta. "
+                       + ("Di base è quella della tua squadra." if club_fisso else "")).strip())
 if camp in mie_camp and mie_camp[camp] != mia_id:      # la squadra del club nell'altra competizione
     mia_id = mie_camp[camp]
     utente = {**utente, "squadra_id": mia_id}
-ctx = contesto(mtime, stagione, config.famiglia(camp))
-bs = ctx.bs
 genere.imposta(camp in config.FEMMINILI)        # testi al femminile per i campionati LBF
-if lingua.inglese():                            # nomi di squadre e giocatori: restano com'è
-    lingua.imposta_nomi(lingua.nomi_del_contesto(ctx, ind.loc[ind["campionato_id"] == camp, "squadra_id"]))
-players = ctx.players[ctx.players["campionato_id"] == camp]
-profile = ctx.profile[ctx.profile["campionato_id"] == camp]
-squadre = profile.sort_values("squadra")
-sq_names = dict(zip(squadre["squadra_id"], squadre["squadra"]))
+regolamento.imposta(camp)                        # cronometro di tiro e tempi del campionato (NCAA maschile)
+
+
+def _apri(famiglia: str):
+    """Il contesto del gruppo con le tabelle del campionato scelto."""
+    c = contesto(mtime, stagione, famiglia)
+    pl = c.players[c.players["campionato_id"] == camp]
+    pr = c.profile[c.profile["campionato_id"] == camp]
+    if lingua.inglese():                        # nomi di squadre e giocatori: restano com'è
+        lingua.imposta_nomi(lingua.nomi_del_contesto(c, pr["squadra_id"]))
+    ordinate = pr.sort_values("squadra")
+    return c, c.bs, pl, pr, dict(zip(ordinate["squadra_id"], ordinate["squadra"]))
+
+
+ctx, bs, players, profile, sq_names = _apri(config.famiglia(camp))
 opzioni_sq = [None] + list(sq_names)
 if "f_sq" not in st.session_state and qp.get("squadra"):
     try:
@@ -158,6 +216,7 @@ if st.session_state.get("f_sq") not in opzioni_sq:
 # - scouting e lavagna dell'avversaria: la propria squadra è fissa, il filtro diventa
 #   "Avversaria" (senza la propria squadra) e si apre sulla prossima avversaria
 mia_ok = mia_id in sq_names
+fuori: dict = {}          # avversarie fuori conference (NCAA) che si possono scegliere nello scouting
 solo_mia = mia_ok and pagina in pagine.MIE
 su_avversaria = mia_ok and pagina in pagine.AVVERSARIA
 etichetta_sq, aiuto_sq = "Squadra", None
@@ -167,8 +226,20 @@ if solo_mia:
 elif su_avversaria:
     ng = ctx.next_game(mia_id)
     avv = (ng["ospite_id"] if ng["casa_id"] == mia_id else ng["casa_id"]) if ng else None
-    avv = avv if avv in sq_names else None
-    opzioni_sq = ([] if avv is not None else [None]) + [s for s in sq_names if s != mia_id]
+    # lega a conference (NCAA): anche le avversarie di calendario delle altre conference. Scelta una di
+    # loro, il gruppo si riapre con quella squadra aggiunta alla conference (tutta la sua stagione)
+    if config.lega(camp):
+        _altre = ind[ind["campionato_id"].map(config.lega) == config.lega(camp)].drop_duplicates("squadra_id")
+        _altre = _altre[~_altre["squadra_id"].isin(sq_names)].set_index("squadra_id")
+        for _casa, _osp in ctx.conn.execute(
+                "SELECT squadra_casa_id, squadra_ospite_id FROM calendario WHERE stagione = ? AND campionato_id = ? "
+                "AND (squadra_casa_id = ? OR squadra_ospite_id = ?) ORDER BY data, ora",
+                (stagione, camp, int(mia_id), int(mia_id))):
+            _s = _osp if _casa == mia_id else _casa
+            if _s in _altre.index and _s not in fuori:
+                fuori[_s] = f"{_altre.loc[_s, 'squadra']} · {config.conferenza(_altre.loc[_s, 'campionato_id'])}"
+    avv = avv if avv in sq_names or avv in fuori else None
+    opzioni_sq = ([] if avv is not None else [None]) + [s for s in sq_names if s != mia_id] + list(fuori)
     if st.session_state.get("f_sq") not in opzioni_sq or (entrata and not esplicita):
         st.session_state["f_sq"] = avv if avv is not None else opzioni_sq[0]
     etichetta_sq = "Avversaria"
@@ -176,7 +247,9 @@ elif su_avversaria:
                 "Di base è la prossima.")
 sq = f2.selectbox(etichetta_sq, opzioni_sq, key="f_sq", disabled=solo_mia, help=aiuto_sq,
                   format_func=lambda s: "Tutte" if s is None else
-                  sq_names[s] + (" · prossima" if su_avversaria and s == avv else ""))
+                  (fuori.get(s) or sq_names[s]) + (" · prossima" if su_avversaria and s == avv else ""))
+if sq in fuori:
+    ctx, bs, players, profile, sq_names = _apri(config.famiglia_con(camp, sq))
 pool = (players if sq is None else players[players["squadra_id"] == sq]).sort_values("giocatore")
 g_names = {(r.giocatore_id, r.squadra_id): f"{r.giocatore} ({r.squadra})"
            for r in pool.itertuples()}

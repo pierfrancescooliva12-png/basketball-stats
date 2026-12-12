@@ -29,6 +29,7 @@ from datetime import date
 import pandas as pd
 
 from . import limiti as L
+from . import lingua
 
 # Scelti con il banco di prova (basket/prova_assistente.py): Haiku 5.5 a effort medium supera le
 # domande tipiche quanto Sonnet 5.5 a circa un ventesimo del costo (≈ 0,1 centesimi a domanda).
@@ -392,6 +393,12 @@ def _strumenti(admin: bool = False) -> list[dict]:
     ]
 
 
+_LINGUA_RISPOSTA = {"it": "Rispondi in italiano",
+                    "en": "L'utente usa la piattaforma in inglese: rispondi sempre in inglese (anche titoli di "
+                          "grafici e tabelle)"}
+_DECIMALI = {"it": "Decimali con la virgola.", "en": "Decimali con il punto."}
+
+
 def sistema(contesto: str, guida: str = "", admin: bool = False) -> str:
     """Istruzioni del modello (stabili per club e stagione, così restano in cache)."""
     elenco = "\n".join(f"- {k}: {t} — {d}" for k, (t, d) in pagine(admin).items())
@@ -426,8 +433,8 @@ sotto la risposta.
 Come rispondi:
 - Usa solo i numeri restituiti dalle funzioni. Se un dato non c'è, dillo; non stimare e non inventare.
 - Prima di leggere i dati di una squadra o di un giocatore nominati, usa «cerca» per trovarne l'id.
-- Rispondi in italiano, breve e ordinato: prima il dato chiesto, poi il contesto utile (posizione nel \
-campionato, media del campionato, numero di partite). Decimali con la virgola.
+""" + f"- {_LINGUA_RISPOSTA[lingua.attiva()]}" + """, breve e ordinato: prima il dato chiesto, poi il contesto utile \
+(posizione nel campionato, media del campionato, numero di partite). """ + _DECIMALI[lingua.attiva()] + """
 - Solo statistiche: niente giudizi qualitativi (forte, debole, bravo, scarso, preoccupante…) e niente \
 indicazioni tattiche o consigli su come giocare o difendere. Puoi dire «sopra/sotto la media», \
 «3° su 18», «più alto della squadra».

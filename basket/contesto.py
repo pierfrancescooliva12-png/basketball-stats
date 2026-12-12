@@ -21,19 +21,28 @@ class Contesto:
         self.conn = conn
         self.stagione = stagione
         self.famiglia = famiglia
+        self.aggiunta = None        # (squadra, suo campionato) aggiunta al gruppo: config.famiglia_con
         if famiglia is not None:
-            db.limita(conn, config.campionati_famiglia(famiglia))
-            self._cronache_a_richiesta()
+            camps = config.campionati_famiglia(famiglia)
+            db.limita(conn, camps)
+            altri = ()
+            if "+" in famiglia and len(camps) == 1 and camps[0] in config.CON_OSPITI:
+                sid = int(famiglia.split("+")[1])
+                suo = db.aggiungi_squadra(conn, camps[0], sid)
+                if suo is not None:
+                    self.aggiunta, altri = (sid, suo), (suo,)
+            self._cronache_a_richiesta(altri)
         else:
             # senza gruppo: tutti i campionati tranne le conference NCAA, che si aprono solo con il
             # loro gruppo (del_gruppo). «previsioni» resta la tabella vera: il registro delle
             # previsioni si scrive con questa connessione
             db.senza_campionati_con_ospiti(conn, senza=("previsioni",))
 
-    def _cronache_a_richiesta(self) -> None:
+    def _cronache_a_richiesta(self, altri: tuple = ()) -> None:
         """Le cronache che la piattaforma non scarica all'avvio (config.CRONACHE_A_RICHIESTA) si
-        prendono dallo spazio dati la prima volta che si apre il gruppo."""
-        camps = set(config.campionati_famiglia(self.famiglia)) & set(config.CRONACHE_A_RICHIESTA)
+        prendono dallo spazio dati la prima volta che si apre il gruppo (``altri``: il campionato
+        della squadra aggiunta)."""
+        camps = (set(config.campionati_famiglia(self.famiglia)) | set(altri)) & set(config.CRONACHE_A_RICHIESTA)
         if not camps:
             return
         try:
@@ -401,3 +410,23 @@ def del_gruppo(ctx: Contesto, squadra_id: int, aperti: dict | None = None) -> Co
             aperti.pop(next(iter(aperti)))
         aperti[fam] = Contesto(db.connect(config.DB_PATH, readonly=True), ctx.stagione, fam)
     return aperti[fam]
+
+
+def con_avversaria(ctx: Contesto, squadra_id: int, avversaria_id: int, aperti: dict | None = None) -> Contesto:
+    """Il contesto in cui studiare un'avversaria della squadra: ``ctx`` se è iscritta allo stesso
+    campionato; se è di un'altra conference (NCAA), il gruppo della squadra con l'avversaria aggiunta
+    (tutta la sua stagione, confrontata con la conference di chi la studia). Un'avversaria senza un
+    suo campionato in archivio resta ospite: si rende ``ctx``. ``aperti``: i gruppi già aperti."""
+    if int(avversaria_id) in set(ctx.bs["squadra_id"]):
+        return ctx
+    r = ctx.conn.execute("SELECT campionato_id FROM main.iscritte WHERE squadra_id = ? AND stagione = ?",
+                         (int(squadra_id), ctx.stagione)).fetchone() if db.ha_iscritte(ctx.conn) else None
+    if r is None or r[0] not in config.CON_OSPITI:
+        return ctx
+    fam = config.famiglia_con(r[0], avversaria_id)
+    aperti = aperti if aperti is not None else {}
+    if fam not in aperti:
+        while len(aperti) >= 2:                      # memoria: al massimo due gruppi aperti
+            aperti.pop(next(iter(aperti)))
+        aperti[fam] = Contesto(db.connect(config.DB_PATH, readonly=True), ctx.stagione, fam)
+    return aperti[fam] if aperti[fam].aggiunta else ctx

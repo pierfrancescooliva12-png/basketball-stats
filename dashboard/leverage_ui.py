@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from basket import leverage as L
+from basket import lingua
 from basket.glossario import G
 
 from .stato import App
@@ -69,7 +70,7 @@ def partita(a: App, pid: str, casa: str, ospite: str):
              colori={"Leverage": True}, voci=[G["leverage"]])
     if not m.empty:
         show(pd.DataFrame({"Minuto": [f"{r.secondi // 60}'{r.secondi % 60:02d}" for r in m.itertuples()],
-                           "Squadra": m["squadra_id"].map(sq), "Giocatore": m["giocatore_id"].map(nomi).fillna("squadra"),
+                           "Squadra": m["squadra_id"].map(sq), "Giocatore": m["giocatore_id"].map(nomi).fillna(lingua.t("squadra")),
                            "Azione": m["azione"], "Punteggio": [f"{int(x)}-{int(y)}" for x, y in m[["punti_casa", "punti_ospite"]].values],
                            "Leverage": m["leverage"]}), voci=[])
 

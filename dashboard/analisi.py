@@ -533,10 +533,12 @@ def _fasi_tiro_secondi(a: App, sid: int, concessi: bool):
                                   "%{customdata[3]:.2f} su %{customdata[0]} tiri<extra></extra>")
     fig.add_scatter(x=x, y=t["lega_punti_tiro_3s"], mode="lines", line=dict(color=TESTO, width=2, dash="dot"),
                     showlegend=False, row=2, col=1, hovertemplate="campionato %{y:.2f}<extra></extra>")
-    for confine in (15.5, 7.5):                  # dopo le tracce: i tre blocchi da 8 secondi, 24-16, 15-8, 7-0
+    from basket import regolamento
+    reg = regolamento.di_campionato(a.camp)       # dopo le tracce: i tre blocchi (24-16, 15-8, 7-0 con i 24")
+    for confine in (reg.cronometro - reg.blocco - 0.5, reg.cronometro - 2 * reg.blocco - 0.5):
         fig.add_vline(x=confine, line=dict(color=GRIGIO, width=1, dash="dash"), row="all", col=1)
-    fig.update_xaxes(autorange="reversed", dtick=2, title_text="secondi sul cronometro dei 24", row=2, col=1,
-                     showgrid=False)
+    fig.update_xaxes(autorange="reversed", dtick=2, title_text=regolamento.prima("secondi sul cronometro dei 24"),
+                     row=2, col=1, showgrid=False)
     fig.update_xaxes(autorange="reversed", dtick=2, showgrid=False, row=1, col=1)
     fig.update_yaxes(ticksuffix="%", showgrid=True, gridcolor=SUPERFICIE, row=1, col=1)
     fig.update_yaxes(showgrid=True, gridcolor=SUPERFICIE, row=2, col=1)

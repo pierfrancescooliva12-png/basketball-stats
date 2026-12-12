@@ -9,7 +9,7 @@ import streamlit as st
 
 from basket import analysis as A
 from basket import approfondimenti as X
-from basket import lingua
+from basket import config, lingua
 from basket import scouting
 from basket import views as V
 from basket.glossario import G
@@ -433,16 +433,22 @@ def render_scouting(a: App):
     if sq is None:
         st.info("Seleziona una squadra nel filtro in alto per il report di scouting.")
     else:
-        r = report(mtime, a.stagione, sq)
+        r = report(mtime, a.stagione, sq, a.ctx.famiglia if a.ctx.aggiunta else None)
         pf = profile[profile["squadra_id"] == sq].iloc[0]
         st.markdown(
             f'<div class="hero" style="padding:16px 20px">{COURT_SVG}<div class="eyebrow">'
             f'Report di scouting · {esc(r.campionato)}</div><div class="title" '
             f'style="font-size:2rem">{esc(r.squadra)}</div><div class="meta">Record '
-            f'{esc(r.record)} · {r.posizione}° posto'
+            f'{esc(r.record)}' + (f' · {r.posizione}° posto' if r.posizione else "")
             + (f' · prossima: {esc(it(r.prossima))}' if r.prossima else "")
             + _contro_di_voi(a, sq) + '</div></div>',
             unsafe_allow_html=True)
+        if a.ctx.aggiunta and a.ctx.aggiunta[0] == sq:
+            # avversaria fuori conference (NCAA): tutta la sua stagione, confrontata con la conference del club
+            from basket.nomi import nome_breve
+            note_html(f"Avversaria di un'altra conference ({config.conferenza(a.ctx.aggiunta[1])}): medie e "
+                      f"posizioni sono calcolate tra le squadre della {config.conferenza(a.camp)} più "
+                      f"{nome_breve(r.squadra)}.")
         from . import lavagna_ui
         from .nuove import _pdf, note_json, situazioni_json
         from basket.report_pdf import slug
@@ -536,7 +542,7 @@ def render_scouting(a: App):
 
 def scouting_coda(a: App):
     """Ultime partite, casa/trasferta e profilo completo: negli approfondimenti dello Scouting."""
-    r = report(a.mtime, a.stagione, a.sq)
+    r = report(a.mtime, a.stagione, a.sq, a.ctx.famiglia if a.ctx.aggiunta else None)
     c1, c2 = st.columns(2)
     with c1:
         section("Ultime 5 partite")

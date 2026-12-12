@@ -19,7 +19,7 @@ from reportlab.platypus import KeepInFrame, KeepTogether, Paragraph, SimpleDocTe
 from . import analysis as A
 from . import approfondimenti as X
 from . import avvisi as AV
-from . import config, mercato, scouting
+from . import config, lingua, mercato, scouting
 from . import genere
 from . import numeri as N
 from .contesto import Contesto, open_readonly
@@ -565,10 +565,12 @@ def build_post_partita(ctx: Contesto, squadra_id: int, partita_id: str | None = 
     # 4. il tiro nelle fasi dell'azione, con i «di cui»
     fasce = FT.fasce_partita(ctx, squadra_id, partita_id)
     if fasce:
-        quota = [(f["nome"].replace(" azione", ""), f["sotto"], f["partita"]["quota"], f["media"]["quota"])
-                 for f in fasce]
-        punti = [(f["nome"].replace(" azione", ""), f["sotto"], f["partita"]["punti_tiro"],
-                  f["media"]["punti_tiro"]) for f in fasce]
+        # in inglese «Metà» da solo diventerebbe «Half»: i nomi corti delle fasi si scrivono qui
+        corti = {"Inizio azione": "Early", "Metà azione": "Mid", "Fine azione": "Late"} if lingua.inglese() else {}
+        nomi = [corti.get(f["nome"], f["nome"].replace(" azione", "")) for f in fasce]
+        quota = [(n, f["sotto"], f["partita"]["quota"], f["media"]["quota"]) for n, f in zip(nomi, fasce, strict=True)]
+        punti = [(n, f["sotto"], f["partita"]["punti_tiro"], f["media"]["punti_tiro"])
+                 for n, f in zip(nomi, fasce, strict=True)]
         el += [Paragraph("Il tiro nelle fasi dell'azione · partita contro media stagionale", S["h2"]),
                _affianca(GR.fasi_partita(quota, W * 0.5 - 2 * mm, "Quota dei tiri", suffisso="%", altezza=32 * mm),
                          GR.fasi_partita(punti, W * 0.5 - 2 * mm, "Punti per tiro", decimali=2, altezza=32 * mm),

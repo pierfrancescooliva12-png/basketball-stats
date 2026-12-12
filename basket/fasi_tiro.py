@@ -1,5 +1,7 @@
 """Tiro per fase dell'azione in tre blocchi di 8 secondi, come sul cronometro dei 24 (24-16, 15-8, 7-0), e dopo un
-rimbalzo offensivo, per una squadra rispetto al campionato (i suoi tiri e quelli concessi).
+rimbalzo offensivo, per una squadra rispetto al campionato (i suoi tiri e quelli concessi). Dove il cronometro
+di tiro è di 30 secondi (basket.regolamento) i blocchi sono da 10 secondi: le chiavi delle fasi restano le
+stesse e le scritte si adattano quando entrano nel report o nella pagina.
 
 I secondi si contano dall'inizio del possesso ricostruito dalla cronaca, tolta la rimessa dopo un
 canestro (vedi pbp.RITARDO_RIMESSA), e i tiri oltre i 24 secondi stimati non si classificano (il cronometro dei 24"
@@ -9,6 +11,7 @@ nella stessa fase è la lettura più solida.
 
 import pandas as pd
 
+from . import regolamento
 from .pbp import FASI_TIRO
 
 ORDINE = [f for f, _, _ in FASI_TIRO]
@@ -45,7 +48,8 @@ def tabella(ctx, sid: int, camp: str) -> pd.DataFrame:
 
 
 def tabella_secondi(ctx, sid: int, camp: str, concessi: bool = False) -> pd.DataFrame:
-    """Vista secondo per secondo della prima occasione (solo piattaforma): una riga per secondo 0..24 con
+    """Vista secondo per secondo della prima occasione (solo piattaforma): una riga per secondo 0..24 (0..30
+    dove il cronometro di tiro è di 30 secondi) con
     tiri a partita, quota, canestri, % dal campo, punti per tiro (anche media mobile su 3 secondi, più
     stabile con pochi tiri) e le stesse voci del campionato. Vuota se mancano i dati."""
     f = ctx.fasi_tiro
@@ -58,7 +62,8 @@ def tabella_secondi(ctx, sid: int, camp: str, concessi: bool = False) -> pd.Data
     lg = f["sec_lega"][f["sec_lega"]["campionato_id"] == camp].set_index("secondo")
     base = f["attacco"] if not concessi else f["difesa"]
     partite = max(int(base[(base["squadra_id"] == sid) & (base["campionato_id"] == camp)]["partite"].max()), 1)
-    out = pd.DataFrame({"secondo": range(0, 25)})
+    reg = regolamento.di_campionato(camp)
+    out = pd.DataFrame({"secondo": range(0, reg.cronometro + 1)})
     a = a.set_index("secondo")
     for c in ("fga", "fgm", "fg3a", "fg3m", "quota", "fg_pct", "punti_tiro"):
         out[c] = out["secondo"].map(a[c])
@@ -70,10 +75,12 @@ def tabella_secondi(ctx, sid: int, camp: str, concessi: bool = False) -> pd.Data
     out["punti_tiro_3s"] = ((2 * finestra["fgm"] + finestra["fg3m"]) / finestra["fga"]).where(finestra["fga"] > 0)
     for c in ("quota", "fg_pct", "punti_tiro"):
         out["lega_" + c] = out["secondo"].map(lg[c]) if not lg.empty else float("nan")
-    lf = lg.reindex(range(0, 25))[["fga", "fgm", "fg3m"]].fillna(0).rolling(3, center=True, min_periods=1).sum()
+    lf = (lg.reindex(range(0, reg.cronometro + 1))[["fga", "fgm", "fg3m"]].fillna(0)
+          .rolling(3, center=True, min_periods=1).sum())
     out["lega_punti_tiro_3s"] = ((2 * lf["fgm"] + lf["fg3m"]) / lf["fga"]).where(lf["fga"] > 0).values
-    out["cronometro"] = 24 - out["secondo"]
-    out["fase"] = pd.cut(out["secondo"], [-1, 7, 15, 99], labels=["0-8", "8-16", "16-24"]).astype(str)
+    out["cronometro"] = reg.cronometro - out["secondo"]
+    out["fase"] = pd.cut(out["secondo"], [-1, reg.blocco - 1, 2 * reg.blocco - 1, 99],
+                         labels=["0-8", "8-16", "16-24"]).astype(str)
     out["partite"] = partite
     return out
 

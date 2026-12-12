@@ -41,12 +41,12 @@ def test_conference_in_configurazione():
     assert ncaa._campionato("ncaaw", 47) == "ncaaw_summit" and ncaa._campionato("ncaam", 49) == "ncaam_summit"
     assert ncaa._campionato("ncaam", 47) is None
     assert G.squadra_id("ncaam", "Duke Blue Devils") != G.squadra_id("ncaaw", "Duke Blue Devils")
-    assert config.categoria("ncaaw_acc") == "NCAA femminile (Stati Uniti)"
-    assert config.CAMPIONATI["ncaam_acc"] == "NCAA ACC (Stati Uniti)"
+    assert config.categoria("ncaaw_acc") == "NCAA WBB (Stati Uniti)"
+    assert config.CAMPIONATI["ncaam_acc"] == "NCAA MBB · ACC (Stati Uniti)"
     assert config.famiglia("ncaam_acc") == "ncaam_acc" != config.famiglia("ncaam_sec")
     # due tempi da 20 minuti, una sola categoria di mercato per tutte le conference
     assert "ncaam_acc" in config.A_TEMPI and "lba" not in config.A_TEMPI
-    assert config.categoria("ncaam_acc") == config.categoria("ncaam_sec") == "NCAA (Stati Uniti)"
+    assert config.categoria("ncaam_acc") == config.categoria("ncaam_sec") == "NCAA MBB (Stati Uniti)"
     assert config.CRONACHE_A_RICHIESTA == config.CON_OSPITI
     assert ncaa.anno("x2627") == 2027
 
@@ -264,3 +264,54 @@ def test_senza_iscritte_nessun_ospite(tmp_path):
     assert not db.ha_iscritte(conn) and db.ospiti(conn) == set()
     df = pd.DataFrame({"stagione": ["x2627"], "campionato_id": ["lba"], "squadra_id": [1]})
     assert A._senza_ospiti(df, conn, "x2627") is df
+
+
+def test_avversaria_fuori_conference_aggiunta_al_gruppo(tmp_path):
+    """Lo scouting di un'avversaria di un'altra conference: entra nel gruppo di chi la studia con tutta la
+    sua stagione, senza doppioni e senza posto in classifica."""
+    conn = db.connect(tmp_path / "prova.sqlite")
+    partite = [("ncaam_acc", 10, 1, 2), ("ncaam_acc", 20, 1, 3),            # 20: ACC contro America East
+               ("ncaam_aeast", 20, 1, 3), ("ncaam_aeast", 30, 3, 4), ("ncaam_aeast", 40, 5, 3),
+               ("ncaam_aeast", 50, 4, 6)]
+    for camp in ("ncaam_acc", "ncaam_aeast"):
+        db.upsert_campionato(conn, camp, "x2627", camp)
+    for sq, camp in ((1, "ncaam_acc"), (2, "ncaam_acc"), (3, "ncaam_aeast"), (4, "ncaam_aeast"),
+                     (5, "ncaam_sec"), (6, "ncaam_sec")):
+        db.upsert_squadra(conn, sq, f"Squadra {sq}", camp, "x2627")
+    for camp, n, casa, osp in partite:
+        pid = f"x2627_{camp}_{n}"
+        conn.execute("INSERT INTO partite (partita_id, gameid, campionato_id, stagione, giornata, data, "
+                     "squadra_casa_id, squadra_ospite_id, punti_casa, punti_ospite) VALUES (?,?,?,?,1,'2026-11-10',?,?,70,60)",
+                     (pid, f"{camp}_{n}", camp, "x2627", casa, osp))
+        conn.execute("INSERT INTO calendario (partita_id, gameid, campionato_id, stagione, giornata, data, "
+                     "squadra_casa_id, squadra_ospite_id) VALUES (?,?,?,?,1,'2026-11-10',?,?)",
+                     (pid, f"{camp}_{n}", camp, "x2627", casa, osp))
+        for sq, avv, c, pt, sub in ((casa, osp, 1, 70, 60), (osp, casa, 0, 60, 70)):
+            conn.execute("INSERT INTO box_squadra (partita_id, squadra_id, avversario_id, casa, punti, punti_subiti) "
+                         "VALUES (?,?,?,?,?,?)", (pid, sq, avv, c, pt, sub))
+    db.salva_iscritte(conn, "ncaam_acc", "x2627", [1, 2])
+    db.salva_iscritte(conn, "ncaam_aeast", "x2627", [3, 4])
+    conn.commit()
+
+    def aperta():
+        return db.limita(db.connect(tmp_path / "prova.sqlite", readonly=True), ["ncaam_acc"])
+
+    c = aperta()
+    assert db.squadra_aggiunta(c) is None and db.aggiungi_squadra(c, "ncaam_acc", 2) is None      # già iscritta
+    assert db.aggiungi_squadra(c, "ncaam_acc", 6) is None                                         # senza conference
+    assert db.aggiungi_squadra(c, "ncaam_acc", 3) == "ncaam_aeast" and db.squadra_aggiunta(c) == (3, "ncaam_acc")
+    # le partite della ACC più quelle della squadra aggiunta nell'altra conference: la 20 una volta sola
+    ids = sorted(r[0] for r in c.execute("SELECT partita_id FROM partite"))
+    assert ids == ["x2627_ncaam_acc_10", "x2627_ncaam_acc_20", "x2627_ncaam_aeast_30", "x2627_ncaam_aeast_40"]
+    assert {r[0] for r in c.execute("SELECT campionato_id FROM partite")} == {"ncaam_acc"}
+    assert sorted(r[0] for r in c.execute("SELECT partita_id FROM calendario")) == ids
+    assert c.execute("SELECT COUNT(*) FROM box_squadra").fetchone()[0] == 8
+    # la squadra aggiunta è iscritta, le sue avversarie delle altre conference restano ospiti
+    assert {q for _, _, q in db.ospiti(c, "x2627")} == {4, 5}
+    bs = A.load_box_squadra(c, "x2627")
+    assert bs.groupby("squadra_id").size().to_dict() == {1: 2, 2: 1, 3: 3}
+    # una connessione nuova non ne risente
+    assert {q for _, _, q in db.ospiti(aperta(), "x2627")} == {3}
+    assert config.campionati_famiglia(config.famiglia_con("ncaam_acc", 3)) == ("ncaam_acc",)
+    assert config.lega("ncaam_acc") == "ncaam" and config.lega("lba") is None
+    assert config.conferenza("ncaaw_bigeast") == "Big East"

@@ -117,3 +117,25 @@ def test_componenti_con_lo_stesso_traduttore():
     assert L.voci_componenti() is None
     with L.in_lingua("en"):
         assert L.voci_componenti()["Salva gioco"] == "Save play"
+
+
+def test_home_del_club_in_inglese(en):
+    """Le schede della Home viste da un club: titoli, righe e frasi dell'ultima partita."""
+    for it, eng in [("Prossima partita", "Next game"), ("Ultima partita", "Last game"), ("La tua squadra", "Your team"),
+                    ("Punteggio atteso", "Expected score"), ("4 giorni", "4 days"), ("Forma", "Form"),
+                    ("Avvisi della settimana", "Alerts of the week"), ("Esci", "Log out"), ("Chiedi", "Ask")]:
+        assert L.traduci(it) == eng
+    assert L.traduci("Vinta: la voce che ha pesato di più è Liberi concessi per tiro (0.10, media stagionale 0.20)."
+                     ).startswith("Won: the stat that weighed the most is Free throws allowed per shot")
+    assert L.traduci("Prepara un allenamento di 90 minuti: 15 di riscaldamento, 30 di pick and roll 2c2, 25 di tiro, "
+                     "20 di 5c5.").startswith("Prepare a 90-minute practice")
+
+
+def test_locandina_in_inglese(en):
+    pytest.importorskip("streamlit")
+    from dashboard import locandina
+    assert locandina.giornata(6) == "Round 6"
+    assert locandina.quando("2026-12-12", "17:00") == "Saturday, December 12 · 17:00"
+    with L.in_lingua("it"):
+        assert locandina.giornata(6) == "6ª giornata"
+        assert locandina.quando("2026-12-12", "17:00") == "Sabato 12 dicembre · ore 17:00"

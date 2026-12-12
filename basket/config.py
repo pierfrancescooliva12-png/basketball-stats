@@ -130,11 +130,12 @@ NCAA_CONFERENZE = {
 }
 NCAA_GRUPPI_F = {"summit": 47}          # femminile: gli stessi gruppi, tranne la Summit League
 for _c, (_gruppo, _nome) in NCAA_CONFERENZE.items():
-    CAMPIONATI_GENIUS[f"ncaam_{_c}"] = {"nome": f"NCAA {_nome} (Stati Uniti)", "famiglia": f"ncaam_{_c}",
-                                        "calendario": "ncaa", "lega": "ncaam", "gruppo": _gruppo, "tempi": 2}
+    CAMPIONATI_GENIUS[f"ncaam_{_c}"] = {"nome": f"NCAA MBB · {_nome} (Stati Uniti)", "famiglia": f"ncaam_{_c}",
+                                        "calendario": "ncaa", "lega": "ncaam", "gruppo": _gruppo, "tempi": 2,
+                                        "regole": "ncaam"}
 # la femminile si gioca in quattro quarti da 10 minuti
 for _c, (_gruppo, _nome) in NCAA_CONFERENZE.items():
-    CAMPIONATI_GENIUS[f"ncaaw_{_c}"] = {"nome": f"NCAA femminile {_nome} (Stati Uniti)",
+    CAMPIONATI_GENIUS[f"ncaaw_{_c}"] = {"nome": f"NCAA WBB · {_nome} (Stati Uniti)",
                                         "famiglia": f"ncaaw_{_c}", "calendario": "ncaa", "lega": "ncaaw",
                                         "gruppo": NCAA_GRUPPI_F.get(_c, _gruppo), "femminile": True}
 # campionati che si giocano in due tempi da 20 minuti (in archivio ogni tempo vale due periodi da 10):
@@ -159,8 +160,23 @@ CATEGORIE = {"ita2": "A2", "ita3_a": "B Nazionale", "ita3_b": "B Nazionale", "lb
              "eurocup_c": "EuroCup", "eurocup_d": "EuroCup",
              "prob_nord": "ProB (Germania)", "prob_sued": "ProB (Germania)",
              "segundafeb_oeste": "Segunda FEB (Spagna)", "segundafeb_este": "Segunda FEB (Spagna)"}
-CATEGORIE |= {c: "NCAA femminile (Stati Uniti)" if c.startswith("ncaaw_") else "NCAA (Stati Uniti)"
-              for c in CON_OSPITI}                                 # le conference insieme
+# Leghe divise in conference: nei menu la lega è una sola voce e la conference si sceglie a parte
+LEGHE = {"ncaam": "NCAA MBB (Stati Uniti)", "ncaaw": "NCAA WBB (Stati Uniti)"}
+CATEGORIE |= {c: LEGHE[CAMPIONATI_GENIUS[c]["lega"]] for c in CON_OSPITI}      # le conference insieme
+
+
+def lega(campionato_id: str) -> str | None:
+    """La lega a conference di un campionato («ncaam», «ncaaw»); None per gli altri campionati."""
+    v = CAMPIONATI_GENIUS.get(campionato_id) or {}
+    return v.get("lega") if v.get("lega") in LEGHE else None
+
+
+def conferenza(campionato_id: str) -> str:
+    """Il nome della conference di un campionato NCAA («ACC»); per gli altri il nome del campionato."""
+    codice = str(campionato_id).split("_", 1)[-1]
+    if lega(campionato_id) and codice in NCAA_CONFERENZE:
+        return NCAA_CONFERENZE[codice][1]
+    return CAMPIONATI.get(campionato_id, str(campionato_id))
 
 
 def categoria(campionato_id: str) -> str:
@@ -196,7 +212,15 @@ def famiglia(campionato_id: str) -> str:
 
 
 def campionati_famiglia(nome: str) -> tuple[str, ...]:
+    """I campionati di un gruppo. «gruppo+squadra» (famiglia_con) ha gli stessi campionati del gruppo."""
+    nome = nome.split("+")[0]
     return FAMIGLIE.get(nome, (nome,))
+
+
+def famiglia_con(campionato_id: str, squadra_id: int) -> str:
+    """Il gruppo di un campionato con ospiti a cui si aggiunge una squadra di un altro campionato
+    (un'avversaria fuori conference della NCAA, con tutta la sua stagione: db.aggiungi_squadra)."""
+    return f"{famiglia(campionato_id)}+{int(squadra_id)}"
 
 SITE_BASE = "https://www.legapallacanestro.com"
 DOMINO_URL = "https://lnpstat.domino.it/getstatisticsfiles"

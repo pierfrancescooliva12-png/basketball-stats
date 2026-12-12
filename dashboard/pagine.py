@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from basket import approfondimenti as X
-from basket import config
+from basket import config, lingua
 
 from . import analisi, chiavi_ui, lavagna_ui, nuove, personalizza_ui, previsioni_ui, schede
 from .stato import App
@@ -148,11 +148,14 @@ def _home():
     pos = cl.set_index("squadra_id")["pos"].get(mia)
     forma = (a.bs_c[a.bs_c["squadra_id"] == mia].sort_values(["data", "partita_id"])["vinta"]
              .tail(5).map({True: "V", False: "P", 1: "V", 0: "P"}).tolist())
+    if lingua.inglese():                              # V/P -> W/L
+        forma = ["W" if f == "V" else "L" for f in forma]
     ng = a.ctx.next_game(mia)
     avv = prossima_avversaria(a)
     from basket import report_extra as R
     ultima = R.ultima_partita(a.ctx, mia)
 
+    from . import locandina
     cards = []
     # prossima partita
     if ng:
@@ -164,7 +167,8 @@ def _home():
         righe = [("Punteggio atteso", f"{pv['punti_casa']:.0f}-{pv['punti_ospite']:.0f}"
                   if pv else "–")]
         if fis.get(mia, {}).get("giorni_riposo") is not None:
-            righe.append(("Riposo", f"{fis[mia]['giorni_riposo']} giorni"))
+            g = fis[mia]["giorni_riposo"]
+            righe.append(("Riposo", "1 giorno" if g == 1 else f"{g} giorni"))
         if not in_casa and fis.get(mia, {}).get("km"):
             righe.append(("Trasferta", f"{num(fis[mia]['km'], 0)} km"))
         chiave = ""
@@ -180,7 +184,7 @@ def _home():
             except KeyError:
                 pass
         cards.append(_card("Prossima partita", f"vs {esc(nome_avv)}",
-                           f"{ng['giornata']}ª giornata · {data_it(ng['data'])} "
+                           f"{locandina.giornata(ng['giornata'])} · {data_it(ng['data'])} "
                            f"{esc(ng['ora'] or '')} · {'in casa' if in_casa else 'in trasferta'}"
                            + chiave, righe,
                            quadrante(prob, "Probabilità di vittoria", short(a.ctx.nomi_squadre.get(mia, "Voi")),
@@ -194,9 +198,9 @@ def _home():
             r = R.riepilogo_partita(a.ctx, mia, ultima, a.archivio.goals(a.club))
             riga = r["riga"]
             cards.append(_card("Ultima partita",
-                               f"{'V' if r['vinta'] else 'P'} {int(riga['punti'])}-"
-                               f"{int(riga['punti_subiti'])} vs {esc(r['avversario'])}",
-                               esc(it(" ".join(r["frasi"][:2]))), []))
+                               f"{('W' if r['vinta'] else 'L') if lingua.inglese() else ('V' if r['vinta'] else 'P')} "
+                               f"{int(riga['punti'])}-{int(riga['punti_subiti'])} vs {esc(r['avversario'])}",
+                               esc(it(" ".join(lingua.t(f) for f in r["frasi"][:2]))), []))
         except ValueError:
             pass
     # la mia squadra
@@ -207,7 +211,6 @@ def _home():
     cards.append(_card("La tua squadra", esc(me["squadra"]),
                        "Net rating " + badge_pos(X.posizione(pr["net_rtg"], mia)), righe))
     if ng:
-        from . import locandina
         locandina.render(a, ng["casa_id"], ng["ospite_id"], "Prossima partita",
                          locandina.info_partita(ng))
     st.markdown(f'<div class="cards tre">{"".join(cards)}</div>', unsafe_allow_html=True)

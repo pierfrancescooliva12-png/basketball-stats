@@ -34,6 +34,14 @@ def test_strumenti_e_sistema():
     assert "- video: Lavagna sul video" in s
 
 
+def test_sistema_nella_lingua_dell_utente():
+    from basket import lingua
+    assert "Rispondi in italiano" in AS.sistema("x") and "Decimali con la virgola." in AS.sistema("x")
+    with lingua.in_lingua("en"):
+        s = AS.sistema("x")
+    assert "rispondi sempre in inglese" in s and "Rispondi in italiano" not in s and "Decimali con il punto." in s
+
+
 def test_previsioni_solo_per_admin():
     # anteprima e proiezione: l'assistente le propone e le apre solo all'amministratore
     def enum(admin):
