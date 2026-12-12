@@ -18,6 +18,7 @@ import logging
 import re
 
 from . import genius as G
+from .inghilterra import per_settimana
 from .plk import _falli_sul_tiro
 
 log = logging.getLogger(__name__)
@@ -27,16 +28,20 @@ API = "https://embed-api.eui.connect.sportradar.com/v1/embed/12/"
 # Lo stesso servizio serve altre leghe, ognuna con il suo codice sito: Austria (Superliga 260,
 # Superliga femminile 261, Zweite Liga 262) e Finlandia (Korisliiga, Naisten Korisliiga e
 # I-divisioona A, sito 322, con il codice della stagione). Senza codice della stagione il servizio dà quella in corso.
-SITI = {"atsl": 260, "atslf": 261, "atb2l": 262, "fikl": 322, "fiklf": 322, "fi1a": 322}
+# Bulgaria (NBL, sito 311), Montenegro (CKL, sito 326) e Lettonia (LBL2, sito 120) allo stesso modo.
+SITI = {"atsl": 260, "atslf": 261, "atb2l": 262, "fikl": 322, "fiklf": 322, "fi1a": 322,
+        "bgnbl": 311, "mneckl": 326, "lvlbl2": 120}
 # codici delle squadre: dentro la lega (la seconda serie ha le stesse squadre di chi sale e scende)
-LEGHE = {"atsl": "aut", "atslf": "autf", "atb2l": "aut", "fikl": "fin", "fiklf": "finf", "fi1a": "fin"}
+LEGHE = {"atsl": "aut", "atslf": "autf", "atb2l": "aut", "fikl": "fin", "fiklf": "finf", "fi1a": "fin",
+         "bgnbl": "bul", "mneckl": "mne", "lvlbl2": "lva"}
 CORRENTE = {"atsl": "x2627", "atslf": "x2627", "atb2l": "x2627"}
 SITI_WEB = {"atsl": "https://www.basketballaustria.at/index.html?bewerb=260",
             "atslf": "https://www.basketballaustria.at/index.html?bewerb=261",
             "atb2l": "https://www.basketballaustria.at/index.html?bewerb=262",
             "fikl": "https://basket.fi/sarjat/sarjat/korisliiga/",
             "fiklf": "https://basket.fi/sarjat/sarjat/naisten-korisliiga/",
-            "fi1a": "https://basket.fi/sarjat/sarjat/miesten-i-divisioona-a/"}
+            "fi1a": "https://basket.fi/sarjat/sarjat/miesten-i-divisioona-a/",
+            "bgnbl": "https://basketball.bg/", "mneckl": "https://www.kscg.me/", "lvlbl2": "https://www.basket.lv/"}
 
 
 def _api(campionato: str) -> str:
@@ -55,6 +60,9 @@ STAGIONI = {
     "fikl": {"x2627": "12a43729-9bb6-11f1-9fef-97a68955b80f"},
     "fiklf": {"x2627": "d8401af6-a1ed-11f1-9649-4f3837a57c22"},
     "fi1a": {"x2627": "85b95a62-a1ef-11f1-9388-bf40fc38c4ea"},
+    "bgnbl": {"x2627": "82efe64f-b74a-11f1-8cb6-256d030dc581"},
+    "mneckl": {"x2627": "8482b83b-cbc3-11f1-81b8-e328f766bb53"},
+    "lvlbl2": {"x2627": "a60432f8-9a2b-11f1-b5e1-d9d221ebbf47"},
 }
 PAGINE = {"lnb": "elite", "lnb2": "elite-2"}
 
@@ -123,7 +131,10 @@ def calendario(client, scheda: dict, stagione: str) -> list[dict]:
         r.raise_for_status()
         for x in (r.json().get("data") or {}).get("fixtures") or []:
             viste[x.get("fixtureId")] = x
-    return calendario_da_elenco(list(viste.values()), scheda["codice"], stagione)
+    partite = calendario_da_elenco(list(viste.values()), scheda["codice"], stagione)
+    if partite and not any(g["giornata"] for g in partite):
+        partite = per_settimana(partite)             # il servizio non dà la giornata (Lettonia)
+    return partite
 
 
 def _durata(t: str | None) -> str:

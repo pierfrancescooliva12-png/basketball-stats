@@ -140,3 +140,34 @@ def test_seconde_serie_di_austria_e_finlandia():
     assert config.famiglia("atb2l") == config.famiglia("atsl")
     assert config.famiglia("fi1a") == config.famiglia("fikl")
     assert "x2627" in F.STAGIONI["fi1a"]                 # la Finlandia sceglie la competizione dalla stagione
+
+
+def test_bulgaria_montenegro_e_lettonia():
+    for camp, sito, lega in (("bgnbl", 311, "bul"), ("mneckl", 326, "mne"), ("lvlbl2", 120, "lva")):
+        assert F._api(camp).endswith(f"/embed/{sito}/")
+        assert config.CAMPIONATI_GENIUS[camp]["calendario"] == "lnb" and config.famiglia(camp) == lega
+        assert "x2627" in F.STAGIONI[camp]
+        assert F.calendario_da_elenco([_fixture("a", 3)], camp, "x2627")[0]["lega"] == lega
+
+
+def test_senza_giornata_si_usa_la_settimana():
+    class Risposta:
+        def __init__(self, partite):
+            self._p = partite
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": {"fixtures": self._p}}
+
+    class Client:
+        def get(self, url):
+            giocate = "sub=RESULTS" in url
+            x = _fixture("r" if giocate else "f", 0, stato="CONFIRMED" if giocate else "SCHEDULED",
+                         quando="2026-10-03T18:00:00" if giocate else "2026-10-24T18:00:00")
+            x["round"] = None
+            return Risposta([x])
+
+    a, b = sorted(F.calendario(Client(), {"codice": "lvlbl2"}, "x2627"), key=lambda g: g["data"])
+    assert (a["giornata"], b["giornata"]) == (1, 4)
