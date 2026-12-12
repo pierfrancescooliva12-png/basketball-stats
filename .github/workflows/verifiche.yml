@@ -1,8 +1,9 @@
 name: Verifiche giornaliere
 
 # Una volta al giorno, dopo l'aggiornamento completo (avviate dal programma su Cloudflare, con
-# l'orario di GitHub come riserva): tutti i test della piattaforma e i report in inglese di alcune
-# leghe straniere (ogni giorno un gruppo diverso) senza testi rimasti in italiano. Erano dentro
+# l'orario di GitHub come riserva): tutti i test della piattaforma, i report in inglese di alcune
+# leghe straniere (ogni giorno un gruppo diverso) senza testi rimasti in italiano e la prova delle
+# pagine della piattaforma aperte come un club italiano e due stranieri. Test e inglese erano dentro
 # l'aggiornamento dei dati e facevano aspettare i risultati fino a 20 minuti. Se falliscono, GitHub
 # manda la notifica e il controllo di funzionamento l'email.
 on:
@@ -54,13 +55,23 @@ jobs:
         continue-on-error: true
         run: python -m basket.controllo_inglese --quanti 4
 
+      # tutte le pagine aperte come le vede un club (italiano e due stranieri, in inglese): pagine
+      # in errore e testi rimasti in italiano
+      - name: Prova delle pagine
+        id: pagine
+        continue-on-error: true
+        run: python -m dashboard.controllo_pagine --esteri 2
+
       - name: Esito
-        if: steps.test.outcome == 'failure' || steps.inglese.outcome == 'failure'
+        if: steps.test.outcome == 'failure' || steps.inglese.outcome == 'failure' || steps.pagine.outcome == 'failure'
         run: |
           if [ "${{ steps.test.outcome }}" = "failure" ]; then
             echo "::error::Alcuni test della piattaforma non passano: vedi il passo 'Test della piattaforma'"
           fi
           if [ "${{ steps.inglese.outcome }}" = "failure" ]; then
             echo "::error::Nei report in inglese ci sono testi in italiano: vedi il passo 'Controllo dell'inglese nei report'"
+          fi
+          if [ "${{ steps.pagine.outcome }}" = "failure" ]; then
+            echo "::error::Alcune pagine della piattaforma vanno in errore o hanno testi in italiano: vedi il passo 'Prova delle pagine'"
           fi
           exit 1

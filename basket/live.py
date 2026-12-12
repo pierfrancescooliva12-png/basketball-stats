@@ -259,7 +259,13 @@ def calendario(conn, stagione: str, squadra=None, da=None, giorni: int = 400) ->
     d = pd.read_sql_query(q, conn, params=par)
     if d.empty:
         return d
-    d["inizio"] = pd.to_datetime(d["data"] + " " + d["ora"].fillna("18:00"), errors="coerce")
+    # orario non leggibile (alcune leghe scrivono «da definire»): come se mancasse; senza data la
+    # partita resta fuori dal calendario della diretta
+    ora_ok = d["ora"].where(d["ora"].fillna("").str.fullmatch(r"\d{1,2}:\d{2}"), "18:00")
+    d["inizio"] = pd.to_datetime(d["data"].fillna("") + " " + ora_ok, errors="coerce")
+    d = d[d["inizio"].notna()].copy()
+    if d.empty:
+        return d
     d["apre"] = d["inizio"] - pd.Timedelta(minutes=PRIMA)
     d["chiude"] = d["inizio"] + pd.Timedelta(minutes=DURATA_MAX)
     ora = da if da is not None else adesso()

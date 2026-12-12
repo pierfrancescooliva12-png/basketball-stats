@@ -7,7 +7,7 @@ import pandas as pd
 
 from . import analysis as A
 from . import approfondimenti as X
-from . import config
+from . import config, lingua
 
 # Caratteristiche usate per la somiglianza tra giocatori (profilo statistico)
 SIMILARITY_FEATURES = ["punti_p40", "rimb_off_p40", "rimb_dif_p40", "assist_p40", "perse_p40",
@@ -239,7 +239,7 @@ def team_needs(profile: pd.DataFrame, squadra_id: int) -> pd.DataFrame:
             r = int(rank[profile["squadra_id"] == squadra_id].iloc[0])
             gravita.append((r - 1) / max(1, n - 1))
             fmt = ".2f" if col == "ft_rate" else ".1f"
-            motivi.append(f"{ETICHETTE.get(col, col)} {me[col]:{fmt}} ({r}° su {n}, media "
+            motivi.append(f"{lingua.traduci(ETICHETTE.get(col, col))} {me[col]:{fmt}} ({r}° su {n}, media "
                           f"{profile[col].mean():{fmt}})")
         if gravita:
             g = float(np.mean(gravita))

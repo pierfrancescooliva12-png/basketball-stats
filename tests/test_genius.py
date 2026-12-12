@@ -158,3 +158,25 @@ def test_partita_senza_statistiche_in_attesa_della_fonte(tmp_path):
                      stato="finished")]
     s = G.aggiorna(conn, _Client({}), "prova_a", "x2627", cal, scarica=lambda c, g: None, oggi=date(2026, 12, 11))
     assert s["nuove"] == 0 and not s["errori"] and len(s["dalla_fonte"]) == 1
+
+
+def test_lega_che_non_risponde_non_ferma_le_altre(tmp_path, monkeypatch):
+    """Il sito della B.League che non risponde fermava tutte le leghe dopo di lei nell'elenco."""
+    from basket import config
+    chiamate = []
+
+    def muto(client, scheda, stagione):
+        chiamate.append(scheda["codice"])
+        raise RuntimeError("Impossibile scaricare https://esempio dopo 3 tentativi")
+
+    def vuoto(client, scheda, stagione):
+        chiamate.append(scheda["codice"])
+        return []
+
+    monkeypatch.setattr(G, "_carica_leghe", lambda: None)
+    monkeypatch.setitem(G.CALENDARI, "prova_muto", muto)
+    monkeypatch.setitem(G.CALENDARI, "prova_vuoto", vuoto)
+    monkeypatch.setattr(config, "CAMPIONATI_GENIUS", {"aaa": {"calendario": "prova_muto"},
+                                                      "bbb": {"calendario": "prova_vuoto"}})
+    assert G.main(["--campionati", "aaa,bbb", "--db", str(tmp_path / "x.sqlite")]) == 0
+    assert chiamate == ["aaa", "bbb"]

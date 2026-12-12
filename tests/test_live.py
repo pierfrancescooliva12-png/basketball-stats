@@ -66,3 +66,22 @@ def test_calendario_e_finestra_della_diretta():
     assert fasi("2026-10-21 23:30") == ["finita", "in programma"]
     d = live.calendario(c, "s", 1, da=pd.Timestamp("2026-10-20 09:00"))
     assert d["giorno"].iloc[0] == "mercoledì 21/10"
+
+
+def test_calendario_con_orario_non_leggibile():
+    """Il calendario israeliano scrive «da definire» (in ebraico) al posto dell'orario: la pagina
+    della diretta andava in errore."""
+    import sqlite3
+    from basket import db
+    c = sqlite3.connect(":memory:")
+    c.executescript("""
+        CREATE TABLE squadre (squadra_id INTEGER, nome TEXT);
+        INSERT INTO squadre VALUES (1, 'Casa'), (2, 'Ospite');
+        CREATE TABLE calendario (partita_id TEXT, gameid TEXT, campionato_id TEXT, stagione TEXT, giornata INT,
+            data TEXT, ora TEXT, stato TEXT, squadra_casa_id INT, squadra_ospite_id INT, palazzetto TEXT);
+        INSERT INTO calendario VALUES ('p1', 'g1', 'isr', 's', 1, '2027-01-02', 'טרם נ', 'ready', 1, 2, NULL),
+                                      ('p2', 'g2', 'isr', 's', 2, NULL, NULL, 'ready', 2, 1, NULL);
+    """)
+    d = live.calendario(c, "s", 1, da=pd.Timestamp("2026-12-30 09:00"))
+    assert d["partita_id"].tolist() == ["p1"] and d["inizio"].iloc[0] == pd.Timestamp("2027-01-02 18:00")
+    assert db.ora_valida("טרם נ") is None and db.ora_valida("20:30:00") == "20:30" and db.ora_valida(None) is None

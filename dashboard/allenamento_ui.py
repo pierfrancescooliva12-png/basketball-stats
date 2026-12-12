@@ -15,6 +15,7 @@ import streamlit as st
 
 from basket import allenamento as A
 from basket import esercizi as E
+from basket import lingua as L
 from basket.report_allenamento import build_programma, nome_file
 
 from .stato import App
@@ -105,7 +106,8 @@ def _crea(a: App, sid: int, pri: list[dict], club_es: list[dict]):
     salvati = a.archivio.plays(a.club, sid)
     with st.form("allen_crea", border=False):
         c1, c2, c3 = st.columns([2, 1, 1])
-        nome = c1.text_input("Nome del programma", value=f"Settimana dal {_inizio().strftime('%d/%m')}")
+        nome = c1.text_input("Nome del programma", value=("Week of " if L.inglese() else "Settimana dal ")
+                                                           + _inizio().strftime("%d/%m"))
         tipo = c2.radio("Per", ["Squadra", "Individuale"], horizontal=True)
         dal = c3.date_input("Dal", value=_inizio(), format="DD/MM/YYYY")
         c1, c2 = st.columns([2, 1])
