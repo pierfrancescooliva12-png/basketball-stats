@@ -16,16 +16,19 @@ Fine-grained tokens → Generate new token:
 
 Copiarlo subito: GitHub lo mostra una volta sola. Non incollarlo in chat.
 
-## 2. Programma su Cloudflare
+## 2. Programma su Cloudflare (lo pubblica GitHub)
 
-Cloudflare → Workers & Pages → Create → Create Worker → nome `assist-avvio` → Deploy →
-Edit code: sostituire tutto con il contenuto di `worker.js` → Deploy. Poi nel Worker:
+Token Cloudflare: https://dash.cloudflare.com/profile/api-tokens → Create Token → modello
+«Edit Cloudflare Workers» → Use template → Continue to summary → Create Token.
 
-- Settings → Variables and Secrets → Add → Type: Secret, Name `GITHUB_TOKEN`, Value: il token
-- Settings → Trigger events → Cron Triggers: `7 * * * *` e `37 * * * *`
+Su GitHub, Settings → Secrets and variables → Actions → New repository secret:
 
-In alternativa il programma si pubblica con `npx wrangler deploy` da questa cartella
-(`wrangler.toml` ha nome e orari); il segreto si aggiunge comunque dal pannello.
+- `CLOUDFLARE_API_TOKEN`: il token Cloudflare
+- `AVVIO_GITHUB_TOKEN`: il token GitHub del punto 1
+
+Poi Actions → «Pubblica avvio su Cloudflare» → Run workflow (parte da solo anche a ogni modifica di
+questa cartella): pubblica il programma `assist-avvio` con gli orari di `wrangler.toml` e il
+segreto `GITHUB_TOKEN`.
 
 ## 3. Facoltativo: indirizzo degli avvisi
 

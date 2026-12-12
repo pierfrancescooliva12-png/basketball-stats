@@ -1,6 +1,6 @@
 name = "assist-avvio"
 main = "worker.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2024-09-23"
 workers_dev = false
 
 [triggers]
