@@ -378,6 +378,7 @@
 "OFFENSIVE RATING": "OFFENSIVE RATING",
 "OFFRTG": "OFFRTG",
 "OREB%": "OREB%",
+"OREB% (rimbalzi offensivi): {n}% ({n} rimbalzi offensivi a partita)": "OREB% (offensive rebounds): {n}% ({n} offensive rebounds per game)",
 "ORtg": "ORtg",
 "ORtg {n}": "ORtg {n}",
 "Obiett.": "Target",

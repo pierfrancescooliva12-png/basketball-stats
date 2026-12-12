@@ -106,3 +106,53 @@ def test_squadre_femminili_separate_dalle_maschili():
     (f,) = F.calendario_da_pagina(html, "lfendesa", "x2627")
     assert m["squadra_casa_id"] != f["squadra_casa_id"]
     assert (m["lega"], f["lega"]) == ("feb", "febf")
+
+
+def _pagina_gironi(mostrato):
+    opzioni = "".join(f'<option {"selected=\"selected\" " if lettera == mostrato else ""}value="{v}">Liga Regular '
+                      f'&quot;{lettera}&quot;</option>' for lettera, v in (("A", "91"), ("B", "92")))
+    return ('<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="abc&amp;d" />'
+            '<select name="_ctl0:MainContentPlaceHolderMaster:gruposDropDownList" id="g">'
+            f'{opzioni}<option value="93">Copa</option></select>')
+
+
+def test_gironi_della_segunda_feb():
+    gironi = F.gironi_della_pagina(_pagina_gironi("A"))
+    assert gironi == {"A": ("91", True), "B": ("92", False)}          # le coppe restano fuori
+    campi = F.modulo_girone(_pagina_gironi("A"), "92", 2026)
+    assert campi["__VIEWSTATE"] == "abc&d"
+    assert campi["__EVENTTARGET"] == "_ctl0$MainContentPlaceHolderMaster$gruposDropDownList"
+    assert campi["_ctl0:MainContentPlaceHolderMaster:gruposDropDownList"] == "92"
+    assert campi["_ctl0:MainContentPlaceHolderMaster:temporadasDropDownList"] == "2026"
+
+
+def test_calendario_del_secondo_girone():
+    class Risposta:
+        def __init__(self, testo):
+            self.content = testo.encode()
+
+        def raise_for_status(self):
+            pass
+
+    class Client:
+        def __init__(self):
+            self.inviati = []
+
+        def get(self, url):
+            return Risposta(_pagina_gironi("A"))
+
+        def post_form(self, url, campi):
+            self.inviati.append(campi)
+            return Risposta(_pagina_gironi("B") + "<h1> Jornada 2 10/10/2026 </h1><table><tr><th>Local</th></tr>"
+                            + _riga(7, "C.B. PRAT", 1, "AMICS CASTELLO", 2, "70-60") + "</table>")
+
+    c = Client()
+    assert F.calendario(c, {"codice": "segundafeb_oeste"}, "x2627") == []      # girone A: la pagina aperta
+    assert not c.inviati
+    (g,) = F.calendario(c, {"codice": "segundafeb_este"}, "x2627")
+    assert c.inviati[0]["_ctl0:MainContentPlaceHolderMaster:gruposDropDownList"] == "92"
+    assert (g["campionato"], g["giornata"], g["punti_casa"]) == ("segundafeb_este", 2, 70)
+    for camp in ("segundafeb_oeste", "segundafeb_este"):
+        assert config.CAMPIONATI_GENIUS[camp]["calendario"] == "feb"
+        assert config.categoria(camp) == "Segunda FEB (Spagna)"
+        assert config.famiglia(camp) == "esp"

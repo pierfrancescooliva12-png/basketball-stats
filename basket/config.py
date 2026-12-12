@@ -78,7 +78,13 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "bnxt": {"nome": "BNXT League (Paesi Bassi e Belgio)", "famiglia": "bnxt", "calendario": "bnxt"},
     "atsl": {"nome": "Superliga (Austria)", "famiglia": "aut", "calendario": "lnb"},
     "atslf": {"nome": "Damen Superliga (Austria)", "famiglia": "autf", "calendario": "lnb", "femminile": True},
+    "atb2l": {"nome": "Basketball Zweite Liga (Austria)", "famiglia": "aut", "calendario": "lnb"},
     "fikl": {"nome": "Korisliiga (Finlandia)", "famiglia": "fin", "calendario": "lnb"},
+    "fi1a": {"nome": "I-divisioona A (Finlandia)", "famiglia": "fin", "calendario": "lnb"},
+    "hunnb1": {"nome": "NB I/A (Ungheria)", "famiglia": "hun", "calendario": "hun", "calendario_intero": True,
+               "dettagliata": False},
+    "hunnb1f": {"nome": "NB I/A femminile (Ungheria)", "famiglia": "hun", "calendario": "hun", "femminile": True,
+                "calendario_intero": True, "dettagliata": False},
     "fiklf": {"nome": "Naisten Korisliiga (Finlandia)", "famiglia": "finf", "calendario": "lnb", "femminile": True},
     "slb": {"nome": "Super League Basketball (Inghilterra)", "famiglia": "slb", "calendario": "slb"},
     "enbl": {"nome": "ENBL (Nord Europa)", "famiglia": "enbl", "calendario": "enbl"},
@@ -94,6 +100,10 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "acb": {"nome": "Liga Endesa (Spagna)", "famiglia": "esp", "calendario": "acb", "dettagliata": False},
     # campionati della federazione: cronaca senza tipo di tiro e di palla persa, ma con la posizione dei tiri
     "primerafeb": {"nome": "Primera FEB (Spagna)", "famiglia": "esp", "calendario": "feb", "dettagliata": False},
+    "segundafeb_oeste": {"nome": "Segunda FEB Oeste (Spagna)", "famiglia": "esp", "calendario": "feb",
+                         "dettagliata": False},
+    "segundafeb_este": {"nome": "Segunda FEB Este (Spagna)", "famiglia": "esp", "calendario": "feb",
+                        "dettagliata": False},
     "lfendesa": {"nome": "Liga Femenina Endesa (Spagna)", "famiglia": "espf", "calendario": "feb",
                  "dettagliata": False, "femminile": True},
     "lfchallenge": {"nome": "LF Challenge (Spagna)", "famiglia": "espf", "calendario": "feb",
@@ -143,7 +153,9 @@ FUORI_LNP = set(CAMPIONATI) - set(CAMPIONATI_LNP)
 CATEGORIE = {"ita2": "A2", "ita3_a": "B Nazionale", "ita3_b": "B Nazionale", "lba": "Serie A",
              "lbf_a1": "A1 Femminile", "lbf_a2_a": "A2 Femminile", "lbf_a2_b": "A2 Femminile",
              "euroleague": "EuroLeague", "eurocup_a": "EuroCup", "eurocup_b": "EuroCup",
-             "eurocup_c": "EuroCup", "eurocup_d": "EuroCup"}
+             "eurocup_c": "EuroCup", "eurocup_d": "EuroCup",
+             "prob_nord": "ProB (Germania)", "prob_sued": "ProB (Germania)",
+             "segundafeb_oeste": "Segunda FEB (Spagna)", "segundafeb_este": "Segunda FEB (Spagna)"}
 CATEGORIE |= {c: "NCAA femminile (Stati Uniti)" if c.startswith("ncaaw_") else "NCAA (Stati Uniti)"
               for c in CON_OSPITI}                                 # le conference insieme
 

@@ -130,3 +130,13 @@ def test_austria_e_finlandia():
         assert g["lega"] == lega and g["campionato"] == camp
         assert g["loghi"][G.squadra_id(lega, "Nanterre")] == "https://x/ntr.png"
     assert config.CAMPIONATI_GENIUS["atslf"]["femminile"] and config.CAMPIONATI_GENIUS["fiklf"]["femminile"]
+
+
+def test_seconde_serie_di_austria_e_finlandia():
+    assert F._api("atb2l").endswith("/embed/262/") and F._api("fi1a").endswith("/embed/322/")
+    for camp, lega in (("atb2l", "aut"), ("fi1a", "fin")):
+        assert config.CAMPIONATI_GENIUS[camp]["calendario"] == "lnb"
+        assert F.calendario_da_elenco([_fixture("a", 3)], camp, "x2627")[0]["lega"] == lega
+    assert config.famiglia("atb2l") == config.famiglia("atsl")
+    assert config.famiglia("fi1a") == config.famiglia("fikl")
+    assert "x2627" in F.STAGIONI["fi1a"]                 # la Finlandia sceglie la competizione dalla stagione

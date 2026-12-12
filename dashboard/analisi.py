@@ -340,6 +340,8 @@ def _mappe_giocatori(a: App, sid: int):
     from basket import mappa_tiro as MT
     from basket.report_pdf import _fonts
     noi, _ = MT.stagione(a.ctx, sid)
+    if "giocatore_id" not in noi:        # campionato senza la posizione dei tiri
+        return
     conta = noi["giocatore_id"].value_counts()
     scelti = MT.giocatori_mappa(a.ctx, sid)
     if scelti:
