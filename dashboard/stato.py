@@ -118,7 +118,9 @@ def cache_ctx(**opzioni):
 
         @functools.wraps(f)
         def esterna(ctx, *args, **kwargs):
-            return memo(ctx, *args, gruppo=getattr(ctx, "famiglia", None), **kwargs)
+            gruppo, variante = getattr(ctx, "famiglia", None), getattr(ctx, "variante", None)
+            # una vista filtrata (contesto_campione) ha risultati suoi: non si mescola con la stagione intera
+            return memo(ctx, *args, gruppo=f"{gruppo}|{variante}" if variante else gruppo, **kwargs)
         esterna.clear = memo.clear
         return esterna
     return decora
@@ -155,6 +157,46 @@ def archivio_url() -> str:
         return normalizza_url(s["database"]["url"])
     except (KeyError, TypeError):
         return f"sqlite:///{config.ROOT / 'data' / 'note_locali.sqlite'}"
+
+
+# i filtri delle pagine a riquadri (ultime N, casa o trasferta, vinte o perse): la squadra della pagina
+# sulle sole partite scelte, le altre squadre con tutta la stagione. Una vista alla volta per non pesare
+# sulla memoria: cambiare filtro ricalcola
+@st.cache_resource(show_spinner="Ricalcolo le analisi sulle partite scelte…", max_entries=2)
+def contesto_campione(db_mtime: float, stagione: str, famiglia: str | None, squadra_id: int,
+                      campione: tuple) -> Contesto:
+    from basket import spaccato as S
+    base = contesto(db_mtime, stagione, famiglia)
+    mie = base.bs[base.bs["squadra_id"] == squadra_id]
+    tieni = set(S.partite_campione(mie, S.Campione(*campione))["partita_id"])
+    ctx = Contesto(db.connect(config.DB_PATH, readonly=True), stagione, famiglia,
+                   senza_partite=set(mie["partita_id"]) - tieni,
+                   variante=f"{squadra_id}:" + ":".join(str(x) for x in campione))
+    _ = ctx.players, ctx.profile
+    return ctx
+
+
+def app_campione(a: "App", squadra_id: int, campione) -> "App":
+    """La stessa piattaforma con la squadra vista sulle sole partite dei filtri (``a`` se non ce ne sono)."""
+    import dataclasses
+
+    from basket import spaccato as S
+    if S.tutte(campione):
+        return a
+    c = contesto_campione(a.mtime, a.stagione, a.ctx.famiglia, int(squadra_id), tuple(S.campione(campione)))
+    return dataclasses.replace(
+        a, ctx=c, players=c.players[c.players["campionato_id"] == a.camp],
+        profile=c.profile[c.profile["campionato_id"] == a.camp],
+        bs_c=c.bs[c.bs["campionato_id"] == a.camp], bg_c=c.bg[c.bg["campionato_id"] == a.camp])
+
+
+def report_del_contesto(ctx: Contesto, squadra_id: int):
+    """Il report di scouting calcolato sulle partite che il contesto vede (per le viste filtrate)."""
+    from basket import scouting
+    cache = ctx.__dict__.setdefault("_report", {})
+    if squadra_id not in cache:
+        cache[squadra_id] = scouting.build_report(ctx.conn, squadra_id, ctx.stagione)
+    return cache[squadra_id]
 
 
 def stagioni_disponibili() -> list[str]:

@@ -15,12 +15,16 @@ from . import previsioni as F
 
 
 class Contesto:
-    def __init__(self, conn, stagione: str = config.STAGIONE, famiglia: str | None = None):
+    def __init__(self, conn, stagione: str = config.STAGIONE, famiglia: str | None = None,
+                 senza_partite=(), variante: str | None = None):
         """famiglia: solo i campionati di quel gruppo (config.FAMIGLIE); None = tutti. Con un
-        gruppo la connessione va dedicata a questo contesto (vede solo quelle partite)."""
+        gruppo la connessione va dedicata a questo contesto (vede solo quelle partite).
+        senza_partite: partite che il contesto non vede (i filtri della piattaforma: una squadra sulle
+        sole partite scelte); variante: il nome di questa vista, per tenerla distinta nelle cache."""
         self.conn = conn
         self.stagione = stagione
         self.famiglia = famiglia
+        self.variante = variante
         self.aggiunta = None        # (squadra, suo campionato) aggiunta al gruppo: config.famiglia_con
         # la lega intera (tutte le conference NCAA insieme): solo i tabellini, senza cronaca. Con le
         # cronache di tutte le partite la memoria del server non basterebbe
@@ -42,6 +46,8 @@ class Contesto:
             # loro gruppo (del_gruppo). «previsioni» resta la tabella vera: il registro delle
             # previsioni si scrive con questa connessione
             db.senza_campionati_con_ospiti(conn, senza=("previsioni",))
+        if senza_partite:
+            db.senza_partite(conn, senza_partite)
 
     def _cronache_a_richiesta(self, altri: tuple = ()) -> None:
         """Le cronache che la piattaforma non scarica all'avvio (config.CRONACHE_A_RICHIESTA) si

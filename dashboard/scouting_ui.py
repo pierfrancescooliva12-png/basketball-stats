@@ -79,6 +79,15 @@ class Cx:
         return mie[mie["partita_id"].isin(set(pids))].sort_values(["data", "partita_id"], ascending=False)
 
 
+def cx_filtrato(a: App, sq: int, n) -> Cx:
+    """Il contesto dei riquadri con la squadra ricalcolata sulle sole partite dei filtri (le altre squadre
+    restano con tutta la stagione): serve ai riquadri che non gestiscono i filtri da sé."""
+    from .stato import app_campione, report_del_contesto
+    a2 = app_campione(a, sq, n)
+    pf = a2.profile[a2.profile["squadra_id"] == sq].iloc[0]
+    return Cx(a2, sq, report_del_contesto(a2.ctx, sq), pf, S.Campione())
+
+
 # ------------------------------------------------------------------ testata e numeri chiave
 
 def _testata(a: App, cx: Cx):
@@ -486,30 +495,30 @@ CATALOGO: list[Riquadro] = [
     Riquadro("forza_deboli", "Punti di forza e punti deboli", _forza_deboli, 6, SQ, True),
     Riquadro("ff_grafico", "Four Factors · grafico", _grafico_ff, 3, SQ, True),
     Riquadro("quarti", "Quarto per quarto", _quarti, 3, SQ, True),
-    Riquadro("ultime_stagione", "Le ultime partite rispetto alla stagione", _ultime_stagione, 6, SQ),
+    Riquadro("ultime_stagione", "Le ultime partite rispetto alla stagione", _ultime_stagione, 6, SQ, stagione=True),
     Riquadro("altri_numeri", "Altri numeri della stagione", _altri_numeri, 6, SQ),
     Riquadro("nazionale", "Posizioni in tutta la lega", lambda cx: posizioni_nazionali(cx.a.ctx, cx.sq), 6, SQ,
-             serve=_nazionale),
-    Riquadro("ultime5", "Ultime 5 partite · tabellino", _ultime5, 3, SQ),
-    Riquadro("casa_trasferta", "Casa / trasferta", _casa_trasferta, 3, SQ),
+             serve=_nazionale, stagione=True),
+    Riquadro("ultime5", "Ultime 5 partite · tabellino", _ultime5, 3, SQ, stagione=True),
+    Riquadro("casa_trasferta", "Casa / trasferta", _casa_trasferta, 3, SQ, stagione=True),
     Riquadro("profilo", "Profilo completo", _profilo_completo, 6, SQ),
     Riquadro("ruolo", "I giocatori a confronto con il loro ruolo", lambda cx: nuove.confronto_ruolo(cx.a, cx.sq), 6, GI),
-    Riquadro("coppa", "Campionato e coppa", lambda cx: nuove.campionato_coppa(cx.a, cx.sq), 6, SQ, serve=_coppa),
+    Riquadro("coppa", "Campionato e coppa", lambda cx: nuove.campionato_coppa(cx.a, cx.sq), 6, SQ, serve=_coppa, stagione=True),
     # preparazione della partita
-    Riquadro("chiavi", "Chiavi della partita", _chiavi, 6, PREP),
-    Riquadro("obiettivi", "Obiettivi sui singoli", lambda cx: schede.obiettivi_singoli(cx.a, cx.sq), 6, PREP),
-    Riquadro("giochi", "Giochi dell'avversaria", _giochi, 6, PREP),
-    Riquadro("situazioni", "Situazioni segnalate sul video", _situazioni, 6, PREP),
-    Riquadro("note", "Note dello staff", lambda cx: nuove.note_staff(cx.a, cx.sq), 6, PREP),
+    Riquadro("chiavi", "Chiavi della partita", _chiavi, 6, PREP, stagione=True),
+    Riquadro("obiettivi", "Obiettivi sui singoli", lambda cx: schede.obiettivi_singoli(cx.a, cx.sq), 6, PREP, stagione=True),
+    Riquadro("giochi", "Giochi dell'avversaria", _giochi, 6, PREP, stagione=True),
+    Riquadro("situazioni", "Situazioni segnalate sul video", _situazioni, 6, PREP, stagione=True),
+    Riquadro("note", "Note dello staff", lambda cx: nuove.note_staff(cx.a, cx.sq), 6, PREP, stagione=True),
     # giocatori
     Riquadro("tutti_giocatori", "Tutti i giocatori", _tutti_i_giocatori, 6, GI, True),
     Riquadro("andamento", "I giocatori: andamento, vittorie e sconfitte",
              lambda cx: SU.andamento_giocatori(cx.a, cx.sq), 6, GI),
-    Riquadro("figurine", "I giocatori in figurine", _figurine, 6, GI),
+    Riquadro("figurine", "I giocatori in figurine", _figurine, 6, GI, stagione=True),
     Riquadro("on_off", "+/- e On-Off", lambda cx: nuove.on_off(cx.a, cx.sq), 6, GI, serve=_cron),
     Riquadro("tiro_giocatori", "Profilo di tiro", lambda cx: nuove.profilo_tiro(cx.a, cx.sq), 3, GI, serve=_cron),
     Riquadro("falli", "Problemi di falli", lambda cx: nuove.problemi_falli(cx.a, cx.sq), 3, GI, serve=_cron),
-    Riquadro("fisico", "Fisico e calendario", lambda cx: analisi.sezione_fisico(cx.a, cx.sq), 6, GI, serve=_cron),
+    Riquadro("fisico", "Fisico e calendario", lambda cx: analisi.sezione_fisico(cx.a, cx.sq), 6, GI, serve=_cron, stagione=True),
     # quintetti e rotazioni
     Riquadro("quintetti_campione", "Quintetti sul campione", lambda cx: SU.tabella_quintetti(cx.d, cx.n), 6, QR, True,
              serve=_cron),
@@ -562,4 +571,4 @@ def render(a: App):
         note_html("Nessuna partita con questi filtri: allargali o azzerali per vedere i numeri.")
     else:
         _numeri(cx)
-    RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto)
+    RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto, filtrato=lambda: cx_filtrato(a, sq, n))

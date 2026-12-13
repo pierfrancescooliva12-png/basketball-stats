@@ -123,3 +123,50 @@ def test_serie_aperta_e_menu_in_inglese():
         assert lingua.traduci("4 vittorie di fila") == "4 wins in a row"
         assert lingua.traduci("2 sconfitte di fila") == "2 losses in a row"
         assert lingua.traduci("Previsioni") == "Predictions"
+
+
+def test_senza_partite_sopra_le_viste_del_gruppo():
+    """I filtri della piattaforma: la connessione non vede più le partite escluse, nemmeno attraverso le
+    viste che già restringono i campionati."""
+    import sqlite3
+
+    from basket import db
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("""
+        CREATE TABLE partite (partita_id TEXT, campionato_id TEXT);
+        CREATE TABLE calendario (partita_id TEXT, campionato_id TEXT);
+        CREATE TABLE box_squadra (partita_id TEXT, squadra_id INT);
+        CREATE TABLE box_giocatore (partita_id TEXT, giocatore_id TEXT);
+        INSERT INTO partite VALUES ('a1','a'),('a2','a'),('a3','a'),('b1','b');
+        INSERT INTO calendario VALUES ('a1','a'),('a2','a'),('a3','a'),('a4','a'),('b1','b');
+        INSERT INTO box_squadra VALUES ('a1',1),('a1',2),('a2',1),('a2',3),('a3',2),('a3',3),('b1',9);
+        INSERT INTO box_giocatore VALUES ('a1','x'),('a2','x'),('a3','y'),('b1','z');
+    """)
+    db.limita(conn, ["a"])
+    assert conn.execute("SELECT COUNT(*) FROM partite").fetchone()[0] == 3
+    db.senza_partite(conn, {"a2"})
+    assert [r[0] for r in conn.execute("SELECT partita_id FROM partite ORDER BY 1")] == ["a1", "a3"]
+    assert [r[0] for r in conn.execute("SELECT partita_id FROM calendario ORDER BY 1")] == ["a1", "a3", "a4"]
+    assert conn.execute("SELECT COUNT(*) FROM box_squadra").fetchone()[0] == 4
+    assert [r[0] for r in conn.execute("SELECT partita_id FROM box_giocatore ORDER BY 1")] == ["a1", "a3"]
+    assert conn.execute("SELECT COUNT(*) FROM main.partite").fetchone()[0] == 4      # le tabelle non si toccano
+    db.senza_partite(conn, [])                                                        # niente da escludere
+    assert conn.execute("SELECT COUNT(*) FROM partite").fetchone()[0] == 2
+
+
+def test_i_riquadri_aggiunti_seguono_i_filtri():
+    """Ogni riquadro o gestisce i filtri da sé, o si ricalcola sulle partite scelte; restano sulla stagione
+    solo quelli legati a calendario, note, obiettivi e confronti con la stagione."""
+    from dashboard import giocatore_ui as GI
+    from dashboard import mia_ui as MI
+    from dashboard import scouting_ui as SC
+    fissi = {r.chiave for r in SC.CATALOGO if r.stagione}
+    assert fissi == {"ultime_stagione", "nazionale", "ultime5", "casa_trasferta", "coppa", "chiavi", "obiettivi",
+                     "giochi", "situazioni", "note", "figurine", "fisico"}
+    assert not any(r.filtri and r.stagione for m in (SC, MI, GI) for r in m.CATALOGO)
+    assert {r.chiave for r in MI.CATALOGO if r.stagione} - fissi == {"obiettivi_ff", "andamento_rating",
+                                                                      "post_partita"}
+    assert {r.chiave for r in GI.CATALOGO if r.stagione} == {"casa_trasferta", "ultime", "carriera", "simili", "note"}
+    # i riquadri presi dallo scouting tengono la stessa regola nella pagina della propria squadra
+    sc = {r.chiave: r.stagione for r in SC.CATALOGO}
+    assert all(r.stagione == sc[r.chiave] for r in MI.CATALOGO if r.chiave in MI._DA_SCOUTING)

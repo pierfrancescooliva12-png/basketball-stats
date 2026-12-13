@@ -89,16 +89,16 @@ CATALOGO: list[Riquadro] = [
     Riquadro("aree", "Aree da migliorare", lambda cx: miglioramento_ui.aree(cx.a, cx.sq), 4, MIGL, base=True),
     Riquadro("ultime", "Ultime partite", SC.riquadro_ultime, 2, SC.SQ, True, True),
     Riquadro("obiettivi_ff", "Obiettivi Four Factors", lambda cx: nuove.obiettivi_four_factors(cx.a, cx.sq), 6,
-             SC.SQ, base=True),
+             SC.SQ, base=True, stagione=True),
     Riquadro("giocatori", "Giocatori chiave", SC.riquadro_giocatori, 6, SC.GI, True, True),
     # la propria squadra
-    Riquadro("andamento_rating", "Andamento", lambda cx: nuove.andamento_rating(cx.a, cx.sq), 6, SC.SQ),
-    Riquadro("post_partita", "Report post-partita", lambda cx: analisi.ultima_partita(cx.a), 6, SC.SQ),
-    Riquadro("ultime_stagione", "Le ultime partite rispetto alla stagione", _ultime_stagione, 6, SC.SQ),
+    Riquadro("andamento_rating", "Andamento", lambda cx: nuove.andamento_rating(cx.a, cx.sq), 6, SC.SQ, stagione=True),
+    Riquadro("post_partita", "Report post-partita", lambda cx: analisi.ultima_partita(cx.a), 6, SC.SQ, stagione=True),
+    Riquadro("ultime_stagione", "Le ultime partite rispetto alla stagione", _ultime_stagione, 6, SC.SQ, stagione=True),
     Riquadro("nel_campionato", "La squadra nel campionato", _nel_campionato, 6, SC.SQ),
     Riquadro("forti_deboli_avv", "Contro le forti e contro le deboli", lambda cx: nuove.forti_deboli(cx.a, cx.sq), 6,
              SC.SQ),
-    Riquadro("situazioni", "Situazioni segnalate sul video", _situazioni, 6, SC.SQ),
+    Riquadro("situazioni", "Situazioni segnalate sul video", _situazioni, 6, SC.SQ, stagione=True),
     # dove migliorare
     Riquadro("priorita", "Priorità di lavoro", lambda cx: miglioramento_ui.priorita(cx.a, cx.sq), 6, MIGL),
     Riquadro("regalati", "Falli, palle perse, rimbalzi offensivi concessi",
@@ -134,4 +134,4 @@ def render(a: App):
         note_html("Nessuna partita con questi filtri: allargali o azzerali per vedere i numeri.")
     else:
         SC._numeri(cx)
-    RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto)
+    RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto, filtrato=lambda: SC.cx_filtrato(a, sid, n))

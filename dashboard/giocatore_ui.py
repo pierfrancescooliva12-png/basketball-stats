@@ -302,9 +302,9 @@ CATALOGO: list[Riquadro] = [
     Riquadro("avanzate", "Statistiche avanzate", lambda cx: nuove.avanzate_giocatore(cx.a, cx.gsq, cx.gid), 6, NUM),
     Riquadro("curva", "Dove si colloca nel campionato", lambda cx: schede._curva_giocatore(cx.a, cx.me, cx.log), 6,
              NUM),
-    Riquadro("casa_trasferta", "Casa / trasferta", _casa_trasferta, 6, NUM),
+    Riquadro("casa_trasferta", "Casa / trasferta", _casa_trasferta, 6, NUM, stagione=True),
     # andamento
-    Riquadro("ultime", "Le ultime partite rispetto alla stagione", _ultime, 6, AND),
+    Riquadro("ultime", "Le ultime partite rispetto alla stagione", _ultime, 6, AND, stagione=True),
     # tiro e situazioni di gioco
     Riquadro("tiro", "Mappa e tipi di tiro", lambda cx: analisi.sezione_tiro_giocatore(cx.a, cx.gid, cx.gsq), 6, TIRO,
              serve=_cron),
@@ -312,10 +312,21 @@ CATALOGO: list[Riquadro] = [
     Riquadro("situazione", "Rendimento per situazione",
              lambda cx: nuove.rendimento_situazione(cx.a, cx.gsq, cx.gid), 6, TIRO, serve=_cron),
     # carriera, simili, note
-    Riquadro("carriera", "Carriera in archivio", _carriera, 6, STORIA),
-    Riquadro("simili", "Giocatori simili", _simili, 6, STORIA),
-    Riquadro("note", "Lista di osservati e note", _note, 6, STORIA),
+    Riquadro("carriera", "Carriera in archivio", _carriera, 6, STORIA, stagione=True),
+    Riquadro("simili", "Giocatori simili", _simili, 6, STORIA, stagione=True),
+    Riquadro("note", "Lista di osservati e note", _note, 6, STORIA, stagione=True),
 ]
+
+
+def _cx_filtrato(a: App, gid, gsq: int, n) -> Cx:
+    """Il giocatore ricalcolato sulle sole partite dei filtri (della sua squadra): per i riquadri che non
+    gestiscono i filtri da sé. Gli altri giocatori del campionato restano con tutta la stagione."""
+    from .stato import app_campione
+    a2 = app_campione(a, gsq, n)
+    me = a2.players[(a2.players["giocatore_id"] == gid) & (a2.players["squadra_id"] == gsq)].iloc[0]
+    log = A.player_game_log(a2.bg_c[a2.bg_c["squadra_id"] == gsq], gid)
+    log["game_score"] = A.game_score(log)
+    return Cx(a2, gid, gsq, me, log, S.Campione())
 
 
 def render(a: App):
@@ -331,7 +342,8 @@ def render(a: App):
     n = RQ.filtri(PAGINA, conta=lambda c: len(_nel_campione(a, gsq, log, c)),
                   aiuto="I filtri scelgono le partite della squadra (ultime, casa o trasferta, vittorie o sconfitte): "
                         "numeri principali, andamento e game log si ricalcolano sulle partite giocate dal giocatore "
-                        "tra quelle. Gli altri riquadri restano su tutta la stagione.")
+                        "tra quelle. Negli altri riquadri il giocatore è ricalcolato sulle partite scelte e confrontato con "
+                        "la stagione intera degli altri; restano su tutta la stagione solo quelli che lo dichiarano.")
     cx = Cx(a, gid, gsq, me, log, n)
     with testata:
         _testata(a, cx)
@@ -340,4 +352,4 @@ def render(a: App):
         note_html("Nessuna partita giocata con questi filtri: allargali o azzerali per vedere i numeri.")
     else:
         _numeri(cx)
-    RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto)
+    RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto, filtrato=lambda: _cx_filtrato(a, gid, gsq, n))

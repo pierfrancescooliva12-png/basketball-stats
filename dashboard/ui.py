@@ -538,6 +538,8 @@ def inject_css():
       display: none;}
     .rq-fisso {font: 500 .76rem var(--sans); color: var(--muted); background: var(--surface-3); display: inline-block;
       border-radius: 999px; padding: 2px 10px; margin: -2px 0 8px;}
+    .rq-segue {font: 600 .76rem var(--sans); color: var(--accent); background: var(--accent-soft); display: inline-block;
+      border-radius: 999px; padding: 2px 10px; margin: -2px 0 8px;}
     .rq-nota {font: 400 .8rem/1.45 var(--sans); color: var(--muted); margin-top: 6px;}
     /* «In 30 secondi» */
     .rq-30 .riga {display: grid; grid-template-columns: 118px 1fr; gap: 12px; align-items: baseline; padding: 9px 0;

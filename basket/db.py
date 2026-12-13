@@ -305,6 +305,29 @@ def senza_campionati_con_ospiti(conn: sqlite3.Connection, senza: tuple[str, ...]
     return conn
 
 
+def senza_partite(conn: sqlite3.Connection, partite) -> sqlite3.Connection:
+    """La connessione non vede più le partite indicate (tabellini, cronaca, calendario): viste temporanee
+    sopra quelle già presenti (limita, aggiungi_squadra, lega_intera…) o sopra le tabelle. Serve ai filtri
+    della piattaforma: le analisi di una squadra sulle sole partite scelte, con il resto del campionato
+    com'è."""
+    ids = sorted({str(x) for x in partite})
+    if not ids:
+        return conn
+    elenco = ",".join("'" + x.replace("'", "''") + "'" for x in ids)
+    esistenti = {r[0] for r in conn.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
+    viste = dict(conn.execute("SELECT name, sql FROM sqlite_temp_master WHERE type = 'view'").fetchall())
+    for tabella in ("partite", "calendario", "box_squadra", "box_giocatore", "pbp_qualita"):
+        if tabella not in esistenti:
+            continue
+        if tabella in viste:                       # la vista che c'è già diventa la base di quella nuova
+            corpo = viste[tabella].split(" AS ", 1)[1]
+            conn.execute(f"DROP VIEW temp.{tabella}")
+        else:
+            corpo = f"SELECT * FROM main.{tabella}"
+        conn.execute(f"CREATE TEMP VIEW {tabella} AS SELECT * FROM ({corpo}) WHERE partita_id NOT IN ({elenco})")
+    return conn
+
+
 def partita_id(season: str, gameid: str) -> str:
     return f"{season}_{gameid}"
 
