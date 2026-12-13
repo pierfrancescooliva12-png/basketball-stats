@@ -3,10 +3,12 @@ le grazie (Newsreader), testi in Instrument Sans, l'arancio solo come accento. Q
 l'intestazione con il logo ΛSSIST, i titoli di capitolo e di sezione, il piè di pagina, le
 tessere della posizione in campionato, le foto con la maglia e le barre degli obiettivi."""
 
+import functools
 import io
 import re
 from datetime import date
 
+from reportlab import rl_config
 from reportlab.lib import colors
 from reportlab.lib.units import mm
 from reportlab.pdfbase.pdfmetrics import stringWidth
@@ -302,6 +304,35 @@ class Tessera(Flowable):
         c.drawString(x, 2.4 * mm, v["spiega"])
 
 
+# immagini nel PDF in binario, senza la codifica ASCII85 (che le allunga di un quarto)
+rl_config.useA85 = 0
+
+
+@functools.lru_cache(maxsize=1024)
+def foto_leggera(dati: bytes, fondo: str = "#ffffff", lato: int = 480) -> bytes:
+    """La foto del giocatore come la stampa il report: lato più lungo al massimo ``lato`` pixel e in
+    JPEG, con la trasparenza appoggiata sul colore ``fondo``. Le foto arrivano dai siti delle leghe
+    come PNG da 600 pixel con trasparenza (circa 300 KB l'una nel PDF): con dodici giocatori il
+    report di squadra superava i 4 MB e tre report insieme non entravano più in una email."""
+    try:
+        from PIL import Image as PILImage
+        im = PILImage.open(io.BytesIO(dati))
+        im.load()
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            base = PILImage.new("RGB", im.size, fondo)
+            base.paste(im, mask=im.getchannel("A"))
+            im = base
+        else:
+            im = im.convert("RGB")
+        im.thumbnail((lato, lato))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=85, optimize=True)
+        return out.getvalue()
+    except Exception:  # noqa: BLE001 - immagine non leggibile: resta quella originale
+        return dati
+
+
 class FotoMaglia(Flowable):
     """Foto del giocatore in un riquadro arrotondato, con il numero di maglia in un cerchio
     arancio; senza foto le iniziali."""
@@ -325,11 +356,11 @@ class FotoMaglia(Flowable):
         if self.dati:
             try:
                 from reportlab.lib.utils import ImageReader
-                img = ImageReader(io.BytesIO(self.dati))
+                img = ImageReader(io.BytesIO(foto_leggera(self.dati, "#e6e2d6")))
                 iw, ih = img.getSize()
                 scala = max(w / iw, h / ih)            # riempie il riquadro, centrata in alto
                 dw, dh = iw * scala, ih * scala
-                c.drawImage(img, (w - dw) / 2, h - dh, dw, dh, mask="auto")
+                c.drawImage(img, (w - dw) / 2, h - dh, dw, dh)
                 disegnata = True
             except Exception:
                 disegnata = False

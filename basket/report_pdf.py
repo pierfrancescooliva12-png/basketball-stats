@@ -667,6 +667,7 @@ def _foto(dati: bytes | None, nome: str, w, h):
     if dati:
         try:
             from reportlab.lib.utils import ImageReader
+            dati = ST.foto_leggera(dati)
             ImageReader(io.BytesIO(dati)).getSize()
             img = Image(io.BytesIO(dati), w, h, kind="proportional")
             return img

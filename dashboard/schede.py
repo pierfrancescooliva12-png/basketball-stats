@@ -2,6 +2,7 @@
 Partite."""
 
 import json
+import re
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -18,6 +19,13 @@ from .stato import App, cache_ctx, partite_df, report
 from .ui import (ACQUA, ARANCIO, BLU, COURT_SVG, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
                  documento, esc, frase, it, kpis, leader_cards, note_html, num, pills, plot, posizioni_nazionali, section,
                  short, show, tip)
+
+
+def _prossima(testo: str) -> str:
+    """«prossima: 12ª giornata, 13/12/2026 18:00: Casa - Ospite», in inglese «next: round 12, …»."""
+    if lingua.inglese():
+        return "next: " + esc(re.sub(r"^(\d+)ª giornata,", r"round \1,", testo))
+    return "prossima: " + esc(testo)
 
 
 def render_panoramica(a: App):
@@ -440,7 +448,7 @@ def render_scouting(a: App):
             f'Report di scouting · {esc(r.campionato)}</div><div class="title" '
             f'style="font-size:2rem">{esc(r.squadra)}</div><div class="meta">Record '
             f'{esc(r.record)}' + (f' · {r.posizione}° posto' if r.posizione else "")
-            + (f' · prossima: {esc(it(r.prossima))}' if r.prossima else "")
+            + (f' · {_prossima(r.prossima)}' if r.prossima else "")
             + _contro_di_voi(a, sq) + '</div></div>',
             unsafe_allow_html=True)
         if a.ctx.aggiunta and a.ctx.aggiunta[0] == sq:

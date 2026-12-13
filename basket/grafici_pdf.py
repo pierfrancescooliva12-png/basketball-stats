@@ -269,17 +269,37 @@ def confronto_squadre(righe: list[tuple[str, float, float, str, str]], larghezza
     return dw
 
 
+def _a_capo(testo: str, largo: float, font: str, corpo: float, minimo: float = 5.2):
+    """Il testo diviso in al più due righe larghe ``largo``; se una parola da sola non ci sta, corpo
+    più piccolo (fino a ``minimo``). Restituisce (righe, corpo)."""
+    while True:
+        righe, riga = [], ""
+        for parola in testo.split():
+            prova = f"{riga} {parola}".strip()
+            if riga and stringWidth(prova, font, corpo) > largo:
+                righe.append(riga)
+                riga = parola
+            else:
+                riga = prova
+        righe.append(riga)
+        if (len(righe) <= 2 and all(stringWidth(x, font, corpo) <= largo for x in righe)) or corpo <= minimo:
+            return righe[:2], corpo
+        corpo -= 0.3
+
+
 def ciambelle(voci: list[tuple[str, float, float]], larghezza, nome: str, avversario: str, colonne: int = 1,
               cella_h=24 * mm):
-    """Una ciambella per voce [(titolo, squadra, avversario)]: le due parti della stessa voce, con i numeri
-    sulle due metà e il punteggio al centro. Squadra in blu (da ore 12 verso sinistra), avversario in grigio.
+    """Una ciambella per voce [(titolo, squadra, avversario)]: le due parti della stessa voce, con il
+    titolo sopra e il punteggio a sinistra. Squadra in blu (da ore 12 verso sinistra), avversario in grigio.
     In alto la legenda delle due squadre."""
-    from reportlab.graphics.shapes import Circle, Wedge
+    from reportlab.graphics.shapes import Wedge
     righe = (len(voci) + colonne - 1) // colonne
     legenda = 7 * mm
     dw = Drawing(larghezza, righe * cella_h + legenda)
     cw = larghezza / colonne
-    r = min(cella_h * 0.34, cw * 0.2)
+    # titolo in alto su tutta la cella, sotto a sinistra il punteggio (squadra in blu, avversario in
+    # grigio) e a destra la ciambella: niente si sovrappone, anche nelle celle strette
+    r = max(4 * mm, min((cella_h - 8 * mm) / 2, cw * 0.22, (cw - 17 * mm) / 2))
     r1 = r * 0.6
     y_leg = dw.height - 5
     dw.add(Rect(larghezza / 2 - 30 * mm, y_leg - 0.5, 5, 5, fillColor=ST.BLU, strokeColor=None))
@@ -289,9 +309,21 @@ def ciambelle(voci: list[tuple[str, float, float]], larghezza, nome: str, avvers
     for k, (titolo, a, b) in enumerate(voci):
         col, rig = k % colonne, k // colonne
         x0, y0 = col * cw, (righe - rig - 1) * cella_h
-        cx, cy = x0 + cw * 0.62, y0 + cella_h / 2
-        _testo(dw, x0 + 2 * mm, cy + 1, titolo.upper(), 6.3, ST.INK, "Sans-Semi")
-        _testo(dw, x0 + 2 * mm, cy - 7, f"{_it(a)} – {_it(b)}", 9, ST.INK, "Sans-Semi")
+        righe_t, corpo = _a_capo(titolo.upper(), cw - 3 * mm, "Sans-Semi", 6.3)
+        alto_t = len(righe_t) * (corpo + 1.2)
+        for i, riga_t in enumerate(righe_t):
+            _testo(dw, x0 + 2 * mm, y0 + cella_h - corpo - 1 - i * (corpo + 1.2), riga_t, corpo, ST.INK,
+                   "Sans-Semi")
+        cx = x0 + cw - r - 1 * mm
+        cy = y0 + (cella_h - alto_t - 1.5 * mm) / 2
+        pezzi = ((_it(a), ST.BLU), (" – ", ST.INK), (_it(b), GRIGIO_T))
+        corpo_p = 9
+        while corpo_p > 6 and sum(stringWidth(t, "Sans-Semi", corpo_p) for t, _ in pezzi) > cx - r - x0 - 3.5 * mm:
+            corpo_p -= 0.5
+        xp = x0 + 2 * mm
+        for t, colore in pezzi:
+            _testo(dw, xp, cy - corpo_p / 3, t, corpo_p, colore, "Sans-Semi")
+            xp += stringWidth(t, "Sans-Semi", corpo_p)
         tot = (a or 0) + (b or 0)
         if tot <= 0:
             dw.add(Wedge(cx, cy, r, 0, 360, radius1=r1, fillColor=ST.LINEA, strokeColor=None))
@@ -303,13 +335,6 @@ def ciambelle(voci: list[tuple[str, float, float]], larghezza, nome: str, avvers
         if b > 0:
             dw.add(Wedge(cx, cy, r, 90 + quota_a, 450, radius1=r1, fillColor=AVV, strokeColor=ST.SFONDO,
                          strokeWidth=0.8))
-        # i numeri sulle due metà, in un tondo bianco
-        for v, ang, colore in ((a, 90 + quota_a / 2, ST.BLU), (b, 90 + quota_a + (360 - quota_a) / 2, GRIGIO_T)):
-            if v <= 0:
-                continue
-            px, py = cx + r * math.cos(math.radians(ang)), cy + r * math.sin(math.radians(ang))
-            dw.add(Circle(px, py, 2.6 * mm, fillColor=colors.white, strokeColor=colore, strokeWidth=0.6))
-            _testo(dw, px, py - 2.1, _it(v), 6.3, colore, "Sans-Semi", "middle")
     return dw
 
 

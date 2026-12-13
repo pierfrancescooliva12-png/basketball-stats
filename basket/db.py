@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -369,6 +370,16 @@ def ospiti(conn, stagione: str | None = None) -> set[tuple[str, str, int]]:
     return {(s, c, int(q)) for s, c, q in righe}
 
 
+_ORA = re.compile(r"\d{1,2}:\d{2}")
+
+
+def ora_valida(ora) -> str | None:
+    """L'orario «HH:MM», oppure None: alcune leghe scrivono «da definire» al posto dell'orario
+    (per esempio in ebraico) e un orario non leggibile rompeva il calendario della diretta."""
+    ora = str(ora or "").strip()[:5]
+    return ora if _ORA.fullmatch(ora) else None
+
+
 def save_calendario(conn, games: list[dict]):
     for g in games:
         # «campionato_casa/ospite»: il campionato della squadra, se diverso da quello della partita
@@ -381,7 +392,7 @@ def save_calendario(conn, games: list[dict]):
             "giornata, data, ora, squadra_casa_id, squadra_ospite_id, punti_casa, punti_ospite, "
             "palazzetto, stato, stream_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (partita_id(g["stagione"], g["gameid"]), g["gameid"], g["campionato"], g["stagione"],
-             g["giornata"], g["data"], g["ora"], g["squadra_casa_id"], g["squadra_ospite_id"],
+             g["giornata"], g["data"], ora_valida(g["ora"]), g["squadra_casa_id"], g["squadra_ospite_id"],
              g["punti_casa"], g["punti_ospite"], g["palazzetto"], g["stato"],
              g.get("stream_url")),
         )

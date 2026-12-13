@@ -90,6 +90,9 @@ jobs:
       # Gli altri test e il controllo dell'inglese sono in verifiche.yml (una volta al giorno):
       # qui facevano aspettare i risultati fino a 20 minuti.
 
+      # I gruppi di leghe (LNP, Serie A, coppe, femminile e FIBA LiveStats, NCAA) in parallelo,
+      # ognuno sulla sua copia del database, poi riuniti: dura quanto il gruppo più lento invece
+      # della somma di tutti (scripts/scarica_partite.sh, basket/unisci_dati.py)
       - name: Scarica le partite nuove
         id: update
         continue-on-error: true
@@ -98,96 +101,7 @@ jobs:
           GIORNATE: ${{ inputs.giornate }}
           STAGIONI: ${{ inputs.stagioni }}
           ANAGRAFICA: ${{ inputs.anagrafica || '200' }}
-        run: |
-          ARGS=()
-          # Il calendario delle giornate già note che si giocano tra più di 4 giorni si rilegge
-          # solo negli aggiornamenti completi: con 10" tra le richieste al sito LNP rileggerlo
-          # ogni volta costava circa 13 minuti a esecuzione.
-          if [ "$MODO" = "rapido" ]; then ARGS+=(--solo-vicine); fi
-          if [ -n "$CAMPIONATI" ]; then ARGS+=(--campionati "$CAMPIONATI"); fi
-          if [ -n "$GIORNATE" ]; then ARGS+=(--giornate "$GIORNATE"); fi
-          RC=0
-          for S in ${STAGIONI//,/ }; do
-            # con 10" tra le richieste: al massimo 500 cronache arretrate per esecuzione
-            python -m basket.update "${ARGS[@]}" --stagione "$S" --anagrafica 0 \
-              --recupero-cronaca 500 || RC=1
-          done
-          if [ -z "$STAGIONI" ]; then python -m basket.update "${ARGS[@]}" --anagrafica 0 || RC=1; fi
-          python -m basket.update --campionati "" --anagrafica "$ANAGRAFICA" || RC=1
-          # Lega Basket Femminile (A1, A2 girone A e B): con l'aggiornamento completo o se richiesta
-          if [ -z "$CAMPIONATI" ] || [[ "$CAMPIONATI" == *lbf* ]]; then
-            LBF_ARGS=()
-            if [ -n "$CAMPIONATI" ]; then LBF_ARGS+=(--campionati "$CAMPIONATI"); fi
-            if [ -n "$GIORNATE" ]; then LBF_ARGS+=(--giornate "$GIORNATE"); fi
-            if [ -n "$STAGIONI" ]; then
-              for S in ${STAGIONI//,/ }; do python -m basket.lbf "${LBF_ARGS[@]}" --stagione "$S" || RC=1; done
-            else
-              python -m basket.lbf "${LBF_ARGS[@]}" || RC=1
-            fi
-          fi
-          # Lega Basket Serie A: con l'aggiornamento completo o se richiesta
-          if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,lba,* ]]; then
-            LBA_ARGS=()
-            if [ -n "$GIORNATE" ]; then LBA_ARGS+=(--giornate "$GIORNATE"); fi
-            if [ -n "$STAGIONI" ]; then
-              for S in ${STAGIONI//,/ }; do python -m basket.lba "${LBA_ARGS[@]}" --stagione "$S" || RC=1; done
-            else
-              python -m basket.lba "${LBA_ARGS[@]}" || RC=1
-            fi
-          fi
-          # EuroLeague ed EuroCup: con l'aggiornamento completo o se richieste (euro = tutte e due)
-          if [ -z "$CAMPIONATI" ] || [[ "$CAMPIONATI" == *euro* ]]; then
-            EURO_ARGS=()
-            if [ -n "$GIORNATE" ]; then EURO_ARGS+=(--giornate "$GIORNATE"); fi
-            if [[ "$CAMPIONATI" == *euroleague* ]] && [[ "$CAMPIONATI" != *eurocup* ]]; then
-              EURO_ARGS+=(--campionati euroleague)
-            elif [[ "$CAMPIONATI" == *eurocup* ]] && [[ "$CAMPIONATI" != *euroleague* ]]; then
-              EURO_ARGS+=(--campionati eurocup)
-            fi
-            if [ -n "$STAGIONI" ]; then
-              for S in ${STAGIONI//,/ }; do python -m basket.euroleague "${EURO_ARGS[@]}" --stagione "$S" || RC=1; done
-            else
-              python -m basket.euroleague "${EURO_ARGS[@]}" || RC=1
-            fi
-          fi
-          # Altri campionati con le statistiche FIBA LiveStats (config.CAMPIONATI_GENIUS): con
-          # l'aggiornamento completo o se richiesti (fiba = tutti, oppure i loro codici)
-          GENIUS=$(python -c "from basket import config; print(','.join(config.CAMPIONATI_GENIUS))")
-          if [ -n "$GENIUS" ]; then
-            SCELTI=""
-            if [ -z "$CAMPIONATI" ] || [[ ",$CAMPIONATI," == *,fiba,* ]]; then
-              SCELTI="$GENIUS"
-            else
-              for C in ${GENIUS//,/ }; do if [[ ",$CAMPIONATI," == *",$C,"* ]]; then SCELTI="$SCELTI,$C"; fi; done
-              SCELTI="${SCELTI#,}"
-            fi
-            if [ -n "$SCELTI" ]; then
-              if [ -n "$STAGIONI" ]; then
-                for S in ${STAGIONI//,/ }; do python -m basket.genius --campionati "$SCELTI" --stagione "$S" || RC=1; done
-              else
-                python -m basket.genius --campionati "$SCELTI" || RC=1
-              fi
-            fi
-          fi
-          # Foto dalle rose dei siti delle leghe (femminile, Israele) per chi non le ha ancora: con
-          # gli aggiornamenti completi e su richiesta (campionati = foto)
-          if [ "$MODO" = "completo" ] || [[ ",$CAMPIONATI," == *,foto,* ]]; then
-            python -m basket.foto_rose || RC=1
-          fi
-          # Solo su richiesta (campionati = foto): anagrafica e foto dei giocatori di Serie A e delle
-          # giocatrici già importate che non le hanno ancora (le partite nuove le salvano da sole)
-          if [[ ",$CAMPIONATI," == *,foto,* ]]; then
-            python -m basket.lba --foto || RC=1
-            for S in ${STAGIONI//,/ }; do python -m basket.lbf --foto --stagione "$S" || RC=1; done
-            if [ -z "$STAGIONI" ]; then python -m basket.lbf --foto || RC=1; fi
-          fi
-          # Solo su richiesta (campionati = lba_nomi): riscrive i nomi della Serie A già salvati
-          # con le maiuscole della cronaca (es. McGruder, Della Valle)
-          if [[ ",$CAMPIONATI," == *,lba_nomi,* ]]; then
-            for S in ${STAGIONI//,/ }; do python -m basket.lba --nomi --stagione "$S" || RC=1; done
-            if [ -z "$STAGIONI" ]; then python -m basket.lba --nomi || RC=1; fi
-          fi
-          exit $RC
+        run: bash scripts/scarica_partite.sh
 
       # Affidabilità delle previsioni: validazione retrospettiva e registro delle previsioni
       # sulle partite non ancora giocate (fatte prima delle partite, poi confrontate)

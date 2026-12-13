@@ -385,15 +385,31 @@ def main(argv=None) -> int:
         conn.close()
         log.info("Serie A %s: %d nomi corretti", args.stagione, n)
         return 0
-    s = aggiorna(conn, client, args.stagione, parse_giornate(args.giornate))
+    try:
+        s = aggiorna(conn, client, args.stagione, parse_giornate(args.giornate))
+    except RuntimeError as e:
+        if not str(e).startswith("Impossibile scaricare"):
+            raise
+        # sito della lega che non risponde nemmeno per l'elenco delle giornate: si riprova al
+        # prossimo aggiornamento senza far fallire l'esito
+        conn.close()
+        log.warning("Serie A: sito della lega non raggiungibile, si riprova al prossimo aggiornamento (%s)", e)
+        return 0
     db.salva_loghi(conn, s["loghi"])
     if args.anagrafica:
         log.info("Serie A: anagrafica e foto di %d giocatori", anagrafica(conn, client, args.anagrafica))
     conn.close()
     log.info("Serie A: %d giornate, %d partite nuove, %d errori · richieste HTTP %d",
              s["giornate"], s["nuove"], len(s["errori"]), client.n_requests)
-    if s["errori"]:
-        log.error("Partite non importate (%d):\n  %s", len(s["errori"]), "\n  ".join(s["errori"]))
+    # sito della lega che non risponde (errori 500, tempi scaduti): si riprova al prossimo
+    # aggiornamento, come per le altre leghe, senza far fallire l'esito
+    fonte = [e for e in s["errori"] if "Impossibile scaricare" in e]
+    errori = [e for e in s["errori"] if e not in fonte]
+    if fonte:
+        log.warning("Giornate in attesa del sito della lega (%d), si riprova al prossimo aggiornamento:\n  %s",
+                    len(fonte), "\n  ".join(fonte))
+    if errori:
+        log.error("Partite non importate (%d):\n  %s", len(errori), "\n  ".join(errori))
         return 1
     return 0
 

@@ -153,6 +153,8 @@ def dalla_fonte(exc: Exception) -> bool:
     if isinstance(exc, requests.RequestException):
         codice = getattr(getattr(exc, "response", None), "status_code", None)
         return codice is None or codice in (403, 404, 408, 429) or codice >= 500
+    if isinstance(exc, RuntimeError) and str(exc).startswith("Impossibile scaricare"):
+        return True                         # sito che non risponde dopo i tentativi del client
     return isinstance(exc, ValueError) and bool(_DALLA_FONTE.search(str(exc)))
 
 
@@ -340,11 +342,16 @@ def main(argv=None) -> int:
             # i calendari che lo chiedono leggono anche le partite già in archivio
             extra = {"conn": conn} if "conn" in inspect.signature(fn).parameters else {}
             partite = fn(client, scheda, args.stagione, **extra)
-        except (requests.RequestException, ValueError, KeyError) as exc:
+        except Exception as exc:  # noqa: BLE001 - una lega che non risponde non ferma le altre
             (fonte if dalla_fonte(exc) else errori).append(f"{camp}: calendario non letto ({exc})")
             continue
-        s = aggiorna(conn, client, camp, args.stagione, partite,
-                     scarica=SCARICATORI.get(scheda.get("calendario", "")))
+        try:
+            s = aggiorna(conn, client, camp, args.stagione, partite,
+                         scarica=SCARICATORI.get(scheda.get("calendario", "")))
+        except Exception as exc:  # noqa: BLE001
+            conn.rollback()
+            (fonte if dalla_fonte(exc) else errori).append(f"{camp}: aggiornamento interrotto ({exc})")
+            continue
         log.info("%s: %d partite in calendario, %d nuove, %d errori", camp, len(partite), s["nuove"], len(s["errori"]))
         db.salva_loghi(conn, s["loghi"])
         errori += s["errori"]
