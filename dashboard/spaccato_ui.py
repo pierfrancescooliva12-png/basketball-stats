@@ -11,37 +11,43 @@ from basket import spaccato as S
 from .stato import App, cache_ctx
 from .ui import badge_pos, esc, kpis, note_html, section, show
 
-SPIEGA = ("Il campione vale per tutti i numeri di questa sezione: KPI, dove spicca, momenti, quintetti, Four "
-          "Factors, quarti e giocatori. Medie e posizioni sono calcolate su tutte le squadre del campionato, "
-          "ciascuna sulle sue stesse ultime partite.")
+SPIEGA = ("I filtri valgono per i numeri chiave e per i riquadri che li seguono. Medie e posizioni sono "
+          "calcolate su tutte le squadre del campionato, ciascuna sulle sue partite dello stesso tipo (le sue "
+          "ultime, le sue in casa, le sue vittorie).")
 
 
-def campione(sq: int) -> int | None:
-    """Selettore del campione di partite; restituisce n (None = tutte)."""
-    scelta = st.radio("Campione di partite", list(S.CAMPIONI), horizontal=True, key=f"campione_{sq}",
-                      help=SPIEGA)
-    return S.CAMPIONI[scelta]
+@cache_ctx(show_spinner=False, max_entries=64)
+def base(_ctx, mtime: float, stagione: str, sq: int, n) -> dict:
+    """La parte dello spaccato che viene dai tabellini (veloce): riepilogo di tutte le squadre, profilo,
+    punti di forza e deboli, quarti e giocatori sul campione ``n`` (basket.spaccato.Campione)."""
+    ctx = _ctx
+    bs, bg = ctx.bs, ctx.bg
+    tot = S.riepilogo(bs, n)
+    camp = tot.loc[tot["squadra_id"] == sq, "campionato_id"]
+    tot = tot[tot["campionato_id"] == camp.iloc[0]] if not camp.empty else tot.iloc[0:0]
+    profilo, forza, deboli = S.profilo(bs, sq, n) if not camp.empty else (pd.DataFrame(), [], [])
+    giocatori = (scouting.tabella_giocatori(S.bg_campione(bg, bs, n), S.bs_campione(bs, n), sq)
+                 if not camp.empty else pd.DataFrame())
+    return {"riepilogo": tot, "profilo": profilo, "forza": forza, "deboli": deboli,
+            "periodi": S.periodi(ctx.quarters, bs, sq, n), "giocatori": giocatori}
 
 
 @cache_ctx(show_spinner="Calcolo lo spaccato della squadra…", max_entries=48)
-def dati(_ctx, mtime: float, stagione: str, sq: int, n: int | None) -> dict:
+def dati(_ctx, mtime: float, stagione: str, sq: int, n) -> dict:
+    """Lo spaccato completo: la parte dai tabellini più quella dalla cronaca (dove spicca, momenti della
+    partita, quintetti)."""
     ctx = _ctx
     bs, bg = ctx.bs, ctx.bg
     ev, stints = ctx.ev, ctx.stints
     nomi = ctx.nomi_giocatori
+    d = dict(base(ctx, mtime, stagione, sq, n))
+    if d["riepilogo"].empty or sq not in set(d["riepilogo"]["squadra_id"]):
+        return {**d, "dove": [], "momenti": pd.DataFrame(), "quintetti": pd.DataFrame()}
     lega = S.momenti_lega(ev, bs, n) if ev is not None and not ev.empty else pd.DataFrame()
-    tot = S.riepilogo(bs, n)
-    camp = tot.loc[tot["squadra_id"] == sq, "campionato_id"]
-    tot = tot[tot["campionato_id"] == camp.iloc[0]] if not camp.empty else tot.iloc[0:0]
-    profilo, forza, deboli = S.profilo(bs, sq, n)
-    return {
-        "riepilogo": tot, "profilo": profilo, "forza": forza, "deboli": deboli,
-        "dove": S.dove_spiccano(bs, bg, ev, stints, sq, n, nomi=nomi, lega_momenti=lega),
-        "momenti": S.momenti(ev, bs, sq, n, lega) if not lega.empty else pd.DataFrame(),
-        "quintetti": S.quintetti(ev, stints, bs, sq, n, nomi),
-        "periodi": S.periodi(ctx.quarters, bs, sq, n),
-        "giocatori": scouting.tabella_giocatori(S.bg_campione(bg, bs, n), S.bs_campione(bs, n), sq),
-    }
+    return {**d,
+            "dove": S.dove_spiccano(bs, bg, ev, stints, sq, n, nomi=nomi, lega_momenti=lega),
+            "momenti": S.momenti(ev, bs, sq, n, lega) if not lega.empty else pd.DataFrame(),
+            "quintetti": S.quintetti(ev, stints, bs, sq, n, nomi)}
 
 
 @cache_ctx(show_spinner=False, max_entries=24)
@@ -49,8 +55,8 @@ def andamento(_ctx, mtime: float, stagione: str, sq: int) -> pd.DataFrame:
     return S.andamento_giocatori(_ctx.bg, _ctx.bs, sq)
 
 
-def etichetta(n: int | None) -> str:
-    return "tutte le partite" if not n else f"ultime {n} partite"
+def etichetta(n) -> str:
+    return S.etichetta(n)
 
 
 def kpi_squadra(d: dict, sq: int, n: int | None, pf=None):
@@ -67,7 +73,7 @@ def kpi_squadra(d: dict, sq: int, n: int | None, pf=None):
             ("Offensive rating", f"{me['ortg']:.1f}", pos("ortg")),
             ("Defensive rating", f"{me['drtg']:.1f}", pos("drtg", False)),
             ("Pace", f"{me['pace']:.1f}", "possessi per 40'")]
-    if not n and pf is not None:
+    if S.tutte(n) and pf is not None:
         from basket import analysis as A
         voci += [("Punto a punto", pf["record_pp"], f"partite con margine ≤ {A.CLOSE_MARGIN}"),
                  ("Vittorie vs attese", f"{pf['fortuna']:+.1f}",
@@ -98,8 +104,8 @@ def _carta(v: dict) -> str:
 
 
 def dove_spiccano(d: dict, n: int | None):
-    section("Dove spiccano", f"le voci in cui la squadra è tra le prime o le ultime tre del campionato "
-            f"({etichetta(n)}), con il momento della partita, i quintetti e i giocatori che le producono",
+    section("Dove spiccano", "le voci in cui la squadra è tra le prime o le ultime tre del campionato, con il "
+            f"momento della partita, i quintetti e i giocatori che le producono · {etichetta(n)}",
             key="dove_spiccano")
     if not d["dove"]:
         note_html("Nessuna voce tra le prime o le ultime tre del campionato su questo campione.")
@@ -115,8 +121,8 @@ def dove_spiccano(d: dict, n: int | None):
 
 def tabella_momenti(d: dict, n: int | None):
     m = d["momenti"]
-    section("Momenti della partita", f"le statistiche chiave per quarto e nel clutch ({etichetta(n)}), "
-            "con la posizione nel campionato", key="momenti_partita")
+    section("Momenti della partita", "le statistiche chiave per quarto e nel clutch, con la posizione nel "
+            f"campionato · {etichetta(n)}", key="momenti_partita")
     if m.empty:
         note_html("Cronaca non disponibile per queste partite.")
         return
@@ -136,7 +142,7 @@ def tabella_momenti(d: dict, n: int | None):
 
 def tabella_quintetti(d: dict, n: int | None):
     q = d["quintetti"]
-    section("Quintetti", f"i più usati ({etichetta(n)}) e le statistiche chiave mentre sono in campo",
+    section("Quintetti", f"i più usati e le statistiche chiave mentre sono in campo · {etichetta(n)}",
             key="quintetti_spaccato")
     if q.empty:
         note_html("Nessun quintetto con minuti sufficienti nel campione.")

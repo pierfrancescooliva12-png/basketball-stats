@@ -294,8 +294,8 @@ def p_scouting():
         titolo_pagina("Scouting", "report completo su una squadra")
         scegli_squadra(a, "Scegli la squadra da analizzare.")
         return
-    schede.render_scouting(a)
-    nuove.scouting_extra(a)
+    from . import scouting_ui
+    scouting_ui.render(a)
 
 
 def p_anteprima():

@@ -75,6 +75,7 @@ function cerca(s) {
     const usa = dopo && visibile(dopo) && !dopo.querySelector(".sec") && dopo.getBoundingClientRect().height < P.innerHeight * 0.55;
     return { el: c, rett: () => unione(c, usa ? dopo : null) };
   }
+  else if (tipo === "chiave") el = D.querySelector(".st-key-" + v);
   else if (tipo === "btn") { const b = conTesto(D, "button", v); el = b && contenitore(b); }
   else if (tipo === "tab") el = conTesto(D, 'button[role="tab"]', v);
   else if (tipo === "exp") { const e = conTesto(D, '[data-testid="stExpander"] summary', v); el = e && e.closest('[data-testid="stExpander"]'); }

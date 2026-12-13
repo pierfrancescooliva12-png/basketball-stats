@@ -6,13 +6,13 @@ Serve a vedere da dove nasce un numero di squadra (non solo «tirano molto da 3�
 quale quintetto e con quali giocatori). Solo numeri con media e posizione in campionato: nessun giudizio.
 """
 
+from typing import NamedTuple
+
 import pandas as pd
 
 from . import analysis as A
 from . import lingua
 from . import numeri as N
-
-CAMPIONI = {"Tutte le partite": None, "Ultime 5": 5, "Ultime 3": 3}
 
 TIRI = {"tiro2_fatto", "tiro2_sbagliato", "tiro3_fatto", "tiro3_sbagliato"}
 
@@ -48,18 +48,57 @@ def testo(chiave: str, v) -> str:
 
 # ------------------------------------------------------------------ campione di partite
 
-def partite_campione(bs: pd.DataFrame, n: int | None) -> pd.DataFrame:
-    """Le partite del campione di ogni squadra (squadra_id, partita_id): tutte o le ultime n."""
-    t = bs.sort_values(["data", "partita_id"])[["squadra_id", "partita_id"]]
-    return t if not n else t.groupby("squadra_id").tail(n)
+class Campione(NamedTuple):
+    """Il campione di partite di ogni squadra: le ultime ``ultime`` (None = tutte) tra quelle giocate in
+    casa o in trasferta (``luogo``) e vinte o perse (``esito``). Dove il codice accetta ``n`` vale sia un
+    numero (le ultime n, come prima) sia un Campione."""
+    ultime: int | None = None
+    luogo: str | None = None        # "casa" | "trasferta"
+    esito: str | None = None        # "vinte" | "perse"
 
 
-def bs_campione(bs: pd.DataFrame, n: int | None) -> pd.DataFrame:
-    return bs if not n else bs.merge(partite_campione(bs, n), on=["squadra_id", "partita_id"])
+def campione(n) -> Campione:
+    if isinstance(n, Campione):
+        return n
+    if isinstance(n, (tuple, list)):
+        return Campione(*n)
+    return Campione(int(n) if n else None)
 
 
-def bg_campione(bg: pd.DataFrame, bs: pd.DataFrame, n: int | None) -> pd.DataFrame:
-    return bg if not n else bg.merge(partite_campione(bs, n), on=["squadra_id", "partita_id"])
+def tutte(n) -> bool:
+    """Il campione è la stagione intera (nessun filtro)."""
+    c = campione(n)
+    return not (c.ultime or c.luogo or c.esito)
+
+
+def etichetta(n) -> str:
+    """Il campione a parole: «tutte le partite», «ultime 5 partite», «ultime 3 vittorie in casa»."""
+    c = campione(n)
+    cosa = {"vinte": "vittorie", "perse": "sconfitte"}.get(c.esito, "partite")
+    dove = {"casa": " in casa", "trasferta": " in trasferta"}.get(c.luogo, "")
+    if c.ultime:
+        return f"ultime {c.ultime} {cosa}{dove}"
+    return f"tutte le {cosa}{dove}"
+
+
+def partite_campione(bs: pd.DataFrame, n) -> pd.DataFrame:
+    """Le partite del campione di ogni squadra (squadra_id, partita_id)."""
+    c = campione(n)
+    t = bs.sort_values(["data", "partita_id"])
+    if c.luogo:
+        t = t[t["casa"].astype(bool) == (c.luogo == "casa")]
+    if c.esito:
+        t = t[t["vinta"].astype(bool) == (c.esito == "vinte")]
+    t = t[["squadra_id", "partita_id"]]
+    return t if not c.ultime else t.groupby("squadra_id").tail(c.ultime)
+
+
+def bs_campione(bs: pd.DataFrame, n) -> pd.DataFrame:
+    return bs if tutte(n) else bs.merge(partite_campione(bs, n), on=["squadra_id", "partita_id"])
+
+
+def bg_campione(bg: pd.DataFrame, bs: pd.DataFrame, n) -> pd.DataFrame:
+    return bg if tutte(n) else bg.merge(partite_campione(bs, n), on=["squadra_id", "partita_id"])
 
 
 def riepilogo(bs: pd.DataFrame, n: int | None) -> pd.DataFrame:
@@ -184,7 +223,7 @@ def quintetti(ev: pd.DataFrame, stints: pd.DataFrame, bs: pd.DataFrame, sid: int
                                      poss_f=("poss_fatti", "sum"), poss_s=("poss_subiti", "sum"),
                                      partite=("partita_id", "nunique"))
     g["minuti"] = g["sec"] / 60
-    soglia = 8.0 if not n else 3.0
+    soglia = 8.0 if tutte(n) else 3.0
     g = g[g["minuti"] >= soglia].sort_values("minuti", ascending=False).head(quanti)
     if g.empty:
         return pd.DataFrame()

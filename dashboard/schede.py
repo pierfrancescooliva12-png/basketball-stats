@@ -11,13 +11,11 @@ import streamlit as st
 from basket import analysis as A
 from basket import approfondimenti as X
 from basket import config, lingua
-from basket import scouting
 from basket import views as V
-from basket.glossario import G
 
-from .stato import App, cache_ctx, partite_df, report
+from .stato import App, cache_ctx, partite_df
 from .ui import (ACQUA, ARANCIO, BLU, COURT_SVG, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
-                 documento, esc, frase, it, kpis, leader_cards, note_html, num, pills, plot, posizioni_nazionali, section,
+                 esc, frase, it, kpis, leader_cards, note_html, num, plot, section,
                  short, show, tip)
 
 
@@ -432,139 +430,6 @@ def _contro_di_voi(a: App, sq: int) -> str:
     dove = "in casa" if casa == mia else "in trasferta"
     return (f'<br><b>Contro di voi: {giornata}ª giornata, '
             f'{esc(it(data))} {esc(ora or "")} · {dove}</b>')
-
-
-def render_scouting(a: App):
-    profile = a.profile
-    sq = a.sq
-    mtime = a.mtime
-    if sq is None:
-        st.info("Seleziona una squadra nel filtro in alto per il report di scouting.")
-    else:
-        r = report(mtime, a.stagione, sq, a.ctx.famiglia if a.ctx.aggiunta else None)
-        pf = profile[profile["squadra_id"] == sq].iloc[0]
-        st.markdown(
-            f'<div class="hero" style="padding:16px 20px">{COURT_SVG}<div class="eyebrow">'
-            f'Report di scouting · {esc(r.campionato)}</div><div class="title" '
-            f'style="font-size:2rem">{esc(r.squadra)}</div><div class="meta">Record '
-            f'{esc(r.record)}' + (f' · {r.posizione}° posto' if r.posizione else "")
-            + (f' · {_prossima(r.prossima)}' if r.prossima else "")
-            + _contro_di_voi(a, sq) + '</div></div>',
-            unsafe_allow_html=True)
-        if a.ctx.aggiunta and a.ctx.aggiunta[0] == sq:
-            # avversaria fuori conference (NCAA): tutta la sua stagione, confrontata con la conference del club
-            from basket.nomi import nome_breve
-            note_html(f"Avversaria di un'altra conference ({config.conferenza(a.ctx.aggiunta[1])}): medie e "
-                      f"posizioni sono calcolate tra le squadre della {config.conferenza(a.camp)} più "
-                      f"{nome_breve(r.squadra)}.")
-        from . import lavagna_ui
-        from .nuove import _pdf, note_json, situazioni_json
-        from basket.report_pdf import slug
-        mia = a.utente.get("squadra_id") or st.session_state.get(f"ch_mia_{sq}")
-        from . import personalizza_ui as PU
-        documento(f"scout_pdf_{sq}_{mia}", "Prepara il report PDF per la riunione tecnica",
-                  "⬇ Scarica il report PDF per la riunione tecnica",
-                  lambda: _pdf(a.ctx, a.mtime, a.stagione, sq, mia, lavagna_ui.giochi_json(a, sq), note_json(a, sq),
-                               situazioni_json(a, sq), PU.json_salvate(a, "prepartita", sq)),
-                  f"scouting_{slug(r.squadra)}.pdf", "application/pdf", primario=True)
-        from .nuove import _pdf_sez, _pdf_sintesi, _pdf_sintesi_sez
-        PU.editor(a, "prepartita", sq,
-                  lambda pj: _pdf_sez(a.ctx, a.mtime, a.stagione, sq, mia, lavagna_ui.giochi_json(a, sq),
-                                      note_json(a, sq), situazioni_json(a, sq), pj),
-                  f"scouting_{slug(r.squadra)}.pdf", "il report per la riunione tecnica")
-        documento(f"scout_sint_{sq}_{mia}", "Prepara la sintesi in 2 pagine (PDF)", "⬇ Scarica la sintesi in 2 pagine",
-                  lambda: _pdf_sintesi(a.ctx, a.mtime, a.stagione, sq, mia, PU.json_salvate(a, "sintesi", sq)),
-                  f"scouting_sintesi_{slug(r.squadra)}.pdf", "application/pdf")
-        PU.editor(a, "sintesi", sq, lambda pj: _pdf_sintesi_sez(a.ctx, a.mtime, a.stagione, sq, mia, pj),
-                  f"scouting_sintesi_{slug(r.squadra)}.pdf", "la sintesi in 2 pagine")
-        from . import spaccato_ui as SU
-        n = SU.campione(sq)
-        d = SU.dati(a.ctx, a.mtime, a.stagione, sq, n)
-        SU.kpi_squadra(d, sq, n, pf)
-        if not n:
-            posizioni_nazionali(a.ctx, sq)
-        SU.dove_spiccano(d, n)
-        SU.tabella_momenti(d, n)
-        SU.tabella_quintetti(d, n)
-        from . import ultime_ui
-        ultime_ui.squadra(a, sq)
-        col_f, col_d = st.columns(2)
-        with col_f:
-            section("Punti di forza", SU.etichetta(n))
-            pills(d["forza"], "pos", "Nessuno marcato (servono più partite)")
-        with col_d:
-            section("Punti deboli", SU.etichetta(n))
-            pills(d["deboli"], "neg", "Nessuno marcato")
-
-        obiettivi_singoli(a, sq)
-
-        from . import chiavi_ui
-        chiavi_ui.render(a, sq)
-        lavagna_ui.render_avversaria(a, sq)
-        from . import situazioni_ui
-        situazioni_ui.render(a, sq, nome=r.squadra)
-
-        c1, c2 = st.columns(2)
-        with c1:
-            section("Four Factors", f"squadra vs media campionato · {SU.etichetta(n)}")
-            prof = d["profilo"] if not d["profilo"].empty else r.profilo
-            ff = prof[prof["Metrica"].isin([
-                "eFG%", "TOV%", "OREB%",
-                "Opp. eFG%", "Opp. TOV%", "DREB%"])]
-            testi = scouting.profilo_leggibile(ff)
-            fig = go.Figure()
-            fig.add_bar(y=ff["Metrica"], x=ff["Valore"], name=short(r.squadra), orientation="h",
-                        marker=dict(color=BLU, cornerradius=4), customdata=testi["Squadra"],
-                        hovertemplate="%{y}: %{customdata}<extra></extra>")
-            fig.add_bar(y=ff["Metrica"], x=ff["Media campionato"], name="Media", orientation="h",
-                        marker=dict(color=GRIGIO, cornerradius=4), customdata=testi["Media campionato"],
-                        hovertemplate="%{y}: %{customdata}<extra>media</extra>")
-            fig.update_yaxes(autorange="reversed", showgrid=False)
-            plot(fig, 400, barmode="group", bargap=0.3, bargroupgap=0.08)
-        with c2:
-            section("Quarto per quarto", f"punti medi fatti − subiti · {SU.etichetta(n)}")
-            per = d["periodi"]
-            fig = go.Figure(go.Bar(
-                x=per["Periodo"], y=per["Diff"],
-                marker=dict(color=[BLU if v >= 0 else ARANCIO for v in per["Diff"]],
-                            cornerradius=4),
-                text=[f"{v:+.1f}" for v in per["Diff"]], textposition="outside",
-                textfont=dict(color=TESTO), customdata=per[["Fatti", "Subiti"]].values,
-                hovertemplate="%{x}: %{customdata[0]:.1f} fatti, %{customdata[1]:.1f} subiti"
-                              "<extra></extra>"))
-            fig.add_hline(y=0, line=dict(color=GRIGIO, width=1))
-            lim = max(3.0, float(per["Diff"].abs().max()) * 1.35) if len(per) else 3.0
-            fig.update_yaxes(range=[-lim, lim])
-            plot(fig, 400, bargap=0.45)
-
-        section("Giocatori chiave", f"ordinati per minuti · {SU.etichetta(n)}")
-        lega = a.players[(a.players["campionato_id"] == a.camp) & (a.players["minuti_pg"] >= 10)]
-        show(d["giocatori"], progress={"Punti": (0, None)},
-             colori={"Punti": True, "TS%": True, "Val": True, "USG%": True},
-             rif={"Punti": lega["punti_pg"], "TS%": lega["ts_pct"], "Val": lega["valutazione_pg"],
-                  "USG%": lega["usg_pct"]})
-        SU.andamento_giocatori(a, sq)
-        from . import figurine_ui
-        from .stato import tema_squadra
-        figurine_ui.render(a, sq, "I giocatori in figurine", "rotazione per minuti · confronto con il ruolo",
-                           tema_squadra(sq, r.squadra))
-
-
-def scouting_coda(a: App):
-    """Ultime partite, casa/trasferta e profilo completo: negli approfondimenti dello Scouting."""
-    r = report(a.mtime, a.stagione, a.sq, a.ctx.famiglia if a.ctx.aggiunta else None)
-    c1, c2 = st.columns(2)
-    with c1:
-        section("Ultime 5 partite")
-        show(r.ultime)
-    with c2:
-        section("Casa / trasferta")
-        show(r.casa_trasferta)
-    section("Profilo completo", "posizione nel campionato per ogni metrica")
-    show(scouting.profilo_leggibile(r.profilo), voci=[G[k] for k in ("ortg", "drtg", "net_rtg", "pace", "four_factors",
-                                         "efg", "tov", "orb", "drb", "ft_rate", "ast_ratio")])
-    st.download_button("⬇ Scarica report (Markdown)", scouting.to_markdown(r),
-                       file_name=f"scouting_{r.squadra}.md", mime="text/markdown")
 
 
 def render_partite(a: App):

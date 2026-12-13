@@ -473,6 +473,97 @@ def inject_css():
     .quadrante .qt {font: 500 .82rem var(--sans); letter-spacing: 0; text-transform: none;}
     .quadrante .qr b {font-family: var(--serif); font-weight: 400;}
     .card .quadrante {background: transparent;}
+
+    /* ================================================================ pagine a riquadri (dashboard/riquadri.py) */
+    .rq-hero {padding: 4px 0 6px !important; border-bottom: 0 !important;}
+    .rq-hero .court {display: none;}
+    .st-key-rq_azioni {gap: 8px; flex-wrap: wrap;}
+    /* barra dei filtri: una riga che va a capo */
+    .st-key-rq_filtri {gap: 8px 12px; flex-wrap: wrap; padding: 10px 14px; margin: 6px 0 2px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;}
+    .st-key-rq_filtri [data-testid="stElementContainer"] {width: auto !important;}
+    .rq-fl {font: 600 .82rem var(--sans); color: var(--muted); display: flex; align-items: center; gap: 6px;
+      white-space: nowrap;}
+    .rq-fl details.tip {margin: 0;}
+    .st-key-rq_filtri [data-testid="stMarkdownContainer"] {margin-bottom: 0 !important;}
+    @media (max-width: 640px) {
+      .st-key-rq_filtri {padding: 10px 10px;}
+      .st-key-rq_filtri [data-testid="stButtonGroup"] button {padding: 0 9px !important; font-size: .84rem !important;}
+    }
+    .rq-conta {font: 500 .86rem var(--sans); color: var(--text-2); background: var(--surface-3);
+      border-radius: 999px; padding: 4px 11px; white-space: nowrap; display: inline-block;}
+    .st-key-rq_filtri [data-testid="stBaseButton-tertiary"] {font: 500 .86rem var(--sans) !important;
+      color: var(--accent) !important; min-height: 0; padding: 2px 4px;}
+    /* numeri chiave: cinque tessere su una riga */
+    .st-key-rq_numeri .kpis {grid-template-columns: repeat(2, 1fr); margin-bottom: 14px;}
+    .st-key-rq_numeri .kpi:first-child {grid-column: 1 / -1;}
+    @media (min-width: 760px) {
+      .st-key-rq_numeri .kpis {grid-template-columns: repeat(5, 1fr);}
+      .st-key-rq_numeri .kpi:first-child {grid-column: auto;}
+    }
+    .st-key-rq_numeri .kpi {background: var(--surface); border: 1px solid var(--line);}
+    /* il riquadro */
+    [class*="st-key-rq_c_"] {position: relative; background: var(--surface) !important;
+      border: 1px solid var(--line) !important; border-radius: 16px !important; padding: 16px 18px 16px !important;
+      flex: 1 1 auto; gap: .55rem !important;}
+    /* i riquadri della stessa riga hanno la stessa altezza */
+    .st-key-rq_griglia [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {height: 100%;}
+    .st-key-rq_griglia [data-testid="stColumn"] > [data-testid="stVerticalBlock"] >
+      [data-testid="stLayoutWrapper"]:has(> [class*="st-key-rq_c_"]) {flex: 1 1 auto;}
+    [class*="st-key-rq_c_"] [data-testid="stMarkdownContainer"] {margin-bottom: 0 !important;}
+    [class*="st-key-rq_c_"] .sec {margin: 0 0 2px; padding: 0 30px 8px 0; border-bottom: 1px solid var(--line);}
+    [class*="st-key-rq_c_"] .sec ~ .sec, [class*="st-key-rq_c_"] [data-testid="stElementContainer"] ~
+      [data-testid="stElementContainer"] ~ [data-testid="stElementContainer"] .sec:not(.rq-t) {margin-top: 18px;}
+    [class*="st-key-rq_c_"] .sec .t {font: 600 1.05rem/1.25 var(--sans);}
+    [class*="st-key-rq_c_"] .sec .d {font-size: .84rem;}
+    [class*="st-key-rq_c_"] .kpi {background: var(--carta);}
+    /* la ✕ che toglie il riquadro: in alto a destra, discreta */
+    [class*="st-key-rq_x_"] {position: absolute; top: 8px; right: 8px; width: auto !important; z-index: 3;}
+    [class*="st-key-rq_x_"] button {min-height: 0 !important; width: 26px; height: 26px; padding: 0 !important;
+      border-radius: 999px !important; color: var(--muted) !important; opacity: .4; font-size: .8rem !important;}
+    [class*="st-key-rq_x_"] button:hover {opacity: 1; background: var(--surface-3) !important;
+      color: var(--text) !important;}
+    /* un riquadro che non ha niente da mostrare (solo la ✕) non occupa spazio */
+    [class*="st-key-rq_c_"]:not(:has(.sec, .note, .kpis, [data-testid="stDataFrame"], [data-testid="stPlotlyChart"])) {
+      display: none;}
+    .rq-fisso {font: 500 .76rem var(--sans); color: var(--muted); background: var(--surface-3); display: inline-block;
+      border-radius: 999px; padding: 2px 10px; margin: -2px 0 8px;}
+    .rq-nota {font: 400 .8rem/1.45 var(--sans); color: var(--muted); margin-top: 6px;}
+    /* «In 30 secondi» */
+    .rq-30 .riga {display: grid; grid-template-columns: 118px 1fr; gap: 12px; align-items: baseline; padding: 9px 0;
+      border-bottom: 1px solid var(--line);}
+    .rq-30 .riga:last-child {border-bottom: 0;}
+    .rq-30 .tag {font: 600 .74rem var(--sans); color: var(--muted); letter-spacing: .01em;}
+    .rq-30 .tag.pos {color: var(--pos);} .rq-30 .tag.neg {color: var(--neg);}
+    .rq-30 .x {font: 400 .96rem/1.4 var(--sans); color: var(--text);}
+    @media (max-width: 640px) {.rq-30 .riga {grid-template-columns: 1fr; gap: 2px;}}
+    /* Four Factors in righe */
+    .rq-ff-h {font: 600 .74rem var(--sans); color: var(--muted); margin: 10px 0 4px;}
+    .rq-ff-h:first-child {margin-top: 0;}
+    .rq-ff {display: grid; grid-template-columns: 96px 1fr auto 34px; gap: 8px; align-items: center; padding: 6px 0;
+      font: 500 .88rem var(--sans); color: var(--text);}
+    .rq-ff .n {color: var(--text-2); white-space: nowrap;}
+    .rq-ff .b {height: 6px; background: var(--surface-3); border-radius: 999px; overflow: hidden;}
+    .rq-ff .b i {display: block; height: 100%; background: #b9b5a6; border-radius: 999px;}
+    .rq-ff .b i.pos {background: var(--pos);} .rq-ff .b i.neg {background: var(--neg);}
+    .rq-ff .v {font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .84rem;}
+    .rq-ff .p {text-align: right; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums;}
+    .rq-ff .p.pos {color: var(--pos);} .rq-ff .p.neg {color: var(--neg);}
+    /* ultime partite */
+    .rq-part .riga {display: grid; grid-template-columns: 44px 22px 1fr auto; gap: 8px; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid var(--line); font: 500 .9rem var(--sans);}
+    .rq-part .riga:last-child {border-bottom: 0;}
+    .rq-part .d {color: var(--muted); font-variant-numeric: tabular-nums; font-size: .82rem;}
+    .rq-part .e {display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+      font: 700 .72rem var(--sans); color: #fff; background: var(--muted);}
+    .rq-part .e.pos {background: var(--pos);} .rq-part .e.neg {background: var(--neg);}
+    .rq-part .a {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+    .rq-part .r {font-variant-numeric: tabular-nums; color: var(--text-2);}
+    /* «Aggiungi un riquadro» */
+    .st-key-rq_aggiungi {margin-top: 22px; padding: 16px 18px; border: 1px dashed var(--line-2); border-radius: 16px;}
+    .st-key-rq_aggiungi .sec {margin: 0 0 6px; border-bottom: 0; padding-bottom: 0;}
+    .st-key-rq_aggiungi [data-testid="stWidgetLabel"] p {font: 600 .76rem var(--sans) !important;
+      color: var(--muted) !important;}
     </style>
     """, unsafe_allow_html=True)
 

@@ -39,7 +39,7 @@ def test_passi_della_demo():
     # il titolo può essere un testo o un'espressione (una pagina cambia nome per i club)
     chiavi = set(re.findall(r'P\(\w+,\s*[^,]+?,\s*"[\w-]+",\s*"(\w+)"', src, flags=re.S))
     chiavi |= {"scouting_ir", "video_ir"}         # pagine delle utenze di B Interregionale
-    tipi = {"nav", "filtri", "esperto", "pagina", "tip", "sez", "btn", "tab", "exp", "sel", "frame"}
+    tipi = {"nav", "filtri", "esperto", "pagina", "tip", "sez", "btn", "tab", "exp", "sel", "frame", "chiave"}
     for k, passi in guida.TOUR.items():
         assert k in chiavi and k in guida.NOMI, k
         assert 1 <= len(passi) <= 8, k
