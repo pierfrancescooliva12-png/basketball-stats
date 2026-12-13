@@ -365,9 +365,8 @@ def p_mercato():
 
 
 def p_mia():
-    a = APP
-    nuove.render_mia_squadra(a)
-    analisi.ultima_partita(a)
+    from . import mia_ui
+    mia_ui.render(APP)
 
 
 def p_sviluppo():

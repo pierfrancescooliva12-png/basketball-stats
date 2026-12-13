@@ -343,7 +343,7 @@ chi = (" · modalità demo" if utente.get("demo") else
        f" · {esc(utente['username'])} ({esc(utente['club'] or ('amministratore' if utente.get('ruolo') == 'admin' else 'tutte le squadre'))})")
 n_incomplete = a.bs_c.loc[~a.bs_c["affidabile"], "partita_id"].nunique()
 with barra:
-    c1, c2 = st.columns([5, 1.6], vertical_alignment="center")
+    c1, c2 = st.columns([5, 2.2], vertical_alignment="center")
     with c1:
         meta = (f"{config.STAGIONI.get(stagione, stagione)} · {config.CAMPIONATI[camp]} · "
                 f"{a.bs_c['partita_id'].nunique()} partite, fino alla "
@@ -366,21 +366,22 @@ with barra:
                 st.warning(f"{mancanti} partite giocate da più di 12 ore non sono ancora nei dati: "
                            "l'aggiornamento automatico potrebbe essersi fermato (GitHub, Actions › "
                            "Aggiornamento dati). Se sono partite rinviate, ignora l'avviso.")
-    if not utente.get("demo"):
-        b0, b1, b2 = c2.columns(3)
-        if accesso_ui.riceve_report(utente) and b0.button("Email", key="email_report",
-                                                          help="Ricevi i report nella tua email"):
-            accesso_ui.email_report(utente, arch)
-        if utente.get("fonte") == "database" and b1.button("Password", key="cambia_pw",
-                                                           help="Cambia la tua password"):
-            accesso_ui.cambia_password(utente, arch)
-        if b2.button("Esci", key="logout"):
-            accesso_ui.esci(arch)
-    altra = "it" if lingua.inglese() else "en"
-    if c2.button("Italiano" if altra == "it" else "English", key="cambia_lingua",
-                 help="Lingua della piattaforma e dei report"):
-        st.session_state["lingua"] = altra
-        st.rerun()
+    # i pulsanti dell'utente su una riga sola, a destra (sul telefono vanno a capo insieme, non uno per riga)
+    with c2, st.container(key="barra_azioni", horizontal=True, horizontal_alignment="right", gap="small"):
+        altra = "it" if lingua.inglese() else "en"
+        if st.button("Italiano" if altra == "it" else "English", key="cambia_lingua",
+                     help="Lingua della piattaforma e dei report"):
+            st.session_state["lingua"] = altra
+            st.rerun()
+        if not utente.get("demo"):
+            if accesso_ui.riceve_report(utente) and st.button("Email", key="email_report",
+                                                              help="Ricevi i report nella tua email"):
+                accesso_ui.email_report(utente, arch)
+            if utente.get("fonte") == "database" and st.button("Password", key="cambia_pw",
+                                                               help="Cambia la tua password"):
+                accesso_ui.cambia_password(utente, arch)
+            if st.button("Esci", key="logout"):
+                accesso_ui.esci(arch)
 
 # ------------------------------------------------------------------ pagine
 

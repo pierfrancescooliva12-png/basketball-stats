@@ -42,3 +42,22 @@ def test_testi_dei_riquadri_in_inglese():
         for t in testi:
             lingua.traduci(t)
         assert lingua.mancanti() == []
+
+
+def test_catalogo_della_mia_squadra():
+    from dashboard import mia_ui as MI
+    from dashboard import scouting_ui as SC
+    chiavi = [r.chiave for r in MI.CATALOGO]
+    assert len(chiavi) == len(set(chiavi))
+    base = [r.chiave for r in MI.CATALOGO if r.base]
+    assert base == ["sintesi", "four_factors", "aree", "ultime", "obiettivi_ff", "giocatori"]
+    assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in MI.CATALOGO if r.base])] == [6, 6, 6, 6]
+    # la preparazione della partita resta dello scouting; i riquadri presi da lì non entrano nella vista essenziale
+    assert not {"chiavi", "obiettivi", "giochi", "note"} & set(chiavi)
+    assert not any(r.base for r in MI.CATALOGO if r.chiave in MI._DA_SCOUTING)
+    assert all(r.base for r in SC.CATALOGO if r.chiave == "rotazione")     # lo scouting non cambia
+    testi = [r.titolo for r in MI.CATALOGO] + [r.gruppo for r in MI.CATALOGO]
+    with lingua.in_lingua("en"), lingua.raccogli():
+        for t in testi:
+            lingua.traduci(t)
+        assert lingua.mancanti() == []

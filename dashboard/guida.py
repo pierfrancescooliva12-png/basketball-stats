@@ -97,18 +97,18 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "Con «☆ Aggiungi agli osservati» costruisci liste condivise con il vostro staff."),
     ],
     "mia": [
+        (["btn:Prepara il PDF completo"], "Tutta la squadra in un PDF",
+         "Sintesi, aree da migliorare, obiettivi, giocatori e i giochi della lavagna in un documento pronto da stampare."),
+        (["chiave:rq_filtri"], "I filtri",
+         "Ultime partite, casa o trasferta, vittorie o sconfitte: valgono per i numeri chiave e per i riquadri che li "
+         "seguono. Gli altri dicono che restano su tutta la stagione."),
         (["sez:Aree da migliorare"], "Dove migliorare",
          "Su cosa concentrarsi, in parole: le priorità di lavoro e quante vittorie in più vale raggiungere l'obiettivo."),
-        (["sez:Falli, palle perse, rimbalzi offensivi concessi"], "Falli, perse, rimbalzi",
-         "Falli, palle perse e rimbalzi offensivi concessi: i valori a partita contro il campionato."),
         (["exp:Modifica obiettivi", "sez:Obiettivi Four Factors"], "I vostri obiettivi",
          "Lo staff imposta gli obiettivi sui Four Factors: ogni partita si misura contro di essi."),
-        (["sez:Situazioni segnalate sul video"], "Le situazioni segnalate sul video",
-         "Per ogni tipo di azione e ogni schema segnato nella Lavagna sul video: quanti punti porta, rispetto alla "
-         "vostra media, con voi o gli avversari in attacco."),
-        (["sez:Report post-partita"], "Dopo la partita",
-         "Scegli la partita: il report post-partita, anche in PDF."),
-        (["btn:Prepara il PDF completo"], "Tutta la squadra in un PDF", "Tutte le voci della pagina, più i giochi della lavagna."),
+        (["sez:Aggiungi un riquadro"], "La pagina la componi tu",
+         "Report post-partita, situazioni segnalate sul video, quintetti, tiro e le altre analisi si aggiungono da qui "
+         "con un tocco e restano in pagina. La ✕ toglie un riquadro."),
     ],
     "sviluppo": [
         (["sez:Priorità di lavoro"], "Su cosa lavorare con ogni giocatore",
