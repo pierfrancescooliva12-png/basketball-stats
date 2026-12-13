@@ -115,3 +115,11 @@ def test_catalogo_della_pagina_partite():
             lingua.traduci(t)
         assert lingua.mancanti() == []
     assert PA._giorno("2026-12-06") == "06/12/2026" and PA._giorno(None) == ""
+
+
+def test_serie_aperta_e_menu_in_inglese():
+    """La serie nella riga «Forma» («4 vittorie di fila») e il menu Previsioni, visti nella pagina in inglese."""
+    with lingua.in_lingua("en"):
+        assert lingua.traduci("4 vittorie di fila") == "4 wins in a row"
+        assert lingua.traduci("2 sconfitte di fila") == "2 losses in a row"
+        assert lingua.traduci("Previsioni") == "Predictions"
