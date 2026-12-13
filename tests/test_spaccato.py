@@ -32,6 +32,33 @@ def test_campione_ultime_partite(ctx, sid):
     assert len(tutte) == len(ctx.bs)
 
 
+def test_campione_con_filtri(ctx, sid):
+    """Casa/trasferta, vinte/perse e ultime N si combinano; un numero da solo vale come «ultime N»."""
+    assert S.campione(5) == S.Campione(ultime=5) and S.campione(None) == S.Campione()
+    assert S.tutte(None) and S.tutte(S.Campione()) and not S.tutte(5) and not S.tutte(S.Campione(luogo="casa"))
+    mie = ctx.bs[ctx.bs["squadra_id"] == sid].sort_values(["data", "partita_id"])
+    casa = mie[mie["casa"].astype(bool)]
+    c = S.partite_campione(ctx.bs, S.Campione(luogo="casa"))
+    assert set(c.query("squadra_id == @sid")["partita_id"]) == set(casa["partita_id"])
+    perse_fuori = mie[~mie["casa"].astype(bool) & ~mie["vinta"].astype(bool)]
+    c = S.partite_campione(ctx.bs, S.Campione(ultime=2, luogo="trasferta", esito="perse"))
+    assert set(c.query("squadra_id == @sid")["partita_id"]) == set(perse_fuori["partita_id"].tail(2))
+    r = S.riepilogo(ctx.bs, S.Campione(esito="vinte"))
+    io = r[r["squadra_id"] == sid]
+    if not io.empty:                                  # solo vittorie: nessuna sconfitta nel riepilogo
+        assert int(io.iloc[0]["perse_partite"]) == 0
+
+
+def test_etichetta_del_campione():
+    assert S.etichetta(None) == "tutte le partite" and S.etichetta(5) == "ultime 5 partite"
+    assert S.etichetta(S.Campione(ultime=3, luogo="casa", esito="vinte")) == "ultime 3 vittorie in casa"
+    assert S.etichetta(S.Campione(luogo="trasferta", esito="perse")) == "tutte le sconfitte in trasferta"
+    from basket import lingua
+    with lingua.in_lingua("en"):
+        assert lingua.traduci(S.etichetta(S.Campione(ultime=3, luogo="casa", esito="vinte"))) == "last 3 home wins"
+        assert lingua.traduci(S.etichetta(S.Campione(luogo="trasferta"))) == "all away games"
+
+
 def test_momenti_con_media_e_posizione(ctx, sid):
     m = S.momenti(ctx.ev, ctx.bs, sid)
     assert {"1° quarto", "4° quarto"} <= set(m["momento"])

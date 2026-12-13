@@ -209,53 +209,38 @@ def campionato_coppa(a: App, sq: int):
     note_html(f"Per lo scouting completo in {nb} scegli {nb} nel filtro Campionato in alto.")
 
 
-def scouting_extra(a: App):
-    """Sotto il report: quintetti, On-Off e note dello staff sempre visibili; il resto negli
-    approfondimenti, che si aprono con un interruttore (la pagina resta corta e veloce)."""
-    sq = a.sq
-    if sq is None:
-        return
-    ctx = a.ctx
-    confronto_ruolo(a, sq)
-    campionato_coppa(a, sq)
-    con_cronaca = _coverage(a)
-    if con_cronaca:
-        section("Quintetti più usati", "dai quintetti verificati")
-        lu = _team(ctx.lineups, sq).head(8)
-        if lu.empty:
-            note_html("Quintetti non ancora disponibili (servono partite con quintetti verificati).",
-                      "quintetti")
-        else:
-            show(lu[["giocatori", "minuti", "partite", "plus_minus", "ortg", "drtg", "net_rtg"]]
-                 .rename(columns={"giocatori": "Quintetto", "minuti": "Min", "partite": "PG",
-                                  "plus_minus": "+/-", "ortg": "ORtg", "drtg": "DRtg",
-                                  "net_rtg": "Net Rtg"}), colori={"Net Rtg": True})
-        from . import miglioramento_ui
-        miglioramento_ui.render_quintetti(ctx, sq, noi=sq == a.utente.get("squadra_id"))
-
-        section("+/- e On-Off", "impatto con il giocatore in campo")
-        oo = a.players[(a.players["squadra_id"] == sq)]
-        if "on_off" in oo and oo["on_off"].notna().any():
-            show(oo.sort_values("minuti_campo", ascending=False)[
-                ["giocatore", "minuti_campo", "plus_minus", "plus_minus_40", "net_on", "net_off",
-                 "on_off"]].rename(columns={"giocatore": "Giocatore", "minuti_campo": "Min in campo",
-                                            "plus_minus": "+/-", "plus_minus_40": "+/- per 40",
-                                            "net_on": "Net on", "net_off": "Net off",
-                                            "on_off": "On-Off"}), colori={"On-Off": True})
-        else:
-            note_html("Non ancora disponibile.", "on_off")
+def quintetti_usati(a: App, sq: int):
+    """I quintetti più usati della stagione (dai quintetti verificati) e dove si può migliorare."""
+    section("Quintetti più usati", "dai quintetti verificati")
+    lu = _team(a.ctx.lineups, sq).head(8)
+    if lu.empty:
+        note_html("Quintetti non ancora disponibili (servono partite con quintetti verificati).",
+                  "quintetti")
+    else:
+        show(lu[["giocatori", "minuti", "partite", "plus_minus", "ortg", "drtg", "net_rtg"]]
+             .rename(columns={"giocatori": "Quintetto", "minuti": "Min", "partite": "PG",
+                              "plus_minus": "+/-", "ortg": "ORtg", "drtg": "DRtg",
+                              "net_rtg": "Net Rtg"}), colori={"Net Rtg": True})
+    from . import miglioramento_ui
+    miglioramento_ui.render_quintetti(a.ctx, sq, noi=sq == a.utente.get("squadra_id"))
 
 
+def on_off(a: App, sq: int):
+    section("+/- e On-Off", "impatto con il giocatore in campo")
+    oo = a.players[(a.players["squadra_id"] == sq)]
+    if "on_off" in oo and oo["on_off"].notna().any():
+        show(oo.sort_values("minuti_campo", ascending=False)[
+            ["giocatore", "minuti_campo", "plus_minus", "plus_minus_40", "net_on", "net_off",
+             "on_off"]].rename(columns={"giocatore": "Giocatore", "minuti_campo": "Min in campo",
+                                        "plus_minus": "+/-", "plus_minus_40": "+/- per 40",
+                                        "net_on": "Net on", "net_off": "Net off",
+                                        "on_off": "On-Off"}), colori={"On-Off": True})
+    else:
+        note_html("Non ancora disponibile.", "on_off")
+
+
+def note_staff(a: App, sq: int):
     _notes_box(a, "squadra", sq, "Note dello staff")
-
-    section("Approfondimenti", "finali punto a punto, rotazioni, origine dei punti, momenti, tiro, falli, "
-            "ultime partite, profilo completo", key=None)
-    if not st.toggle("Mostra gli approfondimenti", key="scouting_approfondimenti"):
-        return
-    if con_cronaca:
-        _scouting_approfondimenti(a, sq)
-    from .schede import scouting_coda
-    scouting_coda(a)
 
 
 def punto_a_punto(a: App, sq: int):
@@ -296,42 +281,34 @@ def punto_a_punto(a: App, sq: int):
               "«Quota tiri»: la parte dei tiri della squadra (liberi compresi) presi dal giocatore in quella situazione.")
 
 
-def _scouting_approfondimenti(a: App, sq: int):
+def finali_punto_a_punto(a: App, sq: int):
     ctx = a.ctx
-    pf = a.profile[a.profile["squadra_id"] == sq].iloc[0]
     section("Finali punto a punto", "ultimi 5' con scarto ≤ 5")
     ct = _team(ctx.clutch_teams, sq)
     cp = _team(ctx.clutch_players, sq)
     if ct.empty:
         note_html("Nessun finale punto a punto finora.")
-    else:
-        c = ct.iloc[0]
-        kpis([("Partite con finale punto a punto", str(int(c["partite_clutch"])), "nella stagione"),
-              ("Record nei finali", c["record_clutch"], "vinte-perse"),
-              ("Punti nei finali", f"{int(c['punti_fatti'])}-{int(c['punti_subiti'])}",
-               f"differenza {int(c['diff_clutch']):+d}")])
-        if not cp.empty:
-            show(cp.head(8).assign(Tiri=lambda d: d["fgm"].astype(int).astype(str) + "/" +
-                                   d["fga"].astype(int).astype(str),
-                                   TL=lambda d: d["ftm"].astype(int).astype(str) + "/" +
-                                   d["fta"].astype(int).astype(str))[
-                ["giocatore", "punti", "Tiri", "fg_pct", "TL", "perse", "assist", "quota_tiri"]]
-                .rename(columns={"giocatore": "Giocatore", "punti": "Punti", "fg_pct": "% campo",
-                                 "perse": "Perse", "assist": "Ass", "quota_tiri": "Quota tiri"}),
-                progress={"Quota tiri": (0, 100)})
-    punto_a_punto(a, sq)
+        return
+    c = ct.iloc[0]
+    kpis([("Partite con finale punto a punto", str(int(c["partite_clutch"])), "nella stagione"),
+          ("Record nei finali", c["record_clutch"], "vinte-perse"),
+          ("Punti nei finali", f"{int(c['punti_fatti'])}-{int(c['punti_subiti'])}",
+           f"differenza {int(c['diff_clutch']):+d}")])
+    if not cp.empty:
+        show(cp.head(8).assign(Tiri=lambda d: d["fgm"].astype(int).astype(str) + "/" +
+                               d["fga"].astype(int).astype(str),
+                               TL=lambda d: d["ftm"].astype(int).astype(str) + "/" +
+                               d["fta"].astype(int).astype(str))[
+            ["giocatore", "punti", "Tiri", "fg_pct", "TL", "perse", "assist", "quota_tiri"]]
+            .rename(columns={"giocatore": "Giocatore", "punti": "Punti", "fg_pct": "% campo",
+                             "perse": "Perse", "assist": "Ass", "quota_tiri": "Quota tiri"}),
+            progress={"Quota tiri": (0, 100)})
 
-    analisi.sezione_rotazioni(a, sq, ctx.nomi_giocatori)
-    analisi.sezione_taglie(a, sq)
 
-    analisi.sezione_chi_serve_chi(a, sq)
-    analisi.sezione_analisi_gioco(a, sq, short(ctx.nomi_squadre.get(sq, "")))
-    analisi.sezione_origini(a, sq)
-    analisi.sezione_fasi_tiro(a, sq)
-    analisi.sezione_mappa_tiro(a, sq)
-    analisi.sezione_azioni(a, sq)
-    analisi.sezione_azioni_coppa(a, sq)
-    analisi.sezione_momenti(a, sq)
+def break_bonus_timeout(a: App, sq: int):
+    pf = a.profile[a.profile["squadra_id"] == sq].iloc[0]
+    section("Break, bonus e timeout", "parziali piazzati e subiti, falli di squadra, resa dopo i timeout",
+            key=None)
     kpis([
         ("Break", f"{_f(pf.get('break_fatti_pg'), 2)} / {_f(pf.get('break_subiti_pg'), 2)}",
          "8-0 piazzati / subiti a partita"),
@@ -342,35 +319,37 @@ def _scouting_approfondimenti(a: App, sq: int):
          f"punti nei 2' dopo (prima {_f(pf.get('diff_prima'), signed=True)})"),
     ])
 
-    c1, c2 = st.columns(2)
-    with c1:
-        section("Profilo di tiro", "per giocatore")
-        sh = _team(ctx.shots, sq)
-        if not sh.empty:
-            zone = sh["tiri2_zona"].sum() > 0
-            cols = ["giocatore", "tiri", "tre_t", "tre_pct", "schiacciate_r"]
-            ren = {"giocatore": "Giocatore", "tiri": "Tiri", "tre_t": "Da 3", "tre_pct": "3P%",
-                   "schiacciate_r": "Schiacciate", "area_t": "In area", "area_pct": "Area %",
-                   "media_t": "Media dist.", "media_pct": "Media %", "quota_area": "% da 2 in area"}
-            if zone:
-                cols[2:2] = ["area_t", "area_pct", "media_t", "media_pct"]
-            show(sh.sort_values("tiri", ascending=False).head(10)[cols].rename(columns=ren))
-            if not zone:
-                note_html("In questa stagione la cronaca non distingue i tiri da 2 in area da quelli "
-                          "dalla media distanza: è mostrata solo la parte affidabile.")
-    with c2:
-        section("Problemi di falli", "2+ falli nel 1° quarto o 3+ all'intervallo")
-        fo = _team(ctx.fouls, sq)
-        fo = fo[fo["partite_problemi"] > 0] if not fo.empty else fo
-        if fo.empty:
-            note_html("Nessun giocatore con problemi di falli ricorrenti.")
-        else:
-            show(fo.sort_values("partite_problemi", ascending=False)[
-                ["giocatore", "partite_problemi", "uscite_5_falli", "falli"]].rename(
-                columns={"giocatore": "Giocatore", "partite_problemi": "Partite con problemi",
-                         "uscite_5_falli": "Uscito per 5 falli", "falli": "Falli totali"}))
 
-    analisi.sezione_fisico(a, sq)
+def profilo_tiro(a: App, sq: int):
+    section("Profilo di tiro", "per giocatore")
+    sh = _team(a.ctx.shots, sq)
+    if sh.empty:
+        note_html("Profilo di tiro non disponibile (serve la cronaca).")
+        return
+    zone = sh["tiri2_zona"].sum() > 0
+    cols = ["giocatore", "tiri", "tre_t", "tre_pct", "schiacciate_r"]
+    ren = {"giocatore": "Giocatore", "tiri": "Tiri", "tre_t": "Da 3", "tre_pct": "3P%",
+           "schiacciate_r": "Schiacciate", "area_t": "In area", "area_pct": "Area %",
+           "media_t": "Media dist.", "media_pct": "Media %", "quota_area": "% da 2 in area"}
+    if zone:
+        cols[2:2] = ["area_t", "area_pct", "media_t", "media_pct"]
+    show(sh.sort_values("tiri", ascending=False).head(10)[cols].rename(columns=ren))
+    if not zone:
+        note_html("In questa stagione la cronaca non distingue i tiri da 2 in area da quelli "
+                  "dalla media distanza: è mostrata solo la parte affidabile.")
+
+
+def problemi_falli(a: App, sq: int):
+    section("Problemi di falli", "2+ falli nel 1° quarto o 3+ all'intervallo")
+    fo = _team(a.ctx.fouls, sq)
+    fo = fo[fo["partite_problemi"] > 0] if not fo.empty else fo
+    if fo.empty:
+        note_html("Nessun giocatore con problemi di falli ricorrenti.")
+        return
+    show(fo.sort_values("partite_problemi", ascending=False)[
+        ["giocatore", "partite_problemi", "uscite_5_falli", "falli"]].rename(
+        columns={"giocatore": "Giocatore", "partite_problemi": "Partite con problemi",
+                 "uscite_5_falli": "Uscito per 5 falli", "falli": "Falli totali"}))
 
 
 # ------------------------------------------------------------------ giocatore: extra

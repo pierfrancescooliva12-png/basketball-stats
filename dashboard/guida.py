@@ -19,7 +19,8 @@ _guida = components.declare_component("guida_assist", path=str(Path(__file__).re
 
 # Passi della demo per pagina. Ogni passo: dove (bersagli in ordine di preferenza), titolo, testo.
 # Bersagli: "nav", "filtri", "esperto", "pagina", "tip", "sez:<titolo sezione>", "btn:<testo pulsante>",
-# "tab:<scheda>", "exp:<riquadro apribile>", "sel:<etichetta del campo>", "frame:<componente>[><testo dentro>]".
+# "tab:<scheda>", "exp:<riquadro apribile>", "sel:<etichetta del campo>", "frame:<componente>[><testo dentro>]",
+# "chiave:<chiave del contenitore Streamlit>".
 # I passi di cui la pagina non mostra la parte (dati assenti, squadra non scelta) si saltano.
 TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "home": [
@@ -41,23 +42,20 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "scouting": [
         (["sel:Avversaria", "sel:Squadra"], "Quale squadra",
          "La pagina si apre sulla vostra prossima avversaria. Da qui puoi sceglierne un'altra."),
-        (["sez:Dove spiccano", "sez:Momenti della partita"], "Dove spiccano e quando",
-         "Scegli il campione (tutte le partite, ultime 5 o 3): le voci tra le prime o le ultime del campionato, "
-         "con lo spaccato per quarto, clutch, quintetto e giocatore."),
-        (["sez:Chiavi per vincere"], "Su cosa lavorare in settimana",
-         "Le leve dei Four Factors: l'obiettivo da tenere e quanto vale, in probabilità di vittoria, raggiungerlo."),
-        (["sez:Giocatori chiave di"], "I giocatori che spostano la partita",
-         "Chi decide le partite dell'avversaria e quanto cambia il pronostico con le sue cifre sopra o sotto la media."),
-        (["sez:Quintetti più usati", "sez:+/- e On-Off"], "Quintetti e On-Off",
-         "Ricostruiti dalla cronaca di ogni partita: quanto rende ogni quintetto e cosa cambia con un giocatore in "
-         "campo o fuori."),
-        (["sez:Giochi dell'avversaria", "sez:Situazioni segnalate sul video"], "I loro giochi e le situazioni",
-         "Disegna i giochi dell'avversaria sulla lavagna e guarda quanto rendono le situazioni segnate sul video: "
-         "entrambi finiscono nel PDF di scouting."),
         (["btn:Prepara il report PDF"], "Il report per la riunione tecnica",
-         "PDF pronto da stampare; con «Personalizza» scegli sezioni e testi prima di scaricarlo."),
-        (["sez:Note dello staff"], "Note dello staff",
-         "Appunti del vostro staff su questa squadra: li vede solo il vostro club."),
+         "PDF pronto da stampare. Subito sotto, in «Sintesi in 2 pagine e report su misura», trovi la sintesi e la "
+         "scelta di sezioni e testi prima di scaricare."),
+        (["chiave:rq_filtri"], "I filtri",
+         "Ultime partite, casa o trasferta, vittorie o sconfitte: valgono per i numeri chiave e per i riquadri "
+         "che li seguono. Gli altri dicono che restano su tutta la stagione."),
+        (["sez:In 30 secondi"], "La squadra in 30 secondi",
+         "Forma, punti di forza e deboli, chi segna: il quadro generale prima dei dettagli."),
+        (["sez:La rotazione"], "La rotazione minuto per minuto",
+         "Chi è in campo e quando: sulle partite dei filtri, sulle ultime 5 o su una partita sola."),
+        (["sez:Aggiungi un riquadro"], "La pagina la componi tu",
+         "Le altre analisi (chiavi della partita, quintetti, tiro, giochi dell'avversaria, note dello staff) si "
+         "aggiungono da qui con un tocco e restano in pagina. La ✕ toglie un riquadro; «Personalizza la pagina» "
+         "cambia l'ordine o riporta alla vista essenziale."),
     ],
     "lavagna_avv": [
         (["sel:Avversaria", "sel:Squadra"], "Quale squadra", "Scegli l'avversaria di cui disegnare i giochi."),
