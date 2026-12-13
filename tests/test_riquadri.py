@@ -61,3 +61,41 @@ def test_catalogo_della_mia_squadra():
         for t in testi:
             lingua.traduci(t)
         assert lingua.mancanti() == []
+
+
+def test_catalogo_della_scheda_giocatore():
+    from dashboard import giocatore_ui as GI
+    chiavi = [r.chiave for r in GI.CATALOGO]
+    assert len(chiavi) == len(set(chiavi))
+    base = [r.chiave for r in GI.CATALOGO if r.base]
+    assert base == ["profilo", "andamento", "scheda", "game_log"]
+    assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in GI.CATALOGO if r.base])] == [6, 6, 6]
+    # andamento e game log seguono i filtri; gli altri dichiarano di restare sulla stagione
+    assert {r.chiave for r in GI.CATALOGO if r.filtri} == {"andamento", "game_log"}
+    testi = [r.titolo for r in GI.CATALOGO] + [r.gruppo for r in GI.CATALOGO]
+    with lingua.in_lingua("en"), lingua.raccogli():
+        for t in testi:
+            lingua.traduci(t)
+        assert lingua.mancanti() == []
+
+
+def test_partite_del_giocatore_nel_campione():
+    """I filtri scelgono le partite della squadra: del giocatore restano quelle giocate tra quelle."""
+    import pandas as pd
+
+    from basket import spaccato as S
+    from dashboard import giocatore_ui as GI
+
+    bs = pd.DataFrame({"squadra_id": [1] * 4, "partita_id": [10, 11, 12, 13],
+                       "data": ["2026-10-01", "2026-10-08", "2026-10-15", "2026-10-22"],
+                       "giornata": [1, 2, 3, 4], "casa": [1, 0, 1, 0], "vinta": [1, 0, 0, 1]})
+    log = pd.DataFrame({"partita_id": [10, 11, 13], "punti": [8, 12, 20]})
+
+    from types import SimpleNamespace
+    a = SimpleNamespace(ctx=SimpleNamespace(bs=bs))
+    tutte = GI._nel_campione(a, 1, log, S.Campione(None, None, None))
+    assert list(tutte["partita_id"]) == [10, 11, 13]
+    ultime2 = GI._nel_campione(a, 1, log, S.Campione(2, None, None))
+    assert list(ultime2["partita_id"]) == [13]                    # la 12 non l'ha giocata
+    fuori = GI._nel_campione(a, 1, log, S.Campione(None, "trasferta", None))
+    assert list(fuori["partita_id"]) == [11, 13]

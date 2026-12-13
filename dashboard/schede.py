@@ -9,13 +9,12 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from basket import analysis as A
-from basket import approfondimenti as X
 from basket import config, lingua
 from basket import views as V
 
 from .stato import App, cache_ctx, partite_df
 from .ui import (ACQUA, ARANCIO, BLU, COURT_SVG, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
-                 esc, frase, it, kpis, leader_cards, note_html, num, plot, section,
+                 esc, it, kpis, leader_cards, note_html, num, plot, section,
                  short, show, tip)
 
 
@@ -289,104 +288,6 @@ def _curva_giocatore(a: App, me, log):
     plot(fig, 240, showlegend=False, margin=dict(l=10, r=10, t=30, b=50))
     note_html(D.frase(me["giocatore"], voce, r) + " Fascia azzurra: intervallo all'80% dalle sue partite; "
               "più partite gioca, più si stringe.")
-
-
-def render_giocatore(a: App):
-    bs = a.ctx.bs
-    bg_c = a.bg_c
-    players = a.players
-    gsel = a.gsel
-    if gsel is None:
-        st.info("Seleziona un giocatore nel filtro in alto.")
-    else:
-        gid, gsq = gsel
-        me = players[(players["giocatore_id"] == gid) & (players["squadra_id"] == gsq)].iloc[0]
-        log = A.player_game_log(bg_c[bg_c["squadra_id"] == gsq], gid)
-        log["game_score"] = A.game_score(log)
-        st.markdown(
-            f'<div class="hero" style="padding:16px 20px">{COURT_SVG}<div class="eyebrow">'
-            f'{esc(me["squadra"])}</div><div class="title" style="font-size:2rem">'
-            f'{esc(me["giocatore"])}</div><div class="meta">{int(me["partite"])} partite · '
-            f'{int(me["quintetti"])} in quintetto · {num(me["minuti_pg"])} minuti di media · '
-            + (f'di solito tra {me["punti_basso"]:.0f} e {me["punti_alto"]:.0f} punti (8 partite su 10)'
-               if me["partite"] >= 5 else f'{num(me["punti_pg"])} punti di media') + '</div></div>',
-            unsafe_allow_html=True)
-
-        frase("In una frase", X.frase_giocatore(players, gid, gsq))
-        if me["partite"] < 3 or me["minuti"] < 60:
-            st.markdown('<div class="note">' + badge("⚠ pochi dati", "warn") +
-                        ' con meno di 3 partite o 60 minuti i numeri possono cambiare molto.'
-                        '</div>', unsafe_allow_html=True)
-
-        def f1_(v, suffix=""):
-            return "–" if pd.isna(v) else f"{v:.1f}{suffix}"
-
-        kpis([
-            ("Punti a partita", f1_(me["punti_pg"]), f"{f1_(me['punti_p40'])} per 40'"),
-            ("Rimbalzi a partita", f1_(me["rimb_tot_pg"]), f"{f1_(me['rimb_tot_p40'])} per 40' · REB% {f1_(me['trb_pct'])}"),
-            ("Assist a partita", f1_(me["assist_pg"]), f"{f1_(me['assist_p40'])} per 40' · {num(me['ast_to'], 2)} per palla persa"),
-            ("True shooting", f1_(me["ts_pct"], "%"), f"eFG% {f1_(me['efg_pct'])}"),
-            ("Usage", f1_(me["usg_pct"], "%"), f"TOV% {f1_(me['tov_pct'])}"),
-            ("Game Score", f1_(me["game_score_pg"]), f"valutazione {f1_(me['valutazione_pg'])}"),
-        ])
-        _curva_giocatore(a, me, log)
-        from . import ultime_ui
-        ultime_ui.giocatore(a, gid, gsq)
-        from .nuove import scheda_giocatore
-        scheda_giocatore(a)
-
-        c1, c2 = st.columns(2)
-        with c1:
-            section("Profilo", "percentile nel campionato (min. 10')")
-            pc = A.percentiles(players, gid, gsq).iloc[::-1]
-            fig = go.Figure(go.Bar(
-                y=pc["Metrica"], x=pc["Percentile"], orientation="h",
-                marker=dict(color=[BLU if v >= 50 else ARANCIO for v in pc["Percentile"]],
-                            cornerradius=4),
-                text=[f"{v}" for v in pc["Percentile"]], textposition="outside",
-                textfont=dict(color=TESTO, size=12), customdata=pc["Valore"],
-                hovertemplate="%{y}: %{x}° percentile<br>valore %{customdata:.1f}<extra></extra>"))
-            fig.add_vline(x=50, line=dict(color=GRIGIO, dash="dot", width=1))
-            fig.update_xaxes(range=[0, 112], showgrid=False, showticklabels=False)
-            fig.update_yaxes(showgrid=False)
-            plot(fig, 440, bargap=0.35)
-        with c2:
-            section("Andamento", "partita per partita e media mobile su 5")
-            stat = st.radio("Statistica", ["punti", "game_score", "valutazione", "rimb_tot",
-                                           "assist", "minuti"], horizontal=True,
-                            label_visibility="collapsed",
-                            format_func=lambda s: {"punti": "Punti", "game_score": "GmSc",
-                                                   "valutazione": "Val", "rimb_tot": "Rimb",
-                                                   "assist": "Ass", "minuti": "Min"}[s])
-            x = [f"G{g}" for g in log["giornata"]]
-            fig = go.Figure()
-            fig.add_bar(x=x, y=log[stat], name="Partita", marker=dict(color=BLU, cornerradius=4),
-                        customdata=log[["avversario"]].values,
-                        hovertemplate="%{x} vs %{customdata[0]}<br>%{y:.1f}<extra></extra>")
-            fig.add_scatter(x=x, y=log[stat].rolling(5, min_periods=1).mean(),
-                            name="Media mobile 5", mode="lines+markers",
-                            line=dict(color=ARANCIO, width=2),
-                            marker=dict(size=8, line=dict(color=SUPERFICIE, width=2)),
-                            hovertemplate="Media ult. 5: %{y:.1f}<extra></extra>")
-            plot(fig, 390, bargap=0.4 if len(log) > 3 else 0.7)
-
-        from . import analisi
-        analisi.sezione_tiro_giocatore(a, gid, gsq)
-        section("Game log")
-        cols = {"giornata": "G.", "data": "Data", "avversario": "Avversario", "casa": "Casa",
-                "quintetto": "Q", "minuti": "Min", "punti": "Pt", "t2m": "2PM", "t2a": "2PA",
-                "t3m": "3PM", "t3a": "3PA", "tlm": "TLM", "tla": "TLA", "rimb_off": "RO",
-                "rimb_dif": "RD", "rimb_tot": "RT", "assist": "Ass", "perse": "Perse",
-                "recuperate": "Rec", "stoppate": "Stop", "falli_commessi": "F",
-                "valutazione": "Val", "game_score": "GmSc", "ts_pct": "TS%"}
-        gl = log[list(cols)].rename(columns=cols).iloc[::-1]
-        gl["Casa"] = gl["Casa"].map({1: "C", 0: "T"})
-        gl["Q"] = gl["Q"].map({1: "★", 0: ""})
-        show(gl)
-        section("Casa / trasferta")
-        show(V.casa_trasferta_giocatori(bg_c[(bg_c["giocatore_id"] == gid)
-                                             & (bg_c["squadra_id"] == gsq)], bs)
-             .drop(columns=["Campionato", "Giocatore", "Squadra"]))
 
 
 @cache_ctx(show_spinner="Valuto l'impatto dei giocatori…", max_entries=16)
