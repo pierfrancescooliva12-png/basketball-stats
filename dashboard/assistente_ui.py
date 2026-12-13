@@ -355,9 +355,12 @@ def pagina(a: App):
                   "impostazioni del server.")
         if a.utente.get("ruolo") == "admin":
             nomi = AS.nomi_simili(_segreti())
-            st.caption("Per l'amministratore · nomi simili trovati sul server (i valori non si mostrano): "
-                       + ("; ".join(nomi) if nomi else "nessuno. La variabile non arriva al programma: "
-                          "controlla il servizio su Render e che sia ripartito dopo il salvataggio."))
+            st.caption("Per l'amministratore · nomi simili trovati sul server (i valori non si mostrano):")
+            if nomi:                                             # nomi tecnici: non si traducono
+                st.code("\n".join(n.replace("variabile ", "env ") for n in nomi), language=None)
+            else:
+                st.caption("Nessuno. La variabile non arriva al programma: controlla il servizio su Render e che "
+                           "sia ripartito dopo il salvataggio.")
         return
 
     st.session_state.setdefault(K_MSG, [])
