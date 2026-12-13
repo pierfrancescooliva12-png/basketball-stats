@@ -283,7 +283,11 @@ def login(utenti: dict, arch=None) -> None:
                     f'Per un nuovo accesso scrivi a <a href="mailto:{config.CONTATTO}">{config.CONTATTO}</a>.</div>'
                     '<div class="accesso-piede">Non è consentito accedere alla piattaforma con programmi di '
                     'intelligenza artificiale o browser automatici, né usarli per copiarne contenuti, report '
-                    'e funzioni.</div>', unsafe_allow_html=True)
+                    'e funzioni.</div>'
+                    f'<div class="accesso-piede"><a href="https://{config.SITO}/{"en/privacy/" if lg == "en" else "privacy/"}" '
+                    'target="_blank" rel="noopener">Privacy e cookie</a> · '
+                    f'<a href="https://{config.SITO}/{"en/legal/" if lg == "en" else "note-legali/"}" target="_blank" '
+                    'rel="noopener">Note legali e condizioni d\'uso</a></div>', unsafe_allow_html=True)
     st.stop()
 
 
