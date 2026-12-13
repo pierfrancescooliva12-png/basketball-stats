@@ -237,3 +237,32 @@ def test_campionato_ogni_squadra_sul_proprio_campione():
         assert stato.app_lega(a, S.Campione(2, None, None)).bs_c is f.bs_c    # stessa vista, già calcolata
     finally:
         A.player_summary, A.team_profile = veri
+
+
+def test_catalogo_della_home():
+    from dashboard import home_ui as HO
+    chiavi = [r.chiave for r in HO.CATALOGO]
+    assert len(chiavi) == len(set(chiavi))
+    base = [r for r in HO.CATALOGO if r.base]
+    assert [r.chiave for r in base] == ["locandina", "prossima", "ultima", "squadra", "avversaria", "avvisi",
+                                        "campionato_breve"]
+    assert not any(r.filtri or r.stagione for r in HO.CATALOGO)      # in Home non ci sono filtri sulle partite
+    assert all(r.serve is not None for r in base)                    # ognuno solo se ha qualcosa da mostrare
+
+    class Finto:                                                     # un club con la partita in calendario
+        mia, avv, ng, ultima = 1, 2, {"casa_id": 1}, "p1"
+        avvisi = __import__("pandas").DataFrame({"squadra_id": [1]})
+    visibili = [r.chiave for r in base if r.serve(Finto)]
+    assert visibili == ["locandina", "prossima", "ultima", "squadra", "avversaria", "avvisi"]
+    # la vista essenziale: locandina, tre schede affiancate, avversaria, avvisi
+    assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in base if r.serve(Finto)])] \
+        == [6, 6, 6, 6]
+
+    class Senza:                                                     # senza una squadra: solo il campionato
+        mia = avv = ng = ultima = None
+        avvisi = __import__("pandas").DataFrame()
+    assert [r.chiave for r in HO.CATALOGO if r.serve is None or r.serve(Senza)] \
+        == ["campionato_breve", "classifica", "leader", "mappa"]
+    with lingua.in_lingua("en"):
+        assert lingua.traduci("Locandina della prossima partita") == "Next game poster"
+        assert lingua.traduci("In 30 secondi · l'avversaria") == "In 30 seconds · the opponent"

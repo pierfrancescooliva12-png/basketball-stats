@@ -266,7 +266,7 @@ def riquadro_giocatori(cx: Cx):
          rif={"Punti": lega["punti_pg"], "TS%": lega["ts_pct"], "Val": lega["valutazione_pg"],
               "USG%": lega["usg_pct"]})
     from .pagine import pulsante
-    pulsante(st, "Tutti i giocatori della squadra", "giocatori", f_sq=cx.sq)
+    pulsante(st, "Tutti i giocatori della squadra", "giocatori", chiave=f"_{cx.sq}", f_sq=cx.sq)
 
 
 def riquadro_ultime(cx: Cx):

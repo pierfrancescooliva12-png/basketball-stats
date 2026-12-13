@@ -36,6 +36,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "La prossima avversaria è già pronta: scouting e report da portare in riunione."),
         (["btn:Prepara il PDF avversaria"], "Report da stampare",
          "Il report si prepara con un tocco e poi si scarica. Lo stesso PDF arriva anche per email prima di ogni partita."),
+        (["sez:Aggiungi un riquadro"], "La Home la componi tu",
+         "Da qui porti in Home i riquadri della tua squadra, della prossima avversaria e del campionato: restano "
+         "in pagina anche ai prossimi accessi. La ✕ toglie un riquadro; «Personalizza la pagina» cambia l'ordine."),
         (["tip"], "Il pulsante «?»",
          "Accanto alle statistiche complesse c'è un «?»: spiega cosa misura il numero, come si calcola e come leggerlo."),
     ],
