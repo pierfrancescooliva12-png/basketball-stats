@@ -46,7 +46,9 @@ def _decimali(valori) -> str:
 
 
 FISSE = {"giornata": "Giornata", "data": "Data", "avversario": "Avversario", "dove": "Dove", "risultato": "Risultato",
-         "squadra": "Squadra", "giocatore": "Giocatore", "giocatori": "Giocatori", "squadre_nel_campionato": "Squadre"}
+         "squadra": "Squadra", "giocatore": "Giocatore", "giocatori": "Giocatori", "squadre_nel_campionato": "Squadre",
+         "partite_giocate": "Partite giocate", "media": "Media", "totale": "Totale",
+         "quota_pct": "% sul totale della squadra", "media_stagione": "Media stagione", "differenza": "Differenza"}
 NASCOSTE = {"squadra_id", "giocatore_id", "campionato_id"}
 
 

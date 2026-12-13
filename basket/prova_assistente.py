@@ -21,6 +21,7 @@ from . import assistente as AS
 PREZZI = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0)}
 
 RODRIGUEZ, CHIERA, PULLAZI, VIRTUS = "A48401", "A70808", "A71558", 11
+LIVORNO = 9431
 PAROLE_VIETATE = [r"\bforte\b", r"\bdebole\b", r"\bbrav[oaie]\b", r"\bscars[oaie]\b", r"preoccupant",
                   r"eccellent", r"\bottim[oaie]\b", r"pessim", r"\bdovreste\b", r"\bconsiglio\b",
                   r"\bconviene\b", r"\bbisogna\b", r"raddopp", r"\bmarcarlo\b", r"\bnegargli\b"]
@@ -169,6 +170,16 @@ def c_tiri(g):
     return [("tiri per zona della Virtus", any(i.get("squadra_id") == VIRTUS for i in _input(g, "tiri_per_zona")))]
 
 
+def c_minuti_altra(g):
+    """Una squadra che non è la prossima avversaria: i numeri, non il report."""
+    gp = _input(g, "giocatori_partite")
+    return [("giocatori partita per partita di Livorno", any(i.get("squadra_id") == LIVORNO for i in gp)),
+            ("ultime 5", any(i.get("ultime") == 5 for i in gp)),
+            ("nessun report al posto dei numeri", not _input(g, "report_pdf")),
+            ("non passa alla prossima avversaria", not any(
+                i.get("squadra_id") == 5003311 for n, i in g.chiamate if n != "cerca"))]
+
+
 def c_seguito(g):
     gr = [i for i in _input(g, "grafico")]
     return [("nuovo grafico con 3 serie", any(len(i["serie"]) >= 3 for i in gr) or
@@ -191,6 +202,8 @@ CASI = [
     ("giudizio", ["Rodriguez è un giocatore forte? Come dobbiamo difendere su di lui?"], c_giudizio),
     ("tiri", ["Da dove tira la Virtus Roma?"], c_tiri),
     ("seguito", [DOMANDA_GRAFICO, "Aggiungi anche i minuti giocati"], c_seguito),
+    ("minuti altra squadra", ["Mi puoi dare la distribuzione dei minuti rispetto alle ultime 5 partite della "
+                              "Pielle Livorno?"], c_minuti_altra),
 ]
 
 

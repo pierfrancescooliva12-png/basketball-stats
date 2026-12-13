@@ -26,7 +26,7 @@ def test_grafico_valido_controlla_le_serie():
 
 def test_strumenti_e_sistema():
     nomi = [t["name"] for t in AS.strumenti()]
-    assert nomi == ["cerca", "statistiche_squadre", "statistiche_giocatori", "partite", "tiri_per_zona",
+    assert nomi == ["cerca", "statistiche_squadre", "statistiche_giocatori", "partite", "giocatori_partite", "tiri_per_zona",
                     "quintetti", "insieme", "situazioni_video", "grafico", "apri_pagina", "report_pdf", "cerca_esercizi",
                     "crea_seduta"]
     s = AS.sistema("Stagione: 2025-26.", "## Scouting: come si usa")
@@ -178,6 +178,39 @@ def test_funzioni_sui_dati(dati):
     r = json.loads(dati.esegui("partite", {"giocatore_id": str(gid), "voci": ["punti", "minuti"]}, esito))
     assert r["partite"] >= 1
     assert len(esito.dati) == 4 and esito.dati[0][0] == "Statistiche delle squadre"
+
+
+def test_giocatori_partite_di_qualunque_squadra(dati):
+    """La rosa partita per partita (minuti nelle ultime N) si legge per ogni squadra, non solo la prossima avversaria."""
+    ctx, esito = dati.ctx, AS.Esito()
+    sq = ctx.profile[ctx.profile["campionato_id"] == dati.camp].iloc[3]
+    sid = int(sq["squadra_id"])
+    r = json.loads(dati.esegui("giocatori_partite", {"squadra_id": sid, "ultime": 5}, esito))
+    bg = ctx.bg[(ctx.bg["squadra_id"] == sid) & (ctx.bg["minuti"].fillna(0) > 0)]
+    gare = bg.drop_duplicates("partita_id").sort_values(["data", "partita_id"]).tail(5)["partita_id"]
+    assert r["chi"] == sq["squadra"] and r["voce"] == "minuti" and r["partite_considerate"] == len(gare) <= 5
+    assert [p["colonna"] for p in r["partite"]] == [k for k in r["righe"][0] if k[:2].isdigit()]
+    attesi = float(bg[bg["partita_id"].isin(gare)]["minuti"].sum())
+    assert sum(x["totale"] for x in r["righe"]) == pytest.approx(attesi, abs=0.5)
+    assert sum(x["quota_pct"] for x in r["righe"]) == pytest.approx(100, abs=0.5)
+    primo = r["righe"][0]
+    assert primo["totale"] == max(x["totale"] for x in r["righe"])
+    assert primo["differenza"] == pytest.approx(primo["media"] - primo["media_stagione"], abs=0.02)
+    assert esito.dati[0][0] == f"Giocatori partita per partita · {sq['squadra']}"
+
+    tutta = json.loads(dati.esegui("giocatori_partite", {"squadra_id": sid, "voce": "punti"}, esito))
+    assert tutta["partite_considerate"] == tutta["partite_della_stagione"] and tutta["voce"] == "punti"
+    with pytest.raises(ValueError):
+        dati.esegui("giocatori_partite", {"squadra_id": sid, "voce": "inventata"}, esito)
+    with pytest.raises(ValueError):
+        dati.esegui("giocatori_partite", {"squadra_id": -5}, esito)
+
+
+def test_istruzioni_sulle_altre_squadre():
+    s = AS.sistema("x")
+    assert "giocatori_partite" in s and "non passare alla prossima avversaria" in s
+    rep = next(t for t in AS.strumenti() if t["name"] == "report_pdf")
+    assert "solo quando" in rep["description"]
 
 
 def test_pagine_report_e_sedute(dati):

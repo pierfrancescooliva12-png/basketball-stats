@@ -5,8 +5,12 @@
   "effort": [
     "medium"
   ],
-  "casi": [],
-  "ripeti": 2,
+  "casi": [
+    "minuti altra squadra",
+    "report",
+    "punti"
+  ],
+  "ripeti": 3,
   "riserva": "claude-sonnet-5-5",
-  "giro": 6
+  "giro": 7
 }

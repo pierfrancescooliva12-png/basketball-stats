@@ -174,6 +174,11 @@ VOCI_PARTITA = {
     "falli_commessi": "falli", "valutazione": "valutazione", "pace_partita": "possessi della partita",
 }
 
+# voci del box score del giocatore, per la rosa partita per partita
+VOCI_ROSA = {k: VOCI_PARTITA[k] for k in (
+    "minuti", "punti", "valutazione", "rimb_tot", "rimb_off", "rimb_dif", "assist", "perse", "recuperate",
+    "stoppate", "falli_commessi", "t2m", "t2a", "t3m", "t3a", "tlm", "tla")}
+
 VOCI_INSIEME = {
     "combinazione": "chi è in campo", "minuti": "minuti", "partite": "partite", "possessi": "possessi",
     "punti_fatti": "punti fatti", "punti_subiti": "punti subiti", "plus_minus": "più/meno",
@@ -280,6 +285,18 @@ def _strumenti(admin: bool = False) -> list[dict]:
              "voci": _arr(list(VOCI_PARTITA), "Le statistiche di ogni partita"),
              "ultime": {"type": "integer", "description": "Solo le ultime N partite"}},
              "required": ["voci"], "additionalProperties": False}},
+        {"name": "giocatori_partite",
+         "description": "Tutti i giocatori di una squadra, partita per partita, per una voce del box score "
+                        "(minuti, punti, rimbalzi…): per ogni giocatore il valore in ogni partita, le partite "
+                        "giocate, la media, la quota sul totale della squadra e la media della stagione. "
+                        "Usala per la distribuzione dei minuti (o dei punti) in rosa e per come cambia nelle "
+                        "ultime N partite. Vale per qualunque squadra (id da cerca), non solo per la prossima "
+                        "avversaria.",
+         "input_schema": {"type": "object", "properties": {
+             "squadra_id": {"type": "integer", "description": "Id della squadra (da cerca)"},
+             "voce": {"type": "string", "enum": list(VOCI_ROSA), "description": "Predefinita: minuti"},
+             "ultime": {"type": "integer", "description": "Solo le ultime N partite della squadra"}},
+             "required": ["squadra_id"], "additionalProperties": False}},
         {"name": "tiri_per_zona",
          "description": "Tiri per zona dalla cronaca (in area, media distanza, da 3, schiacciate) dei giocatori di "
                         "una squadra: tentati, segnati e percentuali.",
@@ -347,8 +364,10 @@ def _strumenti(admin: bool = False) -> list[dict]:
              "required": ["pagina"], "additionalProperties": False}},
         {"name": "report_pdf",
          "description": "Prepara un report PDF della piattaforma con il pulsante per scaricarlo: «scouting» "
-                        "(report completo per la riunione tecnica) o «sintesi» (2 pagine). Senza squadra_id usa "
-                        "la prossima avversaria della squadra dell'utente. Il report usa le scelte di "
+                        "(report completo per la riunione tecnica) o «sintesi» (2 pagine). Usala solo quando "
+                        "l'utente chiede un report o un PDF, mai al posto di un dato chiesto. Se l'utente "
+                        "nomina una squadra passa il suo squadra_id; senza squadra_id usa la prossima "
+                        "avversaria della squadra dell'utente. Il report usa le scelte di "
                         "personalizzazione già salvate dallo staff.",
          "input_schema": {"type": "object", "properties": {
              "tipo": {"type": "string", "enum": list(REPORT)},
@@ -404,7 +423,7 @@ def sistema(contesto: str, guida: str = "", admin: bool = False) -> str:
     """Istruzioni del modello (stabili per club e stagione, così restano in cache)."""
     elenco = "\n".join(f"- {k}: {t} — {d}" for k, (t, d) in pagine(admin).items())
     return f"""Sei «Chiedi ad ASSIST», l'assistente della piattaforma di scouting ASSIST per lo staff tecnico di \
-una squadra di basket italiana (Serie A2, Serie B Nazionale). Rispondi sulle statistiche, aiuti a usare la \
+una squadra di basket. Rispondi sulle statistiche, aiuti a usare la \
 piattaforma e prepari report e sedute di allenamento con gli strumenti della piattaforma.
 
 {contesto}
@@ -421,7 +440,15 @@ spiega in 2-4 passi brevi come si fa lì, usando la guida. Il pulsante lo crea s
 scrivere indirizzi o link a mano (niente [testo](apri_pagina:…)).
 - Per il rendimento con due o tre giocatori in campo insieme (o uno in campo e l'altro fuori), usa \
 «insieme» e mostra le combinazioni in una tabella; segnala quelle con pochi possessi.
-- Se chiede un report (scouting, sintesi della prossima avversaria o di una squadra), chiama «report_pdf».
+- Per la distribuzione dei minuti (o dei punti, dei tiri…) tra i giocatori di una squadra, anche solo \
+nelle ultime N partite, usa «giocatori_partite».
+- Le funzioni sui dati valgono per qualunque squadra di qualunque campionato disponibile, non solo per la \
+squadra dell'utente o per la prossima avversaria: se l'utente nomina una squadra, usa «cerca» e rispondi con \
+i numeri di quella squadra.
+- Solo se chiede esplicitamente un report o un PDF (scouting, sintesi della prossima avversaria o di una \
+squadra), chiama «report_pdf». Una domanda su un dato vuole il dato nella risposta: non rimandare al report \
+o alla pagina Scouting al posto dei numeri, e non passare alla prossima avversaria quando l'utente ha \
+nominato un'altra squadra.
 - Se chiede una seduta o un allenamento, chiama «cerca_esercizi» per trovare gli esercizi nominati, poi \
 «crea_seduta» con i blocchi nell'ordine e con i minuti chiesti. Se un esercizio non è in libreria, usa il nome \
 dato dall'utente. Se l'utente non indica gli esercizi, usa dai_numeri=true (proposta della piattaforma). \
@@ -603,6 +630,52 @@ class Dati:
         medie = {v: _num(d[v].mean()) for v in voci_ok}
         return {"chi": chi, "voci": {v: VOCI_PARTITA[v] for v in voci_ok}, "partite": len(out),
                 "media_delle_partite_mostrate": medie, "righe": _righe(out.tail(MAX_RIGHE))}, out
+
+    def giocatori_partite(self, squadra_id, voce="minuti", ultime=None):
+        """La rosa partita per partita per una voce: una riga per giocatore, una colonna per partita."""
+        sid, nome = self._squadra(squadra_id)
+        voce = voce or "minuti"
+        if voce not in VOCI_ROSA:
+            raise ValueError(f"voce deve essere una tra {', '.join(VOCI_ROSA)}")
+        bg = self.ctx.bg[self.ctx.bg["squadra_id"] == sid]
+        bg = bg[bg["minuti"].fillna(0) > 0]
+        if bg.empty:
+            raise ValueError("Nessuna partita trovata per questa squadra.")
+        gare = bg.drop_duplicates("partita_id").sort_values(["data", "partita_id"])
+        tutte = len(gare)
+        if ultime and int(ultime) > 0:
+            gare = gare.tail(int(ultime))
+        giorno = pd.to_datetime(gare["data"], errors="coerce").dt.strftime("%d/%m").fillna("")
+        colonne, info = {}, []
+        for pid, g, avv, casa, gg in zip(gare["partita_id"], giorno, gare["avversario"], gare["casa"], gare["data"]):
+            base = f"{g} {avv}".strip()
+            etichetta, k = base, 2
+            while etichetta in colonne.values():            # stessa avversaria due volte nello stesso giorno
+                etichetta, k = f"{base} ({k})", k + 1
+            colonne[pid] = etichetta
+            info.append({"colonna": etichetta, "data": str(gg)[:10], "avversario": avv,
+                         "dove": "casa" if bool(casa) else "trasferta"})
+        d = bg[bg["partita_id"].isin(colonne)]
+        largo = d.pivot_table(index="giocatore_id", columns="partita_id", values=voce, aggfunc="sum")
+        largo = largo.reindex(columns=list(colonne)).rename(columns=colonne)
+        nomi = d.sort_values(["data", "partita_id"]).groupby("giocatore_id")["giocatore"].last()
+        out = pd.DataFrame({"giocatore_id": largo.index.astype(str), "giocatore": nomi.reindex(largo.index).values})
+        out["partite_giocate"] = largo.notna().sum(axis=1).values
+        out["media"] = largo.mean(axis=1).values
+        out["totale"] = largo.sum(axis=1).values
+        somma = float(out["totale"].sum())
+        out["quota_pct"] = 100 * out["totale"] / somma if somma else float("nan")
+        out["media_stagione"] = bg.groupby("giocatore_id")[voce].mean().reindex(largo.index).values
+        out["differenza"] = out["media"] - out["media_stagione"]
+        out = pd.concat([out, largo.reset_index(drop=True)], axis=1).sort_values(
+            ["totale", "media"], ascending=False).reset_index(drop=True)
+        return {"chi": nome, "voce": VOCI_ROSA[voce], "partite_considerate": len(colonne),
+                "partite_della_stagione": tutte, "partite": info,
+                "legenda": "una colonna per partita (giorno/mese e avversaria): valore vuoto = non ha giocato; "
+                           "media = sulle partite giocate tra quelle considerate; quota_pct = % sul totale della "
+                           "squadra nelle partite considerate; media_stagione = su tutte le partite giocate; "
+                           "differenza = media meno media_stagione",
+                "righe": _righe(out.drop(columns=["giocatore_id"]).head(MAX_RIGHE))}, out
 
     def tiri_per_zona(self, squadra_id):
         sh = self.ctx.shots
@@ -850,7 +923,8 @@ class Dati:
                 esito.azioni.append(az)
             return json.dumps(risultato, ensure_ascii=False, default=str)
         fn = {"statistiche_squadre": self.statistiche_squadre, "statistiche_giocatori": self.statistiche_giocatori,
-              "partite": self.partite, "tiri_per_zona": self.tiri_per_zona, "quintetti": self.quintetti,
+              "partite": self.partite, "giocatori_partite": self.giocatori_partite,
+              "tiri_per_zona": self.tiri_per_zona, "quintetti": self.quintetti,
               "insieme": self.insieme,
               "situazioni_video": self.situazioni_video}.get(nome)
         if fn is None:
@@ -862,7 +936,8 @@ class Dati:
 
 def _titolo_dati(nome: str, risultato: dict) -> str:
     base = {"statistiche_squadre": "Statistiche delle squadre", "statistiche_giocatori": "Statistiche dei giocatori",
-            "partite": "Partita per partita", "tiri_per_zona": "Tiri per zona", "quintetti": "Quintetti",
+            "partite": "Partita per partita", "giocatori_partite": "Giocatori partita per partita",
+            "tiri_per_zona": "Tiri per zona", "quintetti": "Quintetti",
             "insieme": "In campo insieme",
             "situazioni_video": "Situazioni sul video"}[nome]
     return f"{base} · {risultato['chi']}" if risultato.get("chi") else base
@@ -993,6 +1068,7 @@ def link_finti(testo: str, dati: "Dati", esito: Esito) -> str:
 
 ETICHETTE = {"cerca": "Cerco squadre e giocatori…", "statistiche_squadre": "Leggo le statistiche delle squadre…",
              "statistiche_giocatori": "Leggo le statistiche dei giocatori…", "partite": "Leggo le partite…",
+             "giocatori_partite": "Leggo i giocatori partita per partita…",
              "tiri_per_zona": "Leggo i tiri per zona…", "quintetti": "Leggo i quintetti…",
              "insieme": "Calcolo chi è in campo insieme…",
              "situazioni_video": "Leggo le situazioni taggate sul video…", "grafico": "Preparo il grafico…",
