@@ -10,7 +10,7 @@ from basket import lingua
 from basket.glossario import G
 
 from .stato import App
-from .ui import ARANCIO, BLU, GRIGIO, TESTO, note_html, num, plot, section, show
+from .ui import GRIGIO, TESTO, note_html, num, plot, section, show
 
 
 def _nomi(a: App) -> dict:
@@ -75,12 +75,13 @@ def partita(a: App, pid: str, casa: str, ospite: str):
                            "Leverage": m["leverage"]}), voci=[])
 
 
-def classifica(a: App):
+def classifica(a: App, titolo: bool = True):
     cr = a.ctx.leverage
     if cr.empty:
         return
-    section("Leverage", "chi sposta la probabilità di vittoria: tiri, liberi, rimbalzi, palle perse e "
-            "difesa, pesati per quanto contava il momento", key="leverage")
+    if titolo:
+        section("Leverage", "chi sposta la probabilità di vittoria: tiri, liberi, rimbalzi, palle perse e "
+                "difesa, pesati per quanto contava il momento", key="leverage")
     bg = a.bg_c
     mi = bg.groupby(["giocatore_id", "squadra_id"])["minuti"].sum().reset_index()
     t = L.per_giocatore(cr[cr["squadra_id"].isin(set(bg["squadra_id"]))], mi)

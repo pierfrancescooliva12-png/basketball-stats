@@ -9,11 +9,11 @@ import pandas as pd
 import streamlit as st
 
 from basket import approfondimenti as X
-from basket import config, lingua
+from basket import lingua
 
-from . import analisi, chiavi_ui, lavagna_ui, nuove, personalizza_ui, previsioni_ui, schede
+from . import analisi, lavagna_ui, nuove, personalizza_ui, previsioni_ui, schede
 from .stato import App
-from .ui import (badge_pos, brand_hero, documento, esc, it, kpis, note_html, num, pills, quadrante, section,
+from .ui import (badge_pos, brand_hero, documento, esc, it, note_html, num, pills, quadrante, section,
                  short, titolo_pagina)
 
 APP: App | None = None
@@ -338,15 +338,13 @@ def p_lavagna_avv():
 
 
 def p_squadre():
-    titolo_pagina("Squadre a confronto", "tutte le squadre del campionato, voce per voce")
-    schede.render_squadre(APP)
+    from . import campionato_ui
+    campionato_ui.render(APP, "squadre")
 
 
 def p_giocatori():
-    titolo_pagina("Giocatori", "medie, avanzate, ruolo, andamento")
-    schede.render_giocatori(APP)
-    from . import leverage_ui
-    leverage_ui.classifica(APP)
+    from . import campionato_ui
+    campionato_ui.render(APP, "giocatori")
 
 
 def p_giocatore():
@@ -404,11 +402,9 @@ def p_avvisi():
 
 
 def p_classifica():
-    """La classifica e, sotto, il campionato in numeri (prima era la pagina Panoramica)."""
-    titolo_pagina("Classifica", "con forma, vittorie attese e forza del calendario")
-    schede.render_classifica(APP)
-    section("Il campionato in numeri", "medie, leader e mappa delle squadre", key=None)
-    schede.render_panoramica(APP)
+    """La classifica e il campionato in numeri: leader e mappa delle squadre."""
+    from . import campionato_ui
+    campionato_ui.render(APP, "campionato")
 
 
 def p_partite():
