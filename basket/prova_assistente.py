@@ -91,13 +91,15 @@ def _input(g: Giro, nome: str) -> list[dict]:
 
 # ------------------------------------------------------------------ i casi
 
-ATTESI = {"punti": None, "prossima": None}      # dai dati del giorno, riempiti in prova()
+ATTESI = {"punti": None, "prossima": None, "ultime6": []}      # dai dati del giorno, riempiti in prova()
 
 
 def _attesi(ctx):
     pl = ctx.players[ctx.players["giocatore_id"].astype(str) == RODRIGUEZ]
     if not pl.empty:
         ATTESI["punti"] = float(pl.sort_values("minuti", ascending=False).iloc[0]["punti_pg"])
+    bg = ctx.bg[(ctx.bg["giocatore_id"].astype(str) == RODRIGUEZ) & (ctx.bg["minuti"].fillna(0) > 0)]
+    ATTESI["ultime6"] = [int(x) for x in bg.sort_values(["data", "partita_id"]).tail(6)["punti"]]
     pr = AS.Dati(ctx, "ita3_b", None, None, VIRTUS).prossima()
     ATTESI["prossima"] = pr["squadra_id"] if pr else None
 
@@ -115,7 +117,7 @@ def c_grafico(g):
     gr = [i for i in _input(g, "grafico") if i.get("tipo") == "linee"]
     voci_ok = any({"punti", "valutazione"} <= set(i.get("voci", [])) for i in p)
     serie_ok = any(len(i["serie"]) >= 2 and len(i["categorie"]) == 6 for i in gr)
-    valori_ok = any(sorted(s["valori"]) == sorted([19, 19, 21, 15, 10, 15]) for i in gr for s in i["serie"])
+    valori_ok = any(sorted(s["valori"]) == sorted(ATTESI["ultime6"]) for i in gr for s in i["serie"])
     return [("partite di Rodriguez, ultime 6", any(i.get("ultime") == 6 for i in p)),
             ("punti e valutazione", voci_ok), ("grafico a linee con 2 serie e 6 partite", serie_ok),
             ("valori del grafico = dati", valori_ok)]
