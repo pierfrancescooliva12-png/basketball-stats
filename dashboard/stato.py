@@ -190,6 +190,40 @@ def app_campione(a: "App", squadra_id: int, campione) -> "App":
         bs_c=c.bs[c.bs["campionato_id"] == a.camp], bg_c=c.bg[c.bg["campionato_id"] == a.camp])
 
 
+def app_lega(a: "App", campione) -> "App":
+    """La piattaforma con ogni squadra del campionato vista sul proprio campione (le sue ultime N, in casa o
+    in trasferta, vinte o perse): per le pagine del campionato, dove i filtri valgono per tutte. Le voci che
+    arrivano dalla cronaca di tutta la stagione (punto a punto, +/-, parziali) restano vuote."""
+    import dataclasses
+
+    from basket import analysis as A
+    from basket import spaccato as S
+    if S.tutte(campione):
+        return a
+    n = S.campione(campione)
+    memo = a.ctx.__dict__.setdefault("_lega_campione", {})
+    k = (a.camp, tuple(n))
+    if k not in memo:
+        bs = S.bs_campione(a.bs_c, n)
+        bg = S.bg_campione(a.bg_c, a.bs_c, n)
+        q = a.ctx.quarters
+        if q is not None and not q.empty:
+            q = q.merge(bs[["squadra_id", "partita_id"]], on=["squadra_id", "partita_id"])
+        if bs.empty:
+            players, profile = a.players.iloc[0:0], a.profile.iloc[0:0]
+        else:
+            players, profile = A.player_summary(bg, bs), A.team_profile(bs, bg, q)
+            players = players.reindex(columns=list(players.columns)
+                                      + [c for c in a.players.columns if c not in players.columns])
+            profile = profile.reindex(columns=list(profile.columns)
+                                      + [c for c in a.profile.columns if c not in profile.columns])
+        while len(memo) >= 3:                      # poche viste alla volta
+            memo.pop(next(iter(memo)))
+        memo[k] = (bs, bg, players, profile)
+    bs, bg, players, profile = memo[k]
+    return dataclasses.replace(a, bs_c=bs, bg_c=bg, players=players, profile=profile)
+
+
 def report_del_contesto(ctx: Contesto, squadra_id: int):
     """Il report di scouting calcolato sulle partite che il contesto vede (per le viste filtrate)."""
     from basket import scouting

@@ -170,3 +170,70 @@ def test_i_riquadri_aggiunti_seguono_i_filtri():
     # i riquadri presi dallo scouting tengono la stessa regola nella pagina della propria squadra
     sc = {r.chiave: r.stagione for r in SC.CATALOGO}
     assert all(r.stagione == sc[r.chiave] for r in MI.CATALOGO if r.chiave in MI._DA_SCOUTING)
+
+
+def test_cataloghi_delle_pagine_del_campionato():
+    from dashboard import campionato_ui as CA
+    assert set(CA.CATALOGHI) == set(CA.TITOLI) == {"campionato", "squadre", "giocatori"}
+    for pagina, catalogo in CA.CATALOGHI.items():
+        chiavi = [r.chiave for r in catalogo]
+        assert len(chiavi) == len(set(chiavi)), pagina
+        assert not any(r.filtri for r in catalogo)            # qui i riquadri seguono i filtri, o lo dichiarano
+        assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in catalogo if r.base])] \
+            == [6] * sum(r.base for r in catalogo)
+    assert [r.chiave for r in CA.CATALOGHI["campionato"] if r.base] == ["classifica", "leader", "mappa"]
+    assert {r.chiave for r in CA.CATALOGHI["squadre"] if r.stagione} == {"casa_trasferta", "ultime5"}
+    assert {r.chiave for r in CA.CATALOGHI["giocatori"] if r.stagione} == {"leverage"}
+    with lingua.in_lingua("en"):
+        for catalogo in CA.CATALOGHI.values():
+            for r in catalogo:
+                assert lingua.traduci(r.titolo) != r.titolo or r.titolo == "Leader" or r.titolo == "Leverage", r.titolo
+
+
+def test_campionato_ogni_squadra_sul_proprio_campione():
+    """Nelle pagine del campionato i filtri valgono per tutte: ogni squadra sulle sue ultime N partite."""
+    import dataclasses
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from basket import spaccato as S
+    from dashboard import stato
+
+    bs = pd.DataFrame({"squadra_id": [1, 1, 1, 2, 2, 2], "partita_id": [10, 11, 12, 10, 13, 14],
+                       "data": ["2026-10-01", "2026-10-08", "2026-10-15"] * 2,
+                       "casa": [1, 0, 1, 0, 1, 0], "vinta": [1, 0, 1, 0, 1, 1]})
+    bg = pd.DataFrame({"squadra_id": [1, 1, 2], "partita_id": [10, 12, 14], "giocatore_id": ["a", "a", "b"]})
+
+    @dataclasses.dataclass
+    class Finta:
+        ctx: object
+        camp: str
+        bs_c: pd.DataFrame
+        bg_c: pd.DataFrame
+        players: pd.DataFrame
+        profile: pd.DataFrame
+
+    visti = {}
+
+    def riassunto(bg_, bs_):
+        visti["bs"] = sorted(zip(bs_["squadra_id"], bs_["partita_id"]))
+        return pd.DataFrame({"giocatore_id": sorted(set(bg_["giocatore_id"]))})
+
+    import basket.analysis as A
+    veri = A.player_summary, A.team_profile
+    A.player_summary = riassunto
+    A.team_profile = lambda bs_, bg_, q: pd.DataFrame({"squadra_id": sorted(set(bs_["squadra_id"]))})
+    try:
+        a = Finta(SimpleNamespace(quarters=pd.DataFrame()), "x", bs, bg,
+                  pd.DataFrame(columns=["giocatore_id", "on_off"]), pd.DataFrame(columns=["squadra_id", "break_fatti"]))
+        assert stato.app_lega(a, S.Campione(None, None, None)) is a
+        f = stato.app_lega(a, S.Campione(2, None, None))
+        assert visti["bs"] == [(1, 11), (1, 12), (2, 13), (2, 14)]
+        assert sorted(zip(f.bg_c["squadra_id"], f.bg_c["partita_id"])) == [(1, 12), (2, 14)]
+        assert "on_off" in f.players and "break_fatti" in f.profile          # le voci della cronaca restano, vuote
+        casa = stato.app_lega(a, S.Campione(None, "casa", "vinte"))
+        assert sorted(zip(casa.bs_c["squadra_id"], casa.bs_c["partita_id"])) == [(1, 10), (1, 12), (2, 13)]
+        assert stato.app_lega(a, S.Campione(2, None, None)).bs_c is f.bs_c    # stessa vista, già calcolata
+    finally:
+        A.player_summary, A.team_profile = veri

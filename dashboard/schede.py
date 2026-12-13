@@ -12,9 +12,9 @@ from basket import lingua
 from basket import views as V
 
 from .stato import App, cache_ctx
-from .ui import (ACQUA, ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
-                 esc, it, kpis, leader_cards, note_html, num, plot, section,
-                 short, show, tip)
+from .ui import (BLU, GRIGIO, TESTO, badge,
+                 esc, it, note_html, num, plot, section,
+                 show, tip)
 
 
 def _prossima(testo: str) -> str:
@@ -22,71 +22,6 @@ def _prossima(testo: str) -> str:
     if lingua.inglese():
         return "next: " + esc(re.sub(r"^(\d+)ª giornata,", r"round \1,", testo))
     return "prossima: " + esc(testo)
-
-
-def render_panoramica(a: App):
-    bs_c = a.bs_c
-    players = a.players
-    profile = a.profile
-    sq = a.sq
-    rel = bs_c[bs_c["affidabile"]]
-    sum_cols = (["minuti", "punti", "punti_subiti"] + A.COUNT_STATS[1:]
-                + [c for c in rel.columns if c.startswith("opp_")])
-    lg = A.team_ratings(rel[sum_cols].sum().to_frame().T).iloc[0]
-    casa = bs_c[bs_c["casa"] == 1]
-    best = profile.sort_values("net_rtg", ascending=False).iloc[0]
-    kpis([
-        ("Punti a partita", f"{bs_c['punti'].mean():.1f}", "media per squadra"),
-        ("Pace", f"{lg['pace']:.1f}", "possessi per 40'"),
-        ("Offensive rating", f"{lg['ortg']:.1f}", "punti per 100 possessi"),
-        ("% da 3", f"{lg['t3_pct']:.1f}", f"{lg['t3a'] / len(rel):.1f} tentativi a squadra"),
-        ("Vittorie in casa", f"{100 * casa['vinta'].mean():.0f}%",
-         f"{int(casa['vinta'].sum())} su {len(casa)}"),
-        ("Miglior Net Rtg", f"{best['net_rtg']:+.1f}", best["squadra"]),
-    ])
-
-    section("Leader", "giocatori con almeno metà delle partite e 10' di media")
-    q = A.qualified(players)
-    tiri = q[q["fga_pg"] >= 6]
-    leader_cards([
-        ("Punti", q.nlargest(5, "punti_pg"), "punti_pg", ".1f"),
-        ("Rimbalzi", q.nlargest(5, "rimb_tot_pg"), "rimb_tot_pg", ".1f"),
-        ("Assist", q.nlargest(5, "assist_pg"), "assist_pg", ".1f"),
-        ("Game Score", q.nlargest(5, "game_score_pg"), "game_score_pg", ".1f"),
-        ("True shooting % (≥ 6 tiri)", tiri.nlargest(5, "ts_pct"), "ts_pct", ".1f"),
-        ("Usage %", q.nlargest(5, "usg_pct"), "usg_pct", ".1f"),
-        ("Recuperi", q.nlargest(5, "recuperate_pg"), "recuperate_pg", ".1f"),
-        ("Stoppate", q.nlargest(5, "stoppate_pg"), "stoppate_pg", ".1f"),
-        ("Valutazione", q.nlargest(5, "valutazione_pg"), "valutazione_pg", ".1f"),
-    ])
-
-    section("Mappa del campionato", "ORtg vs DRtg · in alto a destra le squadre migliori")
-    pr = profile.dropna(subset=["ortg", "drtg"])
-    hi = (pr["squadra_id"] == sq) if sq is not None else pd.Series(True, index=pr.index)
-    top = (set(pr.nlargest(3, "net_rtg")["squadra_id"])
-           | set(pr.nsmallest(3, "net_rtg")["squadra_id"]))
-    label = [short(n) if (s == sq or (sq is None and s in top)) else ""
-             for n, s in zip(pr["squadra"], pr["squadra_id"])]
-    fig = go.Figure(go.Scatter(
-        x=pr["ortg"], y=pr["drtg"], mode="markers+text", text=label,
-        textposition="top center", textfont=dict(color=TESTO, size=12),
-        marker=dict(size=[16 if h else 12 for h in hi], color=[BLU if h else GRIGIO for h in hi],
-                    line=dict(width=2, color=SUPERFICIE)),
-        customdata=pr[["squadra", "net_rtg", "vinte", "perse_partite"]].values,
-        hovertemplate="<b>%{customdata[0]}</b><br>ORtg %{x:.1f} · DRtg %{y:.1f}"
-                      "<br>Net %{customdata[1]:+.1f} · %{customdata[2]}-%{customdata[3]}"
-                      "<extra></extra>"))
-    fig.add_vline(x=pr["ortg"].mean(), line=dict(dash="dot", color=GRIGIO, width=1))
-    fig.add_hline(y=pr["drtg"].mean(), line=dict(dash="dot", color=GRIGIO, width=1))
-    for x, y, t, xa, ya in [(1, 1, "attacco ▲ · difesa ▲", "right", "top"),
-                            (0, 1, "attacco ▼ · difesa ▲", "left", "top"),
-                            (1, 0, "attacco ▲ · difesa ▼", "right", "bottom"),
-                            (0, 0, "attacco ▼ · difesa ▼", "left", "bottom")]:
-        fig.add_annotation(xref="paper", yref="paper", x=x, y=y, text=t, showarrow=False,
-                           xanchor=xa, yanchor=ya, font=dict(size=11, color="#6b7489"))
-    fig.update_yaxes(autorange="reversed", title="DRtg (subiti / 100 poss.)")
-    fig.update_xaxes(title="ORtg (fatti / 100 poss.)")
-    plot(fig, 460)
 
 
 def classifica(a: App) -> pd.DataFrame:
@@ -97,76 +32,6 @@ def classifica(a: App) -> pd.DataFrame:
              .apply(lambda s: " ".join(lingua.t("V") if v else lingua.t("P") for v in s.tail(5))))
     cl["forma"] = cl["squadra_id"].map(forma)
     return cl
-
-
-def render_classifica(a: App):
-    cl = classifica(a)
-    cols = {"pos": "Pos", "squadra": "Squadra", "punti_classifica": "Pt", "vinte": "V",
-            "perse_partite": "P", "forma": "Ultime 5", "diff": "Diff", "net_rtg": "Net Rtg",
-            "pyth_pct": "V% attesa", "fortuna": "Vittorie vs attese", "record_pp": "Punto a punto",
-            "sos": "Calendario", "punti": "PF", "punti_subiti": "PS", "ortg": "ORtg",
-            "drtg": "DRtg", "partite": "PG"}
-    show(V.select(cl, cols), height=36 * (len(cl) + 1) + 4,
-         progress={"V% attesa": (0, 100)})
-
-
-def render_squadre(a: App):
-    bs_c = a.bs_c
-    profile = a.profile
-    sq = a.sq
-    viste = ["Avanzate", "Profilo", "Quarti", "Medie", "A partita e per 40'", "Casa/Trasferta",
-             "Ultime 5"] if a.esperto else ["Essenziale", "Quarti", "Casa/Trasferta", "Ultime 5"]
-    vista = st.radio("Vista", viste, horizontal=True, key="vista_sq")
-    sel = profile if sq is None else profile[profile["squadra_id"] == sq]
-    if vista == "Profilo":
-        show(V.select(sel.sort_values("net_rtg", ascending=False), V.TEAM_PROFILO)
-             .drop(columns=["Campionato", "Diff Q1", "Diff Q2", "Diff Q3", "Diff Q4"],
-                   errors="ignore"),
-             progress={"% punti panchina": (0, 60), "% punti top 2": (0, 70)})
-        section("Da dove arrivano i punti", "quota dei punti da 2, da 3 e dai liberi")
-        d = profile.sort_values("quota_punti_3")
-        fig = go.Figure()
-        for col, name, color in [("quota_punti_2", "Da 2", BLU), ("quota_punti_3", "Da 3", ARANCIO),
-                                 ("quota_punti_tl", "Liberi", ACQUA)]:
-            fig.add_bar(y=[short(n) for n in d["squadra"]], x=d[col], name=name, orientation="h",
-                        marker=dict(color=color, line=dict(color=SUPERFICIE, width=2)),
-                        customdata=d["squadra"],
-                        hovertemplate="%{customdata}<br>" + name + ": %{x:.1f}%<extra></extra>")
-        fig.update_xaxes(range=[0, 100], ticksuffix="%")
-        fig.update_yaxes(showgrid=False)
-        plot(fig, max(360, 26 * len(d) + 80), barmode="stack", bargap=0.25)
-    elif vista == "Quarti":
-        section("Differenza punti per quarto",
-                "media a partita · blu = quarto vinto, arancio = quarto perso")
-        d = profile.sort_values("net_rtg", ascending=False)
-        qcols = [c for c in ["diff_q1", "diff_q2", "diff_q3", "diff_q4"] if c in d.columns]
-        z = d[qcols].values
-        lim = max(1.0, float(d[qcols].abs().max().max()))
-        fig = go.Figure(go.Heatmap(
-            z=z, x=[c[-2:].upper() for c in qcols], y=[short(n) for n in d["squadra"]],
-            zmin=-lim, zmax=lim, colorscale=[[0, ARANCIO], [0.5, NEUTRO], [1, BLU]],
-            text=[[f"{v:+.1f}" if pd.notna(v) else "" for v in row] for row in z],
-            texttemplate="%{text}", textfont=dict(color=TESTO, size=12),
-            xgap=2, ygap=2, showscale=False,
-            customdata=[[n] * len(qcols) for n in d["squadra"]],
-            hovertemplate="%{customdata} · %{x}: %{z:+.1f}<extra></extra>"))
-        fig.update_yaxes(autorange="reversed", showgrid=False)
-        fig.update_xaxes(side="top", showgrid=False)
-        plot(fig, max(360, 26 * len(d) + 60))
-    elif vista == "Casa/Trasferta":
-        show(V.casa_trasferta_squadre(bs_c if sq is None else bs_c[bs_c["squadra_id"] == sq])
-             .drop(columns="Campionato"))
-    else:
-        src = A.team_last_n(bs_c, 5) if vista == "Ultime 5" else sel
-        if sq is not None:
-            src = src[src["squadra_id"] == sq]
-        mapping = {"Medie": V.TEAM_MEDIE, "A partita e per 40'": V.TEAM_P40}.get(vista, V.TEAM_AVANZATE)
-        if not a.esperto:
-            mapping = V.TEAM_ESSENZIALE
-        show(V.select(src.sort_values("net_rtg", ascending=False), mapping)
-             .drop(columns="Campionato", errors="ignore"),
-             colori={"Net rating": True, "Net Rtg": True, "Offensive rating": True,
-                     "ORtg": True, "Defensive rating": False, "DRtg": False})
 
 
 COLORI_GIOCATORI = {"Punti": True, "Rimbalzi": True, "Assist": True, "Palle perse": False,

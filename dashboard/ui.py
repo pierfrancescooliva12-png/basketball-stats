@@ -503,10 +503,10 @@ def inject_css():
     }
     .st-key-rq_numeri .kpi {background: var(--surface); border: 1px solid var(--line);}
     /* scheda giocatore: sei tessere */
-    .st-key-rq_numeri_g .kpis {grid-template-columns: repeat(2, 1fr); margin-bottom: 6px;}
-    @media (min-width: 760px) {.st-key-rq_numeri_g .kpis {grid-template-columns: repeat(3, 1fr);}}
-    @media (min-width: 1100px) {.st-key-rq_numeri_g .kpis {grid-template-columns: repeat(6, 1fr);}}
-    .st-key-rq_numeri_g .kpi {background: var(--surface); border: 1px solid var(--line);}
+    .st-key-rq_numeri_g .kpis, .st-key-rq_numeri_c .kpis {grid-template-columns: repeat(2, 1fr); margin-bottom: 6px;}
+    @media (min-width: 760px) {.st-key-rq_numeri_g .kpis, .st-key-rq_numeri_c .kpis {grid-template-columns: repeat(3, 1fr);}}
+    @media (min-width: 1100px) {.st-key-rq_numeri_g .kpis, .st-key-rq_numeri_c .kpis {grid-template-columns: repeat(6, 1fr);}}
+    .st-key-rq_numeri_g .kpi, .st-key-rq_numeri_c .kpi {background: var(--surface); border: 1px solid var(--line);}
     /* partite: due valori per tessera («14% / 11%»), sul telefono servono caratteri più piccoli */
     @media (max-width: 700px) {.st-key-rq_numeri_p .kpi .v {font-size: 1.55rem;}
       .st-key-rq_numeri_p .kpi .s {white-space: normal;}}
