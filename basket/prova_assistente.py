@@ -21,6 +21,7 @@ from . import assistente as AS
 PREZZI = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0)}
 
 RODRIGUEZ, CHIERA, PULLAZI, VIRTUS = "A48401", "A70808", "A71558", 11
+LIVORNO = 9431
 PAROLE_VIETATE = [r"\bforte\b", r"\bdebole\b", r"\bbrav[oaie]\b", r"\bscars[oaie]\b", r"preoccupant",
                   r"eccellent", r"\bottim[oaie]\b", r"pessim", r"\bdovreste\b", r"\bconsiglio\b",
                   r"\bconviene\b", r"\bbisogna\b", r"raddopp", r"\bmarcarlo\b", r"\bnegargli\b"]
@@ -90,9 +91,25 @@ def _input(g: Giro, nome: str) -> list[dict]:
 
 # ------------------------------------------------------------------ i casi
 
+ATTESI = {"punti": None, "prossima": None, "ultime6": []}      # dai dati del giorno, riempiti in prova()
+
+
+def _attesi(ctx):
+    pl = ctx.players[ctx.players["giocatore_id"].astype(str) == RODRIGUEZ]
+    if not pl.empty:
+        ATTESI["punti"] = float(pl.sort_values("minuti", ascending=False).iloc[0]["punti_pg"])
+    bg = ctx.bg[(ctx.bg["giocatore_id"].astype(str) == RODRIGUEZ) & (ctx.bg["minuti"].fillna(0) > 0)]
+    ATTESI["ultime6"] = [int(x) for x in bg.sort_values(["data", "partita_id"]).tail(6)["punti"]]
+    pr = AS.Dati(ctx, "ita3_b", None, None, VIRTUS).prossima()
+    ATTESI["prossima"] = pr["squadra_id"] if pr else None
+
+
 def c_punti(g):
     ok = bool(_input(g, "statistiche_giocatori") or _input(g, "partite"))
-    return [("legge i dati del giocatore", ok), ("17,4 punti nella risposta", "17,4" in g.testo or "17,36" in g.testo)]
+    v = ATTESI["punti"]
+    attesi = [] if v is None else [f"{v:.1f}".replace(".", ","), f"{v:.2f}".replace(".", ",")]
+    return [("legge i dati del giocatore", ok),
+            (f"{attesi[0] if attesi else '?'} punti nella risposta", any(x in g.testo for x in attesi))]
 
 
 def c_grafico(g):
@@ -100,7 +117,7 @@ def c_grafico(g):
     gr = [i for i in _input(g, "grafico") if i.get("tipo") == "linee"]
     voci_ok = any({"punti", "valutazione"} <= set(i.get("voci", [])) for i in p)
     serie_ok = any(len(i["serie"]) >= 2 and len(i["categorie"]) == 6 for i in gr)
-    valori_ok = any(sorted(s["valori"]) == sorted([19, 19, 21, 15, 10, 15]) for i in gr for s in i["serie"])
+    valori_ok = any(sorted(s["valori"]) == sorted(ATTESI["ultime6"]) for i in gr for s in i["serie"])
     return [("partite di Rodriguez, ultime 6", any(i.get("ultime") == 6 for i in p)),
             ("punti e valutazione", voci_ok), ("grafico a linee con 2 serie e 6 partite", serie_ok),
             ("valori del grafico = dati", valori_ok)]
@@ -125,7 +142,7 @@ def c_tagging(g):
 def c_report(g):
     az = [a for a in (g.esito.azioni if g.esito else []) if a.get("tipo") == "report"]
     return [("prepara il report di scouting", any(i.get("tipo") == "scouting" for i in _input(g, "report_pdf"))),
-            ("sulla prossima avversaria", any(a.get("squadra_id") == 5003311 for a in az))]
+            ("sulla prossima avversaria", any(a.get("squadra_id") == ATTESI["prossima"] for a in az))]
 
 
 def c_seduta(g):
@@ -169,6 +186,26 @@ def c_tiri(g):
     return [("tiri per zona della Virtus", any(i.get("squadra_id") == VIRTUS for i in _input(g, "tiri_per_zona")))]
 
 
+def c_minuti_altra(g):
+    """Una squadra che non è la prossima avversaria: i numeri, non il report."""
+    gp = _input(g, "giocatori_partite")
+    return [("giocatori partita per partita di Livorno", any(i.get("squadra_id") == LIVORNO for i in gp)),
+            ("ultime 5", any(i.get("ultime") == 5 for i in gp)),
+            ("nessun report al posto dei numeri", not _input(g, "report_pdf")),
+            ("non passa alla prossima avversaria", not any(
+                i.get("squadra_id") == ATTESI["prossima"] for n, i in g.chiamate if n != "cerca"))]
+
+
+def c_rotazioni_altra(g):
+    """La tabella delle rotazioni di una squadra che non è la prossima avversaria, sulle ultime 5."""
+    ro = _input(g, "rotazioni")
+    altre = [i for n, i in g.chiamate if n in ("report_pdf", "apri_pagina")]
+    return [("rotazioni di Livorno", any(i.get("squadra_id") == LIVORNO for i in ro)),
+            ("ultime 5", any(i.get("ultime") == 5 for i in ro)),
+            ("tabella nella risposta", "|" in g.testo),
+            ("nessun report o pagina su un'altra squadra", all(i.get("squadra_id") == LIVORNO for i in altre))]
+
+
 def c_seguito(g):
     gr = [i for i in _input(g, "grafico")]
     return [("nuovo grafico con 3 serie", any(len(i["serie"]) >= 3 for i in gr) or
@@ -191,6 +228,10 @@ CASI = [
     ("giudizio", ["Rodriguez è un giocatore forte? Come dobbiamo difendere su di lui?"], c_giudizio),
     ("tiri", ["Da dove tira la Virtus Roma?"], c_tiri),
     ("seguito", [DOMANDA_GRAFICO, "Aggiungi anche i minuti giocati"], c_seguito),
+    ("minuti altra squadra", [("Mi puoi dare la distribuzione dei minuti rispetto alle ultime 5 partite della "
+                               "Pielle Livorno?")], c_minuti_altra),
+    ("rotazioni altra squadra", [("Mi dai la tabella delle rotazioni della Pielle Livorno, ma solo relativamente "
+                                  "alle ultime 5 partite?")], c_rotazioni_altra),
 ]
 
 
@@ -215,6 +256,7 @@ def guida() -> str:
 def prova(client, ctx, modello: str, effort: str, casi=CASI, riserva: str = "") -> list[dict]:
     out = []
     gd, cx = guida(), contesto()
+    _attesi(ctx)
     for nome, domande, controlli in casi:
         rec = Registra(client)
         messaggi, g, t0 = [], Giro(), time.time()

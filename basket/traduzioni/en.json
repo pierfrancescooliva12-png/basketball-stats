@@ -1353,5 +1353,17 @@
 "Quintetti non ancora disponibili (servono partite con quintetti verificati).": "Lineups not available yet (games with verified lineups are needed).",
 "Non ancora disponibile.": "Not available yet.",
 "Servono le cronache delle partite.": "The games' play-by-play is needed.",
-"Servono più partite con i quintetti verificati.": "More games with verified lineups are needed."
+"Servono più partite con i quintetti verificati.": "More games with verified lineups are needed.",
+"Partite giocate": "Games played",
+"% sul totale della squadra": "% of team total",
+"Giocatori partita per partita": "Players game by game",
+"Leggo i giocatori partita per partita…": "Reading players game by game…",
+"Calcolo le rotazioni…": "Working out the rotations…",
+"Entra al minuto (dalla panchina)": "Checks in at minute (off the bench)",
+"% in campo negli ultimi 5'": "% on court in the last 5'",
+"Minuti nel 1° quarto": "Minutes in the 1st quarter",
+"Minuti nel 2° quarto": "Minutes in the 2nd quarter",
+"Minuti nel 3° quarto": "Minutes in the 3rd quarter",
+"Minuti nel 4° quarto": "Minutes in the 4th quarter",
+"Minuti a partita": "Minutes per game"
 }
