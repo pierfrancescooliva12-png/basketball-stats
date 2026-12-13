@@ -173,9 +173,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "partite": [
         (["sel:Partita"], "Quale partita", "Box score, statistiche avanzate e andamento di ogni partita giocata."),
         (["sez:Andamento della partita"], "Andamento", "Il punteggio minuto per minuto, con i break."),
-        (["sez:Probabilità di vittoria e momenti decisivi"], "I momenti decisivi",
-         "Come è cambiata la probabilità di vittoria durante la partita e quali azioni l'hanno spostata di più."),
-        (["sez:Mappa di tiro della partita"], "Da dove si è tirato", "La mappa di tiro a zone della partita."),
+        (["sez:Aggiungi un riquadro"], "Le altre analisi",
+         "Momenti decisivi, mappa di tiro, quarto per quarto, punti attesi, quintetti e rotazioni si aggiungono da "
+         "qui con un tocco e restano in pagina. La ✕ toglie un riquadro."),
     ],
 }
 

@@ -413,8 +413,8 @@ def p_classifica():
 
 def p_partite():
     titolo_pagina("Partite", "box score, statistiche avanzate, andamento")
-    a = APP
-    nuove.partita_extra(a, schede.render_partite(a))
+    from . import partita_ui
+    partita_ui.render(APP)
 
 
 def p_admin():

@@ -99,3 +99,19 @@ def test_partite_del_giocatore_nel_campione():
     assert list(ultime2["partita_id"]) == [13]                    # la 12 non l'ha giocata
     fuori = GI._nel_campione(a, 1, log, S.Campione(None, "trasferta", None))
     assert list(fuori["partita_id"]) == [11, 13]
+
+
+def test_catalogo_della_pagina_partite():
+    from dashboard import partita_ui as PA
+    chiavi = [r.chiave for r in PA.CATALOGO]
+    assert len(chiavi) == len(set(chiavi))
+    assert [r.chiave for r in PA.CATALOGO if r.base] == ["andamento", "box_casa", "box_ospite"]
+    assert not any(r.filtri for r in PA.CATALOGO)                  # una partita sola: niente filtri sul campione
+    # i box score ci sono sempre; il resto dichiara quando ha i dati (cronaca, mappa, leverage)
+    assert [r.chiave for r in PA.CATALOGO if r.serve is None] == ["box_casa", "box_ospite"]
+    testi = [r.titolo for r in PA.CATALOGO] + [r.gruppo for r in PA.CATALOGO] + [r.nota for r in PA.CATALOGO if r.nota]
+    with lingua.in_lingua("en"), lingua.raccogli():
+        for t in testi:
+            lingua.traduci(t)
+        assert lingua.mancanti() == []
+    assert PA._giorno("2026-12-06") == "06/12/2026" and PA._giorno(None) == ""

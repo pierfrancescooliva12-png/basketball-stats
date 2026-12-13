@@ -14,8 +14,8 @@ from basket.glossario import G
 from basket.report_pdf import build_pdf
 
 from . import analisi
-from .stato import App, cache_ctx, partite_df, storico
-from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, esc, kpis, note_html, num, pills, quadrante,
+from .stato import App, cache_ctx, storico
+from .ui import (ARANCIO, BLU, SUPERFICIE, esc, kpis, note_html, num, pills, quadrante,
                  plot, section, short, short_coppia, show)
 
 
@@ -430,47 +430,6 @@ def tiri_con_senza(a: App, sid: int, gid: str):
 
 
 # ------------------------------------------------------------------ partite: extra
-
-def partita_extra(a: App, pid: str | None):
-    if not pid:
-        return
-    ev = a.ctx.ev
-    pg = partite_df(a.mtime, a.stagione)
-    row = pg[pg["partita_id"] == pid]
-    if config.LINK_LNP_PASS and not row.empty and isinstance(row.iloc[0].get("stream_url"), str) \
-            and row.iloc[0]["stream_url"]:
-        st.link_button("▶ Guarda la partita su LNP Pass", row.iloc[0]["stream_url"])
-    if ev is None or ev.empty or pid not in set(ev["partita_id"]):
-        return
-    e = ev[ev["partita_id"] == pid].groupby("secondi", as_index=False).last()
-    section("Andamento della partita", "vantaggio della squadra di casa, minuto per minuto")
-    margin = e["punti_casa"] - e["punti_ospite"]
-    x = e["secondi"] / 60
-    fig = go.Figure()
-    fig.add_scatter(x=x, y=margin.where(margin >= 0, 0), mode="lines", line=dict(width=0,
-                    shape="hv"), fill="tozeroy", fillcolor="rgba(57,135,229,0.35)",
-                    hoverinfo="skip", showlegend=False)
-    fig.add_scatter(x=x, y=margin.where(margin <= 0, 0), mode="lines", line=dict(width=0,
-                    shape="hv"), fill="tozeroy", fillcolor="rgba(217,89,38,0.35)",
-                    hoverinfo="skip", showlegend=False)
-    fig.add_scatter(x=x, y=margin, mode="lines", line=dict(color=TESTO, width=1.5, shape="hv"),
-                    customdata=e[["punti_casa", "punti_ospite"]].values, showlegend=False,
-                    hovertemplate="%{x:.1f}' · %{customdata[0]}-%{customdata[1]}<extra></extra>")
-    for q in range(1, int(e["periodo"].max())):
-        fig.add_vline(x=10 * q if q <= 4 else 40 + 5 * (q - 4), line=dict(color=GRIGIO,
-                      dash="dot", width=1))
-    fig.add_hline(y=0, line=dict(color=GRIGIO, width=1))
-    fig.update_xaxes(title="minuto", showgrid=False)
-    fig.update_yaxes(title="vantaggio casa")
-    plot(fig, 320)
-
-    from . import leverage_ui
-    r0 = row.iloc[0] if not row.empty else {}
-    leverage_ui.partita(a, pid, r0.get("casa", "casa"), r0.get("ospite", "ospite"))
-
-    from . import tiri_ui
-    tiri_ui.render_partita(a, pid)
-
 
 # ------------------------------------------------------------------ anteprima
 
