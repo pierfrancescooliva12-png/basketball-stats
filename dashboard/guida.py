@@ -46,8 +46,8 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "PDF pronto da stampare. Subito sotto, in «Sintesi in 2 pagine e report su misura», trovi la sintesi e la "
          "scelta di sezioni e testi prima di scaricare."),
         (["chiave:rq_filtri"], "I filtri",
-         "Ultime partite, casa o trasferta, vittorie o sconfitte: valgono per i numeri chiave e per i riquadri "
-         "che li seguono. Gli altri dicono che restano su tutta la stagione."),
+         "Ultime partite, casa o trasferta, vittorie o sconfitte: valgono per i numeri chiave e per tutti i "
+         "riquadri della pagina. Restano sulla stagione solo quelli che lo dichiarano (calendario, note, obiettivi)."),
         (["sez:In 30 secondi"], "La squadra in 30 secondi",
          "Forma, punti di forza e deboli, chi segna: il quadro generale prima dei dettagli."),
         (["sez:La rotazione"], "La rotazione minuto per minuto",
@@ -100,8 +100,8 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
         (["btn:Prepara il PDF completo"], "Tutta la squadra in un PDF",
          "Sintesi, aree da migliorare, obiettivi, giocatori e i giochi della lavagna in un documento pronto da stampare."),
         (["chiave:rq_filtri"], "I filtri",
-         "Ultime partite, casa o trasferta, vittorie o sconfitte: valgono per i numeri chiave e per i riquadri che li "
-         "seguono. Gli altri dicono che restano su tutta la stagione."),
+         "Ultime partite, casa o trasferta, vittorie o sconfitte: valgono per i numeri chiave e per tutti i "
+         "riquadri della pagina. Restano sulla stagione solo quelli che lo dichiarano (calendario, note, obiettivi)."),
         (["sez:Aree da migliorare"], "Dove migliorare",
          "Su cosa concentrarsi, in parole: le priorità di lavoro e quante vittorie in più vale raggiungere l'obiettivo."),
         (["exp:Modifica obiettivi", "sez:Obiettivi Four Factors"], "I vostri obiettivi",
@@ -173,9 +173,9 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "partite": [
         (["sel:Partita"], "Quale partita", "Box score, statistiche avanzate e andamento di ogni partita giocata."),
         (["sez:Andamento della partita"], "Andamento", "Il punteggio minuto per minuto, con i break."),
-        (["sez:Probabilità di vittoria e momenti decisivi"], "I momenti decisivi",
-         "Come è cambiata la probabilità di vittoria durante la partita e quali azioni l'hanno spostata di più."),
-        (["sez:Mappa di tiro della partita"], "Da dove si è tirato", "La mappa di tiro a zone della partita."),
+        (["sez:Aggiungi un riquadro"], "Le altre analisi",
+         "Momenti decisivi, mappa di tiro, quarto per quarto, punti attesi, quintetti e rotazioni si aggiungono da "
+         "qui con un tocco e restano in pagina. La ✕ toglie un riquadro."),
     ],
 }
 

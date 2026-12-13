@@ -14,8 +14,8 @@ from basket.glossario import G
 from basket.report_pdf import build_pdf
 
 from . import analisi
-from .stato import App, cache_ctx, partite_df, storico
-from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, esc, kpis, note_html, num, pills, quadrante,
+from .stato import App, cache_ctx, storico
+from .ui import (ARANCIO, BLU, SUPERFICIE, esc, kpis, note_html, num, pills, quadrante,
                  plot, section, short, short_coppia, show)
 
 
@@ -354,48 +354,6 @@ def problemi_falli(a: App, sq: int):
 
 # ------------------------------------------------------------------ giocatore: extra
 
-def scheda_giocatore(a: App):
-    """Anagrafica, presenze, impatto, finali e report PDF: subito sotto i numeri principali."""
-    if a.gsel is None:
-        return
-    gid, gsq = a.gsel
-    me = a.players[(a.players["giocatore_id"] == gid) & (a.players["squadra_id"] == gsq)].iloc[0]
-    hist = storico(a.mtime)
-    mine = hist[hist["giocatore_id"] == gid] if not hist.empty else hist
-    cur = mine[mine["stagione"] == a.stagione].head(1)
-    bio = cur.iloc[0] if not cur.empty else None
-    items = []
-    if bio is not None:
-        items += [("Età", _f(bio.get("eta"), 0), esc(bio.get("nazionalita") or "–")),
-                  ("Altezza", f"{int(bio['altezza_cm'])} cm" if pd.notna(bio.get("altezza_cm"))
-                   else "–", f"{int(bio['peso_kg'])} kg" if pd.notna(bio.get("peso_kg")) else ""),
-                  ("Ruolo stimato", bio.get("ruolo") or "–", "da altezza e statistiche")]
-    pres = analisi.presenze_giocatore(a, gid, gsq)
-    if pres:
-        items.append(pres)
-    if "plus_minus" in me and pd.notna(me.get("plus_minus")):
-        items += [("+/-", _f(me["plus_minus"], 0, signed=True),
-                   f"{_f(me['plus_minus_40'], signed=True)} per 40'"),
-                  ("On-Off", _f(me["on_off"], signed=True),
-                   f"Net on {_f(me['net_on'], signed=True)}")]
-    cp = a.ctx.clutch_players
-    if cp is not None and not cp.empty:
-        c = cp[(cp["giocatore_id"] == gid) & (cp["squadra_id"] == gsq)]
-        if not c.empty:
-            c = c.iloc[0]
-            items.append(("Clutch", f"{int(c['punti'])} pt",
-                          f"{int(c['fgm'])}/{int(c['fga'])} al tiro · quota {_f(c['quota_tiri'], 0)}%"))
-    if items:
-        section("Scheda", "anagrafica, presenze, impatto, finali")
-        kpis(items)
-    st.download_button("⬇ Report individuale per il giocatore (PDF)",
-                       lambda: analisi.pdf_giocatore(a, gid, gsq, hist),
-                       file_name=f"giocatore_{analisi.slug(me['giocatore'])}.pdf",
-                       mime="application/pdf",
-                       help="Profilo, ultime partite, carriera e spazio per gli obiettivi di "
-                            "crescita concordati con lo staff.")
-
-
 def avanzate_giocatore(a: App, sid: int, gid: str):
     """Le statistiche avanzate in cinque famiglie: valore, posizione nel campionato, lettura."""
     from basket import avanzate as AV
@@ -405,9 +363,9 @@ def avanzate_giocatore(a: App, sid: int, gid: str):
     section("Statistiche avanzate", f"rispetto ai {sch['confronto']} giocatori del campionato con minuti "
             "sufficienti", key="avanzate")
     if sch["forti"] or sch["deboli"]:
-        voci = [f'<b style="color:var(--pos)">+</b> {esc("; ".join(sch["forti"]).capitalize())}.'] if sch["forti"] else []
+        voci = [f'<b style="color:var(--pos)">+</b> {esc("; ".join(sch["forti"]).capitalize())}<span>.</span>'] if sch["forti"] else []
         if sch["deboli"]:
-            voci.append(f'<b style="color:var(--neg)">›</b> {esc("; ".join(sch["deboli"]).capitalize())}.')
+            voci.append(f'<b style="color:var(--neg)">›</b> {esc("; ".join(sch["deboli"]).capitalize())}<span>.</span>')
         st.markdown('<div style="margin:2px 0 12px;font-size:.98rem;line-height:1.5">' + "<br>".join(voci)
                     + "</div>", unsafe_allow_html=True)
     righe = []
@@ -471,92 +429,7 @@ def tiri_con_senza(a: App, sid: int, gid: str):
     note_html(nota)
 
 
-def giocatore_extra(a: App):
-    if a.gsel is None:
-        return
-    gid, gsq = a.gsel
-    me = a.players[(a.players["giocatore_id"] == gid) & (a.players["squadra_id"] == gsq)].iloc[0]
-    hist = storico(a.mtime)
-    mine = hist[hist["giocatore_id"] == gid] if not hist.empty else hist
-
-    avanzate_giocatore(a, gsq, gid)
-    rendimento_situazione(a, gsq, gid)
-
-    from . import tiri_ui
-    tiri_ui.render_giocatore(a, gid, gsq)
-
-    if len(mine) > 1:
-        section("Carriera in archivio", "stagioni presenti nel database")
-        show(mine.sort_values("stagione", ascending=False)[
-            ["stagione_label", "squadra", "categoria", "partite", "minuti_pg", "punti_pg",
-             "rimb_tot_pg", "assist_pg", "ts_pct", "usg_pct", "game_score_p40"]].rename(columns={
-                 "stagione_label": "Stagione", "squadra": "Squadra", "categoria": "Cat.",
-                 "partite": "PG", "minuti_pg": "Min", "punti_pg": "Punti", "rimb_tot_pg": "RT",
-                 "assist_pg": "Ass", "ts_pct": "TS%", "usg_pct": "USG%",
-                 "game_score_p40": "Game Score"}))
-
-    if not hist.empty:
-        section("Giocatori simili", "tutte le stagioni e categorie in archivio")
-        sim = mercato.similar(hist, gid, a.stagione, n=8)
-        if not sim.empty:
-            show(sim[["giocatore", "squadra", "categoria", "stagione_label", "eta", "ruolo",
-                      "somiglianza", "minuti_pg", "punti_pg", "ts_pct", "usg_pct"]].rename(
-                columns={"giocatore": "Giocatore", "squadra": "Squadra", "categoria": "Cat.",
-                         "stagione_label": "Stagione", "eta": "Età", "ruolo": "Ruolo",
-                         "somiglianza": "Somiglianza", "minuti_pg": "Min", "punti_pg": "Punti",
-                         "ts_pct": "TS%", "usg_pct": "USG%"}),
-                progress={"Somiglianza": (0, 100)})
-
-    c1, c2 = st.columns([3, 1])
-    lista = c1.text_input("Aggiungi a una lista di osservati", "Mercato", key="lista_g")
-    if c2.button("☆ Aggiungi", width="stretch"):
-        a.archivio.watch(a.club, lista or "Mercato", gid, me["giocatore"], a.autore)
-        st.toast(f"{me['giocatore']} aggiunto a «{lista}»")
-    _notes_box(a, "giocatore", gid, "Note sul giocatore")
-
-
 # ------------------------------------------------------------------ partite: extra
-
-def partita_extra(a: App, pid: str | None):
-    if not pid:
-        return
-    ev = a.ctx.ev
-    pg = partite_df(a.mtime, a.stagione)
-    row = pg[pg["partita_id"] == pid]
-    if config.LINK_LNP_PASS and not row.empty and isinstance(row.iloc[0].get("stream_url"), str) \
-            and row.iloc[0]["stream_url"]:
-        st.link_button("▶ Guarda la partita su LNP Pass", row.iloc[0]["stream_url"])
-    if ev is None or ev.empty or pid not in set(ev["partita_id"]):
-        return
-    e = ev[ev["partita_id"] == pid].groupby("secondi", as_index=False).last()
-    section("Andamento della partita", "vantaggio della squadra di casa, minuto per minuto")
-    margin = e["punti_casa"] - e["punti_ospite"]
-    x = e["secondi"] / 60
-    fig = go.Figure()
-    fig.add_scatter(x=x, y=margin.where(margin >= 0, 0), mode="lines", line=dict(width=0,
-                    shape="hv"), fill="tozeroy", fillcolor="rgba(57,135,229,0.35)",
-                    hoverinfo="skip", showlegend=False)
-    fig.add_scatter(x=x, y=margin.where(margin <= 0, 0), mode="lines", line=dict(width=0,
-                    shape="hv"), fill="tozeroy", fillcolor="rgba(217,89,38,0.35)",
-                    hoverinfo="skip", showlegend=False)
-    fig.add_scatter(x=x, y=margin, mode="lines", line=dict(color=TESTO, width=1.5, shape="hv"),
-                    customdata=e[["punti_casa", "punti_ospite"]].values, showlegend=False,
-                    hovertemplate="%{x:.1f}' · %{customdata[0]}-%{customdata[1]}<extra></extra>")
-    for q in range(1, int(e["periodo"].max())):
-        fig.add_vline(x=10 * q if q <= 4 else 40 + 5 * (q - 4), line=dict(color=GRIGIO,
-                      dash="dot", width=1))
-    fig.add_hline(y=0, line=dict(color=GRIGIO, width=1))
-    fig.update_xaxes(title="minuto", showgrid=False)
-    fig.update_yaxes(title="vantaggio casa")
-    plot(fig, 320)
-
-    from . import leverage_ui
-    r0 = row.iloc[0] if not row.empty else {}
-    leverage_ui.partita(a, pid, r0.get("casa", "casa"), r0.get("ospite", "ospite"))
-
-    from . import tiri_ui
-    tiri_ui.render_partita(a, pid)
-
 
 # ------------------------------------------------------------------ anteprima
 

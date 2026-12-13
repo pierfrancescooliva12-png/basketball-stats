@@ -1,7 +1,6 @@
 """Schede della dashboard: Panoramica, Classifica, Squadre, Giocatori, Giocatore, Scouting,
 Partite."""
 
-import json
 import re
 
 import pandas as pd
@@ -9,13 +8,12 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from basket import analysis as A
-from basket import approfondimenti as X
-from basket import config, lingua
+from basket import lingua
 from basket import views as V
 
-from .stato import App, cache_ctx, partite_df
-from .ui import (ACQUA, ARANCIO, BLU, COURT_SVG, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
-                 esc, frase, it, kpis, leader_cards, note_html, num, plot, section,
+from .stato import App, cache_ctx
+from .ui import (ACQUA, ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge,
+                 esc, it, kpis, leader_cards, note_html, num, plot, section,
                  short, show, tip)
 
 
@@ -291,104 +289,6 @@ def _curva_giocatore(a: App, me, log):
               "più partite gioca, più si stringe.")
 
 
-def render_giocatore(a: App):
-    bs = a.ctx.bs
-    bg_c = a.bg_c
-    players = a.players
-    gsel = a.gsel
-    if gsel is None:
-        st.info("Seleziona un giocatore nel filtro in alto.")
-    else:
-        gid, gsq = gsel
-        me = players[(players["giocatore_id"] == gid) & (players["squadra_id"] == gsq)].iloc[0]
-        log = A.player_game_log(bg_c[bg_c["squadra_id"] == gsq], gid)
-        log["game_score"] = A.game_score(log)
-        st.markdown(
-            f'<div class="hero" style="padding:16px 20px">{COURT_SVG}<div class="eyebrow">'
-            f'{esc(me["squadra"])}</div><div class="title" style="font-size:2rem">'
-            f'{esc(me["giocatore"])}</div><div class="meta">{int(me["partite"])} partite · '
-            f'{int(me["quintetti"])} in quintetto · {num(me["minuti_pg"])} minuti di media · '
-            + (f'di solito tra {me["punti_basso"]:.0f} e {me["punti_alto"]:.0f} punti (8 partite su 10)'
-               if me["partite"] >= 5 else f'{num(me["punti_pg"])} punti di media') + '</div></div>',
-            unsafe_allow_html=True)
-
-        frase("In una frase", X.frase_giocatore(players, gid, gsq))
-        if me["partite"] < 3 or me["minuti"] < 60:
-            st.markdown('<div class="note">' + badge("⚠ pochi dati", "warn") +
-                        ' con meno di 3 partite o 60 minuti i numeri possono cambiare molto.'
-                        '</div>', unsafe_allow_html=True)
-
-        def f1_(v, suffix=""):
-            return "–" if pd.isna(v) else f"{v:.1f}{suffix}"
-
-        kpis([
-            ("Punti a partita", f1_(me["punti_pg"]), f"{f1_(me['punti_p40'])} per 40'"),
-            ("Rimbalzi a partita", f1_(me["rimb_tot_pg"]), f"{f1_(me['rimb_tot_p40'])} per 40' · REB% {f1_(me['trb_pct'])}"),
-            ("Assist a partita", f1_(me["assist_pg"]), f"{f1_(me['assist_p40'])} per 40' · {num(me['ast_to'], 2)} per palla persa"),
-            ("True shooting", f1_(me["ts_pct"], "%"), f"eFG% {f1_(me['efg_pct'])}"),
-            ("Usage", f1_(me["usg_pct"], "%"), f"TOV% {f1_(me['tov_pct'])}"),
-            ("Game Score", f1_(me["game_score_pg"]), f"valutazione {f1_(me['valutazione_pg'])}"),
-        ])
-        _curva_giocatore(a, me, log)
-        from . import ultime_ui
-        ultime_ui.giocatore(a, gid, gsq)
-        from .nuove import scheda_giocatore
-        scheda_giocatore(a)
-
-        c1, c2 = st.columns(2)
-        with c1:
-            section("Profilo", "percentile nel campionato (min. 10')")
-            pc = A.percentiles(players, gid, gsq).iloc[::-1]
-            fig = go.Figure(go.Bar(
-                y=pc["Metrica"], x=pc["Percentile"], orientation="h",
-                marker=dict(color=[BLU if v >= 50 else ARANCIO for v in pc["Percentile"]],
-                            cornerradius=4),
-                text=[f"{v}" for v in pc["Percentile"]], textposition="outside",
-                textfont=dict(color=TESTO, size=12), customdata=pc["Valore"],
-                hovertemplate="%{y}: %{x}° percentile<br>valore %{customdata:.1f}<extra></extra>"))
-            fig.add_vline(x=50, line=dict(color=GRIGIO, dash="dot", width=1))
-            fig.update_xaxes(range=[0, 112], showgrid=False, showticklabels=False)
-            fig.update_yaxes(showgrid=False)
-            plot(fig, 440, bargap=0.35)
-        with c2:
-            section("Andamento", "partita per partita e media mobile su 5")
-            stat = st.radio("Statistica", ["punti", "game_score", "valutazione", "rimb_tot",
-                                           "assist", "minuti"], horizontal=True,
-                            label_visibility="collapsed",
-                            format_func=lambda s: {"punti": "Punti", "game_score": "GmSc",
-                                                   "valutazione": "Val", "rimb_tot": "Rimb",
-                                                   "assist": "Ass", "minuti": "Min"}[s])
-            x = [f"G{g}" for g in log["giornata"]]
-            fig = go.Figure()
-            fig.add_bar(x=x, y=log[stat], name="Partita", marker=dict(color=BLU, cornerradius=4),
-                        customdata=log[["avversario"]].values,
-                        hovertemplate="%{x} vs %{customdata[0]}<br>%{y:.1f}<extra></extra>")
-            fig.add_scatter(x=x, y=log[stat].rolling(5, min_periods=1).mean(),
-                            name="Media mobile 5", mode="lines+markers",
-                            line=dict(color=ARANCIO, width=2),
-                            marker=dict(size=8, line=dict(color=SUPERFICIE, width=2)),
-                            hovertemplate="Media ult. 5: %{y:.1f}<extra></extra>")
-            plot(fig, 390, bargap=0.4 if len(log) > 3 else 0.7)
-
-        from . import analisi
-        analisi.sezione_tiro_giocatore(a, gid, gsq)
-        section("Game log")
-        cols = {"giornata": "G.", "data": "Data", "avversario": "Avversario", "casa": "Casa",
-                "quintetto": "Q", "minuti": "Min", "punti": "Pt", "t2m": "2PM", "t2a": "2PA",
-                "t3m": "3PM", "t3a": "3PA", "tlm": "TLM", "tla": "TLA", "rimb_off": "RO",
-                "rimb_dif": "RD", "rimb_tot": "RT", "assist": "Ass", "perse": "Perse",
-                "recuperate": "Rec", "stoppate": "Stop", "falli_commessi": "F",
-                "valutazione": "Val", "game_score": "GmSc", "ts_pct": "TS%"}
-        gl = log[list(cols)].rename(columns=cols).iloc[::-1]
-        gl["Casa"] = gl["Casa"].map({1: "C", 0: "T"})
-        gl["Q"] = gl["Q"].map({1: "★", 0: ""})
-        show(gl)
-        section("Casa / trasferta")
-        show(V.casa_trasferta_giocatori(bg_c[(bg_c["giocatore_id"] == gid)
-                                             & (bg_c["squadra_id"] == gsq)], bs)
-             .drop(columns=["Campionato", "Giocatore", "Squadra"]))
-
-
 @cache_ctx(show_spinner="Valuto l'impatto dei giocatori…", max_entries=16)
 def _obiettivi(_ctx, mtime: float, stagione: str, sid: int, avversaria: bool = True) -> list[dict]:
     from basket import impatto as I
@@ -430,62 +330,3 @@ def _contro_di_voi(a: App, sq: int) -> str:
     dove = "in casa" if casa == mia else "in trasferta"
     return (f'<br><b>Contro di voi: {giornata}ª giornata, '
             f'{esc(it(data))} {esc(ora or "")} · {dove}</b>')
-
-
-def render_partite(a: App):
-    bs = a.ctx.bs_tutte                       # le due squadre di ogni partita, anche le ospiti
-    bg = a.ctx.bg_tutti
-    sq = a.sq
-    camp = a.camp
-    mtime = a.mtime
-    partite = partite_df(mtime, a.stagione, camp if camp in config.LEGHE else None)
-    pc = partite[partite["campionato_id"] == camp].sort_values(["giornata", "data"],
-                                                                ascending=False)
-    if sq is not None:
-        pc = pc[(pc["squadra_casa_id"] == sq) | (pc["squadra_ospite_id"] == sq)]
-    labels = {r.partita_id: f"G{r.giornata} · {r.data} · {r.casa} {r.punti_casa}-"
-                            f"{r.punti_ospite} {r.ospite}" for r in pc.itertuples()}
-    pid = st.selectbox("Partita", list(labels), format_func=labels.get)
-    if pid:
-        row = pc[pc["partita_id"] == pid].iloc[0]
-        parz = json.loads(row["parziali"] or "[]")
-        tr = A.team_ratings(bs[bs["partita_id"] == pid].copy()).set_index("squadra_id")
-        quarti = " · ".join((f"Q{p['periodo']}" if p["periodo"] <= 4 else "OT")
-                            + f" {p['casa']}-{p['ospite']}" for p in parz)
-        st.markdown(
-            f'<div class="hero" style="padding:16px 20px">{COURT_SVG}<div class="eyebrow">'
-            f'{row["giornata"]}ª giornata · {esc(row["data"])} · {esc(row["palazzetto"] or "")}'
-            f'</div><div class="title" style="font-size:1.9rem">{esc(row["casa"])} '
-            f'<span style="color:var(--accent)">{row["punti_casa"]}–{row["punti_ospite"]}</span> '
-            f'{esc(row["ospite"])}</div><div class="meta">{esc(quarti)} · '
-            f'<a href="{esc(row["url"])}" style="color:var(--text-2)">box score ufficiale</a>'
-            '</div></div>', unsafe_allow_html=True)
-        if not tr["affidabile"].all():
-            st.warning("Box score ufficiale incompleto (tiri tentati, rimbalzi o perse non "
-                       "registrati del tutto): partita esclusa da percentuali e metriche avanzate.")
-        else:
-            h, o = tr.loc[row["squadra_casa_id"]], tr.loc[row["squadra_ospite_id"]]
-            kpis([
-                ("Possessi", f"{h['possessi']:.0f}", "stima per squadra"),
-                ("ORtg", f"{h['ortg']:.0f} / {o['ortg']:.0f}", "casa / ospite"),
-                ("eFG%", f"{h['efg_pct']:.0f} / {o['efg_pct']:.0f}", "casa / ospite"),
-                ("Palle perse", f"{h['tov_pct']:.0f}% ({h['perse']:.0f}) / {o['tov_pct']:.0f}% ({o['perse']:.0f})",
-                 "casa / ospite · % delle azioni (numero)"),
-                ("Rimb. offensivi", f"{h['orb_pct']:.0f}% ({h['rimb_off']:.0f}) / "
-                 f"{o['orb_pct']:.0f}% ({o['rimb_off']:.0f})", "casa / ospite · % presi (numero)"),
-            ])
-        cols = {"numero": "#", "giocatore": "Giocatore", "quintetto": "Q", "minuti": "Min",
-                "punti": "Pt", "t2m": "2PM", "t2a": "2PA", "t3m": "3PM", "t3a": "3PA",
-                "tlm": "TLM", "tla": "TLA", "rimb_off": "RO", "rimb_dif": "RD",
-                "rimb_tot": "RT", "assist": "Ass", "perse": "Perse", "recuperate": "Rec",
-                "stoppate": "Stop", "falli_commessi": "F", "valutazione": "Val",
-                "game_score": "GmSc"}
-        for team_id, name in ((row["squadra_casa_id"], row["casa"]),
-                              (row["squadra_ospite_id"], row["ospite"])):
-            section(name)
-            b = bg[(bg["partita_id"] == pid) & (bg["squadra_id"] == team_id)].copy()
-            b["game_score"] = A.game_score(b)
-            b = b[list(cols)].rename(columns=cols)
-            b["Q"] = b["Q"].map({1: "★", 0: ""})
-            show(b)
-    return pid

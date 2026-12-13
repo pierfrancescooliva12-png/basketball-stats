@@ -502,6 +502,16 @@ def inject_css():
       .st-key-rq_numeri .kpi:first-child {grid-column: auto;}
     }
     .st-key-rq_numeri .kpi {background: var(--surface); border: 1px solid var(--line);}
+    /* scheda giocatore: sei tessere */
+    .st-key-rq_numeri_g .kpis {grid-template-columns: repeat(2, 1fr); margin-bottom: 6px;}
+    @media (min-width: 760px) {.st-key-rq_numeri_g .kpis {grid-template-columns: repeat(3, 1fr);}}
+    @media (min-width: 1100px) {.st-key-rq_numeri_g .kpis {grid-template-columns: repeat(6, 1fr);}}
+    .st-key-rq_numeri_g .kpi {background: var(--surface); border: 1px solid var(--line);}
+    /* partite: due valori per tessera («14% / 11%»), sul telefono servono caratteri più piccoli */
+    @media (max-width: 700px) {.st-key-rq_numeri_p .kpi .v {font-size: 1.55rem;}
+      .st-key-rq_numeri_p .kpi .s {white-space: normal;}}
+    @media (min-width: 1150px) {.st-key-rq_c_scheda .kpis {grid-template-columns: repeat(4, 1fr);}}
+    .st-key-rq_c_scheda .kpi .v {font-size: 1.7rem; white-space: normal; overflow: visible; text-overflow: clip;}
     /* il riquadro */
     [class*="st-key-rq_c_"] {position: relative; background: var(--surface) !important;
       border: 1px solid var(--line) !important; border-radius: 16px !important; padding: 16px 18px 16px !important;
@@ -527,6 +537,8 @@ def inject_css():
     [class*="st-key-rq_c_"]:not(:has(.sec, .note, .kpis, [data-testid="stDataFrame"], [data-testid="stPlotlyChart"])) {
       display: none;}
     .rq-fisso {font: 500 .76rem var(--sans); color: var(--muted); background: var(--surface-3); display: inline-block;
+      border-radius: 999px; padding: 2px 10px; margin: -2px 0 8px;}
+    .rq-segue {font: 600 .76rem var(--sans); color: var(--accent); background: var(--accent-soft); display: inline-block;
       border-radius: 999px; padding: 2px 10px; margin: -2px 0 8px;}
     .rq-nota {font: 400 .8rem/1.45 var(--sans); color: var(--muted); margin-top: 6px;}
     /* «In 30 secondi» */

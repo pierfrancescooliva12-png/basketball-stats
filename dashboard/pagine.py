@@ -355,8 +355,8 @@ def p_giocatore():
         titolo_pagina("Scheda giocatore")
         scegli_giocatore(a)
         return
-    schede.render_giocatore(a)
-    nuove.giocatore_extra(a)
+    from . import giocatore_ui
+    giocatore_ui.render(a)
 
 
 def p_mercato():
@@ -413,8 +413,8 @@ def p_classifica():
 
 def p_partite():
     titolo_pagina("Partite", "box score, statistiche avanzate, andamento")
-    a = APP
-    nuove.partita_extra(a, schede.render_partite(a))
+    from . import partita_ui
+    partita_ui.render(APP)
 
 
 def p_admin():

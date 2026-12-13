@@ -61,3 +61,112 @@ def test_catalogo_della_mia_squadra():
         for t in testi:
             lingua.traduci(t)
         assert lingua.mancanti() == []
+
+
+def test_catalogo_della_scheda_giocatore():
+    from dashboard import giocatore_ui as GI
+    chiavi = [r.chiave for r in GI.CATALOGO]
+    assert len(chiavi) == len(set(chiavi))
+    base = [r.chiave for r in GI.CATALOGO if r.base]
+    assert base == ["profilo", "andamento", "scheda", "game_log"]
+    assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in GI.CATALOGO if r.base])] == [6, 6, 6]
+    # andamento e game log seguono i filtri; gli altri dichiarano di restare sulla stagione
+    assert {r.chiave for r in GI.CATALOGO if r.filtri} == {"andamento", "game_log"}
+    testi = [r.titolo for r in GI.CATALOGO] + [r.gruppo for r in GI.CATALOGO]
+    with lingua.in_lingua("en"), lingua.raccogli():
+        for t in testi:
+            lingua.traduci(t)
+        assert lingua.mancanti() == []
+
+
+def test_partite_del_giocatore_nel_campione():
+    """I filtri scelgono le partite della squadra: del giocatore restano quelle giocate tra quelle."""
+    import pandas as pd
+
+    from basket import spaccato as S
+    from dashboard import giocatore_ui as GI
+
+    bs = pd.DataFrame({"squadra_id": [1] * 4, "partita_id": [10, 11, 12, 13],
+                       "data": ["2026-10-01", "2026-10-08", "2026-10-15", "2026-10-22"],
+                       "giornata": [1, 2, 3, 4], "casa": [1, 0, 1, 0], "vinta": [1, 0, 0, 1]})
+    log = pd.DataFrame({"partita_id": [10, 11, 13], "punti": [8, 12, 20]})
+
+    from types import SimpleNamespace
+    a = SimpleNamespace(ctx=SimpleNamespace(bs=bs))
+    tutte = GI._nel_campione(a, 1, log, S.Campione(None, None, None))
+    assert list(tutte["partita_id"]) == [10, 11, 13]
+    ultime2 = GI._nel_campione(a, 1, log, S.Campione(2, None, None))
+    assert list(ultime2["partita_id"]) == [13]                    # la 12 non l'ha giocata
+    fuori = GI._nel_campione(a, 1, log, S.Campione(None, "trasferta", None))
+    assert list(fuori["partita_id"]) == [11, 13]
+
+
+def test_catalogo_della_pagina_partite():
+    from dashboard import partita_ui as PA
+    chiavi = [r.chiave for r in PA.CATALOGO]
+    assert len(chiavi) == len(set(chiavi))
+    assert [r.chiave for r in PA.CATALOGO if r.base] == ["andamento", "box_casa", "box_ospite"]
+    assert not any(r.filtri for r in PA.CATALOGO)                  # una partita sola: niente filtri sul campione
+    # i box score ci sono sempre; il resto dichiara quando ha i dati (cronaca, mappa, leverage)
+    assert [r.chiave for r in PA.CATALOGO if r.serve is None] == ["box_casa", "box_ospite"]
+    testi = [r.titolo for r in PA.CATALOGO] + [r.gruppo for r in PA.CATALOGO] + [r.nota for r in PA.CATALOGO if r.nota]
+    with lingua.in_lingua("en"), lingua.raccogli():
+        for t in testi:
+            lingua.traduci(t)
+        assert lingua.mancanti() == []
+    assert PA._giorno("2026-12-06") == "06/12/2026" and PA._giorno(None) == ""
+
+
+def test_serie_aperta_e_menu_in_inglese():
+    """La serie nella riga «Forma» («4 vittorie di fila») e il menu Previsioni, visti nella pagina in inglese."""
+    with lingua.in_lingua("en"):
+        assert lingua.traduci("4 vittorie di fila") == "4 wins in a row"
+        assert lingua.traduci("2 sconfitte di fila") == "2 losses in a row"
+        assert lingua.traduci("Previsioni") == "Predictions"
+
+
+def test_senza_partite_sopra_le_viste_del_gruppo():
+    """I filtri della piattaforma: la connessione non vede più le partite escluse, nemmeno attraverso le
+    viste che già restringono i campionati."""
+    import sqlite3
+
+    from basket import db
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("""
+        CREATE TABLE partite (partita_id TEXT, campionato_id TEXT);
+        CREATE TABLE calendario (partita_id TEXT, campionato_id TEXT);
+        CREATE TABLE box_squadra (partita_id TEXT, squadra_id INT);
+        CREATE TABLE box_giocatore (partita_id TEXT, giocatore_id TEXT);
+        INSERT INTO partite VALUES ('a1','a'),('a2','a'),('a3','a'),('b1','b');
+        INSERT INTO calendario VALUES ('a1','a'),('a2','a'),('a3','a'),('a4','a'),('b1','b');
+        INSERT INTO box_squadra VALUES ('a1',1),('a1',2),('a2',1),('a2',3),('a3',2),('a3',3),('b1',9);
+        INSERT INTO box_giocatore VALUES ('a1','x'),('a2','x'),('a3','y'),('b1','z');
+    """)
+    db.limita(conn, ["a"])
+    assert conn.execute("SELECT COUNT(*) FROM partite").fetchone()[0] == 3
+    db.senza_partite(conn, {"a2"})
+    assert [r[0] for r in conn.execute("SELECT partita_id FROM partite ORDER BY 1")] == ["a1", "a3"]
+    assert [r[0] for r in conn.execute("SELECT partita_id FROM calendario ORDER BY 1")] == ["a1", "a3", "a4"]
+    assert conn.execute("SELECT COUNT(*) FROM box_squadra").fetchone()[0] == 4
+    assert [r[0] for r in conn.execute("SELECT partita_id FROM box_giocatore ORDER BY 1")] == ["a1", "a3"]
+    assert conn.execute("SELECT COUNT(*) FROM main.partite").fetchone()[0] == 4      # le tabelle non si toccano
+    db.senza_partite(conn, [])                                                        # niente da escludere
+    assert conn.execute("SELECT COUNT(*) FROM partite").fetchone()[0] == 2
+
+
+def test_i_riquadri_aggiunti_seguono_i_filtri():
+    """Ogni riquadro o gestisce i filtri da sé, o si ricalcola sulle partite scelte; restano sulla stagione
+    solo quelli legati a calendario, note, obiettivi e confronti con la stagione."""
+    from dashboard import giocatore_ui as GI
+    from dashboard import mia_ui as MI
+    from dashboard import scouting_ui as SC
+    fissi = {r.chiave for r in SC.CATALOGO if r.stagione}
+    assert fissi == {"ultime_stagione", "nazionale", "ultime5", "casa_trasferta", "coppa", "chiavi", "obiettivi",
+                     "giochi", "situazioni", "note", "figurine", "fisico"}
+    assert not any(r.filtri and r.stagione for m in (SC, MI, GI) for r in m.CATALOGO)
+    assert {r.chiave for r in MI.CATALOGO if r.stagione} - fissi == {"obiettivi_ff", "andamento_rating",
+                                                                      "post_partita"}
+    assert {r.chiave for r in GI.CATALOGO if r.stagione} == {"casa_trasferta", "ultime", "carriera", "simili", "note"}
+    # i riquadri presi dallo scouting tengono la stessa regola nella pagina della propria squadra
+    sc = {r.chiave: r.stagione for r in SC.CATALOGO}
+    assert all(r.stagione == sc[r.chiave] for r in MI.CATALOGO if r.chiave in MI._DA_SCOUTING)

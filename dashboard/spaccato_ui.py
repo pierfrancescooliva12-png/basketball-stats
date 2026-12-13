@@ -11,9 +11,11 @@ from basket import spaccato as S
 from .stato import App, cache_ctx
 from .ui import badge_pos, esc, kpis, note_html, section, show
 
-SPIEGA = ("I filtri valgono per i numeri chiave e per i riquadri che li seguono. Medie e posizioni sono "
-          "calcolate su tutte le squadre del campionato, ciascuna sulle sue partite dello stesso tipo (le sue "
-          "ultime, le sue in casa, le sue vittorie).")
+SPIEGA = ("I filtri valgono per tutta la pagina. Nei numeri chiave e nei riquadri della vista essenziale medie e "
+          "posizioni sono calcolate su tutte le squadre del campionato, ciascuna sulle sue partite dello stesso "
+          "tipo (le sue ultime, le sue in casa, le sue vittorie). Negli altri riquadri la squadra è ricalcolata "
+          "sulle partite scelte e confrontata con la stagione intera delle altre. Restano su tutta la stagione "
+          "solo i riquadri che lo dichiarano (calendario, note, obiettivi).")
 
 
 @cache_ctx(show_spinner=False, max_entries=64)

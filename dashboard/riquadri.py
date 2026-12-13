@@ -3,8 +3,10 @@
 Una pagina dichiara il suo catalogo di riquadri (``Riquadro``): quelli «base» compongono la vista
 essenziale, gli altri si aggiungono da «Aggiungi un riquadro» o da «Personalizza la pagina». Le scelte
 (quali riquadri e in che ordine) restano salvate per ogni utente. I filtri (ultime partite, casa o
-trasferta, vittorie o sconfitte) valgono per tutti i riquadri che li seguono; gli altri dicono che
-restano su tutta la stagione.
+trasferta, vittorie o sconfitte) valgono per tutta la pagina: i riquadri che li gestiscono da sé
+(``filtri``) ricevono il contesto della pagina, gli altri quello ricalcolato sulle partite scelte
+(``filtrato``); restano sulla stagione, e lo dicono, solo quelli legati a calendario, note e obiettivi
+(``stagione``).
 
 Si calcola solo ciò che è in pagina: un riquadro non scelto non costa niente."""
 
@@ -34,6 +36,7 @@ class Riquadro:
     nota: str = ""                    # sottotitolo (solo se il riquadro non disegna da sé il titolo)
     titolo_proprio: bool = True       # la funzione disegna da sé il titolo (ui.section)
     serve: Callable | None = None     # serve(cx) -> bool: il riquadro ha dati per questa pagina
+    stagione: bool = False            # resta su tutta la stagione anche con i filtri (calendario, note, obiettivi…)
 
 
 def tip_testo(testo: str) -> str:
@@ -189,22 +192,29 @@ def impagina(riquadri: list[Riquadro]) -> list[list[Riquadro]]:
     return righe
 
 
-def _carta(a: App, pagina: str, r: Riquadro, cx, attivi: bool, vuoto: bool = False):
+def _carta(a: App, pagina: str, r: Riquadro, cx, attivi: bool, vuoto: bool = False, filtrato=None,
+           campione=None):
+    """``filtrato``: rende il contesto della pagina ricalcolato sulle partite dei filtri; i riquadri che non
+    li gestiscono da sé (``filtri``) e non sono legati alla stagione (``stagione``) si disegnano con quello."""
+    segue = attivi and not r.filtri and not r.stagione and filtrato is not None
     with st.container(border=True, key=f"rq_c_{r.chiave}"):
         st.button("✕", key=f"rq_x_{pagina}_{r.chiave}", type="tertiary", help="Togli il riquadro dalla pagina",
                   on_click=_togli, args=(a, pagina, r.chiave))
         if not r.titolo_proprio:
             titolo(r.titolo, r.nota)
-        if vuoto and r.filtri:                    # nessuna partita con i filtri scelti
+        if vuoto and (r.filtri or segue):         # nessuna partita con i filtri scelti
             if r.titolo_proprio:
                 titolo(r.titolo)
             st.markdown('<div class="note">Nessuna partita con questi filtri.</div>', unsafe_allow_html=True)
             return
-        if attivi and not r.filtri:
+        if segue:
+            st.markdown(f'<div class="rq-segue">{esc(S.etichetta(campione).capitalize())}</div>',
+                        unsafe_allow_html=True)
+        elif attivi and not r.filtri:
             st.markdown('<div class="rq-fisso">Tutta la stagione · non segue i filtri</div>',
                         unsafe_allow_html=True)
         try:
-            r.disegna(cx)
+            r.disegna(filtrato() if segue else cx)
         except Exception as e:  # noqa: BLE001  (un riquadro che fallisce non ferma la pagina)
             if r.titolo_proprio:
                 titolo(r.titolo)
@@ -213,19 +223,28 @@ def _carta(a: App, pagina: str, r: Riquadro, cx, attivi: bool, vuoto: bool = Fal
             print(f"riquadro {pagina}/{r.chiave}: {type(e).__name__}: {e}", flush=True)
 
 
-def griglia(a: App, pagina: str, catalogo: list[Riquadro], cx, campione=None, vuoto: bool = False):
-    """I riquadri scelti, in griglia, e in fondo «Aggiungi un riquadro»."""
+def griglia(a: App, pagina: str, catalogo: list[Riquadro], cx, campione=None, vuoto: bool = False,
+            filtrato: Callable | None = None):
+    """I riquadri scelti, in griglia, e in fondo «Aggiungi un riquadro». ``filtrato()``: il contesto della
+    pagina ricalcolato sulle partite dei filtri (si chiede una volta sola, e solo se un riquadro lo usa)."""
     disp = {r.chiave: r for r in _disponibili(catalogo, cx)}
     in_pagina = [disp[c] for c in scelti(a, pagina, catalogo) if c in disp]
     attivi = campione is not None and not S.tutte(campione)
+    if filtrato is not None:
+        calcola, memo = filtrato, []
+
+        def filtrato():
+            if not memo:
+                memo.append(calcola())
+            return memo[0]
     with st.container(key="rq_griglia"):
         for riga in impagina(in_pagina):
             if len(riga) == 1:
-                _carta(a, pagina, riga[0], cx, attivi, vuoto)
+                _carta(a, pagina, riga[0], cx, attivi, vuoto, filtrato, campione)
                 continue
             for col, r in zip(st.columns([r.larghezza for r in riga]), riga):
                 with col:
-                    _carta(a, pagina, r, cx, attivi, vuoto)
+                    _carta(a, pagina, r, cx, attivi, vuoto, filtrato, campione)
         if not in_pagina:
             st.markdown('<div class="note">Nessun riquadro in pagina: aggiungine uno qui sotto o torna alla '
                         'vista essenziale da «Personalizza la pagina».</div>', unsafe_allow_html=True)
