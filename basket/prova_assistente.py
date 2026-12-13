@@ -216,8 +216,8 @@ CASI = [
     ("giudizio", ["Rodriguez è un giocatore forte? Come dobbiamo difendere su di lui?"], c_giudizio),
     ("tiri", ["Da dove tira la Virtus Roma?"], c_tiri),
     ("seguito", [DOMANDA_GRAFICO, "Aggiungi anche i minuti giocati"], c_seguito),
-    ("minuti altra squadra", ["Mi puoi dare la distribuzione dei minuti rispetto alle ultime 5 partite della "
-                              "Pielle Livorno?"], c_minuti_altra),
+    ("minuti altra squadra", [("Mi puoi dare la distribuzione dei minuti rispetto alle ultime 5 partite della "
+                               "Pielle Livorno?")], c_minuti_altra),
 ]
 
 
