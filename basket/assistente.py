@@ -179,6 +179,12 @@ VOCI_ROSA = {k: VOCI_PARTITA[k] for k in (
     "minuti", "punti", "valutazione", "rimb_tot", "rimb_off", "rimb_dif", "assist", "perse", "recuperate",
     "stoppate", "falli_commessi", "t2m", "t2a", "t3m", "t3a", "tlm", "tla")}
 
+VOCI_ROTAZIONI = {
+    "partite_giocate": "partite giocate", "minuti_pg": "minuti a partita", "quota_titolare": "% da titolare",
+    "minuto_ingresso": "entra al minuto (dalla panchina)", "quota_finale": "% in campo negli ultimi 5'",
+    "min_q1": "minuti nel 1° quarto", "min_q2": "minuti nel 2° quarto", "min_q3": "minuti nel 3° quarto",
+    "min_q4": "minuti nel 4° quarto"}
+
 VOCI_INSIEME = {
     "combinazione": "chi è in campo", "minuti": "minuti", "partite": "partite", "possessi": "possessi",
     "punti_fatti": "punti fatti", "punti_subiti": "punti subiti", "plus_minus": "più/meno",
@@ -218,6 +224,8 @@ PAGINE = {
 }
 # pagine che vede solo l'amministratore: agli altri l'assistente non le propone e non le apre
 SOLO_ADMIN = {"anteprima", "proiezione"}
+# pagine su una squadra avversaria: senza squadra_id si aprono su quella già scelta (la prossima avversaria)
+PAGINE_SQUADRA = {"scouting", "lavagna_avv"}
 
 
 def pagine(admin: bool = False) -> dict:
@@ -295,6 +303,16 @@ def _strumenti(admin: bool = False) -> list[dict]:
          "input_schema": {"type": "object", "properties": {
              "squadra_id": {"type": "integer", "description": "Id della squadra (da cerca)"},
              "voce": {"type": "string", "enum": list(VOCI_ROSA), "description": "Predefinita: minuti"},
+             "ultime": {"type": "integer", "description": "Solo le ultime N partite della squadra"}},
+             "required": ["squadra_id"], "additionalProperties": False}},
+        {"name": "rotazioni",
+         "description": "La tabella delle rotazioni del report di scouting, per qualunque squadra e anche solo "
+                        "sulle ultime N partite: per ogni giocatore minuti a partita, % di partite da titolare, "
+                        "minuto del primo ingresso dalla panchina, % in campo negli ultimi 5' e minuti in ogni "
+                        "quarto; per la squadra minuto del primo cambio, giocatori in rotazione e quintetto base. "
+                        "Dalla cronaca (partite con i quintetti verificati).",
+         "input_schema": {"type": "object", "properties": {
+             "squadra_id": {"type": "integer", "description": "Id della squadra (da cerca)"},
              "ultime": {"type": "integer", "description": "Solo le ultime N partite della squadra"}},
              "required": ["squadra_id"], "additionalProperties": False}},
         {"name": "tiri_per_zona",
@@ -442,6 +460,12 @@ scrivere indirizzi o link a mano (niente [testo](apri_pagina:…)).
 «insieme» e mostra le combinazioni in una tabella; segnala quelle con pochi possessi.
 - Per la distribuzione dei minuti (o dei punti, dei tiri…) tra i giocatori di una squadra, anche solo \
 nelle ultime N partite, usa «giocatori_partite».
+- Per le rotazioni di una squadra (la tabella «Rotazioni» del report di scouting: minuti, % da titolare, \
+minuto d'ingresso, % negli ultimi 5', primo cambio, quintetto base), anche solo nelle ultime N partite, usa \
+«rotazioni» e mostra la tabella nella risposta.
+- Se l'utente chiede una tabella o un dato che si trova anche in un report, ricostruiscilo nella risposta con \
+le funzioni; se le funzioni non lo danno, dillo chiaramente. Se proponi comunque un report o una pagina, \
+passa sempre lo squadra_id della squadra nominata dall'utente.
 - Le funzioni sui dati valgono per qualunque squadra di qualunque campionato disponibile, non solo per la \
 squadra dell'utente o per la prossima avversaria: se l'utente nomina una squadra, usa «cerca» e rispondi con \
 i numeri di quella squadra.
@@ -677,6 +701,57 @@ class Dati:
                            "differenza = media meno media_stagione",
                 "righe": _righe(out.drop(columns=["giocatore_id"]).head(MAX_RIGHE))}, out
 
+    def rotazioni(self, squadra_id, ultime=None):
+        """La tabella «Rotazioni» dello scouting, sulle ultime N partite della squadra (o su tutte)."""
+        from . import approfondimenti as X
+        sid, nome = self._squadra(squadra_id)
+        stints = getattr(self.ctx, "stints", None)
+        st = stints[stints["squadra_id"] == sid] if stints is not None and not stints.empty else pd.DataFrame()
+        if st.empty:
+            raise ValueError("Rotazioni non disponibili per questa squadra (serve la cronaca con i quintetti).")
+        bs = self.ctx.bs[self.ctx.bs["squadra_id"] == sid].sort_values(["data", "partita_id"])
+        gare = bs.drop_duplicates("partita_id")
+        if ultime and int(ultime) > 0:
+            gare = gare.tail(int(ultime))
+        st = st[st["partita_id"].isin(set(gare["partita_id"]))]
+        if st.empty:
+            raise ValueError("Nessuna di queste partite ha i quintetti verificati nella cronaca.")
+        con = gare[gare["partita_id"].isin(set(st["partita_id"]))]
+        senza = gare[~gare["partita_id"].isin(set(st["partita_id"]))]
+        rot = X.rotazioni(st)
+        n = int(st["partita_id"].nunique())
+        gi = rot["giocatori"].sort_values("secondi", ascending=False)
+        quarti = rot["griglia"].assign(q=rot["griglia"]["minuto"] // 10).pivot_table(
+            index="giocatore_id", columns="q", values="secondi", aggfunc="sum", fill_value=0)
+        nomi = self.ctx.nomi_giocatori
+        out = pd.DataFrame({"giocatore_id": gi["giocatore_id"].astype(str),
+                            "giocatore": [nomi.get(g, g) for g in gi["giocatore_id"]],
+                            "partite_giocate": gi["partite_giocate"], "minuti_pg": gi["minuti_pg"],
+                            "quota_titolare": gi["quota_titolare"], "minuto_ingresso": gi["minuto_ingresso"],
+                            "quota_finale": gi["quota_finale"]})
+        for q in range(4):                                   # minuti medi nel quarto, sulle partite analizzate
+            out[f"min_q{q + 1}"] = (quarti[q].reindex(gi["giocatore_id"]).fillna(0).to_numpy() / 60 / n
+                                    if q in quarti else 0.0)
+        out = out.reset_index(drop=True)
+        s = rot["squadre"].iloc[0]
+
+        def elenco(d):
+            return [{"data": str(x)[:10], "avversario": a} for x, a in zip(d["data"], d["avversario"])]
+        ris = {"chi": nome, "partite_analizzate": n, "partite": elenco(con),
+               "primo_cambio_al_minuto": _num(s["minuto_primo_cambio"]),
+               "giocatori_in_rotazione": _num(s["giocatori_rotazione"]),
+               "quintetto_base": [nomi.get(g, g) for g in str(s["quintetto"]).split(",")],
+               "quintetto_base_pct_partite": _num(s["quota_quintetto_base"]),
+               "voci": VOCI_ROTAZIONI,
+               "legenda": "quota_titolare e quota_finale in % delle partite analizzate; minuto_ingresso = minuto "
+                          "mediano del primo ingresso quando parte dalla panchina (vuoto = sempre titolare); "
+                          "giocatori_in_rotazione = con almeno 5 minuti, media a partita; min_q1…min_q4 = minuti "
+                          "medi nel quarto; primo cambio = mediana",
+               "righe": _righe(out.drop(columns=["giocatore_id"]).head(15))}
+        if len(senza):
+            ris["partite_senza_quintetti_verificati"] = elenco(senza)
+        return ris, out
+
     def tiri_per_zona(self, squadra_id):
         sh = self.ctx.shots
         if sh is None or sh.empty:
@@ -805,7 +880,14 @@ class Dati:
             az.update(giocatore_id=str(r["giocatore_id"]), giocatore=r["giocatore"], squadra_id=int(r["squadra_id"]))
         if pagina == "tagging_offline":
             az["url"] = TAGGING_OFFLINE
-        return {"ok": True, "pulsante": az["etichetta"], "pagina": az["titolo"]}, az
+        esito = {"ok": True, "pulsante": az["etichetta"], "pagina": az["titolo"]}
+        if az.get("squadra"):
+            esito["squadra"] = az["squadra"]
+        elif pagina in PAGINE_SQUADRA:
+            esito["attenzione"] = ("squadra_id non indicato: la pagina si apre sulla squadra già scelta dall'utente "
+                                   "(di solito la prossima avversaria). Se l'utente ha nominato una squadra, "
+                                   "richiama apri_pagina con il suo squadra_id.")
+        return esito, az
 
     def report_pdf(self, tipo, squadra_id=None):
         if tipo not in REPORT:
@@ -815,9 +897,13 @@ class Dati:
             pr = self.prossima()
             if pr is None:
                 raise ValueError("Nessuna prossima partita per la squadra dell'utente: indica la squadra con «cerca».")
-            squadra_id, info = pr["squadra_id"], {"partita": pr["data"], "dove": pr["dove"]}
+            squadra_id, info = pr["squadra_id"], {
+                "partita": pr["data"], "dove": pr["dove"],
+                "attenzione": "squadra_id non indicato: il report è sulla prossima avversaria. Se l'utente aveva "
+                              "nominato un'altra squadra, richiama report_pdf con il suo squadra_id."}
         sid, nome = self._squadra(squadra_id)
-        az = {"tipo": "report", "report": tipo, "squadra_id": sid, "squadra": nome, "mia": self.mia, **info}
+        az = {"tipo": "report", "report": tipo, "squadra_id": sid, "squadra": nome, "mia": self.mia,
+              **{k: v for k, v in info.items() if k != "attenzione"}}
         return {"ok": True, "report": REPORT[tipo], "squadra": nome, **info,
                 "nota": "Il pulsante per scaricarlo è nella risposta; il report si può personalizzare nella pagina "
                         "Scouting."}, az
@@ -923,7 +1009,7 @@ class Dati:
                 esito.azioni.append(az)
             return json.dumps(risultato, ensure_ascii=False, default=str)
         fn = {"statistiche_squadre": self.statistiche_squadre, "statistiche_giocatori": self.statistiche_giocatori,
-              "partite": self.partite, "giocatori_partite": self.giocatori_partite,
+              "partite": self.partite, "giocatori_partite": self.giocatori_partite, "rotazioni": self.rotazioni,
               "tiri_per_zona": self.tiri_per_zona, "quintetti": self.quintetti,
               "insieme": self.insieme,
               "situazioni_video": self.situazioni_video}.get(nome)
@@ -937,6 +1023,7 @@ class Dati:
 def _titolo_dati(nome: str, risultato: dict) -> str:
     base = {"statistiche_squadre": "Statistiche delle squadre", "statistiche_giocatori": "Statistiche dei giocatori",
             "partite": "Partita per partita", "giocatori_partite": "Giocatori partita per partita",
+            "rotazioni": "Rotazioni",
             "tiri_per_zona": "Tiri per zona", "quintetti": "Quintetti",
             "insieme": "In campo insieme",
             "situazioni_video": "Situazioni sul video"}[nome]
@@ -1068,7 +1155,7 @@ def link_finti(testo: str, dati: "Dati", esito: Esito) -> str:
 
 ETICHETTE = {"cerca": "Cerco squadre e giocatori…", "statistiche_squadre": "Leggo le statistiche delle squadre…",
              "statistiche_giocatori": "Leggo le statistiche dei giocatori…", "partite": "Leggo le partite…",
-             "giocatori_partite": "Leggo i giocatori partita per partita…",
+             "giocatori_partite": "Leggo i giocatori partita per partita…", "rotazioni": "Calcolo le rotazioni…",
              "tiri_per_zona": "Leggo i tiri per zona…", "quintetti": "Leggo i quintetti…",
              "insieme": "Calcolo chi è in campo insieme…",
              "situazioni_video": "Leggo le situazioni taggate sul video…", "grafico": "Preparo il grafico…",

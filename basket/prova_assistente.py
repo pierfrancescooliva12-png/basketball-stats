@@ -196,6 +196,16 @@ def c_minuti_altra(g):
                 i.get("squadra_id") == ATTESI["prossima"] for n, i in g.chiamate if n != "cerca"))]
 
 
+def c_rotazioni_altra(g):
+    """La tabella delle rotazioni di una squadra che non è la prossima avversaria, sulle ultime 5."""
+    ro = _input(g, "rotazioni")
+    altre = [i for n, i in g.chiamate if n in ("report_pdf", "apri_pagina")]
+    return [("rotazioni di Livorno", any(i.get("squadra_id") == LIVORNO for i in ro)),
+            ("ultime 5", any(i.get("ultime") == 5 for i in ro)),
+            ("tabella nella risposta", "|" in g.testo),
+            ("nessun report o pagina su un'altra squadra", all(i.get("squadra_id") == LIVORNO for i in altre))]
+
+
 def c_seguito(g):
     gr = [i for i in _input(g, "grafico")]
     return [("nuovo grafico con 3 serie", any(len(i["serie"]) >= 3 for i in gr) or
@@ -220,6 +230,8 @@ CASI = [
     ("seguito", [DOMANDA_GRAFICO, "Aggiungi anche i minuti giocati"], c_seguito),
     ("minuti altra squadra", [("Mi puoi dare la distribuzione dei minuti rispetto alle ultime 5 partite della "
                                "Pielle Livorno?")], c_minuti_altra),
+    ("rotazioni altra squadra", [("Mi dai la tabella delle rotazioni della Pielle Livorno, ma solo relativamente "
+                                  "alle ultime 5 partite?")], c_rotazioni_altra),
 ]
 
 

@@ -55,7 +55,8 @@ NASCOSTE = {"squadra_id", "giocatore_id", "campionato_id"}
 def leggibile(df):
     """La tabella dei dati usati con i nomi in italiano e un decimale."""
     import pandas as pd
-    voci = {**AS.VOCI_GIOCATORE, **AS.VOCI_SQUADRA, **AS.VOCI_PARTITA, **AS.VOCI_INSIEME, **FISSE}
+    voci = {**AS.VOCI_GIOCATORE, **AS.VOCI_SQUADRA, **AS.VOCI_PARTITA, **AS.VOCI_INSIEME, **AS.VOCI_ROTAZIONI,
+            **FISSE}
 
     def nome(c: str) -> str:
         if c.endswith("_posizione"):

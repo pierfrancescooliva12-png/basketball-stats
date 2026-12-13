@@ -26,7 +26,8 @@ def test_grafico_valido_controlla_le_serie():
 
 def test_strumenti_e_sistema():
     nomi = [t["name"] for t in AS.strumenti()]
-    assert nomi == ["cerca", "statistiche_squadre", "statistiche_giocatori", "partite", "giocatori_partite", "tiri_per_zona",
+    assert nomi == ["cerca", "statistiche_squadre", "statistiche_giocatori", "partite", "giocatori_partite", "rotazioni",
+                    "tiri_per_zona",
                     "quintetti", "insieme", "situazioni_video", "grafico", "apri_pagina", "report_pdf", "cerca_esercizi",
                     "crea_seduta"]
     s = AS.sistema("Stagione: 2025-26.", "## Scouting: come si usa")
@@ -206,9 +207,49 @@ def test_giocatori_partite_di_qualunque_squadra(dati):
         dati.esegui("giocatori_partite", {"squadra_id": -5}, esito)
 
 
+def test_rotazioni_come_nel_report(dati):
+    """La tabella «Rotazioni» dello scouting: su tutta la stagione coincide con quella del report, e si può
+    restringere alle ultime N partite di qualunque squadra."""
+    ctx, esito = dati.ctx, AS.Esito()
+    if ctx.stints.empty:
+        pytest.skip("cronaca non disponibile")
+    gi = ctx.rotazioni["giocatori"]
+    sid = int(gi[gi["campionato_id"] == dati.camp]["squadra_id"].iloc[0])
+    tutta = json.loads(dati.esegui("rotazioni", {"squadra_id": sid}, esito))
+    rep = gi[gi["squadra_id"] == sid].sort_values("secondi", ascending=False).iloc[0]
+    primo = tutta["righe"][0]
+    assert primo["giocatore"] == ctx.nomi_giocatori.get(rep["giocatore_id"])
+    assert primo["minuti_pg"] == pytest.approx(rep["minuti_pg"], abs=0.01)
+    assert primo["quota_titolare"] == pytest.approx(rep["quota_titolare"], abs=0.01)
+    assert len(tutta["quintetto_base"]) == 5 and tutta["primo_cambio_al_minuto"] > 0
+
+    r = json.loads(dati.esegui("rotazioni", {"squadra_id": sid, "ultime": 5}, esito))
+    assert 1 <= r["partite_analizzate"] <= 5
+    assert r["partite_analizzate"] + len(r.get("partite_senza_quintetti_verificati", [])) <= 5
+    for x in r["righe"][:5]:              # i minuti nei quarti tornano con i minuti a partita
+        quarti = x["min_q1"] + x["min_q2"] + x["min_q3"] + x["min_q4"]
+        assert quarti == pytest.approx(x["minuti_pg"] * x["partite_giocate"] / r["partite_analizzate"], abs=0.1)
+    assert esito.dati[-1][0].startswith("Rotazioni · ")
+
+
+def test_report_e_pagine_dicono_la_squadra(dati):
+    """Senza squadra_id il risultato avvisa che si usa la prossima avversaria, così il modello può correggersi."""
+    ctx = dati.ctx
+    sq = ctx.profile[ctx.profile["campionato_id"] == dati.camp]
+    altra = int(sq["squadra_id"].iloc[2])
+    r, az = dati.apri_pagina("scouting")
+    assert "attenzione" in r and "squadra" not in az
+    r, az = dati.apri_pagina("scouting", squadra_id=altra)
+    assert "attenzione" not in r and az["squadra_id"] == altra and r["squadra"] == az["squadra"]
+    assert "attenzione" not in dati.apri_pagina("video")[0]
+    r, az = dati.report_pdf("scouting", squadra_id=altra)
+    assert "attenzione" not in r and az["squadra_id"] == altra and "attenzione" not in az
+
+
 def test_istruzioni_sulle_altre_squadre():
     s = AS.sistema("x")
     assert "giocatori_partite" in s and "non passare alla prossima avversaria" in s
+    assert "«rotazioni»" in s and "passa sempre lo squadra_id" in s
     rep = next(t for t in AS.strumenti() if t["name"] == "report_pdf")
     assert "solo quando" in rep["description"]
 
