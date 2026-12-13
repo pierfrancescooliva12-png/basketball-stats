@@ -193,7 +193,7 @@ def riquadro_sintesi(cx: Cx):
     if not g.empty:
         top = g.sort_values("Punti", ascending=False).head(3)
         righe.append(_riga30("Chi segna", " · ".join(f"{short_g(n)} {num(v)}" for n, v in
-                                                     zip(top["Giocatore"], top["Punti"])) + " punti a partita"))
+                                                     zip(top["Giocatore"], top["Punti"])) + " · punti a partita"))
     t = b["riepilogo"].set_index("squadra_id")
     if cx.sq in t.index and "t3_rate" in t:
         p3, n3 = S._posizione(t["t3_rate"], cx.sq, True)
@@ -210,7 +210,10 @@ def riquadro_sintesi(cx: Cx):
 def short_g(nome: str) -> str:
     """Cognome (o l'ultima parola del nome) per le righe strette."""
     parti = str(nome).split()
-    return parti[-1] if parti else str(nome)
+    if not parti:
+        return str(nome)
+    ultimo = parti[-1]
+    return ultimo.capitalize() if ultimo.islower() else ultimo
 
 
 FF = [("In attacco", ["eFG%", "TOV%", "OREB%", "FT rate"]),

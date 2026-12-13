@@ -11,12 +11,12 @@ from basket import miglioramento as M
 from basket import config, mercato
 from basket import previsioni as F
 from basket.glossario import G
-from basket.report_pdf import build_pdf, slug
+from basket.report_pdf import build_pdf
 
 from . import analisi
 from .stato import App, cache_ctx, partite_df, storico
-from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, documento, esc, hero, kpis, note_html, num, pills, quadrante,
-                 plot, posizioni_nazionali, section, short, short_coppia, show)
+from .ui import (ARANCIO, BLU, GRIGIO, SUPERFICIE, TESTO, esc, kpis, note_html, num, pills, quadrante,
+                 plot, section, short, short_coppia, show)
 
 
 def _f(v, d=1, signed=False, suffix=""):
@@ -879,61 +879,9 @@ METRICHE_OBIETTIVI = {"efg_pct": "Tiro dal campo (triple pesate)", "tov_pct": "P
                       "drb_pct": "Rimbalzi difensivi (% presi)", "opp_ft_rate": "Liberi concessi per tiro"}
 
 
-def render_mia_squadra(a: App):
-    sid = a.mia_squadra
-    if sid is None:
-        st.info("Scegli la tua squadra nella Home, oppure una squadra nel filtro in alto "
-                "(con gli accessi per club è impostata automaticamente).")
-        return
-    pr = a.profile.set_index("squadra_id")
-    me = pr.loc[sid]
-    n = len(pr)
-    rank = lambda c, asc=False: int(pr[c].rank(ascending=asc, method="min")[sid]) \
-        if pd.notna(me.get(c)) else 0
-    hero("La mia squadra", me["squadra"], f"Record {int(me['vinte'])}-{int(me['perse_partite'])}",
-         small=True)
-    kpis([("Net rating", _f(me["net_rtg"], signed=True), f"{rank('net_rtg')}° su {n}"),
-          ("Offensive rating", _f(me["ortg"]), f"{rank('ortg')}° su {n}"),
-          ("Defensive rating", _f(me["drtg"]), f"{rank('drtg', True)}° su {n}"),
-          ("Pace", _f(me["pace"]), f"{rank('pace')}° su {n}"),
-          ("Punto a punto", me["record_pp"], "margine ≤ 5"),
-          ("Vittorie vs attese", _f(me["fortuna"], signed=True), "vittorie reali − attese")])
-    posizioni_nazionali(a.ctx, sid)
-
-    import json
-    from . import lavagna_ui
-    giochi = lavagna_ui.giochi(a, sid)
-    extra = f" (con {len(giochi)} giochi)" if giochi else ""
-    from . import personalizza_ui as PU
-    documento(f"pdf_mia_{sid}", "Prepara il PDF completo della squadra" + extra, "⬇ Scarica il PDF completo della squadra",
-              lambda: _pdf_mia(a.ctx, a.mtime, a.stagione, sid, json.dumps(a.archivio.goals(a.club), sort_keys=True),
-                               json.dumps(giochi), situazioni_mia_json(a, sid), PU.json_salvate(a, "mia", sid)),
-              f"mia_squadra_{slug(me['squadra'])}.pdf", "application/pdf", primario=True,
-              aiuto="Tutte le voci di questa pagina in un documento: sintesi, aree da migliorare, "
-                    "quintetti migliori e peggiori, obiettivi, andamento, giocatori, rotazioni, "
-                    "avvisi, le situazioni segnalate sul video e i giochi della lavagna.")
-    PU.editor(a, "mia", sid,
-              lambda pj: _pdf_mia_sez(a.ctx, a.mtime, a.stagione, sid, json.dumps(a.archivio.goals(a.club), sort_keys=True),
-                                      json.dumps(giochi), situazioni_mia_json(a, sid), pj, lg=lingua.attiva()),
-              f"mia_squadra_{slug(me['squadra'])}.pdf", "il PDF della squadra")
-
-    from . import ultime_ui
-    ultime_ui.squadra(a, sid, propria=True)
-
-    from . import quadranti_ui
-    quadranti_ui.render(a, sid)
-
-    from . import miglioramento_ui
-    miglioramento_ui.render(a, sid)
-
-    from . import situazioni_ui
-    situazioni_ui.render(a, sid)
-
-    analisi.sezione_fasi_tiro(a, sid, propria=True)
-    analisi.sezione_mappa_tiro(a, sid)
-    analisi.sezione_azioni(a, sid)
-    analisi.sezione_rotazioni(a, sid, a.ctx.nomi_giocatori)
-
+def obiettivi_four_factors(a: App, sid: int):
+    """Gli obiettivi sui Four Factors impostati dallo staff, con la stagione e le ultime 5 partite."""
+    me = a.profile.set_index("squadra_id").loc[sid]
     section("Obiettivi Four Factors", "impostati dallo staff, salvati per il club",
             key="four_factors")
     goals = {**AV.OBIETTIVI_DEFAULT, **a.archivio.goals(a.club)}
@@ -963,18 +911,27 @@ def render_mia_squadra(a: App):
     show(pd.DataFrame(rows, columns=["Voce", "Obiettivo", "Obiettivo a partita", "Stagione",
                                      "Ultime 5", "Raggiunto"]), voci=[])
 
-    if not form.empty:
-        section("Andamento", "ORtg e DRtg partita per partita, media mobile su 5")
-        x = [f"G{g}" for g in form["giornata"]]
-        fig = go.Figure()
-        fig.add_scatter(x=x, y=form["ortg_mm"], name="ORtg", mode="lines+markers",
-                        line=dict(color=BLU, width=2),
-                        marker=dict(size=8, line=dict(color=SUPERFICIE, width=2)))
-        fig.add_scatter(x=x, y=form["drtg_mm"], name="DRtg", mode="lines+markers",
-                        line=dict(color=ARANCIO, width=2),
-                        marker=dict(size=8, line=dict(color=SUPERFICIE, width=2)))
-        plot(fig, 340)
 
+def andamento_rating(a: App, sid: int):
+    """ORtg e DRtg partita per partita (media mobile su 5)."""
+    section("Andamento", "ORtg e DRtg partita per partita, media mobile su 5")
+    form = AV.rolling_form(a.bs_c, sid)
+    if form.empty:
+        note_html("Servono qualche partita in più.")
+        return
+    x = [f"G{g}" for g in form["giornata"]]
+    fig = go.Figure()
+    fig.add_scatter(x=x, y=form["ortg_mm"], name="ORtg", mode="lines+markers",
+                    line=dict(color=BLU, width=2),
+                    marker=dict(size=8, line=dict(color=SUPERFICIE, width=2)))
+    fig.add_scatter(x=x, y=form["drtg_mm"], name="DRtg", mode="lines+markers",
+                    line=dict(color=ARANCIO, width=2),
+                    marker=dict(size=8, line=dict(color=SUPERFICIE, width=2)))
+    plot(fig, 340)
+
+
+def forti_deboli(a: App, sid: int):
+    """Il rendimento contro le avversarie forti e contro le deboli (divise per Net rating)."""
     section("Contro le forti e contro le deboli", "avversarie divise per Net rating")
     sp = AV.split_by_opponent(a.bs_c, sid)
     show(sp[["avversari", "partite", "vinte", "perse_partite", "punti_pg", "punti_subiti_pg",
@@ -982,12 +939,6 @@ def render_mia_squadra(a: App):
                  "avversari": "Avversarie", "partite": "PG", "vinte": "V", "perse_partite": "P",
                  "punti_pg": "Punti", "punti_subiti_pg": "Subiti", "ortg": "ORtg", "drtg": "DRtg",
                  "net_rtg": "Net Rtg"}))
-    ng = a.ctx.next_game(sid)
-    if ng:
-        avv = ng["ospite"] if ng["casa_id"] == sid else ng["casa"]
-        note_html(f"Prossima partita: {ng['giornata']}ª giornata, "
-                  f"{pd.Timestamp(ng['data']).strftime('%d/%m/%Y')} contro {avv}. Lo scouting "
-                  "dell'avversaria è nella Home e nell'area Avversaria.")
 
 
 # ------------------------------------------------------------------ fabbisogni della squadra
