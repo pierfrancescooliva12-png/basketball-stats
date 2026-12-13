@@ -10,7 +10,8 @@ from basket import assistente as AS, lingua
 from basket import config
 
 from .stato import App, cache_ctx
-from .ui import ARANCIO, ACQUA, BLU, GRIGIO, TESTO, TESTO_2, documento, note_html, plot, titolo_pagina
+from .ui import (ARANCIO, ACQUA, BLU, GRIGIO, TESTO, TESTO_2, documento, figura_rotazione, note_html, plot,
+                 titolo_pagina)
 
 COLORI = [BLU, ARANCIO, ACQUA, "#8a5cc2", "#c7a21c", "#d1497a", "#4f6b8a", GRIGIO]
 
@@ -73,6 +74,10 @@ def leggibile(df):
 def dati_grafico(spec: dict):
     """I numeri di un grafico in tabella: una colonna per serie (dispersione: una riga per punto)."""
     import pandas as pd
+    if spec["tipo"] == "rotazione_minuti":             # una riga per giocatore, una colonna per minuto
+        df = pd.DataFrame(spec["valori"], columns=[f"{m + 1}'" for m in range(40)])
+        df.insert(0, "Giocatore", spec["giocatori"])
+        return df
     if spec["tipo"] == "dispersione":
         righe = []
         for s in spec["serie"]:
@@ -133,6 +138,18 @@ def excel(dati: list, grafici: list, domanda: str = "") -> bytes:
 
 def grafico(spec: dict, key: str | None = None):
     """Disegna un grafico descritto dal modello (già controllato da AS.grafico_valido)."""
+    if spec["tipo"] == "rotazione_minuti":               # la mappa dello scouting, preparata da «rotazioni»
+        st.markdown(f"**{lingua.traduci(spec['titolo'])}**")
+        note_html("Per ogni giocatore e minuto della partita: in quante partite era in campo "
+                  f"(su {spec['partite']} con i quintetti verificati). Le linee separano i quarti.")
+        colori = [("0%", "#fffefb"), ("25%", "#cedff5"), ("50%", "#9cc0ec"), ("75%", "#639ce1"), ("100%", BLU)]
+        st.markdown('<div class="note">' + " &nbsp; ".join(
+            f'<span style="display:inline-block;width:12px;height:12px;background:{c};border:1px solid #e3e0d6;'
+            f'vertical-align:-2px;margin-right:4px"></span>{t}' for t, c in colori)
+            + f" &nbsp; {lingua.traduci('delle partite in campo in quel minuto')}</div>", unsafe_allow_html=True)
+        plot(figura_rotazione(spec["valori"], spec["giocatori"]), max(300, 30 * len(spec["giocatori"]) + 60),
+             key=key)
+        return
     fig = go.Figure()
     tipo, cat = spec["tipo"], spec["categorie"]
     etichette = len(spec["serie"]) == 1 and len(cat) <= 15     # valori scritti sulle barre, se sono poche
@@ -216,6 +233,7 @@ def _vai(a: App, az: dict, chiave: str):
                  on_click=PG.imposta, kwargs=stato):
         if PG.disponibile(az["pagina"]):
             st.switch_page(PG.PAGINE[az["pagina"]])
+        st.session_state.pop("_vai", None)
 
 
 def _report(a: App, az: dict, chiave: str):

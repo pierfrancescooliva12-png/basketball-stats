@@ -206,6 +206,16 @@ def c_rotazioni_altra(g):
             ("nessun report o pagina su un'altra squadra", all(i.get("squadra_id") == LIVORNO for i in altre))]
 
 
+def c_minuto_per_minuto(g):
+    """«Portami alla rotazione minuto per minuto» di una squadra che non è la prossima avversaria."""
+    ro = _input(g, "rotazioni")
+    altre = [i for n, i in g.chiamate if n in ("report_pdf", "apri_pagina")]
+    mappe = [x for x in (g.esito.grafici if g.esito else []) if x.get("tipo") == "rotazione_minuti"]
+    return [("rotazioni di Livorno", any(i.get("squadra_id") == LIVORNO for i in ro)),
+            ("mappa minuto per minuto sotto la risposta", bool(mappe)),
+            ("nessun report o pagina su un'altra squadra", all(i.get("squadra_id") == LIVORNO for i in altre))]
+
+
 def c_seguito(g):
     gr = [i for i in _input(g, "grafico")]
     return [("nuovo grafico con 3 serie", any(len(i["serie"]) >= 3 for i in gr) or
@@ -232,6 +242,7 @@ CASI = [
                                "Pielle Livorno?")], c_minuti_altra),
     ("rotazioni altra squadra", [("Mi dai la tabella delle rotazioni della Pielle Livorno, ma solo relativamente "
                                   "alle ultime 5 partite?")], c_rotazioni_altra),
+    ("minuto per minuto", ["Portami alla rotazione minuto per minuto della Pielle Livorno"], c_minuto_per_minuto),
 ]
 
 
