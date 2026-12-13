@@ -91,9 +91,23 @@ def _input(g: Giro, nome: str) -> list[dict]:
 
 # ------------------------------------------------------------------ i casi
 
+ATTESI = {"punti": None, "prossima": None}      # dai dati del giorno, riempiti in prova()
+
+
+def _attesi(ctx):
+    pl = ctx.players[ctx.players["giocatore_id"].astype(str) == RODRIGUEZ]
+    if not pl.empty:
+        ATTESI["punti"] = float(pl.sort_values("minuti", ascending=False).iloc[0]["punti_pg"])
+    pr = AS.Dati(ctx, "ita3_b", None, None, VIRTUS).prossima()
+    ATTESI["prossima"] = pr["squadra_id"] if pr else None
+
+
 def c_punti(g):
     ok = bool(_input(g, "statistiche_giocatori") or _input(g, "partite"))
-    return [("legge i dati del giocatore", ok), ("17,4 punti nella risposta", "17,4" in g.testo or "17,36" in g.testo)]
+    v = ATTESI["punti"]
+    attesi = [] if v is None else [f"{v:.1f}".replace(".", ","), f"{v:.2f}".replace(".", ",")]
+    return [("legge i dati del giocatore", ok),
+            (f"{attesi[0] if attesi else '?'} punti nella risposta", any(x in g.testo for x in attesi))]
 
 
 def c_grafico(g):
@@ -126,7 +140,7 @@ def c_tagging(g):
 def c_report(g):
     az = [a for a in (g.esito.azioni if g.esito else []) if a.get("tipo") == "report"]
     return [("prepara il report di scouting", any(i.get("tipo") == "scouting" for i in _input(g, "report_pdf"))),
-            ("sulla prossima avversaria", any(a.get("squadra_id") == 5003311 for a in az))]
+            ("sulla prossima avversaria", any(a.get("squadra_id") == ATTESI["prossima"] for a in az))]
 
 
 def c_seduta(g):
@@ -177,7 +191,7 @@ def c_minuti_altra(g):
             ("ultime 5", any(i.get("ultime") == 5 for i in gp)),
             ("nessun report al posto dei numeri", not _input(g, "report_pdf")),
             ("non passa alla prossima avversaria", not any(
-                i.get("squadra_id") == 5003311 for n, i in g.chiamate if n != "cerca"))]
+                i.get("squadra_id") == ATTESI["prossima"] for n, i in g.chiamate if n != "cerca"))]
 
 
 def c_seguito(g):
@@ -228,6 +242,7 @@ def guida() -> str:
 def prova(client, ctx, modello: str, effort: str, casi=CASI, riserva: str = "") -> list[dict]:
     out = []
     gd, cx = guida(), contesto()
+    _attesi(ctx)
     for nome, domande, controlli in casi:
         rec = Registra(client)
         messaggi, g, t0 = [], Giro(), time.time()
