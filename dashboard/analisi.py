@@ -14,7 +14,7 @@ from basket.report_pdf import slug  # noqa: F401  (riesportato per le pagine)
 
 from .stato import App, cache_ctx
 from .ui import (ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge_pos, esc, it, kpis,
-                 note_html, num, plot, section, short, short_coppia, show)
+                 figura_rotazione, note_html, num, plot, section, short, short_coppia, show)
 
 
 # ------------------------------------------------------------------ PDF
@@ -168,18 +168,9 @@ def sezione_rotazioni(a: App, sid: int, nomi: dict):
     z = (g.pivot_table(index="giocatore_id", columns="minuto", values="quota", fill_value=0)
          .reindex(index=ordine, columns=range(40), fill_value=0))
     etich = [nomi.get(x, x) for x in z.index]
-    fig = go.Figure(go.Heatmap(
-        z=z.values, x=[f"{m + 1}'" for m in z.columns], y=etich, zmin=0, zmax=100,
-        colorscale=[[0, SUPERFICIE], [0.5, "#9cc0ec"], [1, BLU]], xgap=1, ygap=2,
-        showscale=False,
-        hovertemplate="%{y}<br>minuto %{x}: in campo nel %{z:.0f}% delle partite<extra></extra>"))
-    for q in (10, 20, 30):
-        fig.add_vline(x=q - 0.5, line=dict(color=GRIGIO, width=1))
-    fig.update_yaxes(autorange="reversed", showgrid=False)
-    fig.update_xaxes(showgrid=False, tickvals=[f"{m}'" for m in (1, 5, 10, 15, 20, 25, 30, 35, 40)])
     st.markdown('<div class="note">Più il colore è acceso, più spesso il giocatore è in campo in '
                 'quel minuto. Le linee separano i quarti.</div>', unsafe_allow_html=True)
-    plot(fig, max(300, 30 * len(etich) + 60))
+    plot(figura_rotazione(z.values, etich), max(300, 30 * len(etich) + 60))
     from basket import rotazioni_partita as RP
     pm = RP.piu_meno_stagione(a.ctx, sid).set_index("giocatore_id")
     t = gi.assign(giocatore=gi["giocatore_id"].map(nomi),

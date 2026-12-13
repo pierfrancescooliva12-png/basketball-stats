@@ -792,6 +792,22 @@ def _traduci_grafico(fig):
                 setattr(tr, campo, [t(x) for x in v])
 
 
+def figura_rotazione(valori, giocatori: list):
+    """La mappa «La rotazione · minuto per minuto»: per ogni giocatore (righe) e minuto (40 colonne) la %
+    di partite in cui era in campo. Usata dallo scouting e da «Chiedi ad ASSIST»."""
+    import plotly.graph_objects as go
+    fig = go.Figure(go.Heatmap(
+        z=valori, x=[f"{m + 1}'" for m in range(40)], y=list(giocatori), zmin=0, zmax=100,
+        colorscale=[[0, SUPERFICIE], [0.5, "#9cc0ec"], [1, BLU]], xgap=1, ygap=2,
+        showscale=False,
+        hovertemplate="%{y}<br>minuto %{x}: in campo nel %{z:.0f}% delle partite<extra></extra>"))
+    for q in (10, 20, 30):
+        fig.add_vline(x=q - 0.5, line=dict(color=GRIGIO, width=1))
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    fig.update_xaxes(showgrid=False, tickvals=[f"{m}'" for m in (1, 5, 10, 15, 20, 25, 30, 35, 40)])
+    return fig
+
+
 def plot(fig, height=380, key=None, **layout):
     if lingua.inglese():
         _traduci_grafico(fig)

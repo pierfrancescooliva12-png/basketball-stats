@@ -64,7 +64,7 @@ def scegli_squadra(a: App, motivo: str):
     cols = st.container(key="scegli_squadra").columns(4)
     for i, r in enumerate(teams):
         cols[i % 4].button(short(r.squadra), key=f"pick_{r.squadra_id}", width="stretch",
-                           help=r.squadra, on_click=imposta, kwargs={"f_sq": r.squadra_id})
+                           help=r.squadra, on_click=imposta, kwargs={"f_sq": r.squadra_id, "_naviga": False})
 
 
 def scegli_giocatore(a: App):
@@ -94,11 +94,17 @@ def prossima_avversaria(a: App) -> int | None:
     return avv if avv in set(a.profile["squadra_id"]) else None
 
 
-def imposta(**stato):
-    """Callback dei pulsanti: imposta i filtri prima che la pagina venga ridisegnata."""
+def imposta(_naviga: bool = True, **stato):
+    """Callback dei pulsanti: imposta i filtri prima che la pagina venga ridisegnata.
+
+    ``_naviga``: il pulsante apre poi un'altra pagina (False: resta sulla stessa)."""
     for k, v in stato.items():
         st.session_state[k] = v
     st.session_state["_scelta"] = True      # scelta esplicita: non sostituirla con la prossima avversaria
+    # il pulsante riesegue prima la pagina in cui si trova (che consuma «_scelta») e solo dopo apre
+    # quella nuova: «_vai» resta fino all'ingresso nella nuova pagina
+    if _naviga:
+        st.session_state["_vai"] = True
 
 
 def pulsante(col, etichetta: str, pagina: str, primary: bool = False, **stato):

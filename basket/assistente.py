@@ -310,7 +310,9 @@ def _strumenti(admin: bool = False) -> list[dict]:
                         "sulle ultime N partite: per ogni giocatore minuti a partita, % di partite da titolare, "
                         "minuto del primo ingresso dalla panchina, % in campo negli ultimi 5' e minuti in ogni "
                         "quarto; per la squadra minuto del primo cambio, giocatori in rotazione e quintetto base. "
-                        "Dalla cronaca (partite con i quintetti verificati).",
+                        "Sotto la risposta la piattaforma disegna da sola la mappa «La rotazione · minuto per "
+                        "minuto» (per ogni giocatore e minuto, in quante partite era in campo), come nello "
+                        "scouting: non serve «grafico». Dalla cronaca (partite con i quintetti verificati).",
          "input_schema": {"type": "object", "properties": {
              "squadra_id": {"type": "integer", "description": "Id della squadra (da cerca)"},
              "ultime": {"type": "integer", "description": "Solo le ultime N partite della squadra"}},
@@ -462,7 +464,7 @@ scrivere indirizzi o link a mano (niente [testo](apri_pagina:…)).
 nelle ultime N partite, usa «giocatori_partite».
 - Per le rotazioni di una squadra (la tabella «Rotazioni» del report di scouting: minuti, % da titolare, \
 minuto d'ingresso, % negli ultimi 5', primo cambio, quintetto base), anche solo nelle ultime N partite, usa \
-«rotazioni» e mostra la tabella nella risposta.
+«rotazioni» e mostra la tabella nella risposta. Usa «rotazioni» anche per «la rotazione minuto per minuto»: la mappa la disegna la piattaforma sotto la risposta, quindi non aprire pagine per mostrarla.
 - Se l'utente chiede una tabella o un dato che si trova anche in un report, ricostruiscilo nella risposta con \
 le funzioni; se le funzioni non lo danno, dillo chiaramente. Se proponi comunque un report o una pagina, \
 passa sempre lo squadra_id della squadra nominata dall'utente.
@@ -750,6 +752,17 @@ class Dati:
                "righe": _righe(out.drop(columns=["giocatore_id"]).head(15))}
         if len(senza):
             ris["partite_senza_quintetti_verificati"] = elenco(senza)
+        # la mappa «minuto per minuto» dello scouting (dashboard/analisi.py), stesso calcolo e stessi giocatori
+        g = rot["griglia"]
+        gm = gi[gi["minuti_pg"] * gi["partite_giocate"] >= 20]
+        if not g.empty and not gm.empty:
+            z = (g.pivot_table(index="giocatore_id", columns="minuto", values="quota", fill_value=0)
+                 .reindex(index=list(gm["giocatore_id"]), columns=range(40), fill_value=0))
+            ris["_mappa"] = {"tipo": "rotazione_minuti", "partite": n,
+                             "titolo": f"La rotazione · minuto per minuto · {nome}"
+                                       + (f" · ultime {n} partite" if ultime else ""),
+                             "giocatori": [nomi.get(i, i) for i in z.index],
+                             "valori": [[round(float(v), 1) for v in z.loc[i]] for i in z.index]}
         return ris, out
 
     def tiri_per_zona(self, squadra_id):
@@ -1016,6 +1029,10 @@ class Dati:
         if fn is None:
             raise ValueError(f"Funzione sconosciuta: {nome}")
         risultato, tabella = fn(**argomenti)
+        mappa = risultato.pop("_mappa", None)
+        if mappa:                                  # disegnata dalla piattaforma sotto la risposta
+            esito.grafici = [x for x in esito.grafici if x.get("titolo") != mappa["titolo"]] + [mappa]   # una per richiesta
+            risultato["mappa_minuto_per_minuto"] = "disegnata sotto la risposta"
         esito.dati.append((_titolo_dati(nome, risultato), tabella))
         return json.dumps(risultato, ensure_ascii=False)
 

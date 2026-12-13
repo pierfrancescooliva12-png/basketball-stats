@@ -116,6 +116,8 @@ pagina = nav.url_path
 entrata = st.session_state.get("_pagina") != pagina
 st.session_state["_pagina"] = pagina
 esplicita = st.session_state.pop("_scelta", False)
+if entrata:     # arrivati da un pulsante (pagine.imposta): la squadra scelta lì resta quella scelta
+    esplicita = st.session_state.pop("_vai", False) or esplicita
 # utente di un club: il campionato è sempre quello della sua squadra; per demo e admin che
 # seguono una squadra la Home si riapre comunque sul campionato di quella squadra
 club_fisso = bool(utente.get("club")) and not utente.get("demo") and mia_camp is not None

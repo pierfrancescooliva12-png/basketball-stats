@@ -230,6 +230,19 @@ def test_rotazioni_come_nel_report(dati):
         quarti = x["min_q1"] + x["min_q2"] + x["min_q3"] + x["min_q4"]
         assert quarti == pytest.approx(x["minuti_pg"] * x["partite_giocate"] / r["partite_analizzate"], abs=0.1)
     assert esito.dati[-1][0].startswith("Rotazioni · ")
+    # la mappa «minuto per minuto» dello scouting arriva da sola, una per richiesta, senza passare dal modello
+    assert "_mappa" not in r and r["mappa_minuto_per_minuto"]
+    mappe = [g for g in esito.grafici if g["tipo"] == "rotazione_minuti"]
+    assert len(mappe) == 2 and mappe[-1]["partite"] == r["partite_analizzate"]
+    stagione = mappe[0]
+    assert all(len(v) == 40 and all(0 <= x <= 100 for x in v) for v in stagione["valori"])
+    g = ctx.rotazioni["griglia"]
+    g = g[(g["squadra_id"] == sid)]
+    gio = gi[(gi["squadra_id"] == sid) & (gi["minuti_pg"] * gi["partite_giocate"] >= 20)]
+    gio = gio.sort_values("secondi", ascending=False).iloc[0]
+    quota = g[(g["giocatore_id"] == gio["giocatore_id"]) & (g["minuto"] == 0)]["quota"]
+    assert stagione["giocatori"][0] == ctx.nomi_giocatori.get(gio["giocatore_id"])
+    assert stagione["valori"][0][0] == pytest.approx(float(quota.iloc[0]) if len(quota) else 0, abs=0.06)
 
 
 def test_report_e_pagine_dicono_la_squadra(dati):
