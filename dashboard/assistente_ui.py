@@ -369,6 +369,8 @@ def pagina(a: App):
     c1, c2 = st.columns([4, 1], vertical_alignment="center")
     c1.caption(f"Ogni numero viene dai dati di ASSIST; grafici, report e sedute li prepara la piattaforma; tabelle e grafici si scaricano in Excel. "
                f"Domande del club oggi: {usate} su {limite}.")
+    c1.caption("Le risposte sono generate da un sistema di intelligenza artificiale a partire dai dati di ASSIST: "
+               "verifica i numeri importanti sulle pagine e nei report.")
     if vista and c2.button("Nuova conversazione", icon=":material/refresh:", width="stretch"):
         st.session_state[K_MSG], st.session_state[K_VISTA] = [], []
         st.rerun()
