@@ -111,7 +111,7 @@ def _numeri(cx: Cx):
                    "registrati del tutto): partita esclusa da percentuali e metriche avanzate.")
         return
     h, o = tr.loc[cx.casa_id], tr.loc[cx.ospite_id]
-    with st.container(key="rq_numeri"):
+    with st.container(key="rq_numeri_p"), st.container(key="rq_numeri"):
         kpis([
             ("Possessi", f"{h['possessi']:.0f}", "stima per squadra"),
             ("ORtg", f"{h['ortg']:.0f} / {o['ortg']:.0f}", "casa / ospite"),
