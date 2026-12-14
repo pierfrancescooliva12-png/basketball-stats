@@ -10,6 +10,9 @@ def test_password_hash_and_login():
     assert accesso.authenticate(utenti, "Mario ", "segreta")["club"] == "Unieuro Forlì"
     assert accesso.authenticate(utenti, "mario", "x") is None
     assert accesso.authenticate(utenti, "luigi", "segreta") is None
+    # password copiata dall'email con uno spazio o un a capo in più
+    assert accesso.authenticate(utenti, "mario", " segreta \n")["club"] == "Unieuro Forlì"
+    assert accesso.authenticate(utenti, "mario", "segreta x") is None
 
 
 def test_archive_is_isolated_per_club(tmp_path):
