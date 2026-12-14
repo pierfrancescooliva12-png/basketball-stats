@@ -205,9 +205,12 @@ PAGINE = {
     "lavagna_avv": ("Lavagna dell'avversaria", "i giochi dell'avversaria disegnati fase per fase"),
     "anteprima": ("Anteprima e scenari", "probabilità di vittoria della prossima partita, scenari e chiavi"),
     "proiezione": ("Proiezione della classifica", "classifica finale simulata e pronostici"),
-    "giocatori": ("Elenco giocatori", "tutti i giocatori con filtri e statistiche"),
+    "giocatori": ("Giocatori", "tutti i giocatori del campionato con filtri e statistiche"),
     "giocatore": ("Scheda giocatore", "la scheda completa di un giocatore"),
-    "mercato": ("Mercato", "ricerca e confronto di giocatori, osservati"),
+    "mercato": ("Mercato", "fabbisogni della squadra e ricerca di giocatori in tutte le leghe del settore, con il perché "
+                           "di ogni candidato, giocatori simili, osservati"),
+    "confronto": ("Confronto giocatori", "da due a cinque giocatori a confronto: profilo, statistiche avanzate, grafici a "
+                                         "ragnatela, numeri, PDF"),
     "mia": ("La mia squadra", "numeri della propria squadra, aree da migliorare, obiettivi, report post-partita"),
     "sviluppo": ("Sviluppo dei giocatori", "priorità e obiettivi individuali dei propri giocatori"),
     "allenamento": ("Programmi di allenamento", "sedute ed esercizi, programmi salvati, libreria esercizi, PDF"),

@@ -863,9 +863,9 @@ def fabbisogni(a: App, hist: pd.DataFrame):
         st.markdown(
             f'<div class="pill {PRIORITA_CLASSE[s["priorita"]]}" style="margin-top:14px">'
             f'<span class="fb-t">{esc(s["nome"])}</span> · '
-            f'{esc(lingua.traduci("priorità " + s["priorita"].lower()))}<br>'
+            f'{esc(lingua.t("priorità " + s["priorita"].lower()))}<br>'
             f'<span class="note">{esc(s["descrizione"])}</span></div>', unsafe_allow_html=True)
-        pills([lingua.traduci("Perché:") + " " + m for m in s["motivi"]], "", "")
+        pills([lingua.t("Perché:") + " " + m for m in s["motivi"]], "", "")
         b = s["migliore_in_rosa"]
         if b is None:
             note_html("In rosa nessun giocatore corrisponde a questo profilo (con almeno 10' di "

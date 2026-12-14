@@ -139,14 +139,14 @@ def excel(dati: list, grafici: list, domanda: str = "") -> bytes:
 def grafico(spec: dict, key: str | None = None):
     """Disegna un grafico descritto dal modello (già controllato da AS.grafico_valido)."""
     if spec["tipo"] == "rotazione_minuti":               # la mappa dello scouting, preparata da «rotazioni»
-        st.markdown(f"**{lingua.traduci(spec['titolo'])}**")
+        st.markdown(f"**{lingua.t(spec['titolo'])}**")
         note_html("Per ogni giocatore e minuto della partita: in quante partite era in campo "
                   f"(su {spec['partite']} con i quintetti verificati). Le linee separano i quarti.")
         colori = [("0%", "#fffefb"), ("25%", "#cedff5"), ("50%", "#9cc0ec"), ("75%", "#639ce1"), ("100%", BLU)]
         st.markdown('<div class="note">' + " &nbsp; ".join(
             f'<span style="display:inline-block;width:12px;height:12px;background:{c};border:1px solid #e3e0d6;'
             f'vertical-align:-2px;margin-right:4px"></span>{t}' for t, c in colori)
-            + f" &nbsp; {lingua.traduci('delle partite in campo in quel minuto')}</div>", unsafe_allow_html=True)
+            + f" &nbsp; {lingua.t('delle partite in campo in quel minuto')}</div>", unsafe_allow_html=True)
         plot(figura_rotazione(spec["valori"], spec["giocatori"]), max(300, 30 * len(spec["giocatori"]) + 60),
              key=key)
         return
