@@ -70,7 +70,13 @@ def dati_utente(utenti: dict, username: str) -> dict | None:
 def authenticate(utenti: dict, username: str, password: str) -> dict | None:
     """Restituisce i dati dell'utente se le credenziali sono corrette."""
     u = utenti.get((username or "").strip().lower())
-    if not u or not verify_password(password or "", u.get("password_hash", "")):
+    if not u:
+        return None
+    stored = u.get("password_hash", "")
+    # Chi copia la password dall'email spesso si porta dietro uno spazio o un a capo: se la
+    # password esatta non va, si prova senza spazi all'inizio e alla fine.
+    pulita = (password or "").strip()
+    if not (verify_password(password or "", stored) or (pulita != (password or "") and verify_password(pulita, stored))):
         return None
     return dati_utente(utenti, username)
 
