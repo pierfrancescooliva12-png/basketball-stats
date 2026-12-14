@@ -534,8 +534,11 @@ def inject_css():
     [class*="st-key-rq_x_"] button:hover {opacity: 1; background: var(--surface-3) !important;
       color: var(--text) !important;}
     /* un riquadro che non ha niente da mostrare (solo la ✕) non occupa spazio */
-    [class*="st-key-rq_c_"]:not(:has(.sec, .note, .kpis, [data-testid="stDataFrame"], [data-testid="stPlotlyChart"])) {
+    [class*="st-key-rq_c_"]:not(:has(.sec, .note, .kpis, .card, .loc, [data-testid="stDataFrame"],
+      [data-testid="stPlotlyChart"])) {
       display: none;}
+    .card.rq-card {background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0; animation: none;}
+    .card.rq-card::before {display: none;}
     .rq-fisso {font: 500 .76rem var(--sans); color: var(--muted); background: var(--surface-3); display: inline-block;
       border-radius: 999px; padding: 2px 10px; margin: -2px 0 8px;}
     .rq-segue {font: 600 .76rem var(--sans); color: var(--accent); background: var(--accent-soft); display: inline-block;
