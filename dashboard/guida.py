@@ -114,12 +114,18 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "con un tocco e restano in pagina. La ✕ toglie un riquadro."),
     ],
     "sviluppo": [
-        (["sez:Priorità di lavoro"], "Su cosa lavorare con ogni giocatore",
-         "Per ogni giocatore cosa fa bene, cosa fa male e dove il miglioramento vale di più."),
-        (["sez:Le prestazioni che spostano"], "Le prestazioni che contano",
-         "Le cifre individuali che, per questa squadra, hanno spostato di più il risultato."),
         (["btn:Prepara il report sviluppo"], "Report da consegnare",
-         "Un PDF per tutta la rosa, oppure uno per ogni giocatore."),
+         "Un PDF per tutta la rosa, oppure uno per ogni giocatore dalla sua scheda o dalla sua figurina."),
+        (["chiave:rq_filtri"], "I filtri",
+         "Ultime partite, casa o trasferta, vittorie o sconfitte: i giocatori si ricalcolano sulle partite scelte, "
+         "per vedere se stanno migliorando proprio dove ci lavorate. Il confronto resta con il ruolo nel campionato."),
+        (["sez:Priorità di lavoro"], "Su cosa lavorare con ogni giocatore",
+         "La prima area di miglioramento di ognuno, il valore di oggi, l'obiettivo e quanti punti a partita vale."),
+        (["sez:Scheda del giocatore"], "Un giocatore alla volta",
+         "Scegli il giocatore: cosa fa bene, cosa fa male e le aree di miglioramento con l'obiettivo."),
+        (["sez:Aggiungi un riquadro"], "La pagina la componi tu",
+         "Tutte le schede, le prestazioni che spostano il risultato, il confronto con il ruolo, tiro, falli e +/- si "
+         "aggiungono da qui con un tocco e restano in pagina. La ✕ toglie un riquadro."),
     ],
     "allenamento": [
         (["tab:Prepara il programma"], "Dai numeri alla seduta",

@@ -186,7 +186,9 @@ def _eta(nascita) -> int | None:
     except ValueError:
         return None
     oggi = date.today()
-    return oggi.year - d.year - ((oggi.month, oggi.day) < (d.month, d.day))
+    eta = oggi.year - d.year - ((oggi.month, oggi.day) < (d.month, d.day))
+    # date sbagliate alla fonte (anno 0998, 0093…): meglio nessuna età che «1028 anni»
+    return eta if 14 <= eta <= 50 else None
 
 
 def _pct(serie: pd.Series, v) -> float:

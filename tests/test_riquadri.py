@@ -266,3 +266,43 @@ def test_catalogo_della_home():
     with lingua.in_lingua("en"):
         assert lingua.traduci("Locandina della prossima partita") == "Next game poster"
         assert lingua.traduci("In 30 secondi · l'avversaria") == "In 30 seconds · the opponent"
+
+
+def test_catalogo_dello_sviluppo():
+    """Sviluppo dei giocatori: priorità, un giocatore alla volta e le figurine con il PDF; i giocatori seguono i
+    filtri (le schede si ricalcolano sulle partite scelte), le figurine e gli obiettivi restano sulla stagione."""
+    from dashboard import sviluppo_ui as SV
+    chiavi = [r.chiave for r in SV.CATALOGO]
+    assert len(chiavi) == len(set(chiavi))
+    assert [r.chiave for r in SV.CATALOGO if r.base] == ["priorita", "giocatore", "figurine_pdf"]
+    assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in SV.CATALOGO if r.base])] == [6, 6, 6]
+    propri = {r.chiave: r for r in SV.CATALOGO if r.gruppo == SV.SV_G}
+    assert {k for k, r in propri.items() if r.stagione} == {"figurine_pdf", "obiettivi_singoli"}
+    assert not any(r.filtri for r in propri.values())           # le schede arrivano dal contesto filtrato
+    with lingua.in_lingua("en"):
+        for r in SV.CATALOGO:
+            assert lingua.traduci(r.titolo) != r.titolo, r.titolo
+
+
+def test_sviluppo_segue_i_filtri():
+    """Con «Ultime 3» le schede dei giocatori si ricalcolano sulle sole ultime tre partite della squadra."""
+    import os
+
+    from basket import config, db
+    from basket import spaccato as S
+    from basket.contesto import Contesto
+    from dashboard import sviluppo_ui as SV
+    if not os.path.exists(config.DB_PATH):
+        pytest.skip("database non disponibile")
+    ctx = Contesto(db.connect(config.DB_PATH, readonly=True), config.STAGIONE)
+    bs = ctx.bs
+    sid = int(bs.groupby("squadra_id")["partita_id"].nunique().sort_values().index[-1])
+    tutte = SV.SV.squadra(ctx, sid, foto=False)
+    n = S.Campione(3, None, None)
+    mie = bs[bs["squadra_id"] == sid]
+    tieni = set(S.partite_campione(mie, n)["partita_id"])
+    f = Contesto(db.connect(config.DB_PATH, readonly=True), config.STAGIONE, ctx.famiglia,
+                 senza_partite=set(mie["partita_id"]) - tieni, variante="prova")
+    ultime = SV.SV.squadra(f, sid, foto=False)
+    assert tutte and ultime
+    assert max(g["partite"] for g in ultime) <= 3 < max(g["partite"] for g in tutte)
