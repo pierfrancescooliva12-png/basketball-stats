@@ -1,14 +1,34 @@
-"""La mia squadra · sviluppo dei giocatori: cosa fanno bene, cosa fanno male e le aree di
-miglioramento con l'obiettivo, con le foto del sito e il report in PDF."""
+"""La mia squadra · sviluppo dei giocatori, a riquadri (dashboard/riquadri.py): cosa fanno bene, cosa fanno
+male e le aree di miglioramento con l'obiettivo, con le foto del sito e il report in PDF. I filtri in alto
+(ultime partite, casa o trasferta, vittorie o sconfitte) ricalcolano i giocatori sulle partite scelte, per
+vedere se stanno migliorando proprio dove ci si lavora; il confronto resta con il ruolo su tutto il campionato."""
+
+from dataclasses import replace
 
 import pandas as pd
 import streamlit as st
 
-from basket import lingua, sviluppo as SV
+from basket import lingua
+from basket import spaccato as S
+from basket import sviluppo as SV
 from basket.report_pdf import build_sviluppo, slug
 
-from .stato import App, cache_ctx, storico
-from .ui import documento, esc, note_html, section, show
+from . import miglioramento_ui
+from . import riquadri as RQ
+from . import scouting_ui as SC
+from . import spaccato_ui as SU
+from .riquadri import Riquadro
+from .stato import App, cache_ctx, report, storico
+from .ui import COURT_SVG, documento, esc, kpis, note_html, show
+
+PAGINA = "sviluppo"
+SV_G = "Sviluppo"
+SPIEGA = ("Ogni giocatore è confrontato con i giocatori di rotazione del campionato dello stesso ruolo "
+          "(esterni, ali, lunghi). Un'area di miglioramento è una voce in cui è tra i più bassi del ruolo; "
+          "l'obiettivo è il valore normale del ruolo e, quando si può stimare, quanti punti a partita vale "
+          "raggiungerlo. Rimbalzi, assist, recuperi e falli sono a partita con i minuti del giocatore; "
+          "un'azione è un tiro, una coppia di liberi o una palla persa; i punti per tiro sono i punti "
+          "segnati per ogni tiro tentato, liberi compresi. Con poche partite giocate i valori vanno confermati.")
 
 
 @cache_ctx(show_spinner="Analizzo i giocatori…", max_entries=8)
@@ -89,30 +109,58 @@ def _foto(g):
                 f'{esc(ini)}</div>', unsafe_allow_html=True)
 
 
-def render(a: App):
-    sid = a.mia_squadra
-    if sid is None:
-        st.info("Scegli la tua squadra nella Home, oppure una squadra nel filtro in alto "
-                "(con gli accessi per club è impostata automaticamente).")
-        return
-    nome = a.ctx.nomi_squadre.get(sid, str(sid))
-    giocatori = _schede(a.ctx, a.mtime, a.stagione, sid)
-    if not giocatori:
-        st.info("Nessun giocatore con almeno 5 minuti a partita.")
-        return
-    documento(f"pdf_sviluppo_{sid}", "Prepara il report sviluppo dei giocatori (PDF)",
-              "⬇ Scarica il report sviluppo dei giocatori", lambda: _pdf(a.ctx, a.mtime, a.stagione, sid, lg=lingua.attiva()),
-              f"sviluppo_giocatori_{slug(nome)}.pdf", "application/pdf", primario=True)
-    note_html("Ogni giocatore è confrontato con i giocatori di rotazione del campionato dello stesso ruolo "
-              "(esterni, ali, lunghi). Un'area di miglioramento è una voce in cui è tra i più bassi del ruolo; "
-              "l'obiettivo è il valore normale del ruolo e, quando si può stimare, quanti punti a partita vale "
-              "raggiungerlo. Rimbalzi, assist, recuperi e falli sono a partita con i minuti del giocatore; "
-              "un'azione è un tiro, una coppia di liberi o una palla persa; i punti per tiro sono i punti "
-              "segnati per ogni tiro tentato, liberi compresi. Con poche partite giocate i valori vanno confermati.")
+def _giocatori(cx) -> list[dict]:
+    """Le schede di sviluppo della squadra sul contesto del riquadro (filtrato o stagione intera)."""
+    return _schede(cx.a.ctx, cx.a.mtime, cx.a.stagione, cx.sq)
 
-    section("Priorità di lavoro", "la prima area di miglioramento di ogni giocatore", key=None)
+
+def _ha_giocatori(cx) -> bool:
+    return bool(_giocatori(cx))
+
+
+def _scheda(cx, g: dict, dove: str):
+    """La scheda di un giocatore: foto, numeri, andamento, cosa fa bene e male, aree di miglioramento.
+    Il PDF individuale è sempre sulla stagione intera (è il report da consegnare al giocatore)."""
+    with st.container(border=True):
+        c0, c1 = st.columns([1, 6])
+        with c0:
+            _foto(g)
+            crea, file = _report(cx.stagione, cx.sq)(g["giocatore_id"])
+            st.download_button("⬇ PDF", crea, file_name=file, mime="application/pdf", on_click="ignore",
+                               key=f"svdl_{dove}_{g['giocatore_id']}",
+                               help="Report individuale da inoltrare al giocatore (tutta la stagione)")
+        with c1:
+            meta = [x for x in (f"#{g['maglia']}" if g.get("maglia") else None, g.get("ruolo"),
+                                f"{g['altezza']} cm" if g.get("altezza") else None,
+                                f"{g['eta']} anni" if g.get("eta") else None, f"{g['partite']} partite") if x]
+            numeri = " · ".join(f"<b>{v}</b> {k.lower()}" for k, v in g["numeri"])
+            an = g.get("andamento")
+            trend = ""
+            if an:
+                (pu, pm) = an["punti"]
+                trend = (f"<br>Ultime {an['ultime']} partite: {pu:.1f} punti (stagione {pm:.1f}) · "
+                         f"<b>{an['tendenza']}</b>").replace(".", ",")
+            st.markdown(f'<div style="font-size:1.25rem;font-weight:700">{esc(g["nome"])}</div>'
+                        f'<div style="opacity:.7;font-size:.85rem">{esc(" · ".join(map(str, meta)))}</div>'
+                        f'<div style="margin-top:6px">{numeri}</div>'
+                        f'<div style="opacity:.7;font-size:.85rem">{esc(g["tiro"])}{trend}</div>',
+                        unsafe_allow_html=True)
+        b1, b2, b3 = st.columns(3)
+        b1.markdown('<div style="font-weight:700;color:#2a78d6;margin-bottom:4px">COSA FA BENE</div>'
+                    + _lista(g["forza"], "+", "#2a78d6", "—"), unsafe_allow_html=True)
+        b2.markdown('<div style="font-weight:700;color:#d95926;margin-bottom:4px">COSA FA MALE</div>'
+                    + _lista(g["deboli"], "−", "#d95926", "Nessun difetto evidente rispetto al campionato."),
+                    unsafe_allow_html=True)
+        b3.markdown('<div style="font-weight:700;margin-bottom:4px">AREE DI MIGLIORAMENTO</div>'
+                    + _aree(g["aree"]), unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ riquadri
+
+def _priorita(cx):
+    RQ.titolo("Priorità di lavoro", "la prima area di miglioramento di ogni giocatore")
     righe = []
-    for g in giocatori:
+    for g in _giocatori(cx):
         x = g["aree"][0] if g["aree"] else None
         righe.append({"Giocatore": g["nome"], "Min": g["numeri"][0][1],
                       "Priorità": x["voce"] if x else "–",
@@ -121,50 +169,140 @@ def render(a: App):
                       if x and pd.notna(x["punti_pg"]) else "–",
                       "Altre aree": len(g["aree"]) - 1 if x else 0})
     show(pd.DataFrame(righe), voci=[])
+    note_html(SPIEGA)
 
+
+def _un_giocatore(cx):
+    RQ.titolo("Scheda del giocatore", "cosa fa bene, cosa fa male, dove migliorare")
+    giocatori = _giocatori(cx)
+    nomi = [g["nome"] for g in giocatori]
+    if st.session_state.get("sviluppo_giocatore") not in nomi:
+        st.session_state["sviluppo_giocatore"] = nomi[0]
+    scelta = st.selectbox("Giocatore", nomi, key="sviluppo_giocatore")
+    g = next(x for x in giocatori if x["nome"] == scelta)
+    _scheda(cx, g, "uno")
+
+
+def _tutte(cx):
+    RQ.titolo("Tutte le schede", "tutta la rotazione, dal giocatore con più minuti")
+    for g in _giocatori(cx):
+        _scheda(cx, g, "tutte")
+
+
+def _figurine(cx):
     from . import figurine_ui
     from .stato import tema_squadra
-    figurine_ui.render(a, sid, "La rosa in figurine", "clic su un giocatore: il suo report PDF da inoltrare",
-                       a.tema or tema_squadra(sid, nome), pdf=_report(a, sid))
+    nome = cx.a.ctx.nomi_squadre.get(cx.sq, str(cx.sq))
+    figurine_ui.render(cx.a, cx.sq, "La rosa in figurine", "clic su un giocatore: il suo report PDF da inoltrare",
+                       cx.a.tema or tema_squadra(cx.sq, nome), pdf=_report(cx.a, cx.sq))
 
+
+def _obiettivi(cx):
     from .schede import obiettivi_singoli
-    obiettivi_singoli(a, sid, avversaria=False)
+    obiettivi_singoli(cx.a, cx.sq, avversaria=False)
 
-    section("I giocatori", "cosa fanno bene, cosa fanno male, dove migliorare", key=None)
-    report = _report(a, sid)
-    nomi = ["Tutti"] + [g["nome"] for g in giocatori]
-    scelta = st.selectbox("Giocatore", nomi, key="sviluppo_giocatore")
-    for g in giocatori:
-        if scelta != "Tutti" and g["nome"] != scelta:
-            continue
-        with st.container(border=True):
-            c0, c1 = st.columns([1, 6])
-            with c0:
-                _foto(g)
-                crea, file = report(g["giocatore_id"])
-                st.download_button("⬇ PDF", crea, file_name=file, mime="application/pdf", on_click="ignore",
-                                   key=f"svdl_{g['giocatore_id']}", help="Report individuale da inoltrare al giocatore")
-            with c1:
-                meta = [x for x in (f"#{g['maglia']}" if g.get("maglia") else None, g.get("ruolo"),
-                                    f"{g['altezza']} cm" if g.get("altezza") else None,
-                                    f"{g['eta']} anni" if g.get("eta") else None, f"{g['partite']} partite") if x]
-                numeri = " · ".join(f"<b>{v}</b> {k.lower()}" for k, v in g["numeri"])
-                an = g.get("andamento")
-                trend = ""
-                if an:
-                    (pu, pm) = an["punti"]
-                    trend = (f"<br>Ultime {an['ultime']} partite: {pu:.1f} punti (stagione {pm:.1f}) · "
-                             f"<b>{an['tendenza']}</b>").replace(".", ",")
-                st.markdown(f'<div style="font-size:1.25rem;font-weight:700">{esc(g["nome"])}</div>'
-                            f'<div style="opacity:.7;font-size:.85rem">{esc(" · ".join(map(str, meta)))}</div>'
-                            f'<div style="margin-top:6px">{numeri}</div>'
-                            f'<div style="opacity:.7;font-size:.85rem">{esc(g["tiro"])}{trend}</div>',
-                            unsafe_allow_html=True)
-            b1, b2, b3 = st.columns(3)
-            b1.markdown('<div style="font-weight:700;color:#2a78d6;margin-bottom:4px">COSA FA BENE</div>'
-                        + _lista(g["forza"], "+", "#2a78d6", "—"), unsafe_allow_html=True)
-            b2.markdown('<div style="font-weight:700;color:#d95926;margin-bottom:4px">COSA FA MALE</div>'
-                        + _lista(g["deboli"], "−", "#d95926", "Nessun difetto evidente rispetto al campionato."),
-                        unsafe_allow_html=True)
-            b3.markdown('<div style="font-weight:700;margin-bottom:4px">AREE DI MIGLIORAMENTO</div>'
-                        + _aree(g["aree"]), unsafe_allow_html=True)
+
+_DA_SCOUTING = ("ruolo", "andamento", "tutti_giocatori", "on_off", "tiro_giocatori", "falli", "mappa_tiro")
+_scouting = {r.chiave: r for r in SC.CATALOGO}
+
+CATALOGO: list[Riquadro] = [
+    # vista essenziale
+    Riquadro("priorita", "Priorità di lavoro", _priorita, 6, SV_G, base=True, serve=_ha_giocatori),
+    Riquadro("giocatore", "Scheda del giocatore", _un_giocatore, 6, SV_G, base=True, serve=_ha_giocatori),
+    Riquadro("figurine_pdf", "La rosa in figurine", _figurine, 6, SV_G, base=True, stagione=True),
+    # da aggiungere
+    Riquadro("schede", "Tutte le schede", _tutte, 6, SV_G, serve=_ha_giocatori),
+    Riquadro("obiettivi_singoli", "Le prestazioni che spostano il risultato", _obiettivi, 6, SV_G, stagione=True),
+    Riquadro("dettagli", "Dettagli individuali", lambda cx: miglioramento_ui.dettagli(cx.a, cx.sq), 6, SV_G),
+    *[replace(_scouting[k], base=False) for k in _DA_SCOUTING],
+]
+
+
+def _tendenza(ora: float, prima: float) -> str:
+    """Stessa soglia di basket.sviluppo.andamento: almeno 2 punti e il 20% della media."""
+    d = ora - prima
+    return "in crescita" if d >= max(2, 0.2 * prima) else "in calo" if d <= -max(2, 0.2 * prima) else "stabile"
+
+
+def _numeri(cx, giocatori: list[dict], filtrato=None):
+    """I numeri chiave della rosa sul campione dei filtri. Senza filtri «in crescita» e «in calo» guardano le
+    ultime partite contro la stagione; con i filtri, i punti nelle partite scelte contro la stagione intera."""
+    aree = sum(len(g["aree"]) for g in giocatori)
+    punti = sum(g["aree"][0]["punti_pg"] for g in giocatori
+                if g["aree"] and pd.notna(g["aree"][0]["punti_pg"]))
+    if filtrato is None:
+        tend = [(g.get("andamento") or {}).get("tendenza") for g in giocatori]
+        ultime = next(((g.get("andamento") or {}).get("ultime") for g in giocatori if g.get("andamento")), 3)
+        nota = f"ultime {ultime} partite"
+    else:
+        sq = cx.a.ctx.bg[cx.a.ctx.bg["squadra_id"] == cx.sq].groupby("giocatore_id")["punti"].mean()
+        fl = filtrato.a.ctx.bg[filtrato.a.ctx.bg["squadra_id"] == cx.sq].groupby("giocatore_id")["punti"].mean()
+        tend = [_tendenza(fl[g["giocatore_id"]], sq[g["giocatore_id"]]) for g in giocatori
+                if g["giocatore_id"] in fl.index and g["giocatore_id"] in sq.index]
+        nota = "rispetto alla stagione"
+    with st.container(key="rq_numeri"):
+        kpis([("Giocatori in rotazione", str(len(giocatori)), S.etichetta(cx.n)),
+              ("Aree di miglioramento", str(aree), "sotto il livello del ruolo"),
+              ("Punti in gioco", f"{punti:.1f}".replace(".", ","), "a partita, sulle priorità"),
+              ("In crescita", str(tend.count("in crescita")), f"punti, {nota}"),
+              ("In calo", str(tend.count("in calo")), f"punti, {nota}")])
+
+
+def _testata(a: App, cx, nome: str):
+    sx, dx = st.columns([3, 2], vertical_alignment="bottom")
+    with sx:
+        st.markdown(
+            f'<div class="hero rq-hero">{COURT_SVG}<div class="eyebrow">Sviluppo dei giocatori · '
+            f'{esc(cx.r.campionato)}</div><div class="title">{esc(nome)}</div><div class="meta">Ogni giocatore '
+            f'confrontato con il suo ruolo nel campionato</div></div>', unsafe_allow_html=True)
+    with dx:
+        with st.container(key="rq_azioni", horizontal=True, horizontal_alignment="right"):
+            documento(f"pdf_sviluppo_{cx.sq}", "Prepara il report sviluppo dei giocatori (PDF)",
+                      "⬇ Scarica il report sviluppo dei giocatori",
+                      lambda: _pdf(a.ctx, a.mtime, a.stagione, cx.sq, lg=lingua.attiva()),
+                      f"sviluppo_giocatori_{slug(nome)}.pdf", "application/pdf", primario=True,
+                      aiuto="Tutta la rosa in un documento, sulla stagione intera: cosa fa bene, cosa fa male e "
+                            "le aree di miglioramento di ogni giocatore.")
+            RQ.personalizza(a, PAGINA, CATALOGO, cx)
+
+
+def _cx_filtrato(a: App, sid: int, n):
+    cx = SC.cx_filtrato(a, sid, n)
+    cx.stagione = a
+    return cx
+
+
+def render(a: App):
+    sid = a.mia_squadra
+    if sid is None:
+        st.info("Scegli la tua squadra nella Home, oppure una squadra nel filtro in alto "
+                "(con gli accessi per club è impostata automaticamente).")
+        return
+    nome = a.ctx.nomi_squadre.get(sid, str(sid))
+    if not _schede(a.ctx, a.mtime, a.stagione, sid):
+        st.info("Nessun giocatore con almeno 5 minuti a partita.")
+        return
+    r = report(a.mtime, a.stagione, sid, a.ctx.famiglia if a.ctx.aggiunta else None)
+    pf = a.profile[a.profile["squadra_id"] == sid].iloc[0]
+    mie = a.ctx.bs[a.ctx.bs["squadra_id"] == sid]
+    testata = st.container()
+    n = RQ.filtri(PAGINA, conta=lambda c: len(S.partite_campione(mie, c)), aiuto=SU.SPIEGA)
+    cx = SC.Cx(a, sid, r, pf, n)
+    cx.stagione = a
+    with testata:
+        _testata(a, cx, nome)
+    vuoto = cx.partite.empty
+    memo = []
+
+    def filtrato():
+        if not memo:
+            memo.append(_cx_filtrato(a, sid, n))
+        return memo[0]
+    if vuoto:
+        note_html("Nessuna partita con questi filtri: allargali o azzerali per vedere i numeri.")
+    else:
+        if S.tutte(n):
+            _numeri(cx, _giocatori(cx))
+        else:
+            _numeri(cx, _giocatori(filtrato()), filtrato())
+    RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto, filtrato=filtrato)
