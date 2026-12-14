@@ -183,7 +183,7 @@ VOCI_ROTAZIONI = {
     "partite_giocate": "partite giocate", "minuti_pg": "minuti a partita", "quota_titolare": "% da titolare",
     "minuto_ingresso": "entra al minuto (dalla panchina)", "quota_finale": "% in campo negli ultimi 5'",
     "min_q1": "minuti nel 1° quarto", "min_q2": "minuti nel 2° quarto", "min_q3": "minuti nel 3° quarto",
-    "min_q4": "minuti nel 4° quarto"}
+    "min_q4": "minuti nel 4° quarto", "min_suppl": "minuti nei supplementari"}
 
 VOCI_INSIEME = {
     "combinazione": "chi è in campo", "minuti": "minuti", "partite": "partite", "possessi": "possessi",
@@ -734,6 +734,12 @@ class Dati:
         for q in range(4):                                   # minuti medi nel quarto, sulle partite analizzate
             out[f"min_q{q + 1}"] = (quarti[q].reindex(gi["giocatore_id"]).fillna(0).to_numpy() / 60 / n
                                     if q in quarti else 0.0)
+        oltre = st.assign(sec=(st["fine"] - st["inizio"].clip(lower=X.FINE_REGOLAMENTARE)).clip(lower=0))
+        oltre = oltre[oltre["sec"] > 0]                      # i supplementari, solo se ce ne sono stati
+        if not oltre.empty:
+            sec = (oltre.assign(giocatore_id=oltre["quintetto"].str.split(",")).explode("giocatore_id")
+                   .groupby("giocatore_id")["sec"].sum())
+            out["min_suppl"] = sec.reindex(gi["giocatore_id"]).fillna(0).to_numpy() / 60 / n
         out = out.reset_index(drop=True)
         s = rot["squadre"].iloc[0]
 
@@ -748,7 +754,7 @@ class Dati:
                "legenda": "quota_titolare e quota_finale in % delle partite analizzate; minuto_ingresso = minuto "
                           "mediano del primo ingresso quando parte dalla panchina (vuoto = sempre titolare); "
                           "giocatori_in_rotazione = con almeno 5 minuti, media a partita; min_q1…min_q4 = minuti "
-                          "medi nel quarto; primo cambio = mediana",
+                          "medi nel quarto (min_suppl = nei supplementari, solo se ce ne sono stati); primo cambio = mediana",
                "righe": _righe(out.drop(columns=["giocatore_id"]).head(15))}
         if len(senza):
             ris["partite_senza_quintetti_verificati"] = elenco(senza)

@@ -227,9 +227,17 @@ def test_rotazioni_come_nel_report(dati):
     assert 1 <= r["partite_analizzate"] <= 5
     assert r["partite_analizzate"] + len(r.get("partite_senza_quintetti_verificati", [])) <= 5
     for x in r["righe"][:5]:              # i minuti nei quarti tornano con i minuti a partita
-        quarti = x["min_q1"] + x["min_q2"] + x["min_q3"] + x["min_q4"]
+        quarti = x["min_q1"] + x["min_q2"] + x["min_q3"] + x["min_q4"] + x.get("min_suppl", 0)
         assert quarti == pytest.approx(x["minuti_pg"] * x["partite_giocate"] / r["partite_analizzate"], abs=0.1)
     assert esito.dati[-1][0].startswith("Rotazioni · ")
+    # una partita finita ai supplementari: quei minuti hanno la loro colonna e il conto torna lo stesso
+    lunghe = ctx.stints[(ctx.stints["campionato_id"] == dati.camp) & (ctx.stints["fine"] > 2400)]
+    if not lunghe.empty:
+        t = json.loads(dati.esegui("rotazioni", {"squadra_id": int(lunghe["squadra_id"].iloc[0])}, AS.Esito()))
+        assert any(x.get("min_suppl", 0) > 0 for x in t["righe"])
+        for x in t["righe"][:5]:
+            somma = x["min_q1"] + x["min_q2"] + x["min_q3"] + x["min_q4"] + x.get("min_suppl", 0)
+            assert somma == pytest.approx(x["minuti_pg"] * x["partite_giocate"] / t["partite_analizzate"], abs=0.1)
     # la mappa «minuto per minuto» dello scouting arriva da sola, una per richiesta, senza passare dal modello
     assert "_mappa" not in r and r["mappa_minuto_per_minuto"]
     mappe = [g for g in esito.grafici if g["tipo"] == "rotazione_minuti"]
