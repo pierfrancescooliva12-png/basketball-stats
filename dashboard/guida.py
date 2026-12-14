@@ -87,17 +87,32 @@ TOUR: dict[str, list[tuple[list[str], str, str]]] = {
          "Punti per 100 possessi rispetto a una squadra media, con la forbice: è il valore usato nelle simulazioni."),
     ],
     "mercato": [
-        (["sez:Ricerca"], "Cerca con i filtri",
-         "Categoria, ruolo stimato, età, minuti, efficienza: l'elenco cambia mentre scegli i filtri."),
-        (["sez:Confronto giocatori"], "Due giocatori a confronto",
-         "Verdetto in parole, profilo in percentili per ruolo e numeri alla pari tra A2 e B Nazionale. Il PDF è una "
-         "pagina per il direttore sportivo."),
-        (["sez:Dalla B all'A2"], "Salire di categoria",
-         "Le statistiche che un giocatore di B Nazionale avrebbe, secondo i numeri, giocando in A2."),
+        (["chiave:mk_filtri"], "I filtri della pagina",
+         "Leghe, ruolo, età, altezza, minuti, partite e nazionalità valgono per tutta la pagina. Le leghe sono tutte "
+         "quelle del vostro settore (maschile o femminile) presenti sulla piattaforma: lasciale vuote per cercare ovunque."),
+        (["sez:Fabbisogni della squadra"], "Cosa manca alla squadra",
+         "Le carenze della vostra squadra rispetto al campionato e, per ognuna, i giocatori più adatti con il perché: "
+         "le voci del profilo con il valore e la posizione nel loro campionato."),
+        (["sez:Ricerca giocatori"], "Cerca e confronta",
+         "L'elenco dei giocatori con i filtri scelti. Scegline due o più e premi «Confronta i giocatori scelti», "
+         "oppure aggiungili agli osservati."),
         (["sez:Giocatori simili"], "Giocatori simili",
-         "Parti da un giocatore che conosci: ASSIST trova chi ha un profilo statistico vicino."),
-        (["sez:Osservati del club", "btn:Aggiungi agli osservati"], "Le vostre liste",
-         "Con «☆ Aggiungi agli osservati» costruisci liste condivise con il vostro staff."),
+         "Parti da un giocatore che conosci: ASSIST trova chi ha un profilo statistico vicino, in tutte le leghe."),
+        (["sez:Aggiungi un riquadro"], "Altri riquadri",
+         "Giovani da seguire, chi è cresciuto rispetto alla stagione scorsa e, per A2 e B Nazionale, come cambierebbero "
+         "i numeri salendo di categoria."),
+    ],
+    "confronto": [
+        (["chiave:mk_filtri"], "Scegli i giocatori",
+         "Da due a cinque giocatori, anche di leghe o stagioni diverse: scrivi un nome per cercare."),
+        (["sez:In sintesi"], "Il verdetto in parole",
+         "Chi è migliore in cosa e per quale ruolo è più adatto ognuno."),
+        (["sez:Profilo a sei dimensioni"], "Le ragnatele",
+         "Il profilo in sei dimensioni e le statistiche avanzate, in percentili tra i giocatori dello stesso ruolo "
+         "nella sua lega: più la forma è ampia, meglio rende."),
+        (["sez:I numeri"], "I numeri affiancati",
+         "A partita e per 40 minuti, con la colonna «Migliore». Con due giocatori c'è anche il PDF per il direttore "
+         "sportivo."),
     ],
     "mia": [
         (["btn:Prepara il PDF completo"], "Tutta la squadra in un PDF",
@@ -207,7 +222,8 @@ TOUR["video_ir"] = [
      "ferma il video per disegnare."),
 ]
 NOMI = {"assistente": "Chiedi ad ASSIST", "scouting_ir": "Scouting avversarie", "video_ir": "Lavagna sul video", "home": "Home", "scouting": "Scouting", "lavagna_avv": "Lavagna dell'avversaria", "anteprima": "Anteprima",
-        "proiezione": "Proiezione della classifica", "mercato": "Mercato", "mia": "La mia squadra",
+        "proiezione": "Proiezione della classifica", "mercato": "Mercato", "confronto": "Confronto giocatori",
+        "mia": "La mia squadra",
         "sviluppo": "Sviluppo dei giocatori", "allenamento": "Programmi di allenamento", "live": "Live",
         "lavagna": "Lavagna dei giochi", "video": "Lavagna sul video", "partite": "Partite"}
 

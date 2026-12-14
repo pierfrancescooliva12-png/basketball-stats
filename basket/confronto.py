@@ -430,3 +430,73 @@ def frase_adattamento(fit: pd.DataFrame, chiavi: list, nomi: list[str]) -> str |
                 f"{lingua.traduci(r['motivo'])}) {chi} is the better fit ({_n(v)} out of 100).")
     return (f"Per il bisogno principale della vostra squadra ({r['bisogno'].lower()}: "
             f"{r['motivo']}) è più adatto {chi} ({_n(v)} su 100).")
+
+
+# ------------------------------------------------------------------ più di due giocatori
+
+# statistiche avanzate della seconda «ragnatela»: (colonna, etichetta, True se più alto è meglio)
+AVANZATE = [("ts_pct", "TS%", True), ("usg_pct", "USG%", True), ("ast_pct", "AST%", True),
+            ("tov_pct", "Palle perse %", False), ("orb_pct", "OREB%", True), ("drb_pct", "DREB%", True),
+            ("stl_pct", "STL%", True), ("blk_pct", "BLK%", True), ("ft_rate", "Liberi / tiri", True),
+            ("t3a_rate", "% tiri da 3", True)]
+
+
+def percentili_avanzati(hist: pd.DataFrame, s: dict) -> dict:
+    """Percentile (0-100) di ogni statistica avanzata (AVANZATE) tra i giocatori dello stesso ruolo
+    della categoria con cui è misurato il giocatore (la stessa delle sei dimensioni)."""
+    r = s["riga"]
+    pool = _pool(_linee(hist, r["stagione"]), s["scala"], s["ruolo"])
+    out = {}
+    for col, _, alto in AVANZATE:
+        if col in pool and pool[col].notna().sum() >= 5 and pd.notna(r.get(col)):
+            out[col] = _percentile(pool[col], r[col], alto)
+        else:
+            out[col] = np.nan
+    return out
+
+
+def scala_comune(hist: pd.DataFrame, chiavi: list[tuple[str, str]]) -> str | None:
+    """«A2» se nel confronto ci sono solo giocatori di A2 e di B Nazionale, di entrambe: i numeri di
+    B si riportano alla scala dell'A2. Con altre leghe ognuno resta misurato nella sua."""
+    cats = set()
+    for g, st in chiavi:
+        c = hist.loc[(hist["giocatore_id"] == g) & (hist["stagione"] == st), "categoria"]
+        if not c.empty:
+            cats.add(c.iloc[0])
+    return "A2" if cats == {"A2", "B Nazionale"} else None
+
+
+def sintesi(schede: list[dict], nomi: list[str]) -> list[str]:
+    """Con tre o più giocatori: chi è il migliore in ogni dimensione e il punto forte di ognuno."""
+    out = []
+    dims = [d for d in DIMENSIONI if d != "Impatto"]
+    migliori = []
+    for d in dims + ["Impatto"]:
+        vals = [(s["dimensioni"].get(d), n) for s, n in zip(schede, nomi) if pd.notna(s["dimensioni"].get(d))]
+        if len(vals) >= 2:
+            v, n = max(vals)
+            secondo = sorted(vals, reverse=True)[1][0]
+            if v - secondo >= 8:
+                migliori.append((d, n, v))
+    if lingua.inglese():
+        if migliori:
+            out.append("Best in each area: " + "; ".join(
+                f"{DIMENSIONI_EN[d]} {n} ({_n(v)})" for d, n, v in migliori) + ".")
+        for s, n in zip(schede, nomi):
+            dd = {k: v for k, v in s["dimensioni"].items() if pd.notna(v) and k != "Impatto"}
+            if dd:
+                top = max(dd, key=dd.get)
+                if dd[top] >= 60:
+                    out.append(f"{n}: strongest in {DIMENSIONI_EN[top]} ({_n(dd[top])}), suits the role of "
+                               f"{RUOLO_DIMENSIONE_EN[top]}.")
+        return out
+    if migliori:
+        out.append("Il migliore in ogni area: " + "; ".join(f"{d.lower()} {n} ({_n(v)})" for d, n, v in migliori)
+                   + ".")
+    for s, n in zip(schede, nomi):
+        dd = {k: v for k, v in s["dimensioni"].items() if pd.notna(v) and k != "Impatto"}
+        if dd:
+            top = max(dd, key=dd.get)
+            if dd[top] >= 60:
+                out.append(f"{n}: punto forte {top.lower()} ({_n(dd[top])}), adatto come {RUOLO_DIMENSIONE[top]}.")
+    return out

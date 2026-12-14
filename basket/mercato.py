@@ -25,6 +25,8 @@ def load_bio(conn) -> pd.DataFrame:
     oggi = date.today()
     nascita = pd.to_datetime(bio["data_nascita"], errors="coerce")
     bio["eta"] = ((pd.Timestamp(oggi) - nascita).dt.days / 365.25).round(1)
+    # date sbagliate alla fonte (anno 0998, 0093…): meglio nessuna età che «1029 anni»
+    bio.loc[~bio["eta"].between(14, 50), "eta"] = np.nan
     bio["italiano"] = bio["nazionalita"].eq("ITA")
     return bio
 
@@ -239,7 +241,7 @@ def team_needs(profile: pd.DataFrame, squadra_id: int) -> pd.DataFrame:
             r = int(rank[profile["squadra_id"] == squadra_id].iloc[0])
             gravita.append((r - 1) / max(1, n - 1))
             fmt = ".2f" if col == "ft_rate" else ".1f"
-            motivi.append(f"{lingua.traduci(ETICHETTE.get(col, col))} {me[col]:{fmt}} ({r}° su {n}, media "
+            motivi.append(f"{lingua.t(ETICHETTE.get(col, col))} {me[col]:{fmt}} ({r}° su {n}, media "
                           f"{profile[col].mean():{fmt}})")
         if gravita:
             g = float(np.mean(gravita))
@@ -292,21 +294,62 @@ def fit_scores(lines: pd.DataFrame, tipo: str, min_minuti: float = 10.0) -> pd.D
     score = pd.Series(0.0, index=pool.index)
     for col, alto, peso in a["profilo"]:
         pct = pool.groupby(["stagione", "categoria"])[col].rank(pct=True, ascending=alto)
+        pool[f"pct_{col}"] = (100 * pct).round(0)        # per spiegare l'adattamento (perche())
         score += peso * pct.fillna(0.5)
     pool["adattamento"] = (100 * score).round(0)
     return pool.sort_values("adattamento", ascending=False)
 
 
+def perche(riga, tipo: str) -> str:
+    """Perché un giocatore è compatibile con un tipo: le voci del profilo, dalla più pesante, con il
+    valore e il percentile nel suo campionato (es. «% da 3 41.2 (93° in BBL)»)."""
+    a = ARCHETIPI[tipo]
+    voci = []
+    for col, alto, peso in a["profilo"]:
+        p, v = riga.get(f"pct_{col}"), riga.get(col)
+        if p is None or pd.isna(p) or v is None or pd.isna(v):
+            continue
+        voci.append((peso * p, col, v, p))
+    voci.sort(reverse=True)
+    lega = riga.get("categoria", "")
+    fmt = {"ft_rate": ".2f", "ast_ratio": ".1f"}
+    parti = [f"{lingua.t(ETICHETTE.get(c, c))} {v:{fmt.get(c, '.1f')}} "
+             + (f"({p:.0f}° percentile, {lega})" if lega else f"({p:.0f}° percentile)")
+             for _, c, v, p in voci]
+    return " · ".join(parti)
+
+
+def giovani(lines: pd.DataFrame, stagione: str, eta_max: float = 23, min_minuti: float = 15) -> pd.DataFrame:
+    """Giovani da seguire in tutte le leghe: minuti importanti e rendimento alto rispetto al proprio
+    campionato (percentili nella lega, così una lega più forte non schiaccia le altre)."""
+    g = lines[(lines["stagione"] == stagione) & (lines["minuti_pg"] >= min_minuti)].copy()
+    if g.empty or "eta" not in g:
+        return g.iloc[0:0]
+    grp = g.groupby("categoria")
+    g["indice"] = (grp["game_score_p40"].rank(pct=True) * 50 + grp["ts_pct"].rank(pct=True) * 25
+                   + grp["usg_pct"].rank(pct=True) * 25).round(0)
+    g = g[g["eta"].notna() & (g["eta"] <= eta_max)]
+    return g.sort_values("indice", ascending=False)
+
+
 def suggestions(lines: pd.DataFrame, profile: pd.DataFrame, squadra_id: int, stagione: str,
                 categorie=("A2", "B Nazionale"), eta_max: float | None = None,
-                solo_ita: bool = False, n: int = 6, max_bisogni: int = 4) -> list[dict]:
+                solo_ita: bool = False, n: int = 6, max_bisogni: int = 4, filtro=None) -> list[dict]:
     """Per le principali carenze della squadra: tipo di giocatore, motivazione, migliore in rosa
-    per quel profilo e candidati di altre squadre con l'adattamento più alto."""
+    per quel profilo e candidati di altre squadre con l'adattamento più alto (con il perché).
+    ``categorie``: le leghe dei candidati (None = tutte quelle in ``lines``); ``filtro(df) -> df``:
+    altri filtri sui candidati (quelli della pagina Mercato). L'adattamento si calcola sempre su
+    tutta la lega, così i percentili non cambiano con i filtri."""
     needs = team_needs(profile, squadra_id)
     top = needs[needs["gravita"] >= SOGLIA_BISOGNO].head(max_bisogni)
     if top.empty:
         top = needs.head(2)
     season = lines[lines["stagione"] == stagione]
+    # mai giocatrici per una squadra maschile (e viceversa), anche senza filtro sulle leghe
+    camp = profile.loc[profile["squadra_id"] == squadra_id, "campionato_id"]
+    if len(camp) and "categoria" in season:
+        settore = CATEGORIE_F if config.categoria(camp.iloc[0]) in CATEGORIE_F else CATEGORIE_M
+        season = season[season["categoria"].isin(settore)]
     out = []
     for need in top.to_dict("records"):
         fit = fit_scores(season, need["tipo"])
@@ -314,13 +357,18 @@ def suggestions(lines: pd.DataFrame, profile: pd.DataFrame, squadra_id: int, sta
         interni = fit[fit["squadra_id"] == squadra_id]
         best_in = interni.iloc[0] if not interni.empty else None
         cand = fit[fit["squadra_id"] != squadra_id]
-        cand = cand[cand["categoria"].isin(categorie)]
+        if categorie is not None:
+            cand = cand[cand["categoria"].isin(categorie)]
+        if filtro is not None:
+            cand = filtro(cand)
         if eta_max:
             cand = cand[cand["eta"].isna() | (cand["eta"] <= eta_max)]
         if solo_ita:
             cand = cand[cand["italiano"].fillna(False)]
         if best_in is not None:
             cand = cand[cand["adattamento"] > best_in["adattamento"]]
-        out.append({**need, "migliore_in_rosa": best_in, "candidati": cand.head(n),
+        cand = cand.head(n).copy()
+        cand["perche"] = [perche(r, need["tipo"]) for _, r in cand.iterrows()]
+        out.append({**need, "migliore_in_rosa": best_in, "candidati": cand,
                     "mostra": ARCHETIPI[need["tipo"]]["mostra"]})
     return out

@@ -28,7 +28,7 @@ AVVERSARIA = {"scouting", "lavagna-avversaria"}
 SOLO_ADMIN = {"anteprima", "proiezione"}
 # lega a conference (NCAA) aperta per intero, «Tutte»: le pagine che restano su tutta la lega (dai
 # tabellini). Le altre lavorano sulla cronaca: scelta una squadra, si aprono sulla sua conference
-NAZIONALI = {"", "home", "chiedi", "guida", "giocatori", "mercato", "classifica", "squadre", "partite",
+NAZIONALI = {"", "home", "chiedi", "guida", "giocatori", "mercato", "confronto", "classifica", "squadre", "partite",
              "amministrazione"}
 # pagine su un campionato intero con le previsioni: con «Tutte» passano a una conference
 SOLO_CONFERENCE = {"anteprima", "proiezione"}
@@ -198,8 +198,13 @@ def p_giocatore():
 
 
 def p_mercato():
-    titolo_pagina("Mercato", "fabbisogni, ricerca, dalla B all'A2, giocatori simili")
-    nuove.render_mercato(APP)
+    from . import mercato_ui
+    mercato_ui.render_mercato(APP)
+
+
+def p_confronto():
+    from . import mercato_ui
+    mercato_ui.render_confronto(APP)
 
 
 def p_mia():
@@ -280,8 +285,9 @@ def _con_guida(fn, chiave):
 
 
 def mappa(admin: bool = False, club: bool = False) -> dict:
-    def P(fn, titolo, url, chiave, default=False, icona=None):
-        pg = st.Page(_con_guida(fn, chiave), title=titolo, url_path=url, default=default, icon=icona)
+    def P(fn, titolo, url, chiave, default=False, icona=None, nascosta=False):
+        pg = st.Page(_con_guida(fn, chiave), title=titolo, url_path=url, default=default, icon=icona,
+                     visibility="hidden" if nascosta else "visible")
         PAGINE[chiave] = pg
         return pg
     pagine = {
@@ -291,9 +297,10 @@ def mappa(admin: bool = False, club: bool = False) -> dict:
         "Avversaria": [P(p_scouting, "Scouting", "scouting", "scouting"),
                        P(p_lavagna_avv, "Lavagna dell'avversaria", "lavagna-avversaria",
                          "lavagna_avv")],
-        "Giocatori": [P(p_giocatori, "Elenco giocatori", "giocatori", "giocatori"),
-                      P(p_giocatore, "Scheda giocatore", "giocatore", "giocatore"),
-                      P(p_mercato, "Mercato", "mercato", "mercato")],
+        # la scheda di un giocatore si apre dai nomi (elenco, scouting, mercato): non è nel menu
+        "Mercato": [P(p_mercato, "Mercato", "mercato", "mercato"),
+                    P(p_confronto, "Confronto giocatori", "confronto", "confronto"),
+                    P(p_giocatore, "Scheda giocatore", "giocatore", "giocatore", nascosta=True)],
         "La mia squadra": [P(p_mia, "La mia squadra", "mia-squadra", "mia"),
                            P(p_sviluppo, "Sviluppo dei giocatori", "sviluppo", "sviluppo"),
                            P(p_allenamento, "Programmi di allenamento", "allenamento", "allenamento"),
@@ -303,6 +310,7 @@ def mappa(admin: bool = False, club: bool = False) -> dict:
                            P(p_avvisi, "Avvisi", "avvisi", "avvisi")],
         "Campionato": [P(p_classifica, "Classifica", "classifica", "classifica"),
                        P(p_squadre, "Squadre a confronto", "squadre", "squadre"),
+                       P(p_giocatori, "Giocatori", "giocatori", "giocatori"),
                        P(p_partite, "Partite", "partite", "partite")],
     }
     if admin:
