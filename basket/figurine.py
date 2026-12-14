@@ -45,6 +45,46 @@ def dividi_nome(completo: str) -> tuple[str, str]:
     return " ".join(parti[:i]), " ".join(parti[i:])
 
 
+# La nota «Come si calcolano i numeri delle figurine»: una riga per barra, con le voci e i pesi di
+# confronto.DIMENSIONI (un test controlla che restino allineati).
+SPIEGA_GRUPPO = ("Ogni giocatore è confrontato con i giocatori della stessa stagione e dello stesso campionato che "
+                 "giocano almeno 10 minuti a partita e hanno giocato almeno il 40% delle partite, dello stesso ruolo "
+                 "(play e guardie, esterni e ali, lunghi). Se nel ruolo sono meno di 15, il confronto è con tutti.")
+SPIEGA_PERCENTILE = ("Ogni voce diventa un percentile da 0 a 100: la quota di giocatori del gruppo che stanno sotto di "
+                     "lui (chi ha lo stesso valore conta per metà). Per le voci in cui meno è meglio, come palle perse "
+                     "e falli, il percentile si rovescia. Ogni barra è la media pesata dei percentili delle sue voci; "
+                     "una voce senza dati (meno di 5 giocatori nel gruppo) si salta e i pesi delle altre si "
+                     "ricalcolano.")
+SPIEGA_BARRE = [
+    ("Impatto (il numero grande)",
+     ("Game Score per 40 minuti: una valutazione complessiva che somma punti, rimbalzi, assist, "
+      "recuperi e stoppate e toglie tiri sbagliati, palle perse e falli.")),
+    ("Realizzazione",
+     ("punti per 40 minuti 50%, tiro reale (TS%) 50%.")),
+    ("Creazione",
+     ("AST% 50% (assist diviso per i canestri dei compagni mentre lui è in campo), assist per "
+      "40 minuti 20%, palle perse % 30% (perse su tiri dal campo + 0,44 × liberi + perse: meno "
+      "è meglio).")),
+    ("Tiro da fuori",
+     ("percentuale da 3 60%, tentativi da 3 per 40 minuti 40%. Senza triple tentate conta solo "
+      "il volume.")),
+    ("Rimbalzo",
+     ("rimbalzi presi sul totale disponibile (REB%) 60%, rimbalzi offensivi (OREB%) 20%, "
+      "rimbalzi per 40 minuti 20%.")),
+    ("Difesa",
+     ("recuperi (STL%) 40%, stoppate (BLK%) 35%, falli commessi per 40 minuti 25% (meno è "
+      "meglio).")),
+]
+SPIEGA_PRUDENTI = ("Le percentuali di tiro e le palle perse % sono «prudenti»: si aggiungono alcuni tentativi alla "
+                   "media del campionato (15 per i tiri da 2 e da 3, 10 per i liberi, 20 azioni per tiro reale e "
+                   "palle perse), così chi ha giocato poco non risulta perfetto o disastroso per pochi tiri.")
+SPIEGA_NUMERI = ("I quattro numeri in basso sono quelli in cui il giocatore spicca di più rispetto a tutti i giocatori "
+                 "di rotazione del campionato (tutti i ruoli), con i valori reali: punti, rimbalzi, rimbalzi offensivi, "
+                 "assist, recuperi, stoppate a partita, e le percentuali da 2 e da 3 (almeno 20 tentativi e uno a "
+                 "partita) e ai liberi (almeno 15 tentativi). Tutto sulla stagione intera; sotto i 150 minuti giocati "
+                 "la figurina segna «pochi dati».")
+
+
 # Numeri della figurina: (sigla, colonna, tentativi minimi (colonna dei tentati, totale, a partita)).
 # Si mostrano i quattro in cui il giocatore spicca di più rispetto al campionato, con i valori reali
 # (non le percentuali «prudenti» del confronto: con zero triple la stima sarebbe la media della lega).

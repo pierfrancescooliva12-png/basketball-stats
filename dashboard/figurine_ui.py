@@ -167,3 +167,16 @@ def render(a: App, sid: int, titolo: str, descrizione: str, tema=None, pdf=None,
               "forza. Con «pochi dati» (meno di 150 minuti giocati) i valori vanno confermati."
               + (" Clic su una figurina: scarica il report PDF di quel giocatore, da consegnare o inoltrare."
                  if pdf is not None else ""))
+    spiegazione()
+
+
+def spiegazione():
+    """La nota richiudibile su come si calcolano impatto, barre e numeri delle figurine."""
+    righe = "".join(f'<li style="font-size:.85rem;margin:.15rem 0;opacity:.85"><b>{esc(t)}</b> · <span>{esc(v)}</span></li>'
+                    for t, v in FG.SPIEGA_BARRE)
+    with st.expander("Come si calcolano i numeri delle figurine"):
+        st.markdown(f'<div class="note" style="margin-top:0">{esc(FG.SPIEGA_GRUPPO)}</div>'
+                    f'<div class="note">{esc(FG.SPIEGA_PERCENTILE)}</div>'
+                    f'<ul class="note" style="margin:.4rem 0 .4rem 1.1rem;padding:0">{righe}</ul>'
+                    f'<div class="note">{esc(FG.SPIEGA_PRUDENTI)}</div>'
+                    f'<div class="note">{esc(FG.SPIEGA_NUMERI)}</div>', unsafe_allow_html=True)
