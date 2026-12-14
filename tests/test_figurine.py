@@ -88,3 +88,21 @@ def test_maiuscole():
     assert FG.maiuscole("Andrea De nicolao") == "Andrea De Nicolao"
     assert FG.maiuscole("Cheick yaya Sissoko") == "Cheick Yaya Sissoko"
     assert FG.maiuscole("Luca di Prima") == "Luca di Prima"
+
+
+def test_nota_dei_calcoli_allineata_ai_pesi():
+    """La nota «Come si calcolano i numeri delle figurine» riporta i pesi veri di confronto.DIMENSIONI."""
+    from basket import confronto as CF
+    from basket import figurine as FG
+    testi = dict(FG.SPIEGA_BARRE)
+    etichette = dict(FG.BARRE)
+    for dim, voci in CF.DIMENSIONI.items():
+        if dim == "Impatto":                  # nelle figurine l'On-Off non c'è: conta solo il Game Score
+            assert "Game Score" in testi["Impatto (il numero grande)"]
+            continue
+        testo = testi[etichette[dim]]
+        pesi = [f"{round(100 * p)}%" for _, _, p in voci]
+        assert all(p in testo for p in pesi), (dim, pesi, testo)
+    assert "15 per i tiri da 2 e da 3, 10 per i liberi" in FG.SPIEGA_PRUDENTI
+    from basket import mercato
+    assert {k: v[2] for k, v in mercato.PRUDENZA.items()} == {"t3_pct": 15, "t2_pct": 15, "tl_pct": 10}
