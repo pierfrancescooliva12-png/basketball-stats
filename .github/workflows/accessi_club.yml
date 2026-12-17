@@ -1,0 +1,43 @@
+name: Accessi dei club
+
+# Ogni mattina all'amministratore un'email privata con gli accessi dei club alla piattaforma
+# (serve anche al widget sul telefono). Servono ARCHIVIO_URL e i segreti SMTP_*; il destinatario
+# è ACCESSI_A, altrimenti l'account SMTP. Nei log nessun nome né indirizzo.
+
+on:
+  schedule:
+    # 7:37 ora solare italiana (minuti non tondi: meno ritardi di GitHub)
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: accessi-club
+  cancel-in-progress: false
+
+jobs:
+  accessi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      MITTENTE: ${{ secrets.MITTENTE }}
+      ACCESSI_A: ${{ secrets.ACCESSI_A }}
+      ARCHIVIO_URL: ${{ secrets.ARCHIVIO_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installa dipendenze
+        run: pip install sqlalchemy psycopg2-binary
+
+      - name: Manda il riepilogo
+        run: python -m basket.accessi_club

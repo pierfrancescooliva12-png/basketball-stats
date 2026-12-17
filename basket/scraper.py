@@ -6,8 +6,9 @@
 
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urljoin
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
@@ -24,6 +25,9 @@ STAT_COLUMNS = [
 
 
 TENTATIVI_CALENDARIO = 3
+# La LNP a volte lascia una partita «live» anche a gara finita (risultato e box score completi):
+# passate queste ore dalla palla a due, con il punteggio presente, la si considera finita.
+ORE_LIVE_FINITA = 4
 
 
 class ParseError(Exception):
@@ -59,7 +63,20 @@ def fetch_schedule(client: RateLimitedClient, league: str, giornata: int,
     return parse_schedule(data, league, season)
 
 
-def parse_schedule(data: list[dict], league: str, season: str) -> list[dict]:
+def _stato(g: dict, data_iso: str | None, ora: str | None, adesso: datetime | None) -> str | None:
+    """Stato della partita; «live» rimasto aperto ore dopo la palla a due, con il punteggio, vale finita."""
+    stato = g.get("game_status")
+    if stato != "live" or not data_iso or _int(g.get("score_home")) is None or _int(g.get("score_away")) is None:
+        return stato
+    try:
+        inizio = datetime.fromisoformat(f"{data_iso}T{ora or '00:00'}").replace(tzinfo=ZoneInfo("Europe/Rome"))
+    except ValueError:
+        return stato
+    adesso = adesso or datetime.now(ZoneInfo("Europe/Rome"))
+    return "finished" if adesso - inizio >= timedelta(hours=ORE_LIVE_FINITA) else stato
+
+
+def parse_schedule(data: list[dict], league: str, season: str, adesso: datetime | None = None) -> list[dict]:
     games = []
     for g in data:
         data_iso = None
@@ -80,7 +97,7 @@ def parse_schedule(data: list[dict], league: str, season: str) -> list[dict]:
             "punti_casa": _int(g.get("score_home")),
             "punti_ospite": _int(g.get("score_away")),
             "palazzetto": g.get("arena"),
-            "stato": g.get("game_status"),
+            "stato": _stato(g, data_iso, ora, adesso),
             "stream_url": g.get("stream_url"),
         })
     return games
