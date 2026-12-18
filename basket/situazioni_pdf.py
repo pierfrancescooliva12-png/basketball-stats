@@ -10,6 +10,7 @@ Solo numeri, senza confronti con medie che non abbiamo e senza istruzioni tattic
 
 import pandas as pd
 
+from . import lingua
 from . import situazioni as SI
 
 POCHE = 5                  # sotto: dato indicativo
@@ -53,6 +54,9 @@ def frasi(d: dict, minimo: int = POCHE) -> list[str]:
         if not righe:
             continue
         u = max(righe, key=lambda r: r["n"])
+        if lingua.inglese():
+            out += _frasi_en(lato, attacco, u, righe)
+            continue
         conc = "" if attacco else " concessi"
         out.append(f"{lato}, la più frequente: {u['nome']} ({u['n']} situazioni, {u['quota']}% del totale, "
                    f"{u['punti']} punti{conc}" + (f", {u['pct']}% al tiro" if u["pct"] is not None else "") + ")")
@@ -63,6 +67,25 @@ def frasi(d: dict, minimo: int = POCHE) -> list[str]:
                 out.append(f"{lato}, più {cosa} per situazione: {alta['nome']} ({alta['punti']} {cosa} in {alta['n']} "
                            f"situazioni, {alta['p100']} ogni 100); meno: {bassa['nome']} ({bassa['punti']} in "
                            f"{bassa['n']}, {bassa['p100']} ogni 100)")
+    return out
+
+
+_LATI_EN = {"Il nostro attacco": "Our offense", "Il loro attacco": "Their offense",
+            "La nostra difesa": "Our defense", "La loro difesa": "Their defense"}
+
+
+def _frasi_en(lato: str, attacco: bool, u: dict, righe: list[dict]) -> list[str]:
+    """Le stesse frasi di frasi() in inglese (i nomi delle situazioni sono dello staff e restano com'è)."""
+    lato = _LATI_EN.get(lato, lato)
+    cosa = "points" if attacco else "points allowed"
+    out = [f"{lato}, most frequent: {u['nome']} ({u['n']} situations, {u['quota']}% of the total, "
+           f"{u['punti']} {cosa}" + (f", {u['pct']}% shooting" if u["pct"] is not None else "") + ")"]
+    if len(righe) >= 2:
+        alta, bassa = max(righe, key=lambda r: r["p100"]), min(righe, key=lambda r: r["p100"])
+        if alta["p100"] != bassa["p100"]:
+            out.append(f"{lato}, most {cosa} per situation: {alta['nome']} ({alta['punti']} {cosa} in {alta['n']} "
+                       f"situations, {alta['p100']} per 100); fewest: {bassa['nome']} ({bassa['punti']} in "
+                       f"{bassa['n']}, {bassa['p100']} per 100)")
     return out
 
 
@@ -145,8 +168,18 @@ def flowables(d: dict, S, W, nome: str, nostri: bool, partita: bool = False) -> 
     dove = "in questa partita" if partita else f"in {d['partite']} partite"
     poche = 0 if partita else POCHE          # in una partita sola i numeri sono piccoli per forza: niente asterischi
     stella = (lambda r: "") if partita else (lambda r: " *" if r["n"] < POCHE else "")
+    if lingua.inglese():
+        chi = "by the staff" if nostri else f"by the staff on {nome}'s games"
+        dove = "in this game" if partita else f"in {d['partite']} games"
+        intro = (f"{d['n']} situations tagged with the video board {chi}, {dove}. For each situation: how many times it "
+                 "was tagged and its share of the total, points scored on that possession (in total and per 100 "
+                 "situations), shooting % and turnovers. Each situation has the same number in both charts."
+                 + ("" if partita else f" * and light dots = fewer than {POCHE} situations, only indicative.")
+                 + (f" {d['staff']} outcomes entered by the staff (not in the play-by-play)." if d.get("staff") else ""))
+    else:
+        intro = None
     el = [Paragraph("Le situazioni segnalate sul video" + (" in questa partita" if partita else ""), S["h2"]),
-          Paragraph(f"{d['n']} situazioni segnate nella Lavagna sul video {chi}, {dove}. Per ogni "
+          Paragraph(intro, S["small"]) if intro else Paragraph(f"{d['n']} situazioni segnate nella Lavagna sul video {chi}, {dove}. Per ogni "
                     "situazione: quante volte è stata segnata e quota sul totale, punti segnati in quel possesso (in "
                     "tutto e ogni 100 situazioni), % al tiro e palle perse. Nei due grafici ogni situazione ha lo "
                     "stesso numero." + ("" if partita else f" * e punti chiari = meno di {POCHE} situazioni, dato indicativo.")
@@ -168,7 +201,8 @@ def flowables(d: dict, S, W, nome: str, nostri: bool, partita: bool = False) -> 
         blocco = [Spacer(1, 4), Paragraph(f"{b['titolo']} · per {livello}", S["h3"]), grafici, Spacer(1, 3)]
         pt = "Punti" if attacco else "Punti concessi"
         tab = [["Situazione", "Livello", "Situazioni", "Quota", pt, "Ogni 100", "% al tiro", "Palle perse"]]
-        for lab, lista in (("Azione", b["azioni"]), ("Schema", b["schemi"])):
+        en = lingua.inglese()       # «Azione» sulla piattaforma è «Possession», «Play» sarebbe il playmaker
+        for lab, lista in (("Action" if en else "Azione", b["azioni"]), ("Set play" if en else "Schema", b["schemi"])):
             for r in lista:
                 tab.append([r["nome"] + stella(r), lab, str(r["n"]), f"{r['quota']}%",
                             str(r["punti"]), str(r["p100"]),
