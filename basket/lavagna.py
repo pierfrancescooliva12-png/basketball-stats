@@ -20,6 +20,8 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
 
+from . import lingua
+
 RIGHE = colors.HexColor("#2b3a52")
 INCHIOSTRO = colors.HexColor("#1d2b44")
 ATTACCO = colors.HexColor("#1f5fbf")
@@ -314,11 +316,32 @@ def orario(t: float) -> str:
     return f"{d // 600}:{d % 600 // 10:02d},{d % 10}"
 
 
+DIFESE_EN = {"uomo": "man-to-man", "2-3": "2-3 zone", "3-2": "3-2 zone", "1-3-1": "1-3-1 zone",
+             "1-2-2": "1-2-2 zone", "box1": "box-and-one", "manuale": "drawn by hand"}
+COPERTURE_EN = {
+    "sopra": ("over the screen", "roll hard or pop: the big has to choose"),
+    "sotto": ("under the screen", "pull-up behind the screen or an immediate re-screen"),
+    "cambio": ("switch", "look for the mismatch: big posts the small, isolate the big, slip"),
+    "show": ("hard show", "short roll or slip by the screener, 4 on 3 with the others spaced"),
+    "drop": ("drop", "pull-up from mid-range or three, floater, pop by the big"),
+    "ice": ("ice", "more central screen, big to the short corner, cut from the weak side"),
+    "raddoppio": ("blitz", "move the ball early: short roll and 4 on 3, weak corner open"),
+}
+
+
 def descrizione_difesa(g: dict) -> str:
     """Riga del PDF con la difesa scelta sulla lavagna (vuota se non c'è)."""
     tipo = g.get("difesaTipo") or ("manuale" if g.get("difesa") else None)
     if not tipo or tipo == "nessuna":
         return ""
+    if lingua.inglese():
+        testo = "Defense: " + DIFESE_EN.get(tipo, tipo)
+        if tipo == "box1":
+            testo += f" (man on {g.get('difesaSu') or 1})"
+        if tipo == "uomo":
+            nome, lettura = COPERTURE_EN.get(g.get("copertura") or "sopra", COPERTURE_EN["sopra"])
+            testo += f"; on the pick and roll: {nome}. For the offense: {lettura}"
+        return testo + "."
     testo = "Difesa " + DIFESE.get(tipo, tipo)
     if tipo == "box1":
         testo += f" (uomo su {g.get('difesaSu') or 1})"
@@ -339,7 +362,8 @@ def flowables(giochi: list[dict], S: dict, W: float, titolo: str, colonne: int =
         tempi = (g.get("video") or {}).get("tempi") or []
         for i, f in enumerate(g.get("fasi", []), start=1):
             nota = (f.get("nota") or "").strip()
-            quando = f" ({orario(tempi[i - 1])} nel video)" if len(tempi) >= i else ""
+            quando = (f" ({orario(tempi[i - 1])} {'in the video' if lingua.inglese() else 'nel video'})"
+                      if len(tempi) >= i else "")
             celle.append([disegno_fase(f, bool(g.get("difesa")), larg),
                           Paragraph(f"<b>Fase {i}</b>{quando}" + (f" · {_esc(nota)}" if nota else ""),
                                     S["small"])])
@@ -358,7 +382,8 @@ def flowables(giochi: list[dict], S: dict, W: float, titolo: str, colonne: int =
             testa.append(Paragraph(_esc(dif), S["small"]))
         clip = (g.get("video") or {}).get("nome")
         if clip and tempi:
-            testa.append(Paragraph(f"Sincronizzato con la clip «{_esc(clip)}».", S["small"]))
+            testa.append(Paragraph(f"Synced with the clip «{_esc(clip)}»." if lingua.inglese()
+                                   else f"Sincronizzato con la clip «{_esc(clip)}».", S["small"]))
         el.append(KeepTogether(testa + [Spacer(1, 2), tab, Spacer(1, 6)]))
     return el
 
