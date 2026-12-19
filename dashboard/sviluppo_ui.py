@@ -8,12 +8,13 @@ from dataclasses import replace
 import pandas as pd
 import streamlit as st
 
+from basket import figurine as FG
 from basket import lingua
 from basket import spaccato as S
 from basket import sviluppo as SV
 from basket.report_pdf import build_sviluppo, slug
 
-from . import miglioramento_ui
+from . import miglioramento_ui, profilo_ui
 from . import riquadri as RQ
 from . import scouting_ui as SC
 from . import spaccato_ui as SU
@@ -23,6 +24,8 @@ from .ui import COURT_SVG, documento, esc, kpis, note_html, show
 
 PAGINA = "sviluppo"
 SV_G = "Sviluppo"
+GR_G = "Il giocatore in grafici"
+K_GIOCATORE = "sviluppo_giocatore"       # il giocatore in primo piano: la scheda e i grafici parlano di lui
 SPIEGA = ("Ogni giocatore è confrontato con i giocatori di rotazione del campionato dello stesso ruolo "
           "(esterni, ali, lunghi). Un'area di miglioramento è una voce in cui è tra i più bassi del ruolo; "
           "l'obiettivo è il valore normale del ruolo e, quando si può stimare, quanti punti a partita vale "
@@ -140,7 +143,7 @@ def _scheda(cx, g: dict, dove: str):
                 (pu, pm) = an["punti"]
                 trend = (f"<br>Ultime {an['ultime']} partite: {pu:.1f} punti (stagione {pm:.1f}) · "
                          f"<b>{an['tendenza']}</b>").replace(".", ",")
-            st.markdown(f'<div style="font-size:1.25rem;font-weight:700">{esc(g["nome"])}</div>'
+            st.markdown(f'<div style="font-size:1.25rem;font-weight:700">{esc(FG.maiuscole(g["nome"]))}</div>'
                         f'<div style="opacity:.7;font-size:.85rem">{esc(" · ".join(map(str, meta)))}</div>'
                         f'<div style="margin-top:6px">{numeri}</div>'
                         f'<div style="opacity:.7;font-size:.85rem">{esc(g["tiro"])}{trend}</div>',
@@ -172,15 +175,44 @@ def _priorita(cx):
     note_html(SPIEGA)
 
 
+def _in_primo_piano(cx) -> dict | None:
+    """La scheda del giocatore scelto in cima alla pagina, sul contesto del riquadro (None se con i filtri
+    scelti non ha giocato abbastanza)."""
+    giocatori = _giocatori(cx)
+    scelta = st.session_state.get(K_GIOCATORE)
+    return next((x for x in giocatori if x["nome"] == scelta), None)
+
+
+def _scelta_giocatore(giocatori: list[dict]):
+    """Il selettore in cima alla pagina: la scheda e tutti i grafici del giocatore seguono questa scelta."""
+    nomi = [g["nome"] for g in giocatori]
+    if st.session_state.get(K_GIOCATORE) not in nomi:
+        st.session_state[K_GIOCATORE] = nomi[0]
+    with st.container(key="sv_giocatore"):
+        st.selectbox("Giocatore in primo piano", nomi, key=K_GIOCATORE, format_func=FG.maiuscole,
+                     help="La scheda e i grafici del giocatore, qui sotto, seguono questa scelta.")
+
+
 def _un_giocatore(cx):
     RQ.titolo("Scheda del giocatore", "cosa fa bene, cosa fa male, dove migliorare")
-    giocatori = _giocatori(cx)
-    nomi = [g["nome"] for g in giocatori]
-    if st.session_state.get("sviluppo_giocatore") not in nomi:
-        st.session_state["sviluppo_giocatore"] = nomi[0]
-    scelta = st.selectbox("Giocatore", nomi, key="sviluppo_giocatore")
-    g = next(x for x in giocatori if x["nome"] == scelta)
+    g = _in_primo_piano(cx)
+    if g is None:
+        note_html("Con questi filtri il giocatore in primo piano non ha abbastanza minuti: scegline un altro in cima "
+                  "alla pagina o allarga i filtri.")
+        return
     _scheda(cx, g, "uno")
+
+
+def _grafico(disegna):
+    """Un riquadro di basket.profilo per il giocatore in primo piano, sul contesto del riquadro."""
+    def riquadro(cx):
+        g = _in_primo_piano(cx)
+        if g is None:
+            note_html("Con questi filtri il giocatore in primo piano non ha abbastanza minuti: scegline un altro in "
+                      "cima alla pagina o allarga i filtri.")
+            return
+        disegna(cx.a.ctx, cx.sq, g["giocatore_id"], FG.maiuscole(g["nome"]))
+    return riquadro
 
 
 def _tutte(cx):
@@ -209,8 +241,18 @@ CATALOGO: list[Riquadro] = [
     # vista essenziale
     Riquadro("priorita", "Priorità di lavoro", _priorita, 6, SV_G, base=True, serve=_ha_giocatori),
     Riquadro("giocatore", "Scheda del giocatore", _un_giocatore, 6, SV_G, base=True, serve=_ha_giocatori),
+    Riquadro("pf_distingue", "Dove si distingue dal ruolo", _grafico(profilo_ui.distingue), 3, GR_G, base=True,
+             serve=_ha_giocatori),
+    Riquadro("pf_segna", "Come segna", _grafico(profilo_ui.come_segna), 3, GR_G, base=True, serve=_ha_giocatori),
+    Riquadro("pf_partite", "Partita per partita", _grafico(profilo_ui.partita_per_partita), 6, GR_G, base=True,
+             serve=_ha_giocatori),
+    Riquadro("pf_pari", "Tra i pari ruolo", _grafico(profilo_ui.tra_i_pari), 6, GR_G, base=True, serve=_ha_giocatori),
     Riquadro("figurine_pdf", "La rosa in figurine", _figurine, 6, SV_G, base=True, stagione=True),
     # da aggiungere
+    Riquadro("pf_costanza", "Costanza e uso dei palloni", _grafico(profilo_ui.costanza), 6, GR_G, serve=_ha_giocatori),
+    Riquadro("pf_split", "Vittorie e sconfitte, casa e trasferta", _grafico(profilo_ui.vittorie_casa), 6, GR_G,
+             serve=_ha_giocatori),
+    Riquadro("pf_log", "Tutte le partite", _grafico(profilo_ui.tutte_le_partite), 6, GR_G, serve=_ha_giocatori),
     Riquadro("schede", "Tutte le schede", _tutte, 6, SV_G, serve=_ha_giocatori),
     Riquadro("obiettivi_singoli", "Le prestazioni che spostano il risultato", _obiettivi, 6, SV_G, stagione=True),
     Riquadro("dettagli", "Dettagli individuali", lambda cx: miglioramento_ui.dettagli(cx.a, cx.sq), 6, SV_G),
@@ -305,4 +347,5 @@ def render(a: App):
             _numeri(cx, _giocatori(cx))
         else:
             _numeri(cx, _giocatori(filtrato()), filtrato())
+    _scelta_giocatore(_giocatori(cx))
     RQ.griglia(a, PAGINA, CATALOGO, cx, n, vuoto=vuoto, filtrato=filtrato)

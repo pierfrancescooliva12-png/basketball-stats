@@ -11,7 +11,7 @@ from basket import mercato
 from basket import spaccato as S
 from basket import views as V
 
-from . import analisi, nuove, schede
+from . import analisi, nuove, profilo_ui, schede
 from . import riquadri as RQ
 from .riquadri import Riquadro
 from .stato import App, storico
@@ -35,6 +35,7 @@ from .ui import (
 
 PAGINA = "giocatore"
 NUM, AND, TIRO, STORIA = "Numeri", "Andamento", "Tiro e situazioni", "Carriera e note"
+GRAF = "Il giocatore in grafici"
 
 
 def _nel_campione(a: App, gsq: int, log: pd.DataFrame, n) -> pd.DataFrame:
@@ -292,6 +293,12 @@ def _cron(cx: Cx) -> bool:
     return cx.cronaca
 
 
+def _grafico(disegna):
+    """Un riquadro di basket.profilo per il giocatore della pagina (stagione intera)."""
+    from basket import figurine as FG
+    return lambda cx: disegna(cx.a.ctx, cx.gsq, cx.gid, FG.maiuscole(str(cx.me["giocatore"])))
+
+
 CATALOGO: list[Riquadro] = [
     # vista essenziale
     Riquadro("profilo", "Profilo", riquadro_profilo, 3, NUM, base=True),
@@ -303,6 +310,13 @@ CATALOGO: list[Riquadro] = [
     Riquadro("curva", "Dove si colloca nel campionato", lambda cx: schede._curva_giocatore(cx.a, cx.me, cx.log), 6,
              NUM),
     Riquadro("casa_trasferta", "Casa / trasferta", _casa_trasferta, 6, NUM, stagione=True),
+    # il giocatore in grafici (basket.profilo): contro il ruolo e contro i pari ruolo
+    Riquadro("pf_distingue", "Dove si distingue dal ruolo", _grafico(profilo_ui.distingue), 3, GRAF, stagione=True),
+    Riquadro("pf_segna", "Come segna", _grafico(profilo_ui.come_segna), 3, GRAF, stagione=True),
+    Riquadro("pf_pari", "Tra i pari ruolo", _grafico(profilo_ui.tra_i_pari), 6, GRAF, stagione=True),
+    Riquadro("pf_costanza", "Costanza e uso dei palloni", _grafico(profilo_ui.costanza), 6, GRAF, stagione=True),
+    Riquadro("pf_split", "Vittorie e sconfitte, casa e trasferta", _grafico(profilo_ui.vittorie_casa), 6, GRAF,
+             stagione=True),
     # andamento
     Riquadro("ultime", "Le ultime partite rispetto alla stagione", _ultime, 6, AND, stagione=True),
     # tiro e situazioni di gioco
