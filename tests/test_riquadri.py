@@ -166,7 +166,9 @@ def test_i_riquadri_aggiunti_seguono_i_filtri():
     assert not any(r.filtri and r.stagione for m in (SC, MI, GI) for r in m.CATALOGO)
     assert {r.chiave for r in MI.CATALOGO if r.stagione} - fissi == {"obiettivi_ff", "andamento_rating",
                                                                       "post_partita"}
-    assert {r.chiave for r in GI.CATALOGO if r.stagione} == {"casa_trasferta", "ultime", "carriera", "simili", "note"}
+    assert {r.chiave for r in GI.CATALOGO if r.stagione} == {"casa_trasferta", "ultime", "carriera", "simili", "note",
+                                                            "pf_distingue", "pf_segna", "pf_pari", "pf_costanza",
+                                                            "pf_split"}
     # i riquadri presi dallo scouting tengono la stessa regola nella pagina della propria squadra
     sc = {r.chiave: r.stagione for r in SC.CATALOGO}
     assert all(r.stagione == sc[r.chiave] for r in MI.CATALOGO if r.chiave in MI._DA_SCOUTING)
@@ -269,13 +271,19 @@ def test_catalogo_della_home():
 
 
 def test_catalogo_dello_sviluppo():
-    """Sviluppo dei giocatori: priorità, un giocatore alla volta e le figurine con il PDF; i giocatori seguono i
-    filtri (le schede si ricalcolano sulle partite scelte), le figurine e gli obiettivi restano sulla stagione."""
+    """Sviluppo dei giocatori: priorità, il giocatore in primo piano con i suoi grafici e le figurine con il PDF; i
+    giocatori seguono i filtri (schede e grafici si ricalcolano sulle partite scelte), le figurine e gli obiettivi
+    restano sulla stagione."""
     from dashboard import sviluppo_ui as SV
     chiavi = [r.chiave for r in SV.CATALOGO]
     assert len(chiavi) == len(set(chiavi))
-    assert [r.chiave for r in SV.CATALOGO if r.base] == ["priorita", "giocatore", "figurine_pdf"]
-    assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in SV.CATALOGO if r.base])] == [6, 6, 6]
+    assert [r.chiave for r in SV.CATALOGO if r.base] == ["priorita", "giocatore", "pf_distingue", "pf_segna",
+                                                         "pf_partite", "pf_pari", "figurine_pdf"]
+    assert [sum(x.larghezza for x in riga) for riga in RQ.impagina([r for r in SV.CATALOGO if r.base])] == [6] * 6
+    grafici = [r for r in SV.CATALOGO if r.gruppo == SV.GR_G]
+    assert {r.chiave for r in grafici} == {"pf_distingue", "pf_segna", "pf_partite", "pf_pari", "pf_costanza",
+                                           "pf_split", "pf_log"}
+    assert not any(r.filtri or r.stagione for r in grafici)     # seguono le partite scelte in alto
     propri = {r.chiave: r for r in SV.CATALOGO if r.gruppo == SV.SV_G}
     assert {k for k, r in propri.items() if r.stagione} == {"figurine_pdf", "obiettivi_singoli"}
     assert not any(r.filtri for r in propri.values())           # le schede arrivano dal contesto filtrato

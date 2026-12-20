@@ -16,14 +16,22 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.platypus import (Flowable, KeepInFrame, PageBreak, Paragraph, SimpleDocTemplate, Spacer,
-                                Table, TableStyle)
+from reportlab.platypus import (
+    Flowable,
+    KeepInFrame,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
-from . import config, lingua
+from . import config, genere, lingua
 from . import confronto as CF
 from . import figurine as FG
-from . import genere
 from . import pdf_stile as ST
+from . import profilo as PF
 from . import sviluppo as SV
 from .report_pdf import _carta, _esc, _fmt, _fonts, _styles, _table
 
@@ -241,7 +249,10 @@ TU = [("Con lui in campo", "Con te in campo"), ("con lui in campo", "con te in c
       ("senza di lui", "senza di te"), ("Senza di lui", "Senza di te"), ("le sue partite", "le tue partite"),
       ("Le sue partite", "Le tue partite"), ("la sua squadra", "la squadra"), ("La sua squadra", "La squadra"),
       ("la sua media", "la tua media"), ("sua media", "tua media"), ("quando è fuori", "quando sei fuori"),
-      ("quando è in campo", "quando sei in campo")]
+      ("quando è in campo", "quando sei in campo"), ("ha segnato tra", "hai segnato tra"),
+      ("Quando chiude più azioni rende", "Quando chiudi più azioni rendi"),
+      ("quando chiude più azioni e quando ne chiude meno", "quando chiudi più azioni e quando ne chiudi meno"),
+      ("Quando chiude più azioni la resa", "Quando chiudi più azioni la resa")]
 
 
 def _maiuscola(testo: str) -> str:
@@ -416,7 +427,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
         for r in ultime.itertuples():
             data = pd.Timestamp(str(r.data)[:10]).strftime("%d/%m") if pd.notna(r.data) else "–"
             rows.append([str(int(r.giornata)), data, Paragraph(_esc(r.avversario), S["cell"]),
-                         "C" if r.casa else "T", _fmt(r.minuti, 0), str(int(r.punti)),
+                         PF.sigla_campo(r.casa), _fmt(r.minuti, 0), str(int(r.punti)),
                          f"{int(r.t2m)}/{int(r.t2a)}", f"{int(r.t3m)}/{int(r.t3a)}", f"{int(r.tlm)}/{int(r.tla)}",
                          str(int(r.rimb_tot)), str(int(r.assist)), str(int(r.perse)), str(int(r.valutazione))])
         m = log.mean(numeric_only=True)                       # la media della stagione, come la Lega
@@ -446,7 +457,16 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
 
     pagina = ST.piede(f"Report individuale · {nome} · {squadra}")
     storia = [testata, corpo]
-    try:                                    # seconda pagina: statistiche avanzate
+    try:                                    # il gioco in grafici e partita per partita
+        from . import profilo_pdf as PP
+        gioco, partite = PP.pagine(ctx, sid, gid, S, W, nome, squadra, stagione, tu)
+    except Exception:  # noqa: BLE001  (il report esce comunque con le altre pagine)
+        gioco, partite = [], []
+    if gioco:
+        storia += [PageBreak()] + gioco
+    if partite:
+        storia += [PageBreak()] + partite
+    try:                                    # statistiche avanzate
         av = pagina_avanzate(ctx, sid, gid, S, W, nome, squadra, stagione)
     except Exception:  # noqa: BLE001  (il report esce comunque con la prima pagina)
         av = []

@@ -135,6 +135,9 @@ VOCI_ONOFF = [
     VoceOnOff("tov", "TOV%", "Palle perse della squadra ogni 100 azioni", 1, "%", -1),
     VoceOnOff("orb", "OREB%", "Rimbalzi d'attacco della squadra", 1, "%", 1),
     VoceOnOff("drb", "DREB%", "Rimbalzi difensivi della squadra", 1, "%", 1),
+    VoceOnOff("opp_tov", "TOV% AVV.", "Palle perse degli avversari ogni 100 azioni", 1, "%", 1),
+    VoceOnOff("ftr", "FT RATIO", "Liberi tentati dalla squadra ogni 100 tiri", 1, "", 1),
+    VoceOnOff("opp_ftr", "FT RATIO AVV.", "Liberi concessi agli avversari ogni 100 tiri", 1, "", -1),
 ]
 MIN_POSS_OFF = 40          # possessi senza di lui per un confronto affidabile
 _CONTA = {"fga": ("tiro2_fatto", "tiro2_sbagliato", "tiro3_fatto", "tiro3_sbagliato"),
@@ -154,6 +157,9 @@ def _fattori(d: pd.DataFrame, p: str = "") -> pd.DataFrame:
     out["tov"] = 100 * A._div(g("f_tov"), g("f_fga") + A.FT * g("f_fta") + g("f_tov"))
     out["orb"] = 100 * A._div(g("f_orb"), g("f_orb") + g("s_drb"))
     out["drb"] = 100 * A._div(g("f_drb"), g("f_drb") + g("s_orb"))
+    out["opp_tov"] = 100 * A._div(g("s_tov"), g("s_fga") + A.FT * g("s_fta") + g("s_tov"))
+    out["ftr"] = 100 * A._div(g("f_fta"), g("f_fga"))
+    out["opp_ftr"] = 100 * A._div(g("s_fta"), g("s_fga"))
     return out
 
 
@@ -343,7 +349,7 @@ def _con_senza(ctx, sid: int, gid: str, camp: str) -> dict | None:
         diff = float(con - senza) if ok_c and ok_s else None
         meglio = None if diff is None or abs(diff) < 0.05 else (diff > 0) == (v.verso > 0)
         segno = "" if diff is None else ("+" if diff > 0 else "")
-        unita = " punti" if v.chiave in ("ortg", "drtg", "net") else " punti %"
+        unita = " punti" if v.chiave in ("ortg", "drtg", "net") else ("" if v.chiave in ("ftr", "opp_ftr") else " punti %")
         righe.append({"chiave": v.chiave, "sigla": v.sigla, "nome": v.nome, "verso": v.verso,
                       "con": float(con) if ok_c else None, "senza": float(senza) if ok_s else None,
                       "diff": diff, "meglio": meglio,

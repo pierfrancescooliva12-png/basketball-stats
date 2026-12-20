@@ -45,3 +45,22 @@ def test_una_partita(tmp_path):
     assert d["n"] == 2 and d["blocchi"][0]["azioni"][0]["punti"] == 3
     assert SP.frasi(d, 2)[0].startswith("Il nostro attacco, la più frequente: Isolamento (2 situazioni")
     assert SP.frasi(d) == []                                    # con la soglia normale (5) non basta
+
+
+def test_frasi_e_giochi_in_inglese():
+    """Nei report in inglese le situazioni e i giochi dello staff non restano in italiano (scouting di
+    MKS Dąbrowa Górnicza, dicembre 2026)."""
+    from basket import lavagna as L
+    from basket import lingua
+    d = SP.dati(_sit(), nostri=False)
+    with lingua.in_lingua("en"):
+        f = SP.frasi(d)
+        assert f == [("Their offense, most frequent: Pick and roll (12 situations, 100% of the total, 18 points, "
+                      "75% shooting)")]
+        assert L.descrizione_difesa({"difesaTipo": "uomo", "copertura": "drop"}).startswith(
+            "Defense: man-to-man; on the pick and roll: drop.")
+        for it, en in (("Fase 1", "Phase 1"), ("2 fasi", "2 phases"), ("Pitturato", "Paint"),
+                       ("45° sinistro da 3", "Left wing 3"), ("Punti concessi", "Points allowed"),
+                       ("LE PIÙ USATE", "MOST USED"), ("I giochi", "Plays")):
+            assert lingua.traduci(it) == en
+    assert SP.frasi(d)[0].startswith("Il loro attacco, la più frequente")
