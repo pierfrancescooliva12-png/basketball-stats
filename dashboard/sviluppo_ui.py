@@ -247,6 +247,8 @@ CATALOGO: list[Riquadro] = [
     Riquadro("pf_partite", "Partita per partita", _grafico(profilo_ui.partita_per_partita), 6, GR_G, base=True,
              serve=_ha_giocatori),
     Riquadro("pf_pari", "Tra i pari ruolo", _grafico(profilo_ui.tra_i_pari), 6, GR_G, base=True, serve=_ha_giocatori),
+    Riquadro("pf_stat", "Tutte le statistiche", _grafico(profilo_ui.tutte_le_statistiche), 6, GR_G, base=True,
+             serve=_ha_giocatori),
     Riquadro("figurine_pdf", "La rosa in figurine", _figurine, 6, SV_G, base=True, stagione=True),
     # da aggiungere
     Riquadro("pf_costanza", "Costanza e uso dei palloni", _grafico(profilo_ui.costanza), 6, GR_G, serve=_ha_giocatori),

@@ -123,26 +123,32 @@ class VoceOnOff:
     nome: str
     dec: int
     suffisso: str
-    verso: int            # 1: più alto è meglio per la squadra · -1: più basso è meglio
+    verso: int            # 1: più alto è meglio per la squadra · -1: più basso è meglio · 0: descrittiva
 
 
 VOCI_ONOFF = [
-    VoceOnOff("ortg", "OFFRTG", "Punti segnati ogni 100 possessi", 1, "", 1),
-    VoceOnOff("drtg", "DEFRTG", "Punti subiti ogni 100 possessi", 1, "", -1),
     VoceOnOff("net", "NETRTG", "Saldo ogni 100 possessi", 1, "", 1),
+    VoceOnOff("pace", "PACE", "Ritmo: possessi ogni 40 minuti", 1, "", 0),
+    # attacco
+    VoceOnOff("ortg", "OFFRTG", "Punti segnati ogni 100 possessi", 1, "", 1),
+    VoceOnOff("ts", "TS%", "Tiro reale della squadra (liberi compresi)", 1, "%", 1),
     VoceOnOff("efg", "EFG%", "Tiro effettivo della squadra", 1, "%", 1),
-    VoceOnOff("opp_efg", "EFG% AVV.", "Tiro effettivo concesso agli avversari", 1, "%", -1),
     VoceOnOff("tov", "TOV%", "Palle perse della squadra ogni 100 azioni", 1, "%", -1),
     VoceOnOff("orb", "OREB%", "Rimbalzi d'attacco della squadra", 1, "%", 1),
-    VoceOnOff("drb", "DREB%", "Rimbalzi difensivi della squadra", 1, "%", 1),
-    VoceOnOff("opp_tov", "TOV% AVV.", "Palle perse degli avversari ogni 100 azioni", 1, "%", 1),
     VoceOnOff("ftr", "FT RATIO", "Liberi tentati dalla squadra ogni 100 tiri", 1, "", 1),
+    # difesa
+    VoceOnOff("drtg", "DEFRTG", "Punti subiti ogni 100 possessi", 1, "", -1),
+    VoceOnOff("opp_ts", "TS% AVV.", "Tiro reale concesso agli avversari", 1, "%", -1),
+    VoceOnOff("opp_efg", "EFG% AVV.", "Tiro effettivo concesso agli avversari", 1, "%", -1),
+    VoceOnOff("opp_tov", "TOV% AVV.", "Palle perse degli avversari ogni 100 azioni", 1, "%", 1),
+    VoceOnOff("drb", "DREB%", "Rimbalzi difensivi della squadra", 1, "%", 1),
     VoceOnOff("opp_ftr", "FT RATIO AVV.", "Liberi concessi agli avversari ogni 100 tiri", 1, "", -1),
 ]
 MIN_POSS_OFF = 40          # possessi senza di lui per un confronto affidabile
 _CONTA = {"fga": ("tiro2_fatto", "tiro2_sbagliato", "tiro3_fatto", "tiro3_sbagliato"),
           "fgm": ("tiro2_fatto", "tiro3_fatto"), "fg3m": ("tiro3_fatto",),
-          "fta": ("tl_fatto", "tl_sbagliato"), "tov": ("persa",), "orb": ("rimb_off",), "drb": ("rimb_dif",)}
+          "fta": ("tl_fatto", "tl_sbagliato"), "tov": ("persa",), "orb": ("rimb_off",), "drb": ("rimb_dif",),
+          "stl": ("recupero",)}
 
 
 def _fattori(d: pd.DataFrame, p: str = "") -> pd.DataFrame:
@@ -160,7 +166,22 @@ def _fattori(d: pd.DataFrame, p: str = "") -> pd.DataFrame:
     out["opp_tov"] = 100 * A._div(g("s_tov"), g("s_fga") + A.FT * g("s_fta") + g("s_tov"))
     out["ftr"] = 100 * A._div(g("f_fta"), g("f_fga"))
     out["opp_ftr"] = 100 * A._div(g("s_fta"), g("s_fga"))
+    out["ts"] = 100 * A._div(g("pf"), 2 * (g("f_fga") + A.FT * g("f_fta")))
+    out["opp_ts"] = 100 * A._div(g("ps"), 2 * (g("s_fga") + A.FT * g("s_fta")))
+    # il ritmo solo dove chi chiama porta anche i secondi giocati
+    out["pace"] = (2400 * A._div((g("poss_f") + g("poss_s")) / 2, g("secondi"))) if f"{p}secondi" in d else np.nan
+    out["stl"] = 100 * A._div(g("f_stl"), g("poss_s"))          # recuperi della squadra ogni 100 azioni avversarie
     return out
+
+
+def chiavi_stint(st: pd.DataFrame) -> pd.DataFrame:
+    """Gli stint (con la colonna _stint) pronti per assegnare un'azione al quintetto in campo al suo
+    istante. Nell'istante di un cambio più quintetti iniziano insieme: l'azione va sempre a quello che
+    resta in campo dopo (fine più lontana), così il risultato non dipende dall'ordine dei dati."""
+    ch = st[["partita_id", "squadra_id", "inizio", "fine", "_stint"]].copy()
+    ch["inizio"] = ch["inizio"].astype(float)
+    ch = ch.sort_values(["inizio", "fine", "_stint"], kind="stable")
+    return ch.drop(columns="fine")
 
 
 def stint_eventi(ev: pd.DataFrame, stints: pd.DataFrame) -> pd.DataFrame:
@@ -180,13 +201,11 @@ def stint_eventi(ev: pd.DataFrame, stints: pd.DataFrame) -> pd.DataFrame:
     e["avversario"] = np.where(e["squadra_id"] == e["squadra_casa_id"], e["squadra_ospite_id"],
                                e["squadra_casa_id"]).astype(int)
     e["secondi"] = e["secondi"].astype(float)
-    chiavi = st[["partita_id", "squadra_id", "inizio", "_stint"]].copy()
-    chiavi["inizio"] = chiavi["inizio"].astype(float)
-    chiavi = chiavi.sort_values("inizio")
+    chiavi = chiavi_stint(st)
     pezzi = []
     for lato, chi in (("f", "squadra_id"), ("s", "avversario")):
         x = e.rename(columns={"squadra_id": "_attore"}).assign(squadra_id=e[chi].values)
-        x = x.sort_values("secondi")
+        x = x.sort_values("secondi", kind="stable")
         m = pd.merge_asof(x, chiavi, left_on="secondi", right_on="inizio", by=["partita_id", "squadra_id"],
                           direction="backward")
         m = m[m["_stint"].notna()]
@@ -209,7 +228,7 @@ def on_off_squadra(ctx) -> pd.DataFrame:
         return ctx.__dict__["_onoff_squadra"]
     st = st.rename(columns={"punti_fatti": "pf", "punti_subiti": "ps", "poss_fatti": "poss_f",
                             "poss_subiti": "poss_s"})
-    somme = ["pf", "ps", "poss_f", "poss_s"] + [f"{l}_{k}" for l in ("f", "s") for k in _CONTA]
+    somme = ["pf", "ps", "poss_f", "poss_s", "secondi"] + [f"{l}_{k}" for l in ("f", "s") for k in _CONTA]
     x = st.assign(giocatore_id=st["quintetto"].str.split(",")).explode("giocatore_id")
     on = x.groupby(["squadra_id", "giocatore_id"])[somme].sum()
     tot = st.groupby("squadra_id")[somme].sum()
@@ -217,9 +236,9 @@ def on_off_squadra(ctx) -> pd.DataFrame:
     r = pd.concat([_fattori(on).add_suffix("_on"), _fattori(off).add_suffix("_off")], axis=1)
     r["poss_on"] = (on["poss_f"] + on["poss_s"]) / 2
     r["poss_off"] = (off["poss_f"] + off["poss_s"]) / 2
-    for v in VOCI_ONOFF:
-        r[f"{v.chiave}_off"] = r[f"{v.chiave}_off"].where(r["poss_off"] >= MIN_POSS_OFF)
-        r[f"{v.chiave}_diff"] = r[f"{v.chiave}_on"] - r[f"{v.chiave}_off"]
+    for k in [v.chiave for v in VOCI_ONOFF] + ["stl"]:
+        r[f"{k}_off"] = r[f"{k}_off"].where(r["poss_off"] >= MIN_POSS_OFF)
+        r[f"{k}_diff"] = r[f"{k}_on"] - r[f"{k}_off"]
     r = r.reset_index()
     ctx.__dict__["_onoff_squadra"] = r
     return r
@@ -347,9 +366,10 @@ def _con_senza(ctx, sid: int, gid: str, camp: str) -> dict | None:
         con, senza = me[f"{v.chiave}_on"], me[f"{v.chiave}_off"]
         ok_c, ok_s = pd.notna(con) and np.isfinite(con), pd.notna(senza) and np.isfinite(senza)
         diff = float(con - senza) if ok_c and ok_s else None
-        meglio = None if diff is None or abs(diff) < 0.05 else (diff > 0) == (v.verso > 0)
+        meglio = None if diff is None or abs(diff) < 0.05 or v.verso == 0 else (diff > 0) == (v.verso > 0)
         segno = "" if diff is None else ("+" if diff > 0 else "")
-        unita = " punti" if v.chiave in ("ortg", "drtg", "net") else ("" if v.chiave in ("ftr", "opp_ftr") else " punti %")
+        unita = " punti" if v.chiave in ("ortg", "drtg", "net") else (
+            "" if v.chiave in ("ftr", "opp_ftr", "pace") else " punti %")
         righe.append({"chiave": v.chiave, "sigla": v.sigla, "nome": v.nome, "verso": v.verso,
                       "con": float(con) if ok_c else None, "senza": float(senza) if ok_s else None,
                       "diff": diff, "meglio": meglio,

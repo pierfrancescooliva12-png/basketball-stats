@@ -1,5 +1,5 @@
-"""Le pagine a grafici del report individuale: «Il tuo gioco in grafici» (dove ti distingui dal ruolo,
-come segni, tra i pari ruolo, i giocatori più simili) e «Partita per partita» (valutazione con la media
+"""Le pagine a grafici del report individuale: «Il gioco in grafici» (dove si distingue dal ruolo,
+come segna, tra i pari ruolo, i giocatori più simili) e «Partita per partita» (valutazione con la media
 mobile, costanza, più o meno palloni, vittorie e sconfitte, casa e trasferta, tutte le partite).
 
 I dati arrivano da basket.profilo. Regole dei grafici, come nel resto dei report: blu sopra il
@@ -15,6 +15,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (
     Flowable,
     KeepInFrame,
+    PageBreak,
     Paragraph,
     Spacer,
     Table,
@@ -30,10 +31,11 @@ INK, BLU, ARANCIO, GRIGIO = ST.INK, ST.BLU, ST.ARANCIO, ST.GRIGIO
 BORDO = colors.HexColor("#e3e0d4")
 NEUTRO = colors.HexColor("#b9b5a8")
 PUNTO = colors.HexColor("#cfccc2")           # i pari ruolo nei grafici a punti
+PUNTO_SCURO = colors.HexColor("#a8a497")     # le singole partite nei grafici dell'andamento
 BLU_CHIARO, ARANCIO_CHIARO = colors.HexColor("#cfe0f5"), colors.HexColor("#f6d5c8")
 BLU_MEDIO = colors.HexColor("#7fa9e3")
 ALTO, BASSO = 70, 30                         # percentile oltre cui una voce si colora
-UNA_PAGINA = 16                              # fino a queste partite «Partita per partita» sta su una pagina
+RIDUZIONE_MASSIMA = 1.15                     # «Partita per partita» si riduce per stare in pagina fino a questo eccesso
 
 
 def _it(v, d=1, suf="") -> str:
@@ -53,7 +55,7 @@ def _taglia(testo: str, font: str, corpo: float, largo: float) -> str:
     return t + "…"
 
 
-# ------------------------------------------------------------------ dove ti distingui
+# ------------------------------------------------------------------ dove si distingue
 
 class Distingue(Flowable):
     """Una barra per voce che parte dalla mediana del ruolo (la linea al centro): verso destra quando
@@ -76,7 +78,7 @@ class Distingue(Flowable):
         c.setFillColor(GRIGIO)
         c.drawRightString(xm - 3, self.h - 3.2 * mm, "‹ sotto il ruolo")
         c.drawString(xm + 3, self.h - 3.2 * mm, "sopra il ruolo ›")
-        c.drawRightString(self.w, self.h - 3.2 * mm, "tu (ruolo)")
+        c.drawRightString(self.w, self.h - 3.2 * mm, "lui (ruolo)")
         for i, r in enumerate(self.righe):
             y = top - (i + 1) * self.riga
             mezzo = y + self.riga / 2
@@ -104,11 +106,11 @@ class Distingue(Flowable):
         c.line(xm, top - len(self.righe) * self.riga, xm, top + 1)
 
 
-# ------------------------------------------------------------------ come segni
+# ------------------------------------------------------------------ come segna
 
 class ComeSegna(Flowable):
-    """Da dove arrivano i punti (due barre al 100%: tu e il tuo ruolo) e la dieta di tiro: per ogni
-    zona o tipo di tiro la quota dei tuoi tiri (barra, con la tacca del riferimento) e i punti per tiro."""
+    """Da dove arrivano i punti (due barre al 100%: lui e il ruolo) e la dieta di tiro: per ogni
+    zona o tipo di tiro la quota dei suoi tiri (barra, con la tacca del riferimento) e i punti per tiro."""
 
     COLORI = [(BLU, colors.white, "da 2"), (BLU_MEDIO, INK, "da 3"), (NEUTRO, INK, "liberi")]
 
@@ -150,7 +152,7 @@ class ComeSegna(Flowable):
             c.drawString(x + 7, y - 0.6, t)
             x += 7 + stringWidth(t, "Sans", 6.5) + 10
         etich = 16 * mm
-        for k, (lab, chi) in enumerate((("Tu", "io"), ("Ruolo", "ruolo"))):
+        for k, (lab, chi) in enumerate((("Lui", "io"), ("Ruolo", "ruolo"))):
             yy = y - 9 * mm - k * 8 * mm
             c.setFillColor(INK)
             c.setFont("Sans-Semi", 7)
@@ -221,6 +223,54 @@ class Dispersione(Flowable):
     def wrap(self, aw, ah):
         return self.w, self.h
 
+    def _riferimenti(self, d, px, py, area, mediana, occupati):
+        """I nomi di riferimento: il giocatore più vicino a ciascun angolo e quello più vicino all'incrocio
+        delle mediane. Un nome si scrive solo dove non copre altre scritte."""
+        c = self.canv
+        sx, dx, giu, su = area
+        altri = d[~d["io"]]
+        if len(altri) < 6:
+            return
+        u = altri[self.x].map(px).sub(sx).div(dx - sx)
+        v = altri[self.y].map(py).sub(giu).div(su - giu)
+        mu, mv = (mediana[0] - sx) / (dx - sx), (mediana[1] - giu) / (su - giu)
+        scelti = []
+        for punteggio in (u + v, v - u, u - v, -(u + v), -((u - mu) ** 2 + (v - mv) ** 2)):
+            for k in punteggio.sort_values(ascending=False).index:
+                if k not in scelti:
+                    scelti.append(k)
+                    break
+        tutti_x, tutti_y = d[self.x].map(px), d[self.y].map(py)
+        for k in scelti:
+            c.setFont("Sans", 5.8)
+            r = altri.loc[k]
+            nome = FG.maiuscole(str(r["giocatore"])).split()
+            t = nome[-1] if nome else ""
+            if not t:
+                continue
+            cx, cy = px(r[self.x]), py(r[self.y])
+            wt = stringWidth(t, "Sans", 5.8)
+            libere = []
+            for tx, ty in ((cx + 4, cy - 2), (cx - 4 - wt, cy - 2), (cx - wt / 2, cy + 4), (cx - wt / 2, cy - 9)):
+                riq = (tx - 1, ty - 1.5, tx + wt + 1, ty + 6.5)
+                if riq[0] < sx + 1 or riq[2] > dx - 1 or riq[1] < giu + 1 or riq[3] > su - 1:
+                    continue
+                if any(riq[0] < o[2] and riq[2] > o[0] and riq[1] < o[3] and riq[3] > o[1] for o in occupati):
+                    continue
+                coperti = int(((tutti_x > riq[0] - 2) & (tutti_x < riq[2] + 2) & (tutti_y > riq[1] - 2)
+                               & (tutti_y < riq[3] + 2)).sum())
+                libere.append((coperti, tx, ty, riq))
+            if not libere:
+                continue
+            _, tx, ty, riq = min(libere, key=lambda z: z[0])
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.82))
+            c.roundRect(riq[0], riq[1], riq[2] - riq[0], riq[3] - riq[1], 1.5, stroke=0, fill=1)
+            c.setFillColor(colors.HexColor("#8f8b7e"))
+            c.circle(cx, cy, 2, stroke=0, fill=1)
+            c.setFillColor(colors.HexColor("#55524a"))
+            c.drawString(tx, ty, t)
+            occupati += [riq, (cx - 3, cy - 3, cx + 3, cy + 3)]
+
     def draw(self):
         c = self.canv
         d = self.p.dropna(subset=[self.x, self.y])
@@ -234,7 +284,7 @@ class Dispersione(Flowable):
             if len(io):
                 a, b = min(a, float(io.iloc[0])), max(b, float(io.iloc[0]))
             m = (b - a) * 0.08 or 1
-            return a - m, b + m
+            return (0.0 if 0 <= a < m else a - m), b + m   # una quota non scende sotto zero
         (xa, xb), (ya, yb) = limiti(d[self.x]), limiti(d[self.y])
         px = lambda v: sx + (dx - sx) * (min(max(v, xa), xb) - xa) / (xb - xa)
         if self.inv:
@@ -262,6 +312,13 @@ class Dispersione(Flowable):
             c.setFillColor(colore)
             for r in d[gruppo].itertuples():
                 c.circle(px(getattr(r, self.x)), py(getattr(r, self.y)), raggio, stroke=0, fill=1)
+        # le scritte già sul grafico: i quattro angoli; un nome non ci passa sopra
+        occupati = []
+        for k, t in enumerate(self.angoli):
+            wt = stringWidth(lingua.t(t), "Sans", 5.8)
+            x0 = sx + 3 if k % 2 == 0 else dx - 3 - wt
+            y0 = su - 8 if k < 2 else giu + 2
+            occupati.append((x0 - 1, y0 - 1, x0 + wt + 1, y0 + 7))
         io = d[d["io"]]
         if len(io):
             r = io.iloc[0]
@@ -274,9 +331,18 @@ class Dispersione(Flowable):
             c.setFont("Sans-Semi", 7)
             t = self.nome
             wt = stringWidth(t, "Sans-Semi", 7)
-            tx = cx + 6 if cx + 6 + wt < dx - 2 else cx - 6 - wt
-            ty = cy + 4 if cy + 12 < su else cy - 9
+            posti = [(tx, ty) for tx in (cx + 6, cx - 6 - wt) for ty in (cy + 4, cy - 9)
+                     if tx > sx + 2 and tx + wt < dx - 2 and ty > giu + 2 and ty + 8 < su]
+            liberi = [(tx, ty) for tx, ty in posti
+                      if not any(tx - 1 < o[2] and tx + wt + 1 > o[0] and ty - 2 < o[3] and ty + 7 > o[1] for o in occupati)]
+            tx, ty = (liberi or posti or [(cx + 6 if cx + 6 + wt < dx - 2 else cx - 6 - wt,
+                                           cy + 4 if cy + 12 < su else cy - 9)])[0]
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.82))
+            c.roundRect(tx - 1.5, ty - 2, wt + 3, 9, 1.5, stroke=0, fill=1)
+            c.setFillColor(INK)
             c.drawString(tx, ty, t)
+            occupati += [(tx - 1, ty - 2, tx + wt + 1, ty + 7), (cx - 5, cy - 5, cx + 5, cy + 5)]
+        self._riferimenti(d, px, py, (sx, dx, giu, su), (mx, my), occupati)
         c.setFillColor(GRIGIO)
         c.setFont("Sans", 6)
         for v in (xa + (xb - xa) * k / 4 for k in range(5)):
@@ -351,9 +417,11 @@ class Contributo(Flowable):
         val = log["valutazione"].astype(float)
         media = float(val.mean())
         giu, su = 11 * mm, self.h - 6 * mm
-        campo = max(8.0, float(val.max()) - float(val.min()))
-        lo, hi = min(float(val.min()), media) - 0.22 * campo, max(float(val.max()), media) + 0.16 * campo
-        py = lambda v: giu + (su - giu) * (v - lo) / (hi - lo)
+        lo, hi = min(float(val.min()), media), max(float(val.max()), media)
+        if hi - lo < 8:                              # stagione piatta: la scala non si gonfia
+            lo, hi = lo - (8 - (hi - lo)) / 2, hi + (8 - (hi - lo)) / 2
+        sotto, sopra = 15, 12                        # punti riservati ai numeri sotto e sopra i pallini
+        py = lambda v: giu + sotto + (su - giu - sotto - sopra) * (v - lo) / (hi - lo)
         sx = 6 * mm
         passo = (self.w - sx) / n
         px = lambda i: sx + (i + 0.5) * passo
@@ -409,7 +477,7 @@ class Contributo(Flowable):
         y = self.h - 2.2 * mm
         c.setFont("Sans", 6.2)
         x = sx
-        for disegna, testo in ((("punto", BLU, True), "sopra la tua media"), (("punto", ARANCIO, True), "sotto la tua media"),
+        for disegna, testo in ((("punto", BLU, True), "sopra la sua media"), (("punto", ARANCIO, True), "sotto la sua media"),
                                (("punto", GRIGIO, False), "punto vuoto = sconfitta"),
                                (("linea", INK, True), f"media delle ultime {P.MEDIA_MOBILE} partite"),
                                (("tratto", GRIGIO, True), "media della stagione")):
@@ -472,6 +540,101 @@ class Costanza(Flowable):
         c.line(xm, asse, xm, self.h - 2)
 
 
+class Andamento(Flowable):
+    """Una statistica partita per partita in un grafico piccolo: un punto per partita, la linea scura è la
+    media delle ultime 5, la tratteggiata il valore della stagione. In alto il nome e i due numeri
+    (stagione e ultime 5, colorato quando le ultime 5 si staccano dalla stagione)."""
+
+    def __init__(self, larghezza, altezza, titolo: str, valori, stagione: float, dec: int = 0, suf: str = "",
+                 verso: int = 1, segno: bool = False, soglia: float = 0.0):
+        super().__init__()
+        self.w, self.h, self.titolo = larghezza, altezza, titolo
+        self.v = [float(x) if pd.notna(x) else np.nan for x in valori]
+        self.stagione, self.dec, self.suf, self.verso, self.segno, self.soglia = stagione, dec, suf, verso, segno, soglia
+
+    def wrap(self, aw, ah):
+        return self.w, self.h
+
+    def _testo(self, v) -> str:
+        if pd.isna(v):
+            return "–"
+        v = round(float(v), self.dec) + 0.0          # niente «−0»
+        t = f"{v:+.{self.dec}f}" if self.segno and v else f"{v:.{self.dec}f}"
+        return t.replace(".", ",").replace("-", "−") + self.suf
+
+    def draw(self):
+        c, v = self.canv, self.v
+        validi = [x for x in v if not np.isnan(x)]
+        c.setFillColor(INK)
+        c.setFont("Sans-Semi", 7.4)
+        c.drawString(0, self.h - 8, lingua.t(self.titolo))
+        ultime = [x for x in v[-5:] if not np.isnan(x)]
+        recente = float(np.mean(ultime)) if len(ultime) >= 3 else np.nan
+        c.setFont("Sans", 6.2)
+        c.setFillColor(GRIGIO)
+        riga = lingua.t("stagione") + " " + self._testo(self.stagione)
+        c.drawString(0, self.h - 17, riga)
+        if not np.isnan(recente):
+            x0 = stringWidth(riga, "Sans", 6.2) + 5
+            etichetta = "· " + lingua.t("ultime 5") + " "
+            c.drawString(x0, self.h - 17, etichetta)
+            diff = (recente - self.stagione) * self.verso if pd.notna(self.stagione) else 0.0
+            c.setFillColor(BLU if diff >= self.soglia else ARANCIO if diff <= -self.soglia else INK)
+            c.setFont("Sans-Semi", 6.2)
+            c.drawString(x0 + stringWidth(etichetta, "Sans", 6.2), self.h - 17, self._testo(recente))
+        if len(validi) < 2:
+            return
+        giu, su, sx, dx = 9.0, self.h - 23, 2.0, self.w - 2.0
+        rif = self.stagione if pd.notna(self.stagione) else float(np.mean(validi))
+        lo, hi = min(*validi, rif), max(*validi, rif)
+        if hi - lo < 1e-9:
+            lo, hi = lo - 1, hi + 1
+        n = len(v)
+        px = lambda i: sx + (dx - sx) * (i + 0.5) / n
+        py = lambda y: giu + 3 + (su - giu - 6) * (y - lo) / (hi - lo)
+        c.setStrokeColor(BORDO)
+        c.setLineWidth(0.6)
+        c.line(sx, giu, dx, giu)
+        c.setStrokeColor(GRIGIO)
+        c.setLineWidth(0.6)
+        c.setDash(2.5, 2)
+        c.line(sx, py(rif), dx, py(rif))
+        c.setDash()
+        c.setFillColor(PUNTO_SCURO)
+        for i, y in enumerate(v):
+            if not np.isnan(y):
+                c.circle(px(i), py(y), 1.5, stroke=0, fill=1)
+        mobile = pd.Series(v).rolling(5, min_periods=3).mean()
+        punti = [(px(i), py(float(y))) for i, y in enumerate(mobile) if pd.notna(y)]
+        if len(punti) >= 2:
+            c.setStrokeColor(INK)
+            c.setLineWidth(1.1)
+            tr = c.beginPath()
+            tr.moveTo(*punti[0])
+            for q in punti[1:]:
+                tr.lineTo(*q)
+            c.drawPath(tr, stroke=1, fill=0)
+        c.setFillColor(GRIGIO)
+        c.setFont("Sans", 5.4)
+        c.drawString(sx, 1.5, "1")
+        c.drawRightString(dx, 1.5, str(n))
+        c.drawRightString(dx, py(hi) + 2.5 if py(hi) + 9 < self.h - 18 else py(hi) - 6, self._testo(hi))
+        c.drawRightString(dx, py(lo) - 6 if py(lo) - 6 > giu else py(lo) + 2.5, self._testo(lo))
+
+
+# (titolo, colonna partita per partita, chiave della stagione, decimali, suffisso, verso, segno, soglia per il colore)
+ANDAMENTI = [
+    ("Azioni chiuse (USG%)", "usg", "usg_pct", 0, "%", 1, False, 3.0),
+    ("Resa al tiro (TS%)", "ts", "ts_pct", 0, "%", 1, False, 4.0),
+    ("Punti per azione (PPP)", "ppa", "ppp", 2, "", 1, False, 0.06),
+    ("Assist ai compagni (AST%)", "ast_pct", "ast_pct", 0, "%", 1, False, 3.0),
+    ("Palle perse (TOV%)", "tov_pct", "tov_pct", 0, "%", -1, False, 3.0),
+    ("Saldo di squadra con lui in campo (NET RTG)", "net_on", "net_on", 0, "", 1, True, 5.0),
+    ("Rimbalzi difensivi (DRB%)", "drb_pct", "drb_pct", 1, "%", 1, False, 2.0),
+    ("Rimbalzi d'attacco (ORB%)", "orb_pct", "orb_pct", 1, "%", 1, False, 1.5),
+]
+
+
 def _tabella_split(s: dict, S, larghezza) -> Table:
     from .report_pdf import _table
     rows = [["", f"{s['a']} ({s['na']})", f"{s['b']} ({s['nb']})"]]
@@ -487,7 +650,7 @@ def _tabella_split(s: dict, S, larghezza) -> Table:
     num = 24 * mm
     t = _table(rows, [larghezza - 2 * num, num, num], align_right_from=1, zebra=False)
     t.setStyle(TableStyle(stile + [("LEFTPADDING", (0, 0), (0, -1), 0), ("TOPPADDING", (0, 1), (-1, -1), 2),
-                                   ("BOTTOMPADDING", (0, 1), (-1, -1), 2)]))
+                                   ("BOTTOMPADDING", (0, 1), (-1, -1), 2), ("LEADING", (0, 1), (-1, -1), 9.6)]))
     return t
 
 
@@ -529,7 +692,8 @@ def _tutte_le_partite(log: pd.DataFrame, S, larghezza) -> Table:
         riga.append("–" if pd.isna(m.get("pm")) else f"{m['pm']:+.1f}".replace(".", ","))
     rows.append(riga)
     t = _table(rows, larg, align_right_from=5, align_left=(2,))
-    t.setStyle(TableStyle(stile + [("FONTSIZE", (0, 1), (-1, -1), 7.2), ("TOPPADDING", (0, 1), (-1, -1), 1.8),
+    t.setStyle(TableStyle(stile + [("FONTSIZE", (0, 1), (-1, -1), 7.2), ("LEADING", (0, 1), (-1, -1), 8.8),
+                                   ("TOPPADDING", (0, 1), (-1, -1), 1.8),
                                    ("BOTTOMPADDING", (0, 1), (-1, -1), 1.8), ("ALIGN", (4, 0), (4, -1), "LEFT"),
                                    ("LINEABOVE", (0, -1), (-1, -1), 0.7, INK),
                                    ("FONTNAME", (5, -1), (-1, -1), "Sans-Semi")]))
@@ -560,133 +724,402 @@ def _ruolo(gruppo, n) -> str:
     return f"{n} {P.nome_gruppo(gruppo)} del campionato"
 
 
-def pagina_gioco(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x) -> list:
-    """«Il tuo gioco in grafici»: [testata, corpo]; lista vuota se non c'è niente da mostrare."""
+def _alti_uguali(sx: list, dx: list, HW: float) -> tuple:
+    """Due riquadri affiancati alti uguali: al contenuto più corto si aggiunge lo spazio che manca."""
     from .report_pdf import _carta
-    tit, piccolo, corpo = _stili(S)
+    a, b = _carta(sx, HW, pad=8), _carta(dx, HW, pad=8)
+    ha, hb = a.wrap(HW, 5000)[1], b.wrap(HW, 5000)[1]
+    if ha + 0.5 < hb:
+        a = _carta([*sx, Spacer(1, hb - ha)], HW, pad=8)
+    elif hb + 0.5 < ha:
+        b = _carta([*dx, Spacer(1, ha - hb)], HW, pad=8)
+    return a, b
+
+
+def carte_gioco(prof: dict, S, W) -> list:
+    """«Dove si distingue dal ruolo» e «Come segna», affiancate: stanno sulla prima pagina del report.
+    Lista vuota se non c'è niente da mostrare."""
+    from .report_pdf import _carta
+    tit, piccolo, _corpo = _stili(S)
     HW = W / 2 - 3
-    dis, seg, pari = prof.get("distingue"), prof.get("come_segna"), prof.get("pari")
-    if not dis and not seg and not pari:
-        return []
-    el = []
+    dis, seg = prof.get("distingue"), prof.get("come_segna")
     sx = dx = None
     if dis:
-        sx = [tit("Dove ti distingui dal tuo ruolo"),
+        sx = [tit("Dove si distingue dal ruolo"),
               Paragraph(f"Ogni voce rispetto a {_ruolo(dis['gruppo'], dis['n'])}: la linea al centro è il valore "
                         "tipico del ruolo (mediana). Blu: tra il 30% migliore del ruolo. Arancione: tra il 30% più "
                         "basso.", piccolo),
               Spacer(1, 2), Distingue(HW - 16, dis["righe"])]
     if seg:
-        rif = "il campionato" if seg["zone"] else "il tuo ruolo"
-        dx = [tit("Come segni"),
-              Paragraph("Da dove arrivano i tuoi punti rispetto al tuo ruolo e, sotto, che tiri prendi: la barra è la "
-                        f"quota dei tuoi tiri, il numero i punti che rende ogni tiro (riferimento: {rif}).", piccolo),
+        rif = "il campionato" if seg["zone"] else "il ruolo"
+        dx = [tit("Come segna"),
+              Paragraph("Da dove arrivano i suoi punti rispetto al ruolo e, sotto, che tiri prende: la barra è la "
+                        f"quota dei suoi tiri, il numero i punti che rende ogni tiro (riferimento: {rif}).", piccolo),
               Spacer(1, 3), ComeSegna(HW - 16, seg, rif)]
         lib = seg["liberi"]
         if lib["tentati"]:
             dx.append(Paragraph(f"Ai liberi: {_it(lib['pct'], 0)}% ({lib['segnati']}/{lib['tentati']}), ruolo "
                                 f"{_it(lib['pct_rif'], 0)}%.", piccolo))
     if sx and dx:
-        el.append(_affianca(_carta(sx, HW, pad=8), _carta(dx, HW, pad=8), W))
-    elif sx or dx:
-        el += [_carta(sx or dx, W - 4, pad=8), Spacer(1, 6)]
-    if pari:
-        breve = nome.split()[-1] if nome.split() else nome
-        hs = 58 * mm
-        a = [tit("Quanto gioco passa da te e quanto rendi"),
-             Paragraph("Ogni punto è un giocatore del tuo ruolo. In arancione ci sei tu.", piccolo), Spacer(1, 2),
-             Dispersione(HW - 16, hs, pari["punti"], "usg_pct", "ts_pct", pari["mediane"],
-                         "Azioni chiuse (USG%)", "Resa al tiro (TS%)",
-                         ("poche azioni, alta resa", "tante azioni, alta resa", "poche azioni, bassa resa",
-                          "tante azioni, bassa resa"), nome=breve)]
-        b = [tit("Quanto crei e quanto perdi"),
-             Paragraph("In alto chi perde meno palloni, a destra chi assiste di più.", piccolo), Spacer(1, 2),
-             Dispersione(HW - 16, hs, pari["punti"], "ast_pct", "tov_pct", pari["mediane"],
-                         "Canestri dei compagni assistiti (AST%)", "Palle perse % (in alto = meno)",
-                         ("crea poco, perde poco", "crea tanto, perde poco", "crea poco, perde tanto",
-                          "crea tanto, perde tanto"), y_inverso=True, nome=breve)]
-        el.append(_affianca(_carta(a, HW, pad=8), _carta(b, HW, pad=8), W))
-        if len(pari["simili"]) > 1:
-            el += [_carta([tit("I giocatori del campionato più simili a te"),
-                           Paragraph(f"Tra {_ruolo(pari['gruppo'], pari['n'])}, chi in altre squadre ha lo stile più "
-                                     "vicino al tuo (i punti scuri nei grafici): quanto tirano, da dove, quanto creano, "
-                                     "rimbalzi e difesa. Celle blu: tra il 30% migliore del ruolo. Celle arancioni: tra "
-                                     "il 30% più basso.", piccolo), Spacer(1, 2), _simili(pari, S, W - 4 - 16)],
-                          W - 4, pad=8), Spacer(1, 5)]
-    el.append(Paragraph("PT/40: punti per 40 minuti. TS%: resa al tiro, liberi compresi. USG%: azioni della squadra che "
-                        "chiudi mentre sei in campo. AST%: canestri dei compagni che nascono da un tuo assist. PERSE%: palle "
-                        "perse ogni 100 azioni che chiudi. RIM%, REC%, STOP%: quota di rimbalzi, recuperi e stoppate "
-                        "disponibili mentre sei in campo. Simile: 100% = stesso stile.", piccolo))
-    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Il tuo gioco in grafici · stagione {stagione}", nome,
+        return [_affianca(*_alti_uguali(sx, dx, HW), W)]
+    if sx or dx:
+        return [_carta(sx or dx, W - 4, pad=8), Spacer(1, 6)]
+    return []
+
+
+def pagina_gioco(prof: dict, S, W, nome: str, squadra: str, stagione: str, in_prima: bool = False) -> list:
+    """«Il gioco in grafici»: [testata, corpo]; lista vuota se non c'è niente da mostrare.
+    in_prima: «Dove si distingue» e «Come segna» sono già sulla prima pagina del report; qui restano i
+    grafici tra i pari ruolo (con i nomi di riferimento) e i giocatori più simili."""
+    from .report_pdf import _carta
+    tit, piccolo, _corpo = _stili(S)
+    HW = W / 2 - 3
+    pari = prof.get("pari")
+    el = [] if in_prima else carte_gioco(prof, S, W)
+    if not el and not pari:
+        return []
+    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Il gioco in grafici · stagione {stagione}", nome,
                               meta=squadra, marchio=config.BRAND, grande=False)
     _, h = testata.wrap(W, A4[1])
-    return [testata, KeepInFrame(W, A4[1] - 12 * mm - 14 * mm - 12 - h, [Spacer(1, 4)] + el, mode="shrink")]
+    spazio = A4[1] - 12 * mm - 14 * mm - 12 - h
+    note = Paragraph("PT/40: punti per 40 minuti. TS%: resa al tiro, liberi compresi. USG%: azioni della squadra che "
+                     "chiude mentre è in campo. AST%: canestri dei compagni che nascono da un suo assist. PERSE%: palle "
+                     "perse ogni 100 azioni che chiude. RIM%, REC%, STOP%: quota di rimbalzi, recuperi e stoppate "
+                     "disponibili mentre è in campo. Simile: 100% = stesso stile.", piccolo)
+    if pari:
+        simili = []
+        if len(pari["simili"]) > 1:
+            simili = [_carta([tit("I giocatori del campionato più simili a lui"),
+                              Paragraph(f"Tra {_ruolo(pari['gruppo'], pari['n'])}, chi in altre squadre ha lo stile più "
+                                        "vicino al suo (i punti scuri nei grafici): quanto tirano, da dove, quanto creano, "
+                                        "rimbalzi e difesa. Celle blu: tra il 30% migliore del ruolo. Celle arancioni: tra "
+                                        "il 30% più basso.", piccolo), Spacer(1, 2), _simili(pari, S, W - 4 - 16)],
+                             W - 4, pad=8), Spacer(1, 5)]
+        breve = nome.split()[-1] if nome.split() else nome
+        pt = pari["punti"]
+        grafici = [g for g in GRAFICI_PARI if pt[[g[0], g[1]]].dropna().shape[0] >= 8
+                   and pt.loc[pt["io"], [g[0], g[1]]].notna().all(axis=None)]
+        n_righe = (len(grafici) + 1) // 2
+        hs = 58 * mm
+        if in_prima and n_righe:                     # i grafici si dividono lo spazio che resta sulla pagina
+            occupato = sum(x.wrap(W, 5000)[1] for x in [*simili, note]) + 4 + n_righe * (6 + 48)
+            hs = min(HW - 16, max(40 * mm, (spazio - occupato - 6) / n_righe))
+        carte = [[tit(titolo), Paragraph(GRAFICI_SOTTO[x], piccolo), Spacer(1, 2),
+                  Dispersione(HW - 16, hs, pt, x, y, pari["mediane"], asse_x, asse_y, angoli, y_inverso=inverso,
+                              nome=breve)]
+                 for x, y, titolo, asse_x, asse_y, angoli, inverso in grafici]
+        for k in range(0, len(carte), 2):
+            if k + 1 < len(carte):
+                el.append(_affianca(*_alti_uguali(carte[k], carte[k + 1], HW), W))
+            else:
+                el += [_carta(carte[k], HW, pad=8), Spacer(1, 6)]
+        el += simili
+    el.append(note)
+    return [testata, KeepInFrame(W, spazio, [Spacer(1, 4), *el], mode="shrink")]
 
 
-def pagina_partite(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x) -> list:
-    """«Partita per partita»: la testata e le carte in sequenza (la tabella di tutte le partite può
-    continuare sulla pagina dopo). Lista vuota con meno di 3 partite."""
+# i grafici tra i pari ruolo: (x, y, titolo, asse x, asse y, i quattro angoli, asse y rovesciato)
+GRAFICI_PARI = [
+    ("usg_pct", "ts_pct", "Quanto gioco passa da lui e quanto rende", "Azioni chiuse (USG%)", "Resa al tiro (TS%)",
+     ("poche azioni, alta resa", "tante azioni, alta resa", "poche azioni, bassa resa", "tante azioni, bassa resa"),
+     False),
+    ("ast_pct", "tov_pct", "Quanto crea e quanto perde", "Canestri dei compagni assistiti (AST%)",
+     "Palle perse % (in alto = meno)",
+     ("crea poco, perde poco", "crea tanto, perde poco", "crea poco, perde tanto", "crea tanto, perde tanto"), True),
+    ("t3a_rate", "t3_pct_graf", "Quanto tira da 3 e con che precisione", "Quota dei tiri presi da 3 (%)",
+     "Percentuale da 3",
+     ("poche triple, alta %", "tante triple, alta %", "poche triple, bassa %", "tante triple, bassa %"), False),
+    ("orb_pct", "drb_pct", "A rimbalzo, in attacco e in difesa", "Rimbalzi d'attacco catturati (ORB%)",
+     "Rimbalzi difensivi catturati (DRB%)",
+     ("poco in attacco, tanto in difesa", "tanto in attacco e in difesa", "poco in attacco e in difesa",
+      "tanto in attacco, poco in difesa"), False),
+]
+GRAFICI_SOTTO = {
+    "usg_pct": "Ogni punto è un giocatore del suo ruolo. In arancione c'è lui. I nomi indicano i giocatori agli "
+               "estremi e quello più vicino alla media.",
+    "ast_pct": "In alto chi perde meno palloni, a destra chi assiste di più.",
+    "t3a_rate": "A destra chi tira di più da 3, in alto chi è più preciso (almeno 10 triple tentate).",
+    "orb_pct": "A destra chi prende più rimbalzi in attacco, in alto chi ne prende di più in difesa.",
+}
+
+
+def carta_stagione(prof: dict, S, W) -> list:
+    """«La stagione, partita per partita»: la valutazione di ogni partita rispetto alla sua media, con la
+    lettura dell'andamento. Sta sulla prima pagina del report. Lista vuota con meno di 3 partite."""
     from .report_pdf import _carta, _esc
     tit, piccolo, corpo = _stili(S)
     log = prof.get("partite")
     if log is None or len(log) < 3:
         return []
-    HW = W / 2 - 3
-    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Partita per partita · stagione {stagione}", nome,
-                              meta=squadra, marchio=config.BRAND, grande=False)
-    el = [Spacer(1, 4)]
-    carta = [tit("La tua stagione, partita per partita"),
-             Paragraph("La valutazione di ogni partita rispetto alla tua media: riassume in un numero punti, rimbalzi, "
+    carta = [tit("La stagione, partita per partita"),
+             Paragraph("La valutazione di ogni partita rispetto alla sua media: riassume in un numero punti, rimbalzi, "
                        "assist, recuperi ed errori.", piccolo), Spacer(1, 3), Contributo(W - 4 - 16, log)]
     if prof.get("andamento"):
-        carta += [Spacer(1, 2), Paragraph(_esc(tu(prof["andamento"])), corpo)]
-    el += [_carta(carta, W - 4, pad=8), Spacer(1, 6)]
-    cos, uso = prof.get("costanza"), prof.get("uso_resa")
-    sx = dx = None
-    if cos:
-        sx = [tit("Quanto sei costante"),
-              Paragraph("I punti di ogni partita (punto pieno = vittoria). Fascia azzurra: dove cade la metà centrale delle "
-                        "tue partite. Tacca arancione: la tua partita tipica.", piccolo), Spacer(1, 2),
-              Costanza(HW - 16, cos), Paragraph(_esc(tu(cos["frase"])), corpo),
-              Paragraph(f"In doppia cifra in {cos['doppia_cifra']} partite su {cos['n']}."
-                        + (f" Più regolare del {int(round(cos['pct']))}% dei pari ruolo." if cos["pct"] is not None
-                           else ""), piccolo)]
-    if uso:
-        from .report_pdf import _table
-        t = _table([["", "Partite", "Azioni chiuse", "Resa al tiro"],
-                    ["Quando chiudi più azioni", str(uso["tante"]["n"]), _it(uso["tante"]["usg"], 0, "%"),
-                     _it(uso["tante"]["ts"], 0, "%")],
-                    ["Quando ne chiudi meno", str(uso["poche"]["n"]), _it(uso["poche"]["usg"], 0, "%"),
-                     _it(uso["poche"]["ts"], 0, "%")]],
-                   [HW - 16 - 62 * mm, 14 * mm, 24 * mm, 24 * mm], align_right_from=1, zebra=False)
-        t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (0, -1), 0)]))
-        dx = [tit("Più palloni, stessa resa?"),
-              Paragraph("Le tue partite divise a metà: quelle in cui chiudi più azioni della squadra (tiri, liberi, palle "
-                        "perse) e quelle in cui ne chiudi meno.", piccolo), Spacer(1, 2), t, Spacer(1, 3),
-              Paragraph(_esc(tu(uso["frase"])), corpo)]
-    if sx and dx:
-        el.append(_affianca(_carta(sx, HW, pad=8), _carta(dx, HW, pad=8), W))
-    elif sx or dx:
-        el += [_carta(sx or dx, W - 4, pad=8), Spacer(1, 6)]
-    sp = prof.get("splits") or []
-    carte = [_carta([tit(s["titolo"]), _tabella_split(s, S, HW - 16), Spacer(1, 3), Paragraph(_esc(tu(s["frase"])), corpo)],
-                    HW, pad=8) for s in sp]
-    if len(carte) == 2:
-        el.append(_affianca(carte[0], carte[1], W))
-    elif carte:
-        el += [carte[0], Spacer(1, 6)]
-    el += [Spacer(1, 2), tit("Tutte le partite"), _tutte_le_partite(log, S, W - 4), Spacer(1, 4),
-           Paragraph("Ris.: risultato della squadra (V vittoria, S sconfitta). Val: valutazione. TS%: resa al tiro, liberi "
-                     "compresi (con meno di 3 tiri non si calcola). Il +/-: punti segnati meno punti subiti dalla "
-                     "squadra mentre sei in campo, dalla cronaca.", piccolo)]
-    if len(log) <= UNA_PAGINA:              # stagione corta: tutto su una pagina, se serve un poco ridotto
-        _, h = testata.wrap(W, A4[1])
-        return [testata, KeepInFrame(W, A4[1] - 12 * mm - 14 * mm - 12 - h, el, mode="shrink")]
-    return [testata] + el
+        carta += [Spacer(1, 2), Paragraph(_esc(prof["andamento"]), corpo)]
+    return [_carta(carta, W - 4, pad=8), Spacer(1, 6)]
 
 
-def pagine(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x) -> tuple[list, list]:
-    """(pagina «Il tuo gioco in grafici», pagina «Partita per partita») per il report individuale."""
-    prof = P.profilo(ctx, sid, gid)
-    return (pagina_gioco(prof, S, W, nome, squadra, stagione, tu),
-            pagina_partite(prof, S, W, nome, squadra, stagione, tu))
+def _partite_avanzate(log: pd.DataFrame, stagione: dict, S, larghezza) -> Table | None:
+    """Una riga per partita con le statistiche avanzate; in fondo i valori della stagione. Una colonna senza
+    dati (per esempio il rendimento con lui in campo dove manca la cronaca) non compare."""
+    from .report_pdf import _table
+    azioni = log["tiri"] + log["perse"]
+    # (sigla, serie partita per partita, decimali, segno, chiave della stagione)
+    voci = [("POSS", azioni, 1, False, "poss_pg"), ("PPP", log["ppa"], 2, False, "ppp"),
+            ("USG%", log["usg"], 0, False, "usg_pct"), ("eFG%", log["efg_pct"], 0, False, "efg_pct"),
+            ("TS%", log["ts"], 0, False, "ts_pct"), ("FT\nRATIO", 100 * log["ft_rate"], 0, False, "ft_ratio"),
+            ("TOV%", log["tov_pct"], 0, False, "tov_pct"), ("AST%", log["ast_pct"], 0, False, "ast_pct"),
+            ("ORB%", log["orb_pct"], 1, False, "orb_pct"), ("DRB%", log["drb_pct"], 1, False, "drb_pct"),
+            ("ST%", log["stl_pct"], 1, False, "stl_pct"), ("BLK%", log["blk_pct"], 1, False, "blk_pct"),
+            ("OFF\nRTG", log["ortg_on"], 0, False, "ortg_on"), ("DEF\nRTG", log["drtg_on"], 0, False, "drtg_on"),
+            ("NET\nRTG", log["net_on"], 0, True, "net_on")]
+    voci = [v for v in voci if pd.to_numeric(v[1], errors="coerce").notna().any()]
+    if not voci:
+        return None
+
+    def testo(v, dec, segno):
+        if pd.isna(v):
+            return "–"
+        v = round(float(v), dec) + 0.0               # niente «−0»
+        t = f"{v:+.{dec}f}" if segno and v else f"{v:.{dec}f}"
+        return t.replace(".", ",").replace("-", "−")
+    cell = ParagraphStyle("pf_la", parent=S["cell"], fontSize=7.2, leading=8.6)
+    larg = [6.5 * mm, 0, 4.5 * mm, 15.5 * mm] + [0.0] * len(voci)
+    lv = min(10 * mm, (larghezza - sum(larg) - 35 * mm) / len(voci))
+    larg[4:] = [lv] * len(voci)
+    larg[1] = larghezza - sum(larg)
+    rows, stile = [["G.", "Avversario", "", "Ris.", *[v[0] for v in voci]]], []
+    for i, r in enumerate(log.itertuples(), 1):
+        rows.append([str(int(r.giornata)) if pd.notna(r.giornata) else "",
+                     _taglia(r.avversario, "Sans", 7.2, larg[1] - 8), P.sigla_campo(r.casa), r.risultato,
+                     *[testo(pd.to_numeric(v[1], errors="coerce").iloc[i - 1], v[2], v[3]) for v in voci]])
+        if pd.notna(r.vinta):
+            stile.append(("TEXTCOLOR", (3, i), (3, i), INK if r.vinta else GRIGIO))
+            if r.vinta:
+                stile.append(("FONTNAME", (3, i), (3, i), "Sans-Semi"))
+    rows.append(["", Paragraph("<b>Stagione</b>", cell), "", "",
+                 *[testo(stagione.get(v[4], np.nan), v[2], v[3]) for v in voci]])
+    t = _table(rows, larg, align_right_from=4, align_left=(1,))
+    t.setStyle(TableStyle([*stile, ("FONTSIZE", (0, 1), (-1, -1), 7.2), ("LEADING", (0, 1), (-1, -1), 8.8),
+                           ("FONTSIZE", (4, 0), (-1, 0), 6.2), ("LEADING", (0, 0), (-1, 0), 7),
+                           ("VALIGN", (0, 0), (-1, 0), "BOTTOM"), ("LEFTPADDING", (4, 0), (-1, -1), 2),
+                           ("RIGHTPADDING", (4, 0), (-1, -1), 3),
+                           ("TOPPADDING", (0, 1), (-1, -1), 1.8), ("BOTTOMPADDING", (0, 1), (-1, -1), 1.8),
+                           ("ALIGN", (3, 0), (3, -1), "LEFT"), ("LINEABOVE", (0, -1), (-1, -1), 0.7, INK),
+                           ("FONTNAME", (4, -1), (-1, -1), "Sans-Semi")]))
+    return t
+
+
+def pagina_partite(prof: dict, S, W, nome: str, squadra: str, stagione: str, in_prima: bool = False) -> list:
+    """«Partita per partita»: la testata, le carte e il tabellino di tutte le partite. Lista vuota con meno
+    di 3 partite.
+    in_prima: il grafico della stagione è già sulla prima pagina del report.
+    Se il contenuto supera di poco la pagina si riduce fino a starci (impaginato più largo, così riempie
+    comunque tutta la larghezza); se la supera di molto le tabelle continuano sulla pagina dopo."""
+    from .report_pdf import _carta, _esc
+    tit, piccolo, corpo = _stili(S)
+    log = prof.get("partite")
+    if log is None or len(log) < 3:
+        return []
+    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Partita per partita · stagione {stagione}", nome,
+                              meta=squadra, marchio=config.BRAND, grande=False)
+
+    def contenuto(W):
+        HW = W / 2 - 3
+        el = [Spacer(1, 4)]
+        if not in_prima:
+            el += carta_stagione(prof, S, W)
+        cos, uso = prof.get("costanza"), prof.get("uso_resa")
+        sp = prof.get("splits") or []
+        carte = [[tit(x["titolo"]), _tabella_split(x, S, HW - 16), Spacer(1, 3), Paragraph(_esc(x["frase"]), corpo)]
+                 for x in sp]
+        larga = bool(cos and uso and len(carte) == 1)   # tre carte: la costanza a tutta larghezza, le altre due sotto
+        sx = dx = None
+        if cos:
+            sx = [tit("Quanto è costante"),
+                  Paragraph("I punti di ogni partita (punto pieno = vittoria). Fascia azzurra: dove cade la metà centrale "
+                            "delle sue partite. Tacca arancione: la sua partita tipica.", piccolo), Spacer(1, 2),
+                  Costanza((W - 4 if larga else HW) - 16, cos), Paragraph(_esc(cos["frase"]), corpo),
+                  Paragraph(f"In doppia cifra in {cos['doppia_cifra']} partite su {cos['n']}."
+                            + (f" Più regolare del {int(round(cos['pct']))}% dei pari ruolo." if cos["pct"] is not None
+                               else ""), piccolo)]
+        if uso:
+            from .report_pdf import _table
+            t = _table([["", "Partite", "Azioni chiuse", "Resa al tiro"],
+                        ["Quando chiude più azioni", str(uso["tante"]["n"]), _it(uso["tante"]["usg"], 0, "%"),
+                         _it(uso["tante"]["ts"], 0, "%")],
+                        ["Quando ne chiude meno", str(uso["poche"]["n"]), _it(uso["poche"]["usg"], 0, "%"),
+                         _it(uso["poche"]["ts"], 0, "%")]],
+                       [HW - 16 - 62 * mm, 14 * mm, 24 * mm, 24 * mm], align_right_from=1, zebra=False)
+            t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (0, -1), 0)]))
+            dx = [tit("Più palloni, stessa resa?"),
+                  Paragraph("Le sue partite divise a metà: quelle in cui chiude più azioni della squadra (tiri, liberi, "
+                            "palle perse) e quelle in cui ne chiude meno.", piccolo), Spacer(1, 2), t, Spacer(1, 3),
+                  Paragraph(_esc(uso["frase"]), corpo)]
+        if larga:
+            el += [_carta(sx, W - 4, pad=8), Spacer(1, 6), _affianca(*_alti_uguali(dx, carte[0], HW), W)]
+        else:
+            if sx and dx:
+                el.append(_affianca(*_alti_uguali(sx, dx, HW), W))
+            elif sx or dx:
+                el += [_carta(sx or dx, W - 4, pad=8), Spacer(1, 6)]
+            if len(carte) == 2:
+                el.append(_affianca(*_alti_uguali(carte[0], carte[1], HW), W))
+            elif carte:
+                el += [_carta(carte[0], W - 4, pad=8), Spacer(1, 6)]
+        el += [Spacer(1, 2), tit("Tutte le partite · tabellino"), _tutte_le_partite(log, S, W - 4), Spacer(1, 3),
+               Paragraph("Ris.: risultato della squadra (V vittoria, S sconfitta). Val: valutazione. TS%: resa al tiro, "
+                         "liberi compresi (con meno di 3 tiri non si calcola). Il +/-: punti segnati meno punti subiti "
+                         "dalla squadra mentre è in campo, dalla cronaca.", piccolo)]
+        return el
+
+    _, h_testata = testata.wrap(W, A4[1])
+    spazio = A4[1] - 12 * mm - 14 * mm - 12 - h_testata
+    el = contenuto(W)
+    alto = sum(e.wrap(W, A4[1])[1] for e in el)
+    if alto <= spazio:
+        return [testata, *contenuto(W)]
+    if alto <= spazio * RIDUZIONE_MASSIMA:  # poco oltre la pagina: impaginato più largo e ridotto, a tutta larghezza
+        return [testata, KeepInFrame(W, spazio, contenuto(W * alto / spazio * 1.01), mode="shrink")]
+    return [testata, *contenuto(W)]         # stagione lunga: le tabelle continuano sulla pagina dopo
+
+
+def pagina_andamento(prof: dict, S, W, nome: str, squadra: str, stagione: str) -> list:
+    """«Andamento nella stagione»: le statistiche avanzate partita per partita, prima in grafici piccoli
+    (ogni partita, la media delle ultime 5 e il valore della stagione) e poi in tabella, una riga per
+    partita. Lista vuota con meno di 3 partite. I grafici senza dati (per esempio il saldo dove manca la
+    cronaca) non compaiono; l'altezza dei grafici si adatta allo spazio che la tabella lascia."""
+    from .report_pdf import _carta
+    tit, piccolo, _ = _stili(S)
+    log = prof.get("partite")
+    if log is None or len(log) < 3:
+        return []
+    stag = prof.get("stagione") or {}
+    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Andamento nella stagione · stagione {stagione}", nome,
+                              meta=squadra, marchio=config.BRAND, grande=False)
+    _, h_testata = testata.wrap(W, A4[1])
+    spazio = A4[1] - 12 * mm - 14 * mm - 12 - h_testata
+    nota = Paragraph("POSS: azioni chiuse (tiri, liberi, palle perse). PPP: punti per azione chiusa. USG%: quota "
+                     "delle azioni di squadra che chiude. eFG%: tiro effettivo. FT RATIO: liberi tentati ogni 100 "
+                     "tiri. TOV%: palle perse ogni 100 azioni che chiude. AST%, ORB%, DRB%, ST%, BLK%: quota di "
+                     "canestri dei compagni assistiti, rimbalzi, recuperi e stoppate mentre è in campo. OFF, DEF "
+                     "e NET RTG: punti segnati, subiti e saldo della squadra ogni 100 possessi con lui in campo.",
+                     piccolo)
+    tabella = _partite_avanzate(log, stag, S, W - 4)
+    sotto = [] if tabella is None else [Spacer(1, 2), tit("Tutte le partite · statistiche avanzate"), tabella,
+                                        Spacer(1, 3), nota]
+    alto_sotto = sum(e.wrap(W, A4[1])[1] for e in sotto)
+    voci = [a for a in ANDAMENTI if a[1] in log and pd.to_numeric(log[a[1]], errors="coerce").notna().sum() >= 3]
+    voci = voci[:6]
+    sopra = []
+    if voci:
+        colonne = 3
+        righe = (len(voci) + colonne - 1) // colonne
+        interno = W - 4 - 16
+        lw = (interno - (colonne - 1) * 12) / colonne
+        intro = [tit("Come cambiano i suoi numeri nella stagione"),
+                 Paragraph("Un punto per partita. Linea scura: la media delle ultime 5 partite. Tratteggio: il valore "
+                           "della stagione. Il numero delle ultime 5 è blu quando è meglio della stagione, arancione "
+                           "quando è peggio.", piccolo), Spacer(1, 4)]
+        alto_intro = sum(e.wrap(interno, A4[1])[1] for e in intro) + 16 + 6
+        hg = min(58 * mm, max(24 * mm, (spazio - 4 - alto_sotto - alto_intro - righe * 8) / righe))
+        celle = [Andamento(lw, hg, t, log[col], stag.get(chiave, np.nan), dec, suf, verso, segno, soglia)
+                 for t, col, chiave, dec, suf, verso, segno, soglia in voci]
+        celle += [""] * (righe * colonne - len(celle))
+        griglia = Table([celle[r * colonne:(r + 1) * colonne] for r in range(righe)], colWidths=[lw + 12] * colonne)
+        griglia.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+                                     ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                                     ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        sopra = [_carta([*intro, griglia], W - 4, pad=8), Spacer(1, 6)]
+    if not sopra and not sotto:
+        return []
+    el = [Spacer(1, 4), *sopra, *sotto]
+    alto = sum(e.wrap(W, A4[1])[1] for e in el)
+    if spazio < alto <= spazio * RIDUZIONE_MASSIMA:
+        return [testata, KeepInFrame(W, spazio, el, mode="shrink")]
+    return [testata, *el]                   # stagione lunga: la tabella continua sulla pagina dopo
+
+
+def _sezione_statistiche(sez: dict, S, larghezza) -> Table:
+    """Una categoria: titolo e una riga per voce (sigla e descrizione, valore, percentile colorato)."""
+    voce = ParagraphStyle("st_v", parent=S["cell"], fontSize=6.6, leading=7.6)
+    rows = [[Paragraph(f"<b>{ST_esc(lingua.t(sez['titolo']))}</b>",
+                       ParagraphStyle("st_t", parent=S["cell"], fontSize=8, leading=9.5)), "", "PERC"]]
+    stile = []
+    for i, r in enumerate(sez["righe"], 1):
+        rows.append([Paragraph(f"<b>{ST_esc(r['sigla'])}</b> <font size=\"5.6\" color=\"#6f6d66\">"
+                               f"{ST_esc(lingua.t(r['nome']))}</font>", voce),
+                     r["testo"], "" if r["pct"] is None else str(round(r["pct"]))])
+        if r["pct"] is None:
+            continue
+        if r["verso"] == 0:
+            stile.append(("TEXTCOLOR", (2, i), (2, i), GRIGIO))
+        elif r["pct"] >= ALTO:
+            stile.append(("BACKGROUND", (2, i), (2, i), BLU_CHIARO))
+        elif r["pct"] <= BASSO:
+            stile.append(("BACKGROUND", (2, i), (2, i), ARANCIO_CHIARO))
+    t = Table(rows, colWidths=[larghezza - 21 * mm, 13 * mm, 8 * mm])
+    t.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), "Sans"), ("FONTSIZE", (0, 0), (-1, -1), 7), ("TEXTCOLOR", (0, 0), (-1, -1), INK),
+        ("FONTNAME", (1, 1), (1, -1), "Sans-Semi"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (1, 0), (-1, -1), "RIGHT"), ("TOPPADDING", (0, 0), (-1, -1), 1.3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.3), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2.5), ("LINEBELOW", (0, 0), (-1, 0), 0.7, INK),
+        ("LINEBELOW", (0, 1), (-1, -2), 0.3, BORDO), ("FONTSIZE", (2, 0), (2, 0), 5.4),
+        ("TEXTCOLOR", (2, 0), (2, 0), GRIGIO)] + stile))
+    return t
+
+
+def pagina_statistiche(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str) -> list:
+    """«Tutte le statistiche»: le categorie in tre colonne, con valore e percentile tra i pari ruolo.
+    Ci sono solo le voci che i dati della lega permettono di calcolare."""
+    from . import statistiche as STAT
+    sch = STAT.scheda(ctx, sid, gid)
+    if not sch or not sch["sezioni"]:
+        return []
+    _tit, piccolo, _corpo = _stili(S)
+    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Tutte le statistiche · stagione {stagione}", nome,
+                              meta=squadra, marchio=config.BRAND, grande=False)
+    n_col, sp = 3, 9
+    larg = (W - 4 - sp * (n_col - 1)) / n_col
+    # le categorie in ordine, a colonne di altezza simile (una categoria non si spezza)
+    pesi = [len(z["righe"]) + 2 for z in sch["sezioni"]]
+    quota, colonne, corr = sum(pesi) / n_col, [[]], 0
+    for z, peso in zip(sch["sezioni"], pesi, strict=True):
+        if colonne[-1] and corr + peso / 2 > quota and len(colonne) < n_col:
+            colonne.append([])
+            corr = 0
+        colonne[-1].append(z)
+        corr += peso
+    celle = []
+    for col in colonne:
+        pezzi = []
+        for z in col:
+            pezzi += [_sezione_statistiche(z, S, larg), Spacer(1, 7)]
+        celle.append(pezzi)
+    celle += [[] for _ in range(n_col - len(celle))]
+    griglia = Table([celle], colWidths=[larg + sp] * (n_col - 1) + [larg])
+    griglia.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                 ("RIGHTPADDING", (0, 0), (-2, -1), sp), ("RIGHTPADDING", (-1, 0), (-1, -1), 0),
+                                 ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    nota = (f"PERC: percentile tra {_ruolo(sch['gruppo'], sch['n'])}. Più alto è meglio: per palle perse, falli e voci "
+            "concesse agli avversari il percentile è già girato. Blu: tra il 30% migliore. Arancione: tra il 30% più "
+            "basso. In grigio le voci che descrivono il modo di giocare, senza giudizio. Le voci «TM» e «OPP» sono "
+            "della squadra con lui in campo, dalla cronaca. Compaiono solo le statistiche che i dati del campionato "
+            "permettono di calcolare.")
+    el = [Spacer(1, 6), Paragraph(nota, piccolo), Spacer(1, 6), griglia]
+    _, h = testata.wrap(W, A4[1])
+    return [testata, KeepInFrame(W, A4[1] - 12 * mm - 14 * mm - 12 - h, el, mode="shrink")]
+
+
+def pagine(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str,
+           prof: dict | None = None, in_prima: bool = False) -> tuple[list, list]:
+    """(pagina «Il gioco in grafici», pagine «Partita per partita» e «Andamento nella stagione») per il
+    report individuale. prof: il profilo già calcolato; in_prima: le prime carte e il grafico della
+    stagione sono già sulla prima pagina."""
+    prof = prof if prof is not None else P.profilo(ctx, sid, gid)
+    partite = pagina_partite(prof, S, W, nome, squadra, stagione, in_prima=in_prima)
+    andamento = pagina_andamento(prof, S, W, nome, squadra, stagione)
+    if partite and andamento:
+        partite = [*partite, PageBreak(), *andamento]
+    return pagina_gioco(prof, S, W, nome, squadra, stagione, in_prima=in_prima), partite or andamento

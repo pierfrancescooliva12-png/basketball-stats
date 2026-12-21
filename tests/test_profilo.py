@@ -90,4 +90,6 @@ def test_pagine_nel_report_individuale(caso):
     assert len(it) >= 4 and "gioco in grafici" in it[1] and "partita per partita" in it[2]
     with lingua.in_lingua("en"):
         en = testi(RG.build(ctx, sid, gid, foto=False))
+    assert "tutte le statistiche" in it[-1] and "perc" in it[-1]
     assert len(en) == len(it) and "game in charts" in en[1] and "game by game" in en[2]
+    assert "all statistics" in en[-1] and "con lui in campo" not in en[-1]

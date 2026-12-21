@@ -6,9 +6,12 @@ della pagina Sviluppo. Tutto nasce dai tabellini e dai quintetti della cronaca: 
 nascosto. Il gruppo di confronto è lo stesso delle schede di sviluppo (basket.sviluppo): i giocatori
 di rotazione dello stesso campionato e dello stesso gruppo di ruolo."""
 
+import contextlib
+
 import numpy as np
 import pandas as pd
 
+from . import analysis as A
 from . import scheda_giocatori as SG
 from . import sviluppo as SV
 
@@ -16,6 +19,9 @@ FT = 0.44
 MIN_PARI = 8                 # sotto questi giocatori nel ruolo il confronto è con tutto il campionato
 MIN_PARTITE_SPLIT = 2        # partite per lato (vinte/perse, casa/trasferta) per mostrare il confronto
 MEDIA_MOBILE = 5
+POSS_MIN_PARTITA = 15       # possessi in campo in una partita perché i rating «con lui» abbiano senso
+PCT_PARTITA = ["fg_pct", "t2_pct", "t3_pct", "tl_pct", "efg_pct", "ast_pct", "orb_pct", "drb_pct", "stl_pct",
+               "blk_pct", "tov_pct", "ft_rate"]
 
 NOMI_GRUPPO = {"esterni": "esterni", "ali": "ali", "lunghi": "lunghi"}
 
@@ -202,12 +208,19 @@ def _pm_partite(ctx) -> pd.DataFrame:
         return ctx.__dict__["_profilo_pm"]
     st = ctx.stints
     if st is None or st.empty:
-        out = pd.DataFrame(columns=["partita_id", "squadra_id", "giocatore_id", "pm"])
+        out = pd.DataFrame(columns=["partita_id", "squadra_id", "giocatore_id", "pm", "ortg_on", "drtg_on", "net_on"])
     else:
-        x = st[["partita_id", "squadra_id", "quintetto", "punti_fatti", "punti_subiti"]].copy()
+        x = st[["partita_id", "squadra_id", "quintetto", "punti_fatti", "punti_subiti", "poss_fatti",
+                "poss_subiti"]].copy()
         x["pm"] = x["punti_fatti"] - x["punti_subiti"]
         x = x.assign(giocatore_id=x["quintetto"].str.split(",")).explode("giocatore_id")
-        out = x.groupby(["partita_id", "squadra_id", "giocatore_id"], as_index=False)["pm"].sum()
+        out = x.groupby(["partita_id", "squadra_id", "giocatore_id"], as_index=False)[
+            ["pm", "punti_fatti", "punti_subiti", "poss_fatti", "poss_subiti"]].sum()
+        # la squadra con lui in campo in quella partita: ogni 100 possessi (con pochi possessi non dice niente)
+        ok = (out["poss_fatti"] >= POSS_MIN_PARTITA) & (out["poss_subiti"] >= POSS_MIN_PARTITA)
+        out["ortg_on"] = (100 * out["punti_fatti"] / out["poss_fatti"].where(ok)).astype(float)
+        out["drtg_on"] = (100 * out["punti_subiti"] / out["poss_subiti"].where(ok)).astype(float)
+        out["net_on"] = out["ortg_on"] - out["drtg_on"]
     ctx.__dict__["_profilo_pm"] = out
     return out
 
@@ -227,7 +240,14 @@ def partite(ctx, sid: int, gid: str) -> pd.DataFrame:
                  "t3a": "sq_t3a", "tla": "sq_tla", "perse": "sq_perse"})
     g = g.merge(sq, on="partita_id", how="left")
     g = g.merge(_pm_partite(ctx)[lambda d: (d["squadra_id"] == sid) & (d["giocatore_id"] == gid)][
-        ["partita_id", "pm"]], on="partita_id", how="left")
+        ["partita_id", "pm", "ortg_on", "drtg_on", "net_on"]], on="partita_id", how="left")
+    # le percentuali individuali partita per partita, con le stesse formule della stagione
+    with contextlib.suppress(KeyError, ValueError, TypeError):    # lega senza le colonne che servono: niente quote
+        av = A._player_summary(g.assign(giocata=True)[list(bg.columns)], bs, by=["partita_id"])
+        g = g.merge(av[["partita_id", *PCT_PARTITA]], on="partita_id", how="left")
+    for c in PCT_PARTITA:
+        if c not in g:
+            g[c] = np.nan
     g = g.sort_values(["data", "giornata"]).reset_index(drop=True)
     tiri = g["t2a"] + g["t3a"] + FT * g["tla"]
     azioni = tiri + g["perse"]
@@ -372,6 +392,7 @@ def splits(log: pd.DataFrame) -> list[dict]:
 STILE = ["punti_p40", "usg_pct", "ts_pct", "t3a_rate", "ft_rate", "ast_pct", "tov_pct", "orb_pct", "drb_pct",
          "stl_pct", "blk_pct"]
 # (colonna, sigla, più alto è meglio, decimali, suffisso) della tabella dei giocatori simili
+MIN_TRIPLE_GRAFICO = 10                      # triple tentate in stagione per entrare nel grafico del tiro da 3
 VOCI_PARI = [("minuti_pg", "MIN", None, 1, ""), ("punti_p40", "PT/40", True, 1, ""), ("ts_pct", "TS%", True, 0, "%"),
              ("usg_pct", "USG%", None, 0, "%"), ("t3_pct", "3P%", True, 0, "%"), ("ast_pct", "AST%", True, 0, "%"),
              ("tov_pct", "PERSE%", False, 0, "%"), ("trb_pct", "RIM%", True, 1, "%"), ("stl_pct", "REC%", True, 1, "%"),
@@ -415,14 +436,40 @@ def tra_i_pari(ctx, sid: int, gid: str, n: int = 6) -> dict | None:
     for _, r in cand.iterrows():
         simili.append({"giocatore": r["giocatore"], "squadra": r["squadra"], "somiglianza": float(r["somiglianza"]),
                        "io": False, "celle": celle(r)})
-    cols = ["giocatore", "squadra", "usg_pct", "ts_pct", "ast_pct", "tov_pct", "io", "simile"]
-    return {"punti": p[cols].copy(), "mediane": {c: float(p[c].median()) for c in ("usg_pct", "ts_pct", "ast_pct", "tov_pct")},
+    p = p.copy()
+    # la percentuale da 3 conta nei grafici solo con abbastanza tentativi
+    p["t3_pct_graf"] = p["t3_pct"].where(p["t3a"].fillna(0) >= MIN_TRIPLE_GRAFICO) if "t3a" in p else np.nan
+    misure = ["usg_pct", "ts_pct", "ast_pct", "tov_pct", "t3a_rate", "t3_pct_graf", "orb_pct", "drb_pct"]
+    for c in misure:
+        if c not in p:
+            p[c] = np.nan
+    cols = ["giocatore", "squadra", *misure, "io", "simile"]
+    return {"punti": p[cols].copy(), "mediane": {c: float(p[c].median()) for c in misure},
             "simili": simili, "voci": [v[1] for v in VOCI_PARI], "gruppo": x["gruppo"], "n": x["n"]}
+
+
+# le colonne della stagione per la riga di media nella tabella «partita per partita · statistiche avanzate»
+STAGIONE_AVANZATE = ["poss_pg", "ppp", "usg_pct", "efg_pct", "ts_pct", "ft_ratio", "tov_pct", "ast_pct", "orb_pct",
+                     "drb_pct", "stl_pct", "blk_pct", "ortg_on", "drtg_on", "net_on"]
+
+
+def stagione_avanzate(ctx, sid: int, gid: str) -> dict:
+    """I valori della stagione per le colonne avanzate (vuoto se il giocatore non è nella tabella)."""
+    try:
+        from . import statistiche as STAT
+        t = STAT.tabella(ctx)
+        r = t[(t["squadra_id"] == sid) & (t["giocatore_id"] == gid)]
+    except (KeyError, ValueError, TypeError):
+        return {}
+    if r.empty:
+        return {}
+    return {c: float(r.iloc[0][c]) for c in STAGIONE_AVANZATE if c in r and pd.notna(r.iloc[0][c])}
 
 
 def profilo(ctx, sid: int, gid: str) -> dict:
     """Tutto insieme, per il report: ogni parte è None (o vuota) quando i dati non bastano."""
     log = partite(ctx, sid, gid)
     return {"distingue": distingue(ctx, sid, gid), "come_segna": come_segna(ctx, sid, gid), "partite": log,
+            "stagione": stagione_avanzate(ctx, sid, gid),
             "andamento": lettura_andamento(log), "uso_resa": uso_e_resa(log) if not log.empty else None,
             "costanza": costanza(ctx, sid, gid, log), "splits": splits(log), "pari": tra_i_pari(ctx, sid, gid)}
