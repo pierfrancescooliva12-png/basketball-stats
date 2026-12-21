@@ -6,9 +6,12 @@ della pagina Sviluppo. Tutto nasce dai tabellini e dai quintetti della cronaca: 
 nascosto. Il gruppo di confronto è lo stesso delle schede di sviluppo (basket.sviluppo): i giocatori
 di rotazione dello stesso campionato e dello stesso gruppo di ruolo."""
 
+import contextlib
+
 import numpy as np
 import pandas as pd
 
+from . import analysis as A
 from . import scheda_giocatori as SG
 from . import sviluppo as SV
 
@@ -16,6 +19,9 @@ FT = 0.44
 MIN_PARI = 8                 # sotto questi giocatori nel ruolo il confronto è con tutto il campionato
 MIN_PARTITE_SPLIT = 2        # partite per lato (vinte/perse, casa/trasferta) per mostrare il confronto
 MEDIA_MOBILE = 5
+POSS_MIN_PARTITA = 15       # possessi in campo in una partita perché i rating «con lui» abbiano senso
+PCT_PARTITA = ["fg_pct", "t2_pct", "t3_pct", "tl_pct", "efg_pct", "ast_pct", "orb_pct", "drb_pct", "stl_pct",
+               "blk_pct", "tov_pct", "ft_rate"]
 
 NOMI_GRUPPO = {"esterni": "esterni", "ali": "ali", "lunghi": "lunghi"}
 
@@ -202,12 +208,19 @@ def _pm_partite(ctx) -> pd.DataFrame:
         return ctx.__dict__["_profilo_pm"]
     st = ctx.stints
     if st is None or st.empty:
-        out = pd.DataFrame(columns=["partita_id", "squadra_id", "giocatore_id", "pm"])
+        out = pd.DataFrame(columns=["partita_id", "squadra_id", "giocatore_id", "pm", "ortg_on", "drtg_on", "net_on"])
     else:
-        x = st[["partita_id", "squadra_id", "quintetto", "punti_fatti", "punti_subiti"]].copy()
+        x = st[["partita_id", "squadra_id", "quintetto", "punti_fatti", "punti_subiti", "poss_fatti",
+                "poss_subiti"]].copy()
         x["pm"] = x["punti_fatti"] - x["punti_subiti"]
         x = x.assign(giocatore_id=x["quintetto"].str.split(",")).explode("giocatore_id")
-        out = x.groupby(["partita_id", "squadra_id", "giocatore_id"], as_index=False)["pm"].sum()
+        out = x.groupby(["partita_id", "squadra_id", "giocatore_id"], as_index=False)[
+            ["pm", "punti_fatti", "punti_subiti", "poss_fatti", "poss_subiti"]].sum()
+        # la squadra con lui in campo in quella partita: ogni 100 possessi (con pochi possessi non dice niente)
+        ok = (out["poss_fatti"] >= POSS_MIN_PARTITA) & (out["poss_subiti"] >= POSS_MIN_PARTITA)
+        out["ortg_on"] = (100 * out["punti_fatti"] / out["poss_fatti"].where(ok)).astype(float)
+        out["drtg_on"] = (100 * out["punti_subiti"] / out["poss_subiti"].where(ok)).astype(float)
+        out["net_on"] = out["ortg_on"] - out["drtg_on"]
     ctx.__dict__["_profilo_pm"] = out
     return out
 
@@ -227,7 +240,14 @@ def partite(ctx, sid: int, gid: str) -> pd.DataFrame:
                  "t3a": "sq_t3a", "tla": "sq_tla", "perse": "sq_perse"})
     g = g.merge(sq, on="partita_id", how="left")
     g = g.merge(_pm_partite(ctx)[lambda d: (d["squadra_id"] == sid) & (d["giocatore_id"] == gid)][
-        ["partita_id", "pm"]], on="partita_id", how="left")
+        ["partita_id", "pm", "ortg_on", "drtg_on", "net_on"]], on="partita_id", how="left")
+    # le percentuali individuali partita per partita, con le stesse formule della stagione
+    with contextlib.suppress(KeyError, ValueError, TypeError):    # lega senza le colonne che servono: niente quote
+        av = A._player_summary(g.assign(giocata=True)[list(bg.columns)], bs, by=["partita_id"])
+        g = g.merge(av[["partita_id", *PCT_PARTITA]], on="partita_id", how="left")
+    for c in PCT_PARTITA:
+        if c not in g:
+            g[c] = np.nan
     g = g.sort_values(["data", "giornata"]).reset_index(drop=True)
     tiri = g["t2a"] + g["t3a"] + FT * g["tla"]
     azioni = tiri + g["perse"]

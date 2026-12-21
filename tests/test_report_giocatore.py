@@ -26,9 +26,12 @@ def test_due_pagine_report_e_statistiche_avanzate():
     g = SV.squadra(ctx, sid, foto=False)[0]
     pdf = RG.build(ctx, sid, g["giocatore_id"], mercato.season_lines(ctx.conn), foto=False)
     pagine = PdfReader(io.BytesIO(pdf)).pages
-    # la scheda resta su una pagina; poi il gioco in grafici, partita per partita e le statistiche avanzate
-    assert pdf[:4] == b"%PDF" and len(pagine) == 4
+    # la scheda resta su una pagina; poi il gioco in grafici, partita per partita, le statistiche avanzate e
+    # tutte le statistiche per categoria (solo quelle che i dati della lega permettono di calcolare)
+    assert pdf[:4] == b"%PDF" and len(pagine) == 5
     assert "GIOCO IN GRAFICI" in pagine[1].extract_text().upper()
     assert "PARTITA PER PARTITA" in pagine[2].extract_text().upper()
     testo = pagine[3].extract_text().upper()
     assert "STATISTICHE AVANZATE" in testo and "PIE" in testo and "USG%" in testo
+    tutte = pagine[4].extract_text().upper()
+    assert "TUTTE LE STATISTICHE" in tutte and "PERC" in tutte and "N/A" not in tutte and "NAN" not in tutte

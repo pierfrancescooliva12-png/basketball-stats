@@ -310,6 +310,60 @@ def tra_i_pari(ctx, sid: int, gid: str, nome: str):
                   "30% più basso. PT/40: punti per 40 minuti. PERSE%: palle perse ogni 100 azioni chiuse.")
 
 
+def tutte_le_statistiche(ctx, sid: int, gid: str, nome: str):
+    """Tutte le statistiche per categoria: sigla e descrizione, valore, percentile tra i pari ruolo.
+    Compaiono solo le voci che i dati del campionato permettono di calcolare."""
+    from basket import statistiche as STAT
+    sch = STAT.scheda(ctx, sid, gid)
+    if not sch or not sch["sezioni"]:
+        return _manca("Tutte le statistiche", nome)
+    RQ.titolo("Tutte le statistiche", f"{nome} · valore e percentile rispetto a {_ruolo(sch['gruppo'], sch['n'])}")
+    t = lingua.t
+    carte = []
+    for z in sch["sezioni"]:
+        righe = []
+        for r in z["righe"]:
+            if r["pct"] is None:
+                chip = ""
+            elif r["verso"] == 0:
+                chip = f'<span class="st-p st-n">{round(r["pct"])}</span>'
+            else:
+                cl = "st-a" if r["pct"] >= ALTO else ("st-b" if r["pct"] <= BASSO else "")
+                chip = f'<span class="st-p {cl}">{round(r["pct"])}</span>'
+            nome_v = esc(t(r["nome"]))
+            righe.append(f'<tr title="{nome_v}"><td class="st-s"><b>{esc(r["sigla"])}</b><span>{nome_v}</span></td>'
+                         f'<td class="st-v">{esc(r["testo"])}</td><td class="st-c">{chip}</td></tr>')
+        carte.append(f'<div class="st-carta"><div class="st-t"><span>{esc(t(z["titolo"]))}</span><i>PERC</i></div>'
+                     f'<table>{"".join(righe)}</table></div>')
+    st.markdown(_CSS_STAT + f'<div class="st-griglia">{"".join(carte)}</div>', unsafe_allow_html=True)
+    note_html("PERC: percentile tra i pari ruolo del campionato. Più alto è meglio: per palle perse, falli e voci "
+              "concesse agli avversari il percentile è già girato. Blu: tra il 30% migliore. Arancione: tra il 30% più "
+              "basso. In grigio le voci che descrivono il modo di giocare, senza giudizio. Le voci «TM» e «OPP» sono della "
+              "squadra con lui in campo, dalla cronaca. Compaiono solo le statistiche che i dati del campionato "
+              "permettono di calcolare.")
+
+
+_CSS_STAT = f"""<style>
+.st-griglia{{column-width:300px;column-gap:26px;margin:4px 0 6px}}
+.st-carta{{break-inside:avoid;margin:0 0 16px}}
+.st-t{{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:.92rem;
+  border-bottom:1.5px solid {TESTO};padding-bottom:3px}}
+.st-t i{{font-style:normal;font-weight:500;font-size:.62rem;letter-spacing:.05em;opacity:.55}}
+.st-carta table{{width:100%;border-collapse:collapse;table-layout:fixed}}
+.st-carta td{{padding:3px 0;border-bottom:1px solid rgba(20,20,19,.08);font-size:.8rem;vertical-align:middle;
+  border-left:0;border-right:0;border-top:0}}
+.st-carta tr{{border:0;background:none}}
+.st-s{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.st-s span{{margin-left:6px;font-size:.72rem;opacity:.62}}
+.st-v{{width:64px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}}
+.st-c{{width:42px;text-align:right}}
+.st-p{{display:inline-block;min-width:26px;padding:1px 5px;border-radius:5px;text-align:center;font-size:.74rem;
+  font-variant-numeric:tabular-nums;background:rgba(20,20,19,.06)}}
+.st-p.st-a{{background:{BLU_CHIARO}}} .st-p.st-b{{background:{ARANCIO_CHIARO}}}
+.st-p.st-n{{background:none;opacity:.55}}
+</style>"""
+
+
 def tutte_le_partite(ctx, sid: int, gid: str, nome: str):
     log = P.partite(ctx, sid, gid)
     if log.empty:
@@ -327,6 +381,27 @@ def tutte_le_partite(ctx, sid: int, gid: str, nome: str):
         "Sto": log["stoppate"], "Val": log["valutazione"], "TS%": log["ts"].round(0), "USG%": log["usg"].round(0)})
     if log["pm"].notna().any():
         t["+/-"] = log["pm"]
+    if st.toggle("Tutte le colonne", key=f"pf_log_tutte_{sid}", help="Aggiunge le percentuali di tiro, le quote "
+                 "individuali (assist, rimbalzi, recuperi, stoppate, palle perse) e il rendimento della squadra con "
+                 "lui in campo, partita per partita. La tabella si scarica con il pulsante CSV."):
+        azioni = log["tiri"] + log["perse"]
+        def pct(c, d=0):
+            return log[c].round(d)
+        t = t.drop(columns=["TS%", "USG%"] + (["+/-"] if "+/-" in t else []))
+        t["POSS"] = azioni.round(1)
+        t["PPP"] = log["ppa"].round(2)
+        t["USG%"] = log["usg"].round(0)
+        t["FG%"], t["2P%"], t["3P%"], t["FT%"] = pct("fg_pct"), pct("t2_pct"), pct("t3_pct"), pct("tl_pct")
+        t["eFG%"], t["TS%"] = pct("efg_pct"), log["ts"].round(0)
+        t["FT RATIO"] = (100 * log["ft_rate"]).round(0)
+        t["TOV%"], t["AST%"] = pct("tov_pct"), pct("ast_pct")
+        t["ORB"], t["ORB%"], t["DRB"], t["DRB%"] = log["rimb_off"], pct("orb_pct", 1), log["rimb_dif"], pct("drb_pct", 1)
+        t["ST%"], t["BLK%"] = pct("stl_pct", 1), pct("blk_pct", 1)
+        if log["pm"].notna().any():
+            t["+/-"] = log["pm"]
+            t["OFF RTG ON"], t["DEF RTG ON"], t["NET RTG ON"] = (log["ortg_on"].round(0), log["drtg_on"].round(0),
+                                                                 log["net_on"].round(0))
+        t = t.dropna(axis=1, how="all")                 # una colonna senza dati non compare
     show(t.iloc[::-1].reset_index(drop=True), voci=[])
     note_html("Ris.: risultato della squadra (V vittoria, S sconfitta). TS%: resa al tiro, liberi compresi. USG%: azioni "
               "della squadra che chiude mentre è in campo. Il +/-: punti segnati meno punti subiti dalla squadra con lui "

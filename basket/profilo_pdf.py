@@ -685,6 +685,78 @@ def pagina_partite(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=
     return [testata] + el
 
 
+def _sezione_statistiche(sez: dict, S, larghezza) -> Table:
+    """Una categoria: titolo e una riga per voce (sigla e descrizione, valore, percentile colorato)."""
+    voce = ParagraphStyle("st_v", parent=S["cell"], fontSize=6.6, leading=7.6)
+    rows = [[Paragraph(f"<b>{ST_esc(lingua.t(sez['titolo']))}</b>",
+                       ParagraphStyle("st_t", parent=S["cell"], fontSize=8, leading=9.5)), "", "PERC"]]
+    stile = []
+    for i, r in enumerate(sez["righe"], 1):
+        rows.append([Paragraph(f"<b>{ST_esc(r['sigla'])}</b> <font size=\"5.6\" color=\"#6f6d66\">"
+                               f"{ST_esc(lingua.t(r['nome']))}</font>", voce),
+                     r["testo"], "" if r["pct"] is None else str(round(r["pct"]))])
+        if r["pct"] is None:
+            continue
+        if r["verso"] == 0:
+            stile.append(("TEXTCOLOR", (2, i), (2, i), GRIGIO))
+        elif r["pct"] >= ALTO:
+            stile.append(("BACKGROUND", (2, i), (2, i), BLU_CHIARO))
+        elif r["pct"] <= BASSO:
+            stile.append(("BACKGROUND", (2, i), (2, i), ARANCIO_CHIARO))
+    t = Table(rows, colWidths=[larghezza - 21 * mm, 13 * mm, 8 * mm])
+    t.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), "Sans"), ("FONTSIZE", (0, 0), (-1, -1), 7), ("TEXTCOLOR", (0, 0), (-1, -1), INK),
+        ("FONTNAME", (1, 1), (1, -1), "Sans-Semi"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (1, 0), (-1, -1), "RIGHT"), ("TOPPADDING", (0, 0), (-1, -1), 1.3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.3), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2.5), ("LINEBELOW", (0, 0), (-1, 0), 0.7, INK),
+        ("LINEBELOW", (0, 1), (-1, -2), 0.3, BORDO), ("FONTSIZE", (2, 0), (2, 0), 5.4),
+        ("TEXTCOLOR", (2, 0), (2, 0), GRIGIO)] + stile))
+    return t
+
+
+def pagina_statistiche(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str) -> list:
+    """«Tutte le statistiche»: le categorie in tre colonne, con valore e percentile tra i pari ruolo.
+    Ci sono solo le voci che i dati della lega permettono di calcolare."""
+    from . import statistiche as STAT
+    sch = STAT.scheda(ctx, sid, gid)
+    if not sch or not sch["sezioni"]:
+        return []
+    _tit, piccolo, _corpo = _stili(S)
+    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Tutte le statistiche · stagione {stagione}", nome,
+                              meta=squadra, marchio=config.BRAND, grande=False)
+    n_col, sp = 3, 9
+    larg = (W - 4 - sp * (n_col - 1)) / n_col
+    # le categorie in ordine, a colonne di altezza simile (una categoria non si spezza)
+    pesi = [len(z["righe"]) + 2 for z in sch["sezioni"]]
+    quota, colonne, corr = sum(pesi) / n_col, [[]], 0
+    for z, peso in zip(sch["sezioni"], pesi, strict=True):
+        if colonne[-1] and corr + peso / 2 > quota and len(colonne) < n_col:
+            colonne.append([])
+            corr = 0
+        colonne[-1].append(z)
+        corr += peso
+    celle = []
+    for col in colonne:
+        pezzi = []
+        for z in col:
+            pezzi += [_sezione_statistiche(z, S, larg), Spacer(1, 7)]
+        celle.append(pezzi)
+    celle += [[] for _ in range(n_col - len(celle))]
+    griglia = Table([celle], colWidths=[larg + sp] * (n_col - 1) + [larg])
+    griglia.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                 ("RIGHTPADDING", (0, 0), (-2, -1), sp), ("RIGHTPADDING", (-1, 0), (-1, -1), 0),
+                                 ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    nota = (f"PERC: percentile tra {_ruolo(sch['gruppo'], sch['n'])}. Più alto è meglio: per palle perse, falli e voci "
+            "concesse agli avversari il percentile è già girato. Blu: tra il 30% migliore. Arancione: tra il 30% più "
+            "basso. In grigio le voci che descrivono il modo di giocare, senza giudizio. Le voci «TM» e «OPP» sono "
+            "della squadra con lui in campo, dalla cronaca. Compaiono solo le statistiche che i dati del campionato "
+            "permettono di calcolare.")
+    el = [Spacer(1, 6), Paragraph(nota, piccolo), Spacer(1, 6), griglia]
+    _, h = testata.wrap(W, A4[1])
+    return [testata, KeepInFrame(W, A4[1] - 12 * mm - 14 * mm - 12 - h, el, mode="shrink")]
+
+
 def pagine(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x) -> tuple[list, list]:
     """(pagina «Il tuo gioco in grafici», pagina «Partita per partita») per il report individuale."""
     prof = P.profilo(ctx, sid, gid)

@@ -317,6 +317,7 @@ CATALOGO: list[Riquadro] = [
     Riquadro("pf_costanza", "Costanza e uso dei palloni", _grafico(profilo_ui.costanza), 6, GRAF, stagione=True),
     Riquadro("pf_split", "Vittorie e sconfitte, casa e trasferta", _grafico(profilo_ui.vittorie_casa), 6, GRAF,
              stagione=True),
+    Riquadro("pf_stat", "Tutte le statistiche", _grafico(profilo_ui.tutte_le_statistiche), 6, GRAF, stagione=True),
     # andamento
     Riquadro("ultime", "Le ultime partite rispetto alla stagione", _ultime, 6, AND, stagione=True),
     # tiro e situazioni di gioco
