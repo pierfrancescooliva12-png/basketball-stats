@@ -35,9 +35,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-update.txt
 
+      # le stesse dipendenze di «Crea utenza»: l'archivio dei club usa anche pandas
       - name: Installa dipendenze
-        run: pip install sqlalchemy psycopg2-binary
+        run: pip install -r requirements-update.txt
 
       - name: Manda il riepilogo
         run: python -m basket.accessi_club

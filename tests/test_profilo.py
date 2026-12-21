@@ -90,6 +90,8 @@ def test_pagine_nel_report_individuale(caso):
     assert len(it) >= 4 and "gioco in grafici" in it[1] and "partita per partita" in it[2]
     with lingua.in_lingua("en"):
         en = testi(RG.build(ctx, sid, gid, foto=False))
-    assert "tutte le statistiche" in it[-1] and "perc" in it[-1]
+    # «Tutte le statistiche» è l'ultima pagina, oppure la penultima dove c'è la mappa di tiro
+    tutte = next(i for i, t in enumerate(it) if "tutte le statistiche" in t)
+    assert tutte >= len(it) - 2 and "perc" in it[tutte]
     assert len(en) == len(it) and "game in charts" in en[1] and "game by game" in en[2]
-    assert "all statistics" in en[-1] and "con lui in campo" not in en[-1]
+    assert "all statistics" in en[tutte] and "con lui in campo" not in en[tutte]
