@@ -332,6 +332,49 @@ def giovani(lines: pd.DataFrame, stagione: str, eta_max: float = 23, min_minuti:
     return g.sort_values("indice", ascending=False)
 
 
+def chiave_nome(nome) -> str:
+    """Il nome senza accenti, maiuscole e ordine delle parole: «ROSSI Mario» e «Mario Rossi» coincidono.
+    Serve a ritrovare lo stesso giocatore in due leghe che gli danno identificativi diversi."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", str(nome or "")).encode("ascii", "ignore").decode().lower()
+    return " ".join(sorted(p for p in "".join(c if c.isalnum() else " " for c in t).split() if p))
+
+
+def senza_squadra(lines: pd.DataFrame, stagione: str, min_minuti: float = 10, min_partite: int = 5) -> pd.DataFrame:
+    """Chi giocava nella stagione precedente e in questa non risulta in nessuna lega della piattaforma.
+
+    Una riga per giocatore con i numeri dell'ultima stagione giocata (la squadra con più minuti). Si
+    esclude chi oggi è in una lega qualsiasi della piattaforma, riconosciuto dall'identificativo oppure dal
+    nome (le leghe non condividono gli identificativi). Non è un elenco di svincolati certo: può aver
+    cambiato Paese verso una lega non coperta, essere fermo per infortunio o aver smesso."""
+    prima = sorted(x for x in lines["stagione"].unique() if x < stagione)
+    if not prima:
+        return lines.iloc[0:0]
+    ora = lines[lines["stagione"] == stagione]
+    ieri = lines[lines["stagione"] == prima[-1]]
+    ieri = ieri[(ieri["minuti_pg"] >= min_minuti) & (ieri["partite"] >= min_partite)]
+    ieri = ieri.sort_values("minuti").drop_duplicates("giocatore_id", keep="last")
+    fuori = ieri[~ieri["giocatore_id"].isin(set(ora["giocatore_id"]))]
+    # stesso nome in un'altra lega: anche con un secondo nome in più o in meno («Jessica Lynn Shepard»)
+    per_parola: dict[str, set] = {}
+    for n in ora["giocatore"].unique():
+        t = frozenset(chiave_nome(n).split())
+        for parola in t:
+            per_parola.setdefault(parola, set()).add(t)
+
+    def gioca_ancora(nome) -> bool:
+        t = frozenset(chiave_nome(nome).split())
+        if not t:
+            return False
+        for parola in t:
+            for altro in per_parola.get(parola, ()):
+                if altro == t or (min(len(altro), len(t)) >= 2 and (altro <= t or t <= altro)):
+                    return True
+        return False
+    fuori = fuori[~fuori["giocatore"].map(gioca_ancora)]
+    return fuori.sort_values("game_score_p40", ascending=False)
+
+
 def suggestions(lines: pd.DataFrame, profile: pd.DataFrame, squadra_id: int, stagione: str,
                 categorie=("A2", "B Nazionale"), eta_max: float | None = None,
                 solo_ita: bool = False, n: int = 6, max_bisogni: int = 4, filtro=None) -> list[dict]:

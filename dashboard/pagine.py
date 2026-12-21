@@ -21,7 +21,8 @@ APP: App | None = None
 PAGINE: dict = {}
 
 # pagine della propria squadra: con una squadra del club valgono solo per quella
-MIE = {"mia-squadra", "sviluppo", "allenamento", "live", "lavagna", "avvisi", "anteprima", "mercato"}
+MIE = {"mia-squadra", "sviluppo", "allenamento", "live", "lavagna", "area-squadra", "avvisi", "anteprima",
+       "mercato"}
 # pagine sull'avversaria: entrandoci si aprono sulla prossima avversaria
 AVVERSARIA = {"scouting", "lavagna-avversaria"}
 # previsioni (anteprima con le probabilità, pronostici e proiezione): solo per l'amministratore
@@ -235,6 +236,12 @@ def p_lavagna():
     lavagna_ui.render_nostri(APP)
 
 
+def p_area():
+    titolo_pagina("Area squadra", "i link per i giocatori e i materiali che lo staff condivide con la squadra")
+    from . import area_staff_ui
+    area_staff_ui.render(APP)
+
+
 def p_video():
     titolo_pagina("Video tagging", "la cronaca e le vostre segnalazioni sul video della partita, che resta sul dispositivo")
     from . import telestrator_ui
@@ -306,6 +313,7 @@ def mappa(admin: bool = False, club: bool = False) -> dict:
                            P(p_allenamento, "Programmi di allenamento", "allenamento", "allenamento"),
                            P(p_live, "Live · partita in diretta", "live", "live"),
                            P(p_lavagna, "Lavagna dei giochi", "lavagna", "lavagna"),
+                           P(p_area, "Area squadra", "area-squadra", "area"),
                            P(p_avvisi, "Avvisi", "avvisi", "avvisi")],
         # il video della partita con i tag dello staff: un'area a sé, non una pagina della squadra
         "Video tagging": [P(p_video, "Video tagging", "video", "video")],

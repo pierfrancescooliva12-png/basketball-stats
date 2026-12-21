@@ -132,6 +132,13 @@ def _scheda(cx, g: dict, dove: str):
             st.download_button("⬇ PDF", crea, file_name=file, mime="application/pdf", on_click="ignore",
                                key=f"svdl_{dove}_{g['giocatore_id']}",
                                help="Report individuale da inoltrare al giocatore (tutta la stagione)")
+            a = cx.stagione
+            if not a.utente.get("demo") and st.button(
+                    "🔗 Link", key=f"svlk_{dove}_{g['giocatore_id']}",
+                    help="La pagina personale del giocatore: il suo report e i materiali dello staff, "
+                         "senza il resto della piattaforma"):
+                from . import area_staff_ui
+                area_staff_ui.dialogo_link(a, cx.sq, g["giocatore_id"], g["nome"])
         with c1:
             meta = [x for x in (f"#{g['maglia']}" if g.get("maglia") else None, g.get("ruolo"),
                                 f"{g['altezza']} cm" if g.get("altezza") else None,

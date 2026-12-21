@@ -28,6 +28,12 @@ if not config.DB_PATH.exists():
 # ------------------------------------------------------------------ accesso
 
 arch = archivio(archivio_url())
+# link dato dallo staff a un giocatore o alla squadra: si apre la sua pagina e basta, senza nome utente
+# (dashboard/area_ui.py); un codice sbagliato o scaduto non porta da nessuna parte
+if st.query_params.get("area"):
+    from dashboard import area_ui
+    area_ui.esegui(arch, st.query_params["area"])
+    st.stop()
 try:
     utenti_db = arch.users()
 except Exception:                         # database non raggiungibile: restano i Secrets

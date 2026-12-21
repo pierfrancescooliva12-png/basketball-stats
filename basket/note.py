@@ -91,6 +91,15 @@ SCHEMA = [
         creata_il TEXT NOT NULL, scade_il TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS attivita (
         utente TEXT NOT NULL, tipo TEXT NOT NULL, pagina TEXT, quando TEXT NOT NULL)""",
+    # area del giocatore e della squadra (basket/condivisioni.py): i link dati ai giocatori (solo
+    # l'impronta del codice, con scadenza e revoca) e i materiali pubblicati dallo staff
+    """CREATE TABLE IF NOT EXISTS condivisioni (
+        impronta TEXT PRIMARY KEY, club TEXT NOT NULL, tipo TEXT NOT NULL, squadra_id TEXT NOT NULL,
+        giocatore_id TEXT, nome TEXT, stagione TEXT, opzioni TEXT, creato_da TEXT, creato_il TEXT NOT NULL,
+        scade_il TEXT NOT NULL, aperture INTEGER NOT NULL DEFAULT 0, ultima_apertura TEXT)""",
+    """CREATE TABLE IF NOT EXISTS condivisi (
+        id TEXT PRIMARY KEY, club TEXT NOT NULL, squadra_id TEXT NOT NULL, destinatario TEXT NOT NULL,
+        tipo TEXT NOT NULL, titolo TEXT, dati TEXT NOT NULL, autore TEXT, creato_il TEXT NOT NULL)""",
 ]
 
 
@@ -568,3 +577,87 @@ class Archivio:
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM giochi_ricevuti WHERE club = :c AND invio_id = :i"),
                       {"c": club, "i": invio_id})
+
+    # ------------------------------------------------------------ area del giocatore e della squadra
+    def crea_condivisione(self, club: str, tipo: str, squadra_id, giocatore_id: str | None, nome: str | None,
+                          stagione: str, autore: str, giorni: int | None = None, opzioni: dict | None = None) -> str:
+        """Crea il link (tipo "giocatore" o "squadra") e restituisce il codice in chiaro: nell'archivio resta
+        solo la sua impronta. Il link precedente per lo stesso giocatore (o per la squadra) smette di funzionare."""
+        from . import condivisioni as CD
+        codice = CD.nuovo_codice()
+        adesso = datetime.now(timezone.utc)
+        gid = str(giocatore_id) if tipo == "giocatore" else None
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM condivisioni WHERE scade_il < :d"), {"d": adesso.isoformat(timespec="seconds")})
+            c.execute(text("DELETE FROM condivisioni WHERE club = :c AND tipo = :t AND squadra_id = :s "
+                           "AND COALESCE(giocatore_id, '') = :g"),
+                      {"c": club, "t": tipo, "s": str(squadra_id), "g": gid or ""})
+            c.execute(text("INSERT INTO condivisioni (impronta, club, tipo, squadra_id, giocatore_id, nome, stagione, "
+                           "opzioni, creato_da, creato_il, scade_il, aperture, ultima_apertura) "
+                           "VALUES (:i, :c, :t, :s, :g, :n, :st, :o, :a, :d, :sc, 0, NULL)"),
+                      {"i": CD.impronta(codice), "c": club, "t": tipo, "s": str(squadra_id), "g": gid, "n": nome,
+                       "st": stagione, "o": json.dumps(opzioni or {}), "a": autore,
+                       "d": adesso.isoformat(timespec="seconds"),
+                       "sc": (adesso + timedelta(days=giorni or CD.GIORNI)).isoformat(timespec="seconds")})
+        return codice
+
+    @staticmethod
+    def _condivisione(r) -> dict:
+        d = dict(r)
+        d["opzioni"] = json.loads(d.get("opzioni") or "{}")
+        return d
+
+    def condivisioni(self, club: str, squadra_id=None) -> list[dict]:
+        """I link attivi del club (senza il codice, che non è nell'archivio)."""
+        q, p = "SELECT * FROM condivisioni WHERE club = :c AND scade_il > :d", {"c": club, "d": _now()}
+        if squadra_id is not None:
+            q += " AND squadra_id = :s"
+            p["s"] = str(squadra_id)
+        with self.engine.connect() as c:
+            return [self._condivisione(r) for r in c.execute(text(q + " ORDER BY creato_il"), p).mappings().all()]
+
+    def condivisione(self, codice: str) -> dict | None:
+        """Il link a cui corrisponde il codice, se esiste e non è scaduto o revocato."""
+        from . import condivisioni as CD
+        if not codice or len(str(codice)) > 200:
+            return None
+        with self.engine.connect() as c:
+            r = c.execute(text("SELECT * FROM condivisioni WHERE impronta = :i AND scade_il > :d"),
+                          {"i": CD.impronta(codice), "d": _now()}).mappings().first()
+        return self._condivisione(r) if r else None
+
+    def revoca_condivisione(self, club: str, impronta: str):
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM condivisioni WHERE club = :c AND impronta = :i"), {"c": club, "i": impronta})
+
+    def tocca_condivisione(self, impronta: str):
+        """Segna un'apertura del link (lo staff vede se e quando il giocatore lo ha aperto)."""
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE condivisioni SET aperture = aperture + 1, ultima_apertura = :d "
+                           "WHERE impronta = :i"), {"d": _now(), "i": impronta})
+
+    def pubblica(self, club: str, squadra_id, destinatario: str, tipo: str, titolo: str, dati: dict,
+                 autore: str) -> str:
+        """Pubblica un materiale per tutta la squadra (destinatario "squadra") o per un giocatore (il suo id)."""
+        ident = "m" + secrets.token_hex(8)
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO condivisi VALUES (:i, :c, :s, :d, :t, :n, :x, :a, :q)"),
+                      {"i": ident, "c": club, "s": str(squadra_id), "d": str(destinatario), "t": tipo,
+                       "n": (titolo or "").strip()[:120], "x": json.dumps(dati), "a": autore, "q": _now()})
+        return ident
+
+    def pubblicati(self, club: str, squadra_id, destinatari: list[str] | None = None) -> list[dict]:
+        """I materiali pubblicati, il più recente prima; destinatari: solo quelli per questi destinatari."""
+        with self.engine.connect() as c:
+            rows = c.execute(text("SELECT * FROM condivisi WHERE club = :c AND squadra_id = :s "
+                                  "ORDER BY creato_il DESC"), {"c": club, "s": str(squadra_id)}).mappings().all()
+        out = []
+        for r in rows:
+            if destinatari is not None and r["destinatario"] not in destinatari:
+                continue
+            out.append({**dict(r), "dati": json.loads(r["dati"])})
+        return out
+
+    def togli_pubblicato(self, club: str, ident: str):
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM condivisi WHERE club = :c AND id = :i"), {"c": club, "i": ident})

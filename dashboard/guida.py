@@ -230,7 +230,7 @@ NOMI = {"assistente": "Chiedi ad ASSIST", "scouting_ir": "Scouting avversarie", 
         "proiezione": "Proiezione della classifica", "mercato": "Mercato", "confronto": "Confronto giocatori",
         "mia": "La mia squadra",
         "sviluppo": "Sviluppo dei giocatori", "allenamento": "Programmi di allenamento", "live": "Live",
-        "lavagna": "Lavagna dei giochi", "video": "Video tagging", "partite": "Partite"}
+        "lavagna": "Lavagna dei giochi", "area": "Area squadra", "video": "Video tagging", "partite": "Partite"}
 
 
 def da_mostrare(utente: dict, viste: set, chiave: str) -> bool:
@@ -416,6 +416,21 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Schemi pronti»: 63 schemi in 12 categorie, da caricare e modificare. «Video» collega una clip dal dispositivo "
       "alle fasi del gioco.",
       "La stessa lavagna è in Avversaria › Lavagna dell'avversaria, per i loro giochi."]),
+    ("Area squadra",
+     "Il collegamento tra lo staff e i giocatori: una pagina personale per ogni giocatore e una per tutta la squadra.",
+     ["«Link»: scegli la squadra o i giocatori e tocca «Crea i link». Per ognuno compare il messaggio pronto da copiare "
+      "e mandare. Chi ha il link entra dal telefono senza nome utente e vede solo la sua pagina.",
+      "La pagina di un giocatore ha il suo report individuale, la scheda di sviluppo e i materiali pubblicati per lui e "
+      "per la squadra. La pagina della squadra ha solo i materiali per tutti.",
+      "Il link si vede solo quando lo crei: se si perde, creane uno nuovo, e il precedente smette di funzionare. "
+      "«Revoca i link» lo spegne subito. Nella tabella vedi fino a quando vale e quante volte è stato aperto.",
+      "«Pubblica un materiale»: una nota, un video, un documento, lo scouting di un'avversaria, il report di una "
+      "partita o i giochi della lavagna, per tutta la squadra o solo per alcuni giocatori.",
+      "Il video resta dove lo tenete (YouTube non in elenco, Google Drive, Vimeo): si incolla l'indirizzo e, riga per "
+      "riga, i momenti da guardare («12:05 Uscita dai blocchi»). Ogni momento apre il video in quel punto. «Momenti dal "
+      "Video tagging» li prende dalle segnalazioni di una partita.",
+      "Dalla scheda di un giocatore in «Sviluppo dei giocatori», «🔗 Link» crea direttamente il suo.",
+      "«Anteprima» mostra la pagina come la vede il giocatore."]),
     ("Video tagging",
      "Il tagging della partita sul video, che resta sul dispositivo: lo stesso banco di lavoro di ASSIST offline.",
      ["Scegli la partita in «Partita del video», poi carica il file del video (su computer puoi trascinarlo).",
