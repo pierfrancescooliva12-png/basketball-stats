@@ -25,7 +25,7 @@ _guida = components.declare_component("guida_assist", path=str(Path(__file__).re
 TOUR: dict[str, list[tuple[list[str], str, str]]] = {
     "home": [
         (["nav"], "Le aree della piattaforma",
-         "In alto ci sono le aree: Avversaria, Giocatori, La mia squadra, Campionato. Tocca un'area per "
+         "In alto ci sono le aree: Avversaria, Mercato, La mia squadra, Video tagging, Campionato. Tocca un'area per "
          "vederne le pagine. In «Guida» trovi le istruzioni delle parti più complesse."),
         (["filtri"], "Stagione, campionato, squadra, giocatore",
          "Questi filtri valgono per tutte le pagine. L'indirizzo della pagina li conserva: se lo mandi a un collega, "
@@ -226,11 +226,11 @@ TOUR["video_ir"] = [
      "Il video resta sul dispositivo. Mentre guardi, tocca i tasti «Azione» e «Schema» nel momento della situazione; "
      "ferma il video per disegnare."),
 ]
-NOMI = {"assistente": "Chiedi ad ASSIST", "scouting_ir": "Scouting avversarie", "video_ir": "Lavagna sul video", "home": "Home", "scouting": "Scouting", "lavagna_avv": "Lavagna dell'avversaria", "anteprima": "Anteprima",
+NOMI = {"assistente": "Chiedi ad ASSIST", "scouting_ir": "Scouting avversarie", "video_ir": "Video tagging", "home": "Home", "scouting": "Scouting", "lavagna_avv": "Lavagna dell'avversaria", "anteprima": "Anteprima",
         "proiezione": "Proiezione della classifica", "mercato": "Mercato", "confronto": "Confronto giocatori",
         "mia": "La mia squadra",
         "sviluppo": "Sviluppo dei giocatori", "allenamento": "Programmi di allenamento", "live": "Live",
-        "lavagna": "Lavagna dei giochi", "video": "Lavagna sul video", "partite": "Partite"}
+        "lavagna": "Lavagna dei giochi", "video": "Video tagging", "partite": "Partite"}
 
 
 def da_mostrare(utente: dict, viste: set, chiave: str) -> bool:
@@ -308,11 +308,11 @@ TAGGING = ("Tagging, esportazione e ASSIST offline",
             "apre anche senza rete.",
             "In ASSIST offline: caricate il video, scegliete il quarto (F1–F5), toccate il tipo di gioco (1–0), il "
             "numero del giocatore e l'esito (Q W E R T Y). Zona, difensore, assist, cronometro dei 24 e tempo di "
-            "gioco si aggiungono nella scheda dell'azione: è la stessa scheda della Lavagna sul video della piattaforma.",
+            "gioco si aggiungono nella scheda dell'azione: è la stessa scheda del Video tagging della piattaforma.",
             "Partita finita: in ASSIST offline, scheda «Esporta», scaricate il «Pacchetto per ASSIST» (e, se vi serve, "
             "l'XML per Sportscode). «Nuova partita» salva quella fatta nella scheda «Partite»; con «Tutte le partite "
             "salvate» matrice, mappa e giocatori sommano le partite anche offline.",
-            "Tornati in rete: nella Lavagna sul video scegliete la stessa partita, aprite «Importa i tag fatti con "
+            "Tornati in rete: nel Video tagging scegliete la stessa partita, aprite «Importa i tag fatti con "
             "ASSIST offline» e caricate il pacchetto. I tag diventano azioni della partita ed entrano nelle "
             "statistiche; per rivederli sul video aprite lo stesso file.",
             "Attivazione: ASSIST offline resta attivo 30 giorni e si rinnova da solo ogni volta che aprite la "
@@ -323,7 +323,7 @@ TAGGING = ("Tagging, esportazione e ASSIST offline",
 GUIDA: list[tuple[str, str, list[str]]] = [
     ("Primi passi",
      "Come è fatta la piattaforma e gli strumenti che valgono ovunque.",
-     ["In alto ci sono le aree (Avversaria, Giocatori, La mia squadra, Campionato): tocca un'area per "
+     ["In alto ci sono le aree (Avversaria, Mercato, La mia squadra, Video tagging, Campionato): tocca un'area per "
       "vederne le pagine.",
       "«Email», in alto a destra: lascia la tua email per ricevere da solo il report post-partita, appena arrivano "
       "i dati della vostra partita, e lo scouting della prossima avversaria, appena lei ha giocato. Si può "
@@ -355,7 +355,7 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Quintetti più usati», «+/- e On-Off», «Finali punto a punto» e «Chi serve chi» sono ricostruiti dalla cronaca "
       "di ogni partita: le partite con dati incompleti sono escluse.",
       "«Giochi dell'avversaria»: apri la lavagna, disegna i loro giochi e salvali. Finiscono nel PDF di scouting.",
-      "«Situazioni segnalate sul video»: se lo staff ha guardato e segnato le loro partite nella Lavagna sul video, "
+      "«Situazioni segnalate sul video»: se lo staff ha guardato e segnato le loro partite nel Video tagging, "
       "qui vedi quanto rendono i loro tipi di azione e schemi (e cosa concede la loro difesa). La tabella del loro "
       "attacco entra nel report PDF e nell'email prima della partita.",
       "«Prepara il report PDF» per la stampa; con «Personalizza il report» scegli sezioni e testi direttamente sulla "
@@ -382,7 +382,7 @@ GUIDA: list[tuple[str, str, list[str]]] = [
      "Le priorità di lavoro della vostra squadra e dei singoli.",
      ["«Aree da migliorare»: su cosa concentrarsi, con le vittorie in più che vale raggiungere l'obiettivo.",
       "«Modifica obiettivi»: lo staff imposta gli obiettivi sui Four Factors; ogni partita si misura contro di essi.",
-      "«Situazioni segnalate sul video»: per ogni tipo di azione e ogni schema segnato nella Lavagna sul video, la "
+      "«Situazioni segnalate sul video»: per ogni tipo di azione e ogni schema segnato nel Video tagging, la "
       "cronaca dice come è finito il possesso (canestro, liberi, tiro sbagliato, palla persa). Si vedono situazioni, "
       "punti, punti ogni 100 situazioni rispetto alla media e canestri su tiri, con voi o gli avversari in attacco, per "
       "tipo di azione, per schema o per tutte e due. L'esito è quello scelto nella scheda dell'azione.",
@@ -416,7 +416,7 @@ GUIDA: list[tuple[str, str, list[str]]] = [
       "«Schemi pronti»: 63 schemi in 12 categorie, da caricare e modificare. «Video» collega una clip dal dispositivo "
       "alle fasi del gioco.",
       "La stessa lavagna è in Avversaria › Lavagna dell'avversaria, per i loro giochi."]),
-    ("Lavagna sul video",
+    ("Video tagging",
      "Il tagging della partita sul video, che resta sul dispositivo: lo stesso banco di lavoro di ASSIST offline.",
      ["Scegli la partita in «Partita del video», poi carica il file del video (su computer puoi trascinarlo).",
       "Scegli il quarto (tasti 1°–4° e Supp., o F1–F5) e il lato: Attacco (A) quando attaccate voi, Difesa (D) quando "
@@ -492,7 +492,7 @@ GUIDA_IR: list[tuple[str, str, list[str]]] = [
       "per aggiungere una piega. «Zona» evidenzia un'area con un triangolo, un rettangolo o un cerchio colorato.",
       "«Difesa» piazza i difensori a mezzaluna da soli (a uomo, zone, box-and-one o manuale); «Vista 3D» rivede il gioco animato; «Schemi "
       "pronti» ne propone 63 da adattare."]),
-    ("Lavagna sul video",
+    ("Video tagging",
      "Il video della partita resta sul dispositivo.",
      ["Scegli l'avversaria del video e apri il file (su computer puoi trascinarlo).",
       "Come in ASSIST offline: quarto e lato, tipo di gioco (1–0), numero del giocatore ed esito (Q W E R T Y); con "

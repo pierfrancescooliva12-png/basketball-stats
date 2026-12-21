@@ -1,4 +1,4 @@
-"""Lavagna sul video: lo stesso banco di tagging di ASSIST offline (tipo di gioco, giocatore, esito; elenco,
+"""Video tagging: lo stesso banco di tagging di ASSIST offline (tipo di gioco, giocatore, esito; elenco,
 matrice, mappa dei tiri, giocatori, esportazione), più il disegno sul fotogramma e il gioco creato dal video.
 
 Il video non passa mai dal server: il componente lo apre nel browser (URL locale del file). Disegni e momenti

@@ -32,7 +32,7 @@ def test_strumenti_e_sistema():
                     "crea_seduta"]
     s = AS.sistema("Stagione: 2025-26.", "## Scouting: come si usa")
     assert "Stagione: 2025-26." in s and "niente giudizi qualitativi" in s and "## Scouting" in s
-    assert "- video: Lavagna sul video" in s
+    assert "- video: Video tagging" in s
 
 
 def test_sistema_nella_lingua_dell_utente():
@@ -380,9 +380,9 @@ def test_link_finti():
         def apri_pagina(self, pagina, etichetta=None, **k):
             return {"ok": True}, {"tipo": "pagina", "pagina": pagina, "etichetta": etichetta}
     esito = AS.Esito()
-    t = AS.link_finti("Vai qui: [Apri la Lavagna sul video](apri_pagina:video). Poi [x](cosa:strana) e "
+    t = AS.link_finti("Vai qui: [Apri il Video tagging](apri_pagina:video). Poi [x](cosa:strana) e "
                       "[sito](https://assistscouting.com).", D(), esito)
-    assert t == "Vai qui: Apri la Lavagna sul video. Poi x e [sito](https://assistscouting.com)."
+    assert t == "Vai qui: Apri il Video tagging. Poi x e [sito](https://assistscouting.com)."
     assert [a["pagina"] for a in esito.azioni] == ["video"]
 
 

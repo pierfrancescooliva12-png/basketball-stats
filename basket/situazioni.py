@@ -1,6 +1,6 @@
 """Efficienza delle situazioni segnalate dallo staff sul video.
 
-Ogni segnalazione della lavagna sul video ha un tipo di azione (pick and roll centrale, transizione…), uno
+Ogni segnalazione del video tagging ha un tipo di azione (pick and roll centrale, transizione…), uno
 schema con il nome scelto dal club (Horns 45…) o entrambi, e il tempo di gioco (quarto e secondi) letto dal
 cronometro. Dalla cronaca della partita si ricava come è finito quel possesso: canestro da 2 o da 3, liberi,
 tiro sbagliato con rimbalzo difensivo, palla persa. Sommando le situazioni si vede quanto rende ogni tipo di
@@ -13,7 +13,7 @@ from . import regolamento
 from .tiri import durata_periodo, inizio_periodo
 
 CANESTRI = {"tiro2_fatto": 2, "tiro3_fatto": 3}
-# esiti scritti dallo staff nella lavagna sul video (valgono quando la cronaca non dice come è finita l'azione)
+# esiti scritti dallo staff nel video tagging (valgono quando la cronaca non dice come è finita l'azione)
 ESITI_STAFF = {"2": ("canestro", 2, 1, 1), "3": ("canestro", 3, 1, 1), "x": ("tiro sbagliato", 0, 1, 0),
                "p": ("palla persa", 0, 0, 0), "f": ("liberi", 1, 0, 0), "o": ("altro", 0, 0, 0)}
 NOMI_ESITO = {"2": "Canestro da 2", "3": "Canestro da 3", "x": "Tiro sbagliato", "p": "Palla persa",
@@ -80,7 +80,7 @@ def _testo(v) -> str | None:
 
 def situazioni(memorie: dict, ev: pd.DataFrame, mia: int, tutte: bool = False) -> pd.DataFrame:
     """Una riga per segnalazione, nelle partite della squadra mia (tutte=True: anche quelle senza cronaca).
-    memorie: {partita_id: dati salvati dalla lavagna sul video}. L'esito viene dalla cronaca; se la cronaca non
+    memorie: {partita_id: dati salvati dal video tagging}. L'esito viene dalla cronaca; se la cronaca non
     lo dice, da quello scritto dallo staff (colonna fonte: "cronaca", "staff" o None)."""
     righe = []
     for pid, m in memorie.items():
@@ -139,7 +139,7 @@ def riepilogo(sit: pd.DataFrame, per: list[str], attacco: str) -> pd.DataFrame:
 
 
 def memorie_club(archivio, club: str) -> dict:
-    """{partita_id: dati della lavagna sul video} salvati dal club."""
+    """{partita_id: dati del video tagging} salvati dal club."""
     return {k.split(":", 1)[1]: v for k, v in archivio.video_dati_tutti(club, "partita:").items()}
 
 

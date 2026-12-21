@@ -1,4 +1,4 @@
-"""Lavagna sul video: il banco di tagging di ASSIST offline nella piattaforma. Il video resta sul dispositivo;
+"""Video tagging: il banco di tagging di ASSIST offline nella piattaforma. Il video resta sul dispositivo;
 alla piattaforma tornano solo le azioni taggate (mai il video), le etichette del club e i giochi creati dalle
 posizioni sul fotogramma."""
 

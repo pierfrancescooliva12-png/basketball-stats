@@ -531,7 +531,7 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     elif situazioni:            # formato di prima (righe già pronte): resta valido per i PDF in cache
         media = pf.get("ortg")
         el += [Paragraph("Situazioni segnalate sul video", S["h2"]),
-               Paragraph("Il loro attacco nelle situazioni segnate dallo staff nella lavagna sul video: come è finito "
+               Paragraph("Il loro attacco nelle situazioni segnate dallo staff nel video tagging: come è finito "
                          "il possesso secondo la cronaca. Punti ogni 100 situazioni, da confrontare con il loro rating "
                          f"offensivo ({_fmt(media, 1)}). Con meno di 5 situazioni il dato è indicativo.", S["body"]),
                _table([["", "Situazione", "Situazioni", "Punti ogni 100", "Canestri / tiri", "Palle perse"]]

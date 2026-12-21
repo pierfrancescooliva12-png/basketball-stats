@@ -46,7 +46,7 @@ def test_passi_della_demo():
         for dove, titolo, testo in passi:
             assert dove and all(d.split(":")[0] in tipi for d in dove), (k, dove)
             assert titolo and len(titolo) <= 60 and 20 <= len(testo) <= 260, (k, titolo)
-    assert {t for t, _, _ in guida.GUIDA} >= {"Primi passi", "Lavagna sul video", "Lavagna dei giochi", "Mercato"}
+    assert {t for t, _, _ in guida.GUIDA} >= {"Primi passi", "Video tagging", "Lavagna dei giochi", "Mercato"}
     # la parte sulle previsioni solo nella guida dell'amministratore
     assert "Anteprima e scenari" not in {t for t, _, _ in guida.sezioni(False)}
     assert "Anteprima e scenari" in {t for t, _, _ in guida.sezioni(True)}
@@ -69,7 +69,7 @@ def test_utenze_di_b_interregionale():
     staff = {"username": "giorgio-donati", "club": "Basket Roma", "ruolo": interregionale.RUOLO}
     assert guida.da_mostrare(staff, set(), "scouting_ir") and guida.da_mostrare(staff, set(), "video_ir")
     assert {t for t, _, _ in guida.GUIDA_IR} == {"Scouting delle avversarie con Excel", "Lavagna dei giochi",
-                                                 "Lavagna sul video"}
+                                                 "Video tagging"}
     assert interregionale.slug("Stella Azzurra Roma!") == "stella-azzurra-roma"
 
 

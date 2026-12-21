@@ -1,4 +1,4 @@
-/* Testi dei componenti in inglese (lavagna, lavagna sul video, tocchi).
+/* Testi dei componenti in inglese (lavagna, video tagging, tocchi).
    Le pagine dei componenti sono scritte in italiano: quando Streamlit passa «traduzioni»
    (testo italiano -> inglese, i numeri come {n}), i testi visibili e gli attributi che si
    leggono si sostituiscono, anche quelli che il componente aggiunge dopo. */

@@ -135,7 +135,7 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
 </header>
 <div class="blocco" id="blocco" hidden><div>
   <h2>Attiva ASSIST offline</h2>
-  <p class="nota" id="bloccoTesto" style="margin:0 auto">ASSIST offline si attiva dalla piattaforma, con la vostra utenza: apritela, andate in «Lavagna sul video» e toccate «Apri ASSIST offline». L'attivazione dura 30 giorni e si rinnova da sola ogni volta che aprite la piattaforma.</p>
+  <p class="nota" id="bloccoTesto" style="margin:0 auto">ASSIST offline si attiva dalla piattaforma, con la vostra utenza: apritela, andate in «Video tagging» e toccate «Apri ASSIST offline». L'attivazione dura 30 giorni e si rinnova da sola ogni volta che aprite la piattaforma.</p>
   <a class="btn primario" href="https://app.assistscouting.com/video" style="text-decoration:none">Apri la piattaforma</a>
   <p class="nota" style="margin:0 auto">I tag già fatti restano salvati su questo dispositivo.</p>
 </div></div>
@@ -207,7 +207,7 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
         <li>Durante il video: tipo di gioco (1–0), numero del giocatore, poi l'esito (Q W E R T Y), che chiude l'azione. Zona, difensore, assist, cronometro dei 24, tempo di gioco e nota si aggiungono nella scheda dell'azione prima dell'esito.</li>
         <li>Se scrivi quarto e tempo di gioco, la cronaca completerà l'esito quando carichi i tag nella piattaforma.</li>
         <li>Fine partita: scheda «Esporta» › «Pacchetto per ASSIST» (e, se serve, XML per Sportscode o CSV per Excel). «Nuova partita» la salva nella scheda «Partite».</li>
-        <li>In rete: nella piattaforma, Lavagna sul video › scegli la partita › «Esporta le clip o importa i tag fatti offline» › carica il pacchetto.</li>
+        <li>In rete: nella piattaforma, Video tagging › scegli la partita › «Esporta le clip o importa i tag fatti offline» › carica il pacchetto.</li>
       </ol>
     </details>
 
@@ -277,7 +277,7 @@ textarea { width: 100%; min-height: 140px; font-family: var(--f-mono); font-size
       <div class="formati" role="group" aria-label="Formato">
         <button type="button" class="formato" id="fmtXml" aria-pressed="true"><b>Sportscode XML</b><span>Il formato standard delle clip: si importa in Hudl Sportscode, Nacsport, LongoMatch e nei principali programmi di videoanalisi.</span></button>
         <button type="button" class="formato" id="fmtCsv" aria-pressed="false"><b>CSV per Excel</b><span>Una riga per azione con tutti i campi; separatore «;» e lettere accentate corrette per l'Excel italiano.</span></button>
-        <button type="button" class="formato" id="fmtJson" aria-pressed="false"><b>Pacchetto per ASSIST</b><span>Da caricare nella piattaforma (Lavagna sul video › Esporta o importa): i tag diventano segnalazioni della partita.</span></button>
+        <button type="button" class="formato" id="fmtJson" aria-pressed="false"><b>Pacchetto per ASSIST</b><span>Da caricare nella piattaforma (Video tagging › Esporta o importa): i tag diventano segnalazioni della partita.</span></button>
       </div>
       <div class="barra"><button id="scarica" type="button" class="primario">Scarica il file</button><button id="copia" type="button">Copia il testo</button><span class="muted" id="copiaEsito"></span></div>
       <textarea id="testoEsporta" readonly aria-label="Testo da esportare"></textarea>
@@ -333,7 +333,7 @@ async function attivazione() {
   if (!d) return blocca();
   let valida = true;
   try { valida = await firmaValida(c) } catch { valida = null }   // browser senza Ed25519: vale la sola scadenza
-  if (valida === false) return blocca("Il codice di attivazione non è valido. Riapri ASSIST offline dalla piattaforma, in «Lavagna sul video».");
+  if (valida === false) return blocca("Il codice di attivazione non è valido. Riapri ASSIST offline dalla piattaforma, in «Video tagging».");
   if (d.s < oggi) return blocca(`L'attivazione di ${d.u} è scaduta il ${d.s.split("-").reverse().join("/")}. Apri la piattaforma con la tua utenza: si rinnova da sola.`);
   scrivi(`Attivo per ${d.u} fino al ${d.s.split("-").reverse().join("/")} · si rinnova quando apri la piattaforma`);
 }

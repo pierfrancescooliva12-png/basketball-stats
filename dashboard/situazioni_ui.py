@@ -1,4 +1,4 @@
-"""Efficienza delle situazioni segnalate dallo staff nella Lavagna sul video, per tipo di azione, per schema o
+"""Efficienza delle situazioni segnalate dallo staff nel Video tagging, per tipo di azione, per schema o
 per le due cose insieme (una non esclude l'altra). In La mia squadra per la propria squadra, nello Scouting per
 l'avversaria (le sue partite che lo staff ha guardato e segnato)."""
 
@@ -27,12 +27,12 @@ def render(a: App, sid: int, nome: str | None = None):
             "video: per tipo di azione, per schema o per tutte e due")
     sit = SI.situazioni(SI.memorie_club(a.archivio, a.club), a.ctx.ev, sid)
     if sit.empty and nome:
-        note_html(f"Ancora nessuna situazione segnalata nelle partite di {nome}. Nella Lavagna sul video scegli una "
+        note_html(f"Ancora nessuna situazione segnalata nelle partite di {nome}. Nel Video tagging scegli una "
                   "loro partita, carica il video e tagga le loro azioni (tipo di gioco, giocatore, esito): qui vedrai "
                   "quanto rendono, e la tabella entra nel report PDF per la riunione tecnica.")
         return
     if sit.empty:
-        note_html("Ancora nessuna situazione segnalata nelle vostre partite. Nella Lavagna sul video scegli la "
+        note_html("Ancora nessuna situazione segnalata nelle vostre partite. Nel Video tagging scegli la "
                   "partita, carica il video e, mentre guardi, tagga ogni azione con il tipo di gioco, il giocatore e "
                   "l'esito: qui vedrai quanti punti porta ogni situazione.")
         return
@@ -58,8 +58,8 @@ def render(a: App, sid: int, nome: str | None = None):
                   "sotto-situazioni conta in ognuna, quindi le quote possono superare il 100%.")
     if tab.empty:
         note_html("Nessuna situazione con questo raggruppamento: le sotto-situazioni si segnano con il 2° livello dei "
-                  "tasti nella Lavagna sul video; per «Azione e schema insieme» servono situazioni con "
-                  "tipo di gioco e schema; zona, cronometro dei 24 e giocatore si scrivono nella scheda dell'azione della Lavagna sul video.")
+                  "tasti nel Video tagging; per «Azione e schema insieme» servono situazioni con "
+                  "tipo di gioco e schema; zona, cronometro dei 24 e giocatore si scrivono nella scheda dell'azione del Video tagging.")
     else:
         out = pd.DataFrame({NOMI[k]: tab[k] for k in per})
         out["Situazioni"] = tab["situazioni"].astype(int)
@@ -78,7 +78,7 @@ def render(a: App, sid: int, nome: str | None = None):
         note_html("Non contate: " + ", ".join(
             x for x in [f"{senza_tempo} segnalazioni senza esito né tempo di gioco" if senza_tempo else "",
                         f"{senza_esito} senza una fine del possesso nella cronaca entro 24 secondi" if senza_esito else ""]
-            if x) + ". L'esito si scrive nella scheda dell'azione della Lavagna sul video («Modifica» nell'elenco).")
+            if x) + ". L'esito si scrive nella scheda dell'azione del Video tagging («Modifica» nell'elenco).")
     if (sit["fonte"] == "staff").any():
         note_html(f"{int((sit['fonte'] == 'staff').sum())} situazioni con l'esito scritto dallo staff (senza la cronaca).")
     _esporta(a, sit, sid, nome)
@@ -128,7 +128,7 @@ def _esporta(a: App, sit: pd.DataFrame, sid: int, nome: str | None):
     st.download_button("⬇ Tutte le situazioni per Excel (CSV)", ET.csv(sit, nomi, base, noi=squadra, loro="Avversari"),
                        file_name=f"situazioni_{slug(squadra)}.csv", mime="text/csv", key=f"sit_csv_{sid}_{bool(nome)}",
                        help="Una riga per segnalazione con tutti i campi. Le clip per Sportscode e Nacsport si esportano "
-                            "partita per partita dalla Lavagna sul video.")
+                            "partita per partita dal Video tagging.")
 
 
 def _nomi_partite(a: App, pids) -> dict:

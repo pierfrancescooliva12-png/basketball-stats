@@ -116,7 +116,7 @@ def _componenti(lingua: str = "en") -> dict:
 
 
 def voci_componenti() -> dict | None:
-    """Testi dei componenti HTML (lavagna, lavagna sul video, tocchi) nella lingua attiva:
+    """Testi dei componenti HTML (lavagna, video tagging, tocchi) nella lingua attiva:
     None in italiano. Il componente li sostituisce nella pagina (dashboard/traduttore_dom.js)."""
     if not inglese():
         return None

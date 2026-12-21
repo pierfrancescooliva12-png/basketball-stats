@@ -236,7 +236,7 @@ def p_lavagna():
 
 
 def p_video():
-    titolo_pagina("Lavagna sul video", "la cronaca e le vostre segnalazioni sul video della partita, che resta sul dispositivo")
+    titolo_pagina("Video tagging", "la cronaca e le vostre segnalazioni sul video della partita, che resta sul dispositivo")
     from . import telestrator_ui
     telestrator_ui.render(APP)
 
@@ -306,8 +306,9 @@ def mappa(admin: bool = False, club: bool = False) -> dict:
                            P(p_allenamento, "Programmi di allenamento", "allenamento", "allenamento"),
                            P(p_live, "Live · partita in diretta", "live", "live"),
                            P(p_lavagna, "Lavagna dei giochi", "lavagna", "lavagna"),
-                           P(p_video, "Lavagna sul video", "video", "video"),
                            P(p_avvisi, "Avvisi", "avvisi", "avvisi")],
+        # il video della partita con i tag dello staff: un'area a sé, non una pagina della squadra
+        "Video tagging": [P(p_video, "Video tagging", "video", "video")],
         "Campionato": [P(p_classifica, "Classifica", "classifica", "classifica"),
                        P(p_squadre, "Squadre a confronto", "squadre", "squadre"),
                        P(p_giocatori, "Giocatori", "giocatori", "giocatori"),

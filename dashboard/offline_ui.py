@@ -46,7 +46,7 @@ def rinnova(a: App):
 
 
 def sezione(a: App):
-    """Nella Lavagna sul video: il link per aprire (e attivare) ASSIST offline."""
+    """Nel Video tagging: il link per aprire (e attivare) ASSIST offline."""
     c = _codice(a)
     with st.expander("ASSIST offline: taggare senza rete", expanded=False):
         note_html("ASSIST offline si apre nel browser e funziona anche senza rete (in palestra, in trasferta): stesse "

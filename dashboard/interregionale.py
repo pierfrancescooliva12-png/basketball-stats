@@ -1,5 +1,5 @@
 """Piattaforma per i club di B Interregionale: scouting delle avversarie da template Excel, lavagna dei giochi e
-lavagna sul video. Niente statistiche di A2 e B Nazionale: la piattaforma non ha i dati di questo campionato,
+video tagging. Niente statistiche di A2 e B Nazionale: la piattaforma non ha i dati di questo campionato,
 che arrivano dallo staff con i template compilati e restano privati del club (nell'archivio, mai nel codice o
 sul sito pubblico).
 """
@@ -232,7 +232,7 @@ def p_lavagna():
 
 def p_video():
     a = A
-    titolo_pagina("Lavagna sul video", "le vostre segnalazioni sul video della partita, che resta sul dispositivo")
+    titolo_pagina("Video tagging", "le vostre segnalazioni sul video della partita, che resta sul dispositivo")
     from . import telestrator_ui
     telestrator_ui.render_libero(a, avversarie(a))
 
@@ -259,7 +259,7 @@ def esegui(utente: dict, arch: Archivio):
         st.Page(_con_guida(p_scouting, "scouting_ir"), title="Scouting avversarie", url_path="scouting-avversarie",
                 default=True, icon=":material/assignment:"),
         st.Page(_con_guida(p_lavagna, "lavagna"), title="Lavagna dei giochi", url_path="lavagna", icon=":material/draw:"),
-        st.Page(_con_guida(p_video, "video_ir"), title="Lavagna sul video", url_path="video", icon=":material/videocam:"),
+        st.Page(_con_guida(p_video, "video_ir"), title="Video tagging", url_path="video", icon=":material/videocam:"),
         st.Page(p_guida, title="Guida", url_path="guida", icon=":material/help:")]}, position="top")
     c1, c2 = st.columns([6, 1], vertical_alignment="center")
     with c1:
