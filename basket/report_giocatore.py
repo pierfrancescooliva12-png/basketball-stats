@@ -1,9 +1,9 @@
 """Report individuale di sviluppo, da consegnare (o inoltrare) al singolo giocatore.
 
-Una pagina A4 nello stile dei report: chi è e i suoi numeri, il profilo rispetto ai giocatori
-dello stesso ruolo del campionato (sei barre e il valore di impatto), punti di forza, dove può
-crescere, le aree di miglioramento con l'obiettivo, la prestazione che sposta il risultato,
-l'andamento partita per partita, gli obiettivi in ordine e lo spazio per le note.
+Prima pagina nello stile dei report: chi è e i suoi numeri, il profilo rispetto ai giocatori dello
+stesso ruolo del campionato (sei barre e il valore di impatto), dove si distingue dal ruolo, come segna e
+le ultime partite. Poi il confronto con i pari ruolo, partita per partita, le statistiche avanzate e
+tutte le statistiche per categoria.
 
 Il tono è rivolto al giocatore: niente confronti con i compagni, solo con il ruolo."""
 
@@ -15,7 +15,6 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (
     Flowable,
     KeepInFrame,
@@ -97,9 +96,24 @@ class Posizione(Flowable):
         c.rect(self.w / 2 - 0.3, y - 0.6 * mm, 0.6, sp + 1.2 * mm, stroke=0, fill=1)
 
 
+def _alla_pari(a: list, b: list | None, w: float) -> list:
+    """Due riquadri affiancati alti uguali: al contenuto più corto si aggiunge lo spazio che manca."""
+    ca = _carta(a, w, pad=8)
+    if b is None:
+        return [ca, ""]
+    cb = _carta(b, w, pad=8)
+    ha, hb = ca.wrap(w, 5000)[1], cb.wrap(w, 5000)[1]
+    if abs(ha - hb) > 0.5:
+        if ha < hb:
+            ca = _carta([*a, Spacer(1, hb - ha)], w, pad=8)
+        else:
+            cb = _carta([*b, Spacer(1, ha - hb)], w, pad=8)
+    return [ca, cb]
+
+
 def pagina_avanzate(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str) -> list:
-    """Seconda pagina: le statistiche avanzate in cinque famiglie, con la posizione nel
-    campionato e una lettura in parole. Lista vuota se il giocatore non ha dati."""
+    """Le statistiche avanzate in cinque famiglie su due colonne, con la posizione nel campionato e una
+    lettura in parole; sotto, la squadra con lui in campo e senza. Lista vuota se il giocatore non ha dati."""
     from . import avanzate as AV
     sch = AV.scheda(ctx, sid, gid)
     if sch is None:
@@ -108,52 +122,68 @@ def pagina_avanzate(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stag
         "ra_t", parent=S["h3"], fontSize=10, leading=12, textColor=c, spaceBefore=0, spaceAfter=1))
     piccolo = ParagraphStyle("ra_s", parent=S["small"], fontSize=7, leading=8.8)
     nome_v = ParagraphStyle("ra_n", parent=S["body"], fontSize=8.5, leading=10)
-    valore = ParagraphStyle("ra_v", parent=S["kpi_v"], fontSize=13, leading=14, alignment=2)
-    liv = ParagraphStyle("ra_l", parent=S["body"], fontSize=7.5, leading=9)
+    valore = ParagraphStyle("ra_v", parent=S["kpi_v"], fontSize=12, leading=13, alignment=0)
+    liv = ParagraphStyle("ra_l", parent=S["body"], fontSize=7, leading=8.6)
     el = [ST.Intestazione(W, 12 * mm, 12 * mm, f"Statistiche avanzate · stagione {stagione}", nome,
                           meta=squadra, marchio=config.BRAND, grande=False), Spacer(1, 4)]
+    sp = 6                                               # spazio tra le due colonne
+    wc = (W - 4 - sp) / 2                                # larghezza di un riquadro
+    wi = wc - 16                                         # larghezza utile dentro il riquadro
     guida = (f"Ogni barra dice quanti dei {sch['confronto']} giocatori del campionato con minuti sufficienti "
              "hanno un valore più basso del suo in quella voce (tacca = metà del gruppo). Blu: nel 30% più alto. "
-             "Arancione: nel 30% più basso. Grigio: in mezzo, o voce che descrive il modo di giocare.")
+             "Arancione: nel 30% più basso. Grigio: in mezzo, o voce che descrive il modo di giocare. Accanto, "
+             "la quota di giocatori del campionato che ha davanti e la posizione tra i compagni di squadra.")
     if sch["pochi_dati"]:
         guida += " Ha giocato poco: valori da confermare."
-    el += [Paragraph(guida, piccolo), Spacer(1, 5)]
+    # primo riquadro: le voci da guardare e come si leggono le barre
+    primo = []
     if sch["forti"] or sch["deboli"]:
-        righe = [tit("Statistiche a cui prestare attenzione")]
+        primo.append(tit("Statistiche a cui prestare attenzione"))
         for x in sch["forti"] + sch["deboli"]:
-            righe.append(Paragraph('<b>•</b>&nbsp;&nbsp;' + _esc(x[:1].upper() + x[1:]), nome_v))
-        el += [_carta(righe, W - 4, pad=8), Spacer(1, 5)]
-    cw = [62 * mm, 20 * mm, 38 * mm, 0]
-    cw[3] = W - 4 - 16 - sum(cw)
+            primo.append(Paragraph('<b>•</b>&nbsp;&nbsp;' + _esc(x[:1].upper() + x[1:]), nome_v))
+        primo.append(Spacer(1, 6))
+    note = ("Rating con lui in campo: dalla cronaca, solo partite con i quintetti verificati. Pace: "
+            "possessi ogni 40 minuti (campionati FIBA). PIE: la parte del giocatore su punti, canestri, "
+            "rimbalzi, assist, recuperi, stoppate, errori al tiro, falli e palle perse delle due squadre "
+            "nelle partite giocate. Le percentuali di rimbalzo e di assist tengono conto dei minuti "
+            "in campo.")
+    primo += [tit("Come si legge"), Paragraph(guida, piccolo), Spacer(1, 3), Paragraph(note, piccolo)]
+    wd = round(0.42 * wi)                                # a destra: valore, barra e lettura
+    cw = [wi - wd, wd]
+    wv = 42                                              # larghezza del valore
+    riquadri = [primo]
     for g in sch["gruppi"]:
         rows = []
         for r in g["righe"]:
-            pct = "" if r["pct"] is None else f" · davanti al {int(round(r['pct']))}% del campionato"
+            # la frase in parole sulle voci estreme è già in «Statistiche a cui prestare attenzione»
+            pct = "" if r["pct"] is None else f" · davanti al {int(round(r['pct']))}%"
             if r["verso"] == 0 and r["pct"] is not None:
                 pct = f" · più alto del {int(round(r['pct']))}%"
             lettura = f"<b>{_esc(r['livello'].capitalize())}</b>{pct}" if r["livello"] else "dato non disponibile"
             if r.get("in_squadra"):
                 lettura += f" · <b>{r['in_squadra']['testo']}</b> in squadra"
-            if r["lettura"]:
-                lettura += f"<br/>{_esc(r['lettura'].capitalize())}"
+            misura = Table([[Paragraph(_esc(r["testo"]), valore), Posizione(wd - wv, r["pct"], r["verso"])]],
+                           colWidths=[wv, wd - wv])
+            misura.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                        ("RIGHTPADDING", (0, 0), (0, 0), 5), ("RIGHTPADDING", (1, 0), (1, 0), 0),
+                                        ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
             rows.append([[Paragraph(f"<b>{_esc(r['nome'])}</b> <font color=\"#6f6d66\" size=\"6.5\">{r['sigla']}</font>",
                                     nome_v), Paragraph(_esc(r["cosa"]), piccolo)],
-                         Paragraph(_esc(r["testo"]), valore),
-                         [Spacer(1, 2.2 * mm), Posizione(cw[2] - 10, r["pct"], r["verso"])],
-                         Paragraph(lettura, liv)])
+                         [misura, Paragraph(lettura, liv)]])
         t = Table(rows, colWidths=cw)
         t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                               ("RIGHTPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, -1), 3),
-                               ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                               ("RIGHTPADDING", (0, 0), (0, -1), 8), ("RIGHTPADDING", (1, 0), (1, -1), 0),
+                               ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
                                ("LINEBELOW", (0, 0), (-1, -2), 0.4, BORDO)]))
-        el += [_carta([tit(g["titolo"]), Paragraph(_esc(g["sotto"].capitalize()), piccolo), Spacer(1, 2), t],
-                      W - 4, pad=8), Spacer(1, 5)]
+        riquadri.append([tit(g["titolo"]), Paragraph(_esc(g["sotto"].capitalize()), piccolo), Spacer(1, 2), t])
+    righe = [_alla_pari(riquadri[k], riquadri[k + 1] if k + 1 < len(riquadri) else None, wc)
+             for k in range(0, len(riquadri), 2)]
+    griglia = Table(righe, colWidths=[wc + sp, wc])
+    griglia.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                 ("RIGHTPADDING", (0, 0), (0, -1), sp), ("RIGHTPADDING", (1, 0), (1, -1), 0),
+                                 ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    el.append(griglia)
     el += _con_senza_pdf(sch, W, tit, piccolo, nome_v)
-    el.append(Paragraph("Rating con lui in campo: dalla cronaca, solo partite con i quintetti verificati. Pace: "
-                        "possessi ogni 40 minuti (campionati FIBA). PIE: la parte del giocatore su punti, canestri, "
-                        "rimbalzi, assist, recuperi, stoppate, errori al tiro, falli e palle perse delle due squadre "
-                        "nelle partite giocate. Le percentuali di rimbalzo e di assist tengono conto dei minuti "
-                        "in campo.", piccolo))
     return el
 
 
@@ -174,8 +204,8 @@ def _con_senza_pdf(sch: dict, W, tit, piccolo, nome_v) -> list:
     cw = [W - 4 - 16 - 3 * 30 * mm, 30 * mm, 30 * mm, 30 * mm]
     t = Table(rows, colWidths=cw)
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                           ("RIGHTPADDING", (0, 0), (-1, -1), 6), ("TOPPADDING", (0, 0), (-1, -1), 1.5),
-                           ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5), ("LINEBELOW", (0, 0), (-1, -2), 0.4, BORDO)]))
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 6), ("TOPPADDING", (0, 0), (-1, -1), 0.6),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 0.6), ("LINEBELOW", (0, 0), (-1, -2), 0.4, BORDO)]))
     sotto = ("Le stesse misure della squadra quando è in campo e quando è in panchina: un confronto dentro la "
              "sua squadra, che non dipende da quanto è forte o debole la squadra in classifica. "
              "Blu: con lui la squadra va meglio. Rosso: va peggio.")
@@ -185,56 +215,7 @@ def _con_senza_pdf(sch: dict, W, tit, piccolo, nome_v) -> list:
     if cs["pochi_senza"]:
         sotto += " Gioca quasi sempre: pochi minuti senza di lui per un confronto affidabile."
     return [_carta([tit("Con lui in campo e senza di lui"), Paragraph(_esc(sotto), piccolo), Spacer(1, 2), t],
-                   W - 4, pad=8), Spacer(1, 5)]
-
-
-class Andamento(Flowable):
-    """Punti partita per partita (barre) con la media stagionale (linea tratteggiata)."""
-
-    def __init__(self, larghezza, log: pd.DataFrame, altezza=42 * mm):
-        super().__init__()
-        self.w, self.h, self.log = larghezza, altezza, log
-
-    def wrap(self, aw, ah):
-        return self.w, self.h
-
-    def draw(self):
-        c, log = self.canv, self.log
-        n = len(log)
-        if not n:
-            return
-        base, top = 9 * mm, self.h - 5 * mm
-        massimo = max(10.0, float(log["punti"].max()) * 1.15)
-        passo = self.w / n
-        bw = min(12 * mm, passo * 0.6)
-        media = float(log["punti"].mean())
-        for i, r in enumerate(log.itertuples()):
-            x = i * passo + (passo - bw) / 2
-            h = (top - base) * float(r.punti) / massimo
-            c.setFillColor(BLU if r.punti >= media else colors.HexColor("#9fb6d8"))
-            c.roundRect(x, base, bw, max(0.6, h), 1, stroke=0, fill=1)
-            c.setFillColor(INK)
-            c.setFont("Serif", 9)
-            c.drawCentredString(x + bw / 2, base + h + 1.2 * mm, str(int(r.punti)))
-            c.setFillColor(GRIGIO)
-            c.setFont("Sans", 6)
-            c.drawCentredString(x + bw / 2, base - 3.4 * mm, f"G{int(r.giornata)}")
-            etichetta = str(r.avv_breve)
-            while len(etichetta) > 3 and stringWidth(etichetta, "Sans", 6) > passo - 2:
-                etichetta = etichetta[:-1]
-            c.drawCentredString(x + bw / 2, base - 6.2 * mm, etichetta)
-        y = base + (top - base) * media / massimo
-        c.setStrokeColor(ARANCIO)
-        c.setLineWidth(1)
-        c.setDash(3, 2)
-        c.line(0, y, self.w, y)
-        c.setDash()
-        c.setFillColor(ARANCIO)
-        c.setFont("Sans-Semi", 6.5)
-        c.drawString(0, top + 1.5 * mm, f"- - media {_fmt(media)} punti")
-        c.setStrokeColor(BORDO)
-        c.setLineWidth(0.5)
-        c.line(0, base, self.w, base)
+                   W - 4, pad=8)]
 
 
 def _breve(nome: str) -> str:
@@ -287,7 +268,8 @@ def scheda(ctx, sid: int, gid: str, foto: bool = True) -> dict | None:
 @genere.report
 def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool = True,
           g: dict | None = None) -> bytes:
-    """Report individuale su una pagina A4 (g: la scheda di sviluppo, se già calcolata)."""
+    """Report individuale: la prima pagina con chi è, il profilo, dove si distingue, come segna e le ultime
+    partite; poi i grafici, partita per partita e le statistiche (g: la scheda di sviluppo, se già calcolata)."""
     _fonts()
     S = _styles()
     g = g if g is not None else scheda(ctx, sid, gid, foto=foto)
@@ -301,7 +283,6 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     HW = W / 2 - 3                      # mezza colonna (le carte affiancate)
     tit = lambda t, c=NAVY: Paragraph(t, ParagraphStyle(  # noqa: E731
         "rg_t", parent=S["h3"], fontSize=10, leading=12, textColor=c, spaceBefore=0, spaceAfter=3))
-    voce = ParagraphStyle("rg_v", parent=S["body"], fontSize=8, leading=10, leftIndent=8, firstLineIndent=-8)
     piccolo = ParagraphStyle("rg_s", parent=S["small"], fontSize=7, leading=8.8)
 
     def affianca(sx, dx, sp=6):
@@ -357,70 +338,20 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
         profilo = [tit("Il tuo profilo"), Paragraph("Confronto con il ruolo non disponibile.", piccolo)]
     el.append(affianca(chi, _carta(profilo, HW, bordo=NAVY, pad=8)))
 
-    # ---------------------------------------------------------------- forza | crescita
-    bene = [tit("Key stats rispetto ai pari ruolo", NAVY)] + [
-        Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["forza"][:4]]
-    if len(bene) == 1:
-        bene.append(Paragraph("Servono ancora qualche partita.", piccolo))
-    cresci = [tit("Altre voci lontane dalla media", NAVY)] + [
-        Paragraph(f'<b>•</b>&nbsp;&nbsp;{_esc(tu(x))}', voce) for x in g["deboli"][:4]]
-    if len(cresci) == 1:
-        cresci.append(Paragraph("Nessun'altra voce lontana dalla media del campionato.", piccolo))
-    el.append(affianca(_carta(bene, HW, pad=8), _carta(cresci, HW, pad=8)))
-
-    # ---------------------------------------------------------------- aree di miglioramento (tutta riga)
-    cw = (W - 4 - 16) / 2
-    aree = [tit("Obiettivi · la mediana del ruolo", NAVY),
-            Paragraph("Le voci in cui sei nel 35% più basso del tuo ruolo. Obiettivo = la mediana del ruolo e, quando si può "
-                      "stimare, quanti punti a partita vale raggiungerlo.", piccolo), Spacer(1, 3)]
-    if g["aree"]:
-        celle = []
-        for a in g["aree"][:4]:
-            punti = (f" · circa <b>{_fmt(a['punti_pg'])}</b> punti a partita" if pd.notna(a["punti_pg"])
-                     and a["punti_pg"] >= 0.3 else "")
-            celle.append([Paragraph(f"<b>{_esc(a['voce'])}</b>", ParagraphStyle("rg_av", parent=S["body"],
-                                                                              fontSize=8, leading=10)),
-                          Paragraph(f"{'now' if lingua.inglese() else 'ora'} {_esc(lingua.t(a['valore']))} › "
-                                    f"{'target' if lingua.inglese() else 'obiettivo'} <b>{_esc(lingua.t(a['obiettivo']))}</b>{punti}",
-                                    piccolo),
-                          ST.Obiettivo(cw - 12, a["da"], a["a"], a["alto"])])
-        coppie = [celle[i:i + 2] + [[Spacer(1, 1)]] * (2 - len(celle[i:i + 2])) for i in range(0, len(celle), 2)]
-        t = Table(coppie, colWidths=[cw, cw])
-        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                               ("RIGHTPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, -1), 0),
-                               ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
-        aree.append(t)
-    else:
-        aree.append(Paragraph("Nessuna voce sotto il livello del ruolo: l'obiettivo è confermare questi numeri.",
-                              S["body"]))
+    # ---------------------------------------------------------------- dove ti distingui | come segni
+    prof, in_prima = None, False
     try:
-        from . import impatto as I
-        ob = [o for o in I.obiettivi(ctx, sid, n=40, avversaria=False) if o["giocatore_id"] == gid]
-    except Exception:
-        ob = []
-    if ob:
-        o = ob[0]
-        aree += [Paragraph(f'<font color="#ff7a1a"><b>LA PRESTAZIONE CHE SPOSTA IL RISULTATO</b></font> · '
-                           f"<b>{_esc(o['obiettivo'])}</b> ({_esc(I.testo_vale(o))})",
-                           ParagraphStyle("rg_ob", parent=S["body"], fontSize=8, leading=10)),
-                 Paragraph(_esc(_maiuscola(lingua.t(o["perche"]) if lingua.inglese() else tu(o["perche"]))), piccolo)]
-    el += [_carta(aree, W - 4, bordo=ROSSO, pad=8), Spacer(1, 6)]
+        from . import profilo as P
+        from . import profilo_pdf as PP
+        prof = P.profilo(ctx, sid, gid)
+        carte = PP.carte_gioco(prof, S, W)
+        el += carte
+        in_prima = bool(carte)
+    except Exception:  # noqa: BLE001  (il report esce comunque con le altre sezioni)
+        prof = None
 
-    # ---------------------------------------------------------------- andamento | piano e note
+    # ---------------------------------------------------------------- le ultime partite
     log = game_log(ctx, gid, sid)
-    anda = [tit("Partita per partita" if len(log) <= 12 else "Le ultime 12 partite"),
-            Paragraph("Punti in ogni partita; in blu sopra la tua media (linea arancione).", piccolo), Spacer(1, 2)]
-    if not log.empty:
-        anda.append(Andamento(HW - 16, log.tail(12), altezza=38 * mm))
-    piano = [tit("Gli obiettivi in ordine", BLU)]
-    for i, a in enumerate(g["aree"][:3], 1):
-        da, a_ = ("from", "to") if lingua.inglese() else ("da", "a")
-        piano.append(Paragraph(f"<b>{i}. {_esc(a['voce'])}</b>: {da} {_esc(lingua.t(a['valore']))} {a_} "
-                               f"<b>{_esc(lingua.t(a['obiettivo']))}</b>", voce))
-    righe_note = Table([[""]] * 3, colWidths=[HW - 16], rowHeights=[6.5 * mm] * 3)
-    righe_note.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, BORDO)]))
-    piano += [Spacer(1, 4), Paragraph("<b>Note dello staff</b>", piccolo), righe_note]
-    el.append(affianca(_carta(anda, HW, pad=8), _carta(piano, HW, bordo=BLU, pad=8)))
     if not log.empty:
         ultime = log.tail(6).iloc[::-1]
         rows = [["G.", "Data", "Avversario", "", "Min", "Pt", "2P", "3P", "TL", "Rimb", "Ass", "Perse", "Val"]]
@@ -459,7 +390,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     storia = [testata, corpo]
     try:                                    # il gioco in grafici e partita per partita
         from . import profilo_pdf as PP
-        gioco, partite = PP.pagine(ctx, sid, gid, S, W, nome, squadra, stagione, tu)
+        gioco, partite = PP.pagine(ctx, sid, gid, S, W, nome, squadra, stagione, tu, prof=prof, in_prima=in_prima)
     except Exception:  # noqa: BLE001  (il report esce comunque con le altre pagine)
         gioco, partite = [], []
     if gioco:

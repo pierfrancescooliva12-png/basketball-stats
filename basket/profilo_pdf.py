@@ -560,15 +560,25 @@ def _ruolo(gruppo, n) -> str:
     return f"{n} {P.nome_gruppo(gruppo)} del campionato"
 
 
-def pagina_gioco(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x) -> list:
-    """«Il tuo gioco in grafici»: [testata, corpo]; lista vuota se non c'è niente da mostrare."""
+def _alti_uguali(sx: list, dx: list, HW: float) -> tuple:
+    """Due riquadri affiancati alti uguali: al contenuto più corto si aggiunge lo spazio che manca."""
     from .report_pdf import _carta
-    tit, piccolo, corpo = _stili(S)
+    a, b = _carta(sx, HW, pad=8), _carta(dx, HW, pad=8)
+    ha, hb = a.wrap(HW, 5000)[1], b.wrap(HW, 5000)[1]
+    if ha + 0.5 < hb:
+        a = _carta([*sx, Spacer(1, hb - ha)], HW, pad=8)
+    elif hb + 0.5 < ha:
+        b = _carta([*dx, Spacer(1, ha - hb)], HW, pad=8)
+    return a, b
+
+
+def carte_gioco(prof: dict, S, W) -> list:
+    """«Dove ti distingui dal tuo ruolo» e «Come segni», affiancate: stanno sulla prima pagina del report.
+    Lista vuota se non c'è niente da mostrare."""
+    from .report_pdf import _carta
+    tit, piccolo, _corpo = _stili(S)
     HW = W / 2 - 3
-    dis, seg, pari = prof.get("distingue"), prof.get("come_segna"), prof.get("pari")
-    if not dis and not seg and not pari:
-        return []
-    el = []
+    dis, seg = prof.get("distingue"), prof.get("come_segna")
     sx = dx = None
     if dis:
         sx = [tit("Dove ti distingui dal tuo ruolo"),
@@ -587,12 +597,46 @@ def pagina_gioco(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=la
             dx.append(Paragraph(f"Ai liberi: {_it(lib['pct'], 0)}% ({lib['segnati']}/{lib['tentati']}), ruolo "
                                 f"{_it(lib['pct_rif'], 0)}%.", piccolo))
     if sx and dx:
-        el.append(_affianca(_carta(sx, HW, pad=8), _carta(dx, HW, pad=8), W))
-    elif sx or dx:
-        el += [_carta(sx or dx, W - 4, pad=8), Spacer(1, 6)]
+        return [_affianca(*_alti_uguali(sx, dx, HW), W)]
+    if sx or dx:
+        return [_carta(sx or dx, W - 4, pad=8), Spacer(1, 6)]
+    return []
+
+
+def pagina_gioco(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x,
+                 in_prima: bool = False) -> list:
+    """«Il tuo gioco in grafici»: [testata, corpo]; lista vuota se non c'è niente da mostrare.
+    in_prima: «Dove ti distingui» e «Come segni» sono già sulla prima pagina del report; qui restano il
+    confronto con i pari ruolo, con i grafici più grandi."""
+    from .report_pdf import _carta
+    tit, piccolo, _corpo = _stili(S)
+    HW = W / 2 - 3
+    pari = prof.get("pari")
+    el = [] if in_prima else carte_gioco(prof, S, W)
+    if not el and not pari:
+        return []
+    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Il tuo gioco in grafici · stagione {stagione}", nome,
+                              meta=squadra, marchio=config.BRAND, grande=False)
+    _, h = testata.wrap(W, A4[1])
+    spazio = A4[1] - 12 * mm - 14 * mm - 12 - h
+    note = Paragraph("PT/40: punti per 40 minuti. TS%: resa al tiro, liberi compresi. USG%: azioni della squadra che "
+                     "chiudi mentre sei in campo. AST%: canestri dei compagni che nascono da un tuo assist. PERSE%: palle "
+                     "perse ogni 100 azioni che chiudi. RIM%, REC%, STOP%: quota di rimbalzi, recuperi e stoppate "
+                     "disponibili mentre sei in campo. Simile: 100% = stesso stile.", piccolo)
     if pari:
-        breve = nome.split()[-1] if nome.split() else nome
+        simili = []
+        if len(pari["simili"]) > 1:
+            simili = [_carta([tit("I giocatori del campionato più simili a te"),
+                              Paragraph(f"Tra {_ruolo(pari['gruppo'], pari['n'])}, chi in altre squadre ha lo stile più "
+                                        "vicino al tuo (i punti scuri nei grafici): quanto tirano, da dove, quanto creano, "
+                                        "rimbalzi e difesa. Celle blu: tra il 30% migliore del ruolo. Celle arancioni: tra "
+                                        "il 30% più basso.", piccolo), Spacer(1, 2), _simili(pari, S, W - 4 - 16)],
+                             W - 4, pad=8), Spacer(1, 5)]
         hs = 58 * mm
+        if in_prima:                                 # i due grafici prendono lo spazio che resta sulla pagina
+            occupato = sum(x.wrap(W, 5000)[1] for x in [*simili, note]) + 4 + 6 + 48
+            hs = min(HW - 16, max(hs, spazio - occupato - 6))
+        breve = nome.split()[-1] if nome.split() else nome
         a = [tit("Quanto gioco passa da te e quanto rendi"),
              Paragraph("Ogni punto è un giocatore del tuo ruolo. In arancione ci sei tu.", piccolo), Spacer(1, 2),
              Dispersione(HW - 16, hs, pari["punti"], "usg_pct", "ts_pct", pari["mediane"],
@@ -606,21 +650,9 @@ def pagina_gioco(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=la
                          ("crea poco, perde poco", "crea tanto, perde poco", "crea poco, perde tanto",
                           "crea tanto, perde tanto"), y_inverso=True, nome=breve)]
         el.append(_affianca(_carta(a, HW, pad=8), _carta(b, HW, pad=8), W))
-        if len(pari["simili"]) > 1:
-            el += [_carta([tit("I giocatori del campionato più simili a te"),
-                           Paragraph(f"Tra {_ruolo(pari['gruppo'], pari['n'])}, chi in altre squadre ha lo stile più "
-                                     "vicino al tuo (i punti scuri nei grafici): quanto tirano, da dove, quanto creano, "
-                                     "rimbalzi e difesa. Celle blu: tra il 30% migliore del ruolo. Celle arancioni: tra "
-                                     "il 30% più basso.", piccolo), Spacer(1, 2), _simili(pari, S, W - 4 - 16)],
-                          W - 4, pad=8), Spacer(1, 5)]
-    el.append(Paragraph("PT/40: punti per 40 minuti. TS%: resa al tiro, liberi compresi. USG%: azioni della squadra che "
-                        "chiudi mentre sei in campo. AST%: canestri dei compagni che nascono da un tuo assist. PERSE%: palle "
-                        "perse ogni 100 azioni che chiudi. RIM%, REC%, STOP%: quota di rimbalzi, recuperi e stoppate "
-                        "disponibili mentre sei in campo. Simile: 100% = stesso stile.", piccolo))
-    testata = ST.Intestazione(W, 12 * mm, 12 * mm, f"Il tuo gioco in grafici · stagione {stagione}", nome,
-                              meta=squadra, marchio=config.BRAND, grande=False)
-    _, h = testata.wrap(W, A4[1])
-    return [testata, KeepInFrame(W, A4[1] - 12 * mm - 14 * mm - 12 - h, [Spacer(1, 4)] + el, mode="shrink")]
+        el += simili
+    el.append(note)
+    return [testata, KeepInFrame(W, spazio, [Spacer(1, 4), *el], mode="shrink")]
 
 
 def pagina_partite(prof: dict, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x) -> list:
@@ -757,8 +789,10 @@ def pagina_statistiche(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, s
     return [testata, KeepInFrame(W, A4[1] - 12 * mm - 14 * mm - 12 - h, el, mode="shrink")]
 
 
-def pagine(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x) -> tuple[list, list]:
-    """(pagina «Il tuo gioco in grafici», pagina «Partita per partita») per il report individuale."""
-    prof = P.profilo(ctx, sid, gid)
-    return (pagina_gioco(prof, S, W, nome, squadra, stagione, tu),
+def pagine(ctx, sid: int, gid: str, S, W, nome: str, squadra: str, stagione: str, tu=lambda x: x,
+           prof: dict | None = None, in_prima: bool = False) -> tuple[list, list]:
+    """(pagina «Il tuo gioco in grafici», pagina «Partita per partita») per il report individuale.
+    prof: il profilo già calcolato; in_prima: le prime due carte sono già sulla prima pagina."""
+    prof = prof if prof is not None else P.profilo(ctx, sid, gid)
+    return (pagina_gioco(prof, S, W, nome, squadra, stagione, tu, in_prima=in_prima),
             pagina_partite(prof, S, W, nome, squadra, stagione, tu))
