@@ -392,6 +392,7 @@ def splits(log: pd.DataFrame) -> list[dict]:
 STILE = ["punti_p40", "usg_pct", "ts_pct", "t3a_rate", "ft_rate", "ast_pct", "tov_pct", "orb_pct", "drb_pct",
          "stl_pct", "blk_pct"]
 # (colonna, sigla, più alto è meglio, decimali, suffisso) della tabella dei giocatori simili
+MIN_TRIPLE_GRAFICO = 10                      # triple tentate in stagione per entrare nel grafico del tiro da 3
 VOCI_PARI = [("minuti_pg", "MIN", None, 1, ""), ("punti_p40", "PT/40", True, 1, ""), ("ts_pct", "TS%", True, 0, "%"),
              ("usg_pct", "USG%", None, 0, "%"), ("t3_pct", "3P%", True, 0, "%"), ("ast_pct", "AST%", True, 0, "%"),
              ("tov_pct", "PERSE%", False, 0, "%"), ("trb_pct", "RIM%", True, 1, "%"), ("stl_pct", "REC%", True, 1, "%"),
@@ -435,14 +436,40 @@ def tra_i_pari(ctx, sid: int, gid: str, n: int = 6) -> dict | None:
     for _, r in cand.iterrows():
         simili.append({"giocatore": r["giocatore"], "squadra": r["squadra"], "somiglianza": float(r["somiglianza"]),
                        "io": False, "celle": celle(r)})
-    cols = ["giocatore", "squadra", "usg_pct", "ts_pct", "ast_pct", "tov_pct", "io", "simile"]
-    return {"punti": p[cols].copy(), "mediane": {c: float(p[c].median()) for c in ("usg_pct", "ts_pct", "ast_pct", "tov_pct")},
+    p = p.copy()
+    # la percentuale da 3 conta nei grafici solo con abbastanza tentativi
+    p["t3_pct_graf"] = p["t3_pct"].where(p["t3a"].fillna(0) >= MIN_TRIPLE_GRAFICO) if "t3a" in p else np.nan
+    misure = ["usg_pct", "ts_pct", "ast_pct", "tov_pct", "t3a_rate", "t3_pct_graf", "orb_pct", "drb_pct"]
+    for c in misure:
+        if c not in p:
+            p[c] = np.nan
+    cols = ["giocatore", "squadra", *misure, "io", "simile"]
+    return {"punti": p[cols].copy(), "mediane": {c: float(p[c].median()) for c in misure},
             "simili": simili, "voci": [v[1] for v in VOCI_PARI], "gruppo": x["gruppo"], "n": x["n"]}
+
+
+# le colonne della stagione per la riga di media nella tabella «partita per partita · statistiche avanzate»
+STAGIONE_AVANZATE = ["poss_pg", "ppp", "usg_pct", "efg_pct", "ts_pct", "ft_ratio", "tov_pct", "ast_pct", "orb_pct",
+                     "drb_pct", "stl_pct", "blk_pct", "ortg_on", "drtg_on", "net_on"]
+
+
+def stagione_avanzate(ctx, sid: int, gid: str) -> dict:
+    """I valori della stagione per le colonne avanzate (vuoto se il giocatore non è nella tabella)."""
+    try:
+        from . import statistiche as STAT
+        t = STAT.tabella(ctx)
+        r = t[(t["squadra_id"] == sid) & (t["giocatore_id"] == gid)]
+    except (KeyError, ValueError, TypeError):
+        return {}
+    if r.empty:
+        return {}
+    return {c: float(r.iloc[0][c]) for c in STAGIONE_AVANZATE if c in r and pd.notna(r.iloc[0][c])}
 
 
 def profilo(ctx, sid: int, gid: str) -> dict:
     """Tutto insieme, per il report: ogni parte è None (o vuota) quando i dati non bastano."""
     log = partite(ctx, sid, gid)
     return {"distingue": distingue(ctx, sid, gid), "come_segna": come_segna(ctx, sid, gid), "partite": log,
+            "stagione": stagione_avanzate(ctx, sid, gid),
             "andamento": lettura_andamento(log), "uso_resa": uso_e_resa(log) if not log.empty else None,
             "costanza": costanza(ctx, sid, gid, log), "splits": splits(log), "pari": tra_i_pari(ctx, sid, gid)}

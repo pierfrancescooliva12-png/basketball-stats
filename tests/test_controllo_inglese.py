@@ -42,9 +42,12 @@ def test_voci_avanzate_tradotte(en):
     assert not mancanti, mancanti
 
 
-def test_report_giocatore_non_rivolge_il_tu_in_inglese(en):
-    from basket.report_giocatore import tu
-    assert tu("le sue partite non bastano") == "le sue partite non bastano"
+def test_report_giocatore_in_terza_persona_in_inglese(en):
+    from basket import lingua
+    for testo in ("Quanto gioco passa da lui e quanto rende", "Chi è in campo", "sopra la sua media",
+                  "I giocatori del campionato più simili a lui", "Quanto è costante"):
+        tradotto = lingua.t(testo)
+        assert tradotto != testo and not re.search(r"\byou(r|rs)?\b", tradotto, re.IGNORECASE), tradotto
 
 
 def test_frasi_composte_restano_intere():

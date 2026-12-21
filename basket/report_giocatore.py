@@ -2,10 +2,11 @@
 
 Prima pagina nello stile dei report: chi è e i suoi numeri, il profilo rispetto ai giocatori dello
 stesso ruolo del campionato (sei barre e il valore di impatto), dove si distingue dal ruolo, come segna e
-le ultime partite. Poi il confronto con i pari ruolo, partita per partita, le statistiche avanzate e
-tutte le statistiche per categoria.
+la stagione partita per partita. Poi i grafici tra i pari ruolo, tutte le partite (tabellino e
+statistiche avanzate), le statistiche avanzate e tutte le statistiche per categoria.
 
-Il tono è rivolto al giocatore: niente confronti con i compagni, solo con il ruolo."""
+Tutto il report parla del giocatore in terza persona (nei campionati femminili lo volge «genere»):
+niente «tu». Niente confronti con i compagni, solo con il ruolo."""
 
 import io
 from datetime import date
@@ -32,7 +33,7 @@ from . import figurine as FG
 from . import pdf_stile as ST
 from . import profilo as PF
 from . import sviluppo as SV
-from .report_pdf import _carta, _esc, _fmt, _fonts, _styles, _table
+from .report_pdf import _carta, _esc, _fmt, _fonts, _styles
 
 NAVY, BLU, ROSSO, ARANCIO = ST.NAVY, ST.BLU, ST.ROSSO, ST.ARANCIO
 INK, GRIGIO, SEGMENTO = ST.INK, ST.GRIGIO, ST.SEGMENTO
@@ -224,39 +225,6 @@ def _breve(nome: str) -> str:
     return nome_breve(nome)
 
 
-# i testi delle schede sono scritti per lo staff ("con lui in campo"): nel report al giocatore
-# si passa al "tu"
-TU = [("Con lui in campo", "Con te in campo"), ("con lui in campo", "con te in campo"),
-      ("senza di lui", "senza di te"), ("Senza di lui", "Senza di te"), ("le sue partite", "le tue partite"),
-      ("Le sue partite", "Le tue partite"), ("la sua squadra", "la squadra"), ("La sua squadra", "La squadra"),
-      ("la sua media", "la tua media"), ("sua media", "tua media"), ("quando è fuori", "quando sei fuori"),
-      ("quando è in campo", "quando sei in campo"), ("ha segnato tra", "hai segnato tra"),
-      ("Quando chiude più azioni rende", "Quando chiudi più azioni rendi"),
-      ("quando chiude più azioni e quando ne chiude meno", "quando chiudi più azioni e quando ne chiudi meno"),
-      ("Quando chiude più azioni la resa", "Quando chiudi più azioni la resa")]
-
-
-def _maiuscola(testo: str) -> str:
-    return testo[:1].upper() + testo[1:]
-
-
-def tu(testo) -> str:
-    """Il testo rivolto al giocatore («le tue partite»); in inglese resta com'è, così si traduce dal catalogo."""
-    s = str(testo)
-    if lingua.inglese():
-        return s
-    for a, b in TU:
-        s = s.replace(a, b)
-    return s
-
-
-def game_log(ctx, gid: str, sid: int) -> pd.DataFrame:
-    bg = ctx.bg
-    log = bg[(bg["giocatore_id"] == gid) & (bg["squadra_id"] == sid)].sort_values(["data", "giornata"]).copy()
-    log["avv_breve"] = log["avversario"].map(_breve)
-    return log
-
-
 def scheda(ctx, sid: int, gid: str, foto: bool = True) -> dict | None:
     """La scheda di sviluppo del giocatore (come nella pagina Sviluppo)."""
     for g in SV.squadra(ctx, sid, foto=foto):
@@ -268,8 +236,9 @@ def scheda(ctx, sid: int, gid: str, foto: bool = True) -> dict | None:
 @genere.report
 def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool = True,
           g: dict | None = None) -> bytes:
-    """Report individuale: la prima pagina con chi è, il profilo, dove si distingue, come segna e le ultime
-    partite; poi i grafici, partita per partita e le statistiche (g: la scheda di sviluppo, se già calcolata)."""
+    """Report individuale, scritto in terza persona: la prima pagina con chi è, il profilo, dove si distingue,
+    come segna e la stagione partita per partita; poi i grafici tra i pari ruolo, tutte le partite e le
+    statistiche (g: la scheda di sviluppo, se già calcolata)."""
     _fonts()
     S = _styles()
     g = g if g is not None else scheda(ctx, sid, gid, foto=foto)
@@ -319,7 +288,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
                   colWidths=[25 * mm, lw])
     testa.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0)]))
-    chi = _carta([tit("Chi sei in campo"), testa], HW, bordo=ARANCIO, pad=8)
+    chi = _carta([tit("Chi è in campo"), testa], HW, bordo=ARANCIO, pad=8)
 
     p = CF.scheda(hist, gid, ctx.stagione) if hist is not None else None
     if p is not None:
@@ -327,55 +296,30 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
         imp = barre.get("Impatto")
         ruolo = FG.PLURALE_RUOLO.get(p["ruolo"], p["ruolo"].lower())
         imp_txt = "–" if imp is None or pd.isna(imp) else str(int(round(imp)))
-        profilo = [tit(f'{lingua.t("Il tuo profilo").upper()} · '
+        profilo = [tit(f'{lingua.t("Il profilo").upper()} · '
                        f'<font color="#ff7a1a">{lingua.t("Impatto").upper()} {imp_txt}</font>'),
                    Paragraph(lingua.t(f"Confronto con {p['pool']} {ruolo} di {p['scala']}") + ": "
-                             + lingua.t("percentuale di giocatori del ruolo che fanno meno di te (tacca = metà del gruppo).")
+                             + lingua.t("percentuale di giocatori del ruolo che fanno meno di lui (tacca = metà del gruppo).")
                              + (" " + lingua.t("Pochi minuti: valori da confermare.") if p.get("pochi_dati") else ""),
                              piccolo),
                    Spacer(1, 3), Barre(HW - 18, barre, riga=5.4 * mm)]
     else:
-        profilo = [tit("Il tuo profilo"), Paragraph("Confronto con il ruolo non disponibile.", piccolo)]
+        profilo = [tit("Il profilo"), Paragraph("Confronto con il ruolo non disponibile.", piccolo)]
     el.append(affianca(chi, _carta(profilo, HW, bordo=NAVY, pad=8)))
 
-    # ---------------------------------------------------------------- dove ti distingui | come segni
+    # ---------------------------------------------------------------- dove si distingue | come segna | la stagione
     prof, in_prima = None, False
     try:
-        from . import profilo as P
         from . import profilo_pdf as PP
-        prof = P.profilo(ctx, sid, gid)
-        carte = PP.carte_gioco(prof, S, W)
+        prof = PF.profilo(ctx, sid, gid)
+        carte = PP.carte_gioco(prof, S, W) + PP.carta_stagione(prof, S, W)
         el += carte
         in_prima = bool(carte)
     except Exception:  # noqa: BLE001  (il report esce comunque con le altre sezioni)
         prof = None
-
-    # ---------------------------------------------------------------- le ultime partite
-    log = game_log(ctx, gid, sid)
-    if not log.empty:
-        ultime = log.tail(6).iloc[::-1]
-        rows = [["G.", "Data", "Avversario", "", "Min", "Pt", "2P", "3P", "TL", "Rimb", "Ass", "Perse", "Val"]]
-        for r in ultime.itertuples():
-            data = pd.Timestamp(str(r.data)[:10]).strftime("%d/%m") if pd.notna(r.data) else "–"
-            rows.append([str(int(r.giornata)), data, Paragraph(_esc(r.avversario), S["cell"]),
-                         PF.sigla_campo(r.casa), _fmt(r.minuti, 0), str(int(r.punti)),
-                         f"{int(r.t2m)}/{int(r.t2a)}", f"{int(r.t3m)}/{int(r.t3a)}", f"{int(r.tlm)}/{int(r.tla)}",
-                         str(int(r.rimb_tot)), str(int(r.assist)), str(int(r.perse)), str(int(r.valutazione))])
-        m = log.mean(numeric_only=True)                       # la media della stagione, come la Lega
-        d1 = lambda v: f"{v:.1f}".replace(".", ",")  # noqa: E731
-        rows.append(["", "", Paragraph(f"<b>Media stagione</b> ({len(log)} partite)", S["cell"]), "", d1(m["minuti"]),
-                     d1(m["punti"]), f"{d1(m['t2m'])}/{d1(m['t2a'])}", f"{d1(m['t3m'])}/{d1(m['t3a'])}",
-                     f"{d1(m['tlm'])}/{d1(m['tla'])}", d1(m["rimb_tot"]), d1(m["assist"]), d1(m["perse"]),
-                     d1(m["valutazione"])])
-        larg = [8 * mm, 11 * mm, 0, 6 * mm] + [10.5 * mm] * 9
-        larg[2] = W - 20 - sum(larg)
-        t_ult = _table(rows, larg, align_right_from=4, align_left=(2,))
-        t_ult.setStyle(TableStyle([("LINEABOVE", (0, -1), (-1, -1), 0.7, NAVY), ("FONTNAME", (4, -1), (-1, -1), "Sans-Semi")]))
-        ult = [tit(f"Le ultime {len(ultime)} partite e la media della stagione"), t_ult]
-        el += [_carta(ult, W - 4, pad=8), Spacer(1, 4)]
     el.append(Paragraph("Rimbalzi, assist, recuperi e falli sono a partita; un'azione è un tiro, una coppia di liberi o "
                         "una palla persa; punti per tiro = punti per ogni tiro tentato, liberi compresi. I numeri si "
-                        "aggiornano dopo ogni partita: rivedremo insieme i progressi nel prossimo report.", piccolo))
+                        "aggiornano dopo ogni partita.", piccolo))
 
     # tutto su una pagina: se il contenuto è più lungo si riduce, non va a capo
     _, h_testa = testata.wrap(W, A4[1])
@@ -390,7 +334,7 @@ def build(ctx, sid: int, gid: str, hist: pd.DataFrame | None = None, foto: bool 
     storia = [testata, corpo]
     try:                                    # il gioco in grafici e partita per partita
         from . import profilo_pdf as PP
-        gioco, partite = PP.pagine(ctx, sid, gid, S, W, nome, squadra, stagione, tu, prof=prof, in_prima=in_prima)
+        gioco, partite = PP.pagine(ctx, sid, gid, S, W, nome, squadra, stagione, prof=prof, in_prima=in_prima)
     except Exception:  # noqa: BLE001  (il report esce comunque con le altre pagine)
         gioco, partite = [], []
     if gioco:
