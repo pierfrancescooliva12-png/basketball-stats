@@ -216,6 +216,8 @@ PAGINE = {
     "allenamento": ("Programmi di allenamento", "sedute ed esercizi, programmi salvati, libreria esercizi, PDF"),
     "live": ("Live · partita in diretta", "punteggio, falli, bonus e probabilità durante la partita"),
     "lavagna": ("Lavagna dei giochi", "disegnare i propri giochi fase per fase, anche in 3D"),
+    "area": ("Area squadra", "i link personali per i giocatori (report individuale e materiali, senza il resto della "
+                             "piattaforma) e i materiali condivisi con la squadra: note, video, scouting, giochi"),
     "video": ("Video tagging", "taggare le azioni sul video della partita (tasti Azione, Schema, Esito), "
                                    "disegnare sul video, esportare le clip"),
     "avvisi": ("Avvisi", "cosa è cambiato dopo l'ultima giornata"),

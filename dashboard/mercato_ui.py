@@ -221,20 +221,21 @@ def _etichetta(r) -> str:
     return f"{r.giocatore} · {r.squadra} ({r.categoria}, {lingua.t(r.ruolo).lower()})"
 
 
-def _azioni(m: Mx, d: pd.DataFrame):
-    """Dalla ricerca: aprire il confronto con i giocatori scelti, o aggiungerli agli osservati."""
+def _azioni(m: Mx, d: pd.DataFrame, stagione: str | None = None, pre: str = "mk", lista: str = "Mercato"):
+    """Da un elenco: aprire il confronto con i giocatori scelti, o aggiungerli agli osservati.
+    stagione: quella delle righe di ``d`` (per chi non gioca nella stagione scelta); pre: prefisso delle chiavi."""
     opz = d.head(400).drop_duplicates("giocatore_id")
-    etich = {f"{r.giocatore_id}|{m.stagione}": _etichetta(r) for r in opz.itertuples()}
+    etich = {f"{r.giocatore_id}|{stagione or m.stagione}": _etichetta(r) for r in opz.itertuples()}
     scelti = st.multiselect("Giocatori da confrontare o da osservare", list(etich), format_func=etich.get,
-                            key="mk_scelti", max_selections=MAX_CONFRONTO, placeholder="Scrivi per cercare")
+                            key=f"{pre}_scelti", max_selections=MAX_CONFRONTO, placeholder="Scrivi per cercare")
     c1, c2, c3 = st.columns([1.2, 1.4, 1])
     if c1.button("Confronta i giocatori scelti", type="primary", width="stretch", disabled=len(scelti) < 2,
-                 key="mk_confronta"):
+                 key=f"{pre}_confronta"):
         st.session_state["cf_lista"] = list(scelti)
         from . import pagine as PG
         st.switch_page(PG.PAGINE["confronto"])
-    lista = c2.text_input("Lista", "Mercato", key="mk_lista", label_visibility="collapsed")
-    if c3.button("☆ Aggiungi agli osservati", width="stretch", disabled=not scelti, key="mk_osserva"):
+    lista = c2.text_input("Lista", lista, key=f"{pre}_lista", label_visibility="collapsed")
+    if c3.button("☆ Aggiungi agli osservati", width="stretch", disabled=not scelti, key=f"{pre}_osserva"):
         for k in scelti:
             gid = k.split("|")[0]
             nome = opz.loc[opz["giocatore_id"] == gid, "giocatore"].iloc[0]
@@ -303,6 +304,32 @@ def _cresciuti(m: Mx):
                        "Δ Game Score/40": pr["delta_game_score_p40"]}).head(15))
 
 
+def _prima(m: Mx) -> str | None:
+    """La stagione precedente a quella scelta, se è in archivio."""
+    stag = sorted(s for s in set(m.hist["stagione"]) if s < m.stagione)
+    return stag[-1] if stag else None
+
+
+def _senza_squadra(m: Mx):
+    prima = _prima(m)
+    section("Senza squadra quest'anno", f"giocavano nel {config.STAGIONI.get(prima, prima)}, oggi in nessuna lega "
+            "della piattaforma", key="senza_squadra")
+    f = m.filtro(mercato.senza_squadra(m.hist, m.stagione, min_minuti=0, min_partite=0))
+    if f.empty:
+        note_html("Nessun giocatore con i filtri scelti: allargali.")
+        return
+    show(pd.DataFrame({"Giocatore": f["giocatore"], "Ultima squadra": f["squadra"], "Ultima lega": f["categoria"],
+                       "Età": f["eta"], "Ruolo": f["ruolo"], "Partite": f["partite"], "Min": f["minuti_pg"],
+                       "Punti": f["punti_pg"], "TS%": f["ts_pct"], "USG%": f["usg_pct"],
+                       "Game Score/40": f["game_score_p40"]}).head(200),
+         height=380, progress={"USG%": (0, 40), "TS%": (0, 80)}, colori={"Game Score/40": True, "Punti": True})
+    note_html(f"{len(f)} giocatori. I numeri sono quelli della stagione {config.STAGIONI.get(prima, prima)}. "
+              "Da verificare: non è un elenco di svincolati certo. Chi manca può giocare in una lega che la "
+              "piattaforma non copre, essere fermo per infortunio o aver smesso; a inizio stagione manca anche chi "
+              "non ha ancora giocato.")
+    _azioni(m, f, stagione=prima, pre="mk_ss", lista="Senza squadra")
+
+
 def _osservati(m: Mx):
     a = m.a
     section("Osservati del club", "liste condivise dallo staff", key="osservati")
@@ -340,6 +367,8 @@ CATALOGO = [
     Riquadro("ricerca", "Ricerca giocatori", _ricerca, 6, MK_C, base=True),
     Riquadro("simili", "Giocatori simili", _simili, 6, MK_C, base=True),
     Riquadro("osservati", "Osservati del club", _osservati, 6, MK_L, base=True),
+    Riquadro("senza_squadra", "Senza squadra quest'anno", _senza_squadra, 6, MK_C, base=True,
+             serve=lambda m: _prima(m) is not None),
     Riquadro("giovani", "Giovani da seguire", _giovani, 6, MK_C),
     Riquadro("cresciuti", "Chi è cresciuto", _cresciuti, 6, MK_C),
     Riquadro("dalla_b", "Dalla B all'A2", _dalla_b, 6, MK_C,
