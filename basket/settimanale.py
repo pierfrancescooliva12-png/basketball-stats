@@ -35,7 +35,7 @@ FUNZIONI = [
      "ruolo e un obiettivo realistico, con la scheda in PDF", "sviluppo"),
     ("Lavagna dei giochi", "i vostri giochi e quelli delle avversarie disegnati e animati, da allegare ai "
      "report di scouting", "lavagna"),
-    ("Lavagna sul video", "la cronaca della partita agganciata al vostro video, con le vostre segnalazioni: "
+    ("Video tagging", "la cronaca della partita agganciata al vostro video, con le vostre segnalazioni: "
      "il video resta sul vostro dispositivo", "video"),
     ("Mercato", "giocatori del campionato confrontati per ruolo e caratteristiche, per individuare i profili "
      "che servono alla squadra", "mercato"),

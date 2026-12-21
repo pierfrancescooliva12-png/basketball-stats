@@ -57,7 +57,7 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS video_sync (
         club TEXT NOT NULL, partita_id TEXT NOT NULL, inizi TEXT NOT NULL,
         PRIMARY KEY (club, partita_id))""",
-    # lavagna sul video: etichette delle segnalazioni del club ("etichette") e, per ogni partita
+    # video tagging: etichette delle segnalazioni del club ("etichette") e, per ogni partita
     # ("partita:<id>"), segnalazioni dello staff e sincronizzazione dei video (mai il video)
     """CREATE TABLE IF NOT EXISTS video_dati (
         club TEXT NOT NULL, chiave TEXT NOT NULL, dati TEXT NOT NULL, aggiornato_il TEXT NOT NULL,
@@ -303,7 +303,7 @@ class Archivio:
         return {int(k): v for k, v in json.loads(r[0]).items()} if r else {}
 
     def set_video_dati(self, club: str, chiave: str, dati):
-        """Dati della lavagna sul video (JSON): chiave "etichette" o "partita:<id>"."""
+        """Dati del video tagging (JSON): chiave "etichette" o "partita:<id>"."""
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM video_dati WHERE club = :c AND chiave = :k"), {"c": club, "k": chiave})
             c.execute(text("INSERT INTO video_dati VALUES (:c, :k, :d, :t)"),

@@ -210,7 +210,7 @@ def _nuovo_accesso(a: App, esistenti: dict):
 
 def _nuovo_interregionale(a: App, esistenti: dict):
     section("Nuovo accesso per un club di B Interregionale",
-            "scouting delle avversarie da template Excel, lavagna dei giochi e lavagna sul video; niente statistiche di "
+            "scouting delle avversarie da template Excel, lavagna dei giochi e video tagging; niente statistiche di "
             "A2 e B Nazionale")
     with st.form("nuovo_ir", clear_on_submit=True):
         c1, c2 = st.columns(2)

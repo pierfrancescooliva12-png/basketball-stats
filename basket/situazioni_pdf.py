@@ -179,7 +179,7 @@ def flowables(d: dict, S, W, nome: str, nostri: bool, partita: bool = False) -> 
     else:
         intro = None
     el = [Paragraph("Le situazioni segnalate sul video" + (" in questa partita" if partita else ""), S["h2"]),
-          Paragraph(intro, S["small"]) if intro else Paragraph(f"{d['n']} situazioni segnate nella Lavagna sul video {chi}, {dove}. Per ogni "
+          Paragraph(intro, S["small"]) if intro else Paragraph(f"{d['n']} situazioni segnate nel Video tagging {chi}, {dove}. Per ogni "
                     "situazione: quante volte è stata segnata e quota sul totale, punti segnati in quel possesso (in "
                     "tutto e ogni 100 situazioni), % al tiro e palle perse. Nei due grafici ogni situazione ha lo "
                     "stesso numero." + ("" if partita else f" * e punti chiari = meno di {POCHE} situazioni, dato indicativo.")

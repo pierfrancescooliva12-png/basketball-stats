@@ -1,4 +1,4 @@
-"""Esportazione delle segnalazioni della lavagna sul video nei formati che usano i videoanalisti.
+"""Esportazione delle segnalazioni del video tagging nei formati che usano i videoanalisti.
 
 - Sportscode XML: il formato standard delle clip (Hudl Sportscode, Nacsport, LongoMatch e i principali programmi
   di videoanalisi lo importano). Una clip per segnalazione, dal suo inizio alla sua fine nel video, con il tipo

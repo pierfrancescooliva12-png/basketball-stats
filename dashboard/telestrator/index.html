@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lavagna sul video ASSIST</title>
+<title>Video tagging ASSIST</title>
 <link rel="stylesheet" href="/app/static/fonts/fonts.css">
 <style>
-/* Lavagna sul video: lo stesso banco di lavoro di ASSIST offline (video, tasti, scheda dell'azione | elenco,
+/* Video tagging: lo stesso banco di lavoro di ASSIST offline (video, tasti, scheda dell'azione | elenco,
    matrice, mappa, giocatori, esporta), più il disegno sul fotogramma e il gioco creato dal video.
    Il video si apre dal dispositivo e non lascia mai il browser; disegni e momenti esistono solo in memoria. */
 :root {
@@ -182,7 +182,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
 .chips.sotto button[aria-pressed="true"] { background: var(--dif); border-color: var(--dif); color: #fff }
 </style>
 <script id="assist-traduttore">
-/* Testi dei componenti in inglese (lavagna, lavagna sul video, tocchi).
+/* Testi dei componenti in inglese (lavagna, video tagging, tocchi).
    Le pagine dei componenti sono scritte in italiano: quando Streamlit passa «traduzioni»
    (testo italiano -> inglese, i numeri come {n}), i testi visibili e gli attributi che si
    leggono si sostituiscono, anche quelli che il componente aggiunge dopo. */
@@ -250,7 +250,7 @@ body.grande .video { max-height: 64vh; aspect-ratio: auto; height: 64vh }
 <div class="app" id="app">
 <header class="top">
   <div>
-    <h1 id="titolo">Lavagna sul video</h1>
+    <h1 id="titolo">Video tagging</h1>
     <div class="muted" id="sottotitolo">Il video resta sul dispositivo: con la partita si salvano solo le azioni taggate.</div>
   </div>
   <div class="stato"><span class="puntino" id="puntino"></span><span id="statoTesto">Scegli la partita per salvare le azioni</span></div>
