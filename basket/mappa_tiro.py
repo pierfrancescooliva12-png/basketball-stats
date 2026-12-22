@@ -248,11 +248,12 @@ def _f(v, suf="%"):
 
 def campo(larghezza: float, fasce: pd.DataFrame | None = None, punti: pd.DataFrame | None = None,
           titolo: str = "", meglio_alto: bool = True, colore_punti=None, min_tiri: int = MIN_TIRI,
-          compatto: bool = False) -> Drawing:
+          compatto: bool = False, etichette: bool = True) -> Drawing:
     """Metà campo con il canestro in basso. Le fasce (da per_fascia) sono colorate secondo la % rispetto
     alla media del campionato nella stessa fascia e portano le loro statistiche (segnati/tentati, %, quota
     dei tiri della squadra e quota media del campionato); sopra, i tiri uno per uno (punti: segnati pieni,
-    sbagliati vuoti). compatto: nei riquadri solo segnati/tentati e % (mappe piccole)."""
+    sbagliati vuoti). compatto: nei riquadri solo segnati/tentati e % (mappe piccole); etichette False: solo
+    i colori delle fasce (mappe molto piccole, accanto a un testo che porta i numeri)."""
     scala = larghezza / LARGO
     alt_campo = VISTA_X * scala
     testa = 5 * mm if titolo else 0
@@ -322,7 +323,7 @@ def campo(larghezza: float, fasce: pd.DataFrame | None = None, punti: pd.DataFra
                 dw.add(Circle(x, y, 1.5, fillColor=colors.white, strokeColor=ST.INK, strokeWidth=0.5))
 
     # statistiche di ogni fascia in un riquadro scuro: segnati/tentati e %, quota dei tiri, quota media
-    if fasce is not None and not fasce.empty:
+    if etichette and fasce is not None and not fasce.empty:
         corpo = max(4.0, min(5.4, larghezza / 46))
         for r in fasce.itertuples():
             if r.fascia not in POS_FASCE or not r.tiri:
