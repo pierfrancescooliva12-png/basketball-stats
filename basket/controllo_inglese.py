@@ -123,7 +123,15 @@ def _nomi_da_togliere(conn) -> list[str]:
             nomi += [r[0] for r in conn.execute(sql)]
         except Exception:  # noqa: BLE001, S112 - una tabella in meno non ferma il controllo
             continue
-    nomi += [p for n in list(nomi) if isinstance(n, str) for p in n.split() if len(p) > 3]   # cognomi, città
+    interi = [n for n in nomi if isinstance(n, str)]
+    nomi += [p for n in interi for p in n.split() if len(p) > 3]   # cognomi, città
+    # un nome lungo va a capo nel PDF: la particella resta in fondo alla riga («… Alves da» / «Silva»)
+    # o in testa a quella dopo, quindi contano anche le coppie con la parola accanto
+    for n in interi:
+        pezzi = n.split()
+        for i, pz in enumerate(pezzi):
+            if _BREVI.fullmatch(pz):
+                nomi += [" ".join(pezzi[max(i - 1, 0):i + 1]), " ".join(pezzi[i:i + 2])]
     return [n for n in set(nomi) if isinstance(n, str)
             and (_RX.search(n) or _BREVI.search(n) or _ACCENTI.search(n))]
 
