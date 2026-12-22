@@ -50,8 +50,9 @@ _prepara()
 _lavagna = components.declare_component("lavagna_assist", path=str(CARTELLA))
 
 
-@st.cache_data(show_spinner=False, max_entries=1)
-def _pdf_archivio() -> bytes:
+@st.cache_data(show_spinner=False, max_entries=2)
+def _pdf_archivio(lg: str = "it") -> bytes:
+    lingua.imposta(lg)
     return build_giochi(SCHEMI, "Archivio schemi ASSIST")
 
 
@@ -105,7 +106,8 @@ def render(a: App, riferimento: int, contesto: str, titolo: str, nome_squadra: s
 
 
 def render_nostri(a: App):
-    st.download_button(f"⬇ Archivio degli schemi pronti in PDF ({len(SCHEMI)})", _pdf_archivio,
+    st.download_button(f"⬇ Archivio degli schemi pronti in PDF ({len(SCHEMI)})",
+                       lambda: _pdf_archivio(lg=lingua.attiva()),
                        file_name="archivio_schemi_assist.pdf", mime="application/pdf",
                        key="pdf_archivio_schemi")
     sid = a.mia_squadra
