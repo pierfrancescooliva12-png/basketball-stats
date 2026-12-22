@@ -186,7 +186,7 @@ def quintetti(ctx, sid: int, pid: str, minuti_min: float = 0.0) -> pd.DataFrame:
     if st is None or st.empty:
         return pd.DataFrame()
     s = st[(st["partita_id"] == pid) & (st["squadra_id"] == sid)]
-    if s.empty:
+    if s.empty or ctx.ev.empty:                  # lega intera (NCAA «Tutte»): la cronaca non è caricata
         return pd.DataFrame()
     ev = ctx.ev[ctx.ev["partita_id"] == pid]
     e, o = ev[ev["squadra_id"] == sid], ev[ev["squadra_id"] != sid]

@@ -12,6 +12,7 @@ static/club/
 # python -m basket.dati_remoti scarica
 data/lnp.sqlite
 data/cronaca/
+data/momenti_*.csv.gz
 data/invii_report.json
 data/validazione.csv
 reports/*.xlsx

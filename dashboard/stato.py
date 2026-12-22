@@ -137,6 +137,31 @@ def contesto(db_mtime: float, stagione: str, famiglia: str | None = None) -> Con
     return ctx
 
 
+def ctx_con_cronaca(ctx: Contesto, db_mtime: float, stagione: str, squadra_id: int, mia: int | None = None) -> Contesto:
+    """Il contesto con cui preparare un report. Con la lega NCAA aperta per intero («Tutte») ci sono solo i
+    tabellini: il report si fa nella conference di ``mia`` (con l'avversaria aggiunta se è di un'altra) o,
+    senza ``mia``, in quella della squadra, dove c'è la cronaca. Negli altri casi è ``ctx``."""
+    if not ctx.senza_cronaca:
+        return ctx
+    conf = dict(ctx.conn.execute("SELECT squadra_id, campionato_id FROM main.iscritte WHERE stagione = ?",
+                                 (stagione,)).fetchall())
+    sua, nostra = conf.get(int(squadra_id)), conf.get(int(mia)) if mia is not None else None
+    if sua is None:
+        return ctx
+    fam = (config.famiglia(sua) if nostra in (None, sua) else config.famiglia_con(nostra, int(squadra_id)))
+    return contesto(db_mtime, stagione, fam)
+
+
+def partita_nel(ctx: Contesto, partita_id: str) -> str:
+    """La stessa partita nel contesto: tra due conference è in archivio due volte, con lo stesso numero in
+    fondo all'identificativo (stagione_campionato_numero)."""
+    ids = ctx.bs_tutte["partita_id"]
+    if (ids == partita_id).any():
+        return partita_id
+    uguali = ids[ids.str.rsplit("_", n=1).str[-1] == str(partita_id).rsplit("_", 1)[-1]]
+    return partita_id if uguali.empty else uguali.iloc[0]
+
+
 @st.cache_resource(show_spinner="Carico l'archivio delle stagioni…", max_entries=1)
 def storico(db_mtime: float) -> pd.DataFrame:
     from basket import precalcolo

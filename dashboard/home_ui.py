@@ -8,8 +8,10 @@ propria squadra, dell'avversaria e del campionato. Qui non ci sono filtri sulle 
 import pandas as pd
 import streamlit as st
 
+from basket import config
 from basket import approfondimenti as X
 from basket import lingua
+from basket import nazionale as NZ
 from basket import spaccato as S
 
 from . import campionato_ui as CA
@@ -20,6 +22,7 @@ from . import spaccato_ui as SU
 from .riquadri import Riquadro
 from .stato import App, report
 from .ui import (
+    badge_conf,
     badge_pos,
     brand_hero,
     documento,
@@ -66,9 +69,7 @@ class Cx:
     @property
     def avvisi(self) -> pd.DataFrame:
         if self._avvisi is None:
-            al = self.a.ctx.alerts
-            self._avvisi = (al[al["squadra_id"].isin([self.mia, self.avv])]
-                            if al is not None and not al.empty else pd.DataFrame())
+            self._avvisi = self.a.ctx.alerts_di(self.mia, self.avv)
         return self._avvisi
 
 
@@ -156,8 +157,10 @@ def _squadra(cx: Cx):
              ("Classifica", f"{int(pos)}°" if pd.notna(pos) else "–"),
              ("Net rating", num(me["net_rtg"], 1, signed=True)),
              ("Forma", " ".join(forma) or "–")]
+    naz = NZ.ranghi_ctx(a.ctx, mia)                   # NCAA: anche la posizione su tutta la lega
     _carta("La tua squadra", esc(me["squadra"]),
-           "Net rating " + badge_pos(X.posizione(cx.pr["net_rtg"], mia)), righe)
+           "Net rating " + (badge_conf(X.posizione(cx.pr["net_rtg"], mia), {**naz, "conference": config.conferenza(a.camp)},
+                                       "net_rtg") if naz else badge_pos(X.posizione(cx.pr["net_rtg"], mia))), righe)
 
 
 def _avversaria(cx: Cx):

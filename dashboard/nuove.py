@@ -14,7 +14,7 @@ from basket.glossario import G
 from basket.report_pdf import build_pdf
 
 from . import analisi
-from .stato import App, cache_ctx, storico
+from .stato import App, cache_ctx, ctx_con_cronaca, storico
 from .ui import (ARANCIO, BLU, SUPERFICIE, esc, kpis, note_html, num, pills, quadrante,
                  plot, section, short, short_coppia, show)
 
@@ -44,6 +44,7 @@ def _pdf_sintesi_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | Non
 
 def _pdf_sintesi(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
                  personalizza_json: str = "{}") -> bytes:
+    _ctx = ctx_con_cronaca(_ctx, mtime, stagione, sid, mia)
     return _pdf_sintesi_sez(_ctx, mtime, stagione, sid, mia, personalizza_json, lg=lingua.attiva())[0]
 
 
@@ -63,6 +64,7 @@ def _pdf_sez(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None
 def _pdf(_ctx, mtime: float, stagione: str, sid: int, mia: int | None = None,
          giochi_json: str = "[]", note_json: str = "[]", situazioni_json: str = "[]",
          personalizza_json: str = "{}") -> bytes:
+    _ctx = ctx_con_cronaca(_ctx, mtime, stagione, sid, mia)
     return _pdf_sez(_ctx, mtime, stagione, sid, mia, giochi_json, note_json, situazioni_json, personalizza_json, lg=lingua.attiva())[0]
 
 

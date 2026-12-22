@@ -105,6 +105,7 @@ def file_gestiti(root: Path = config.ROOT) -> list[Path]:
     for rel in ("data/lnp.sqlite", "data/invii_report.json", "data/validazione.csv"):
         if (root / rel).is_file():
             out.append(Path(rel))
+    out += sorted(p.relative_to(root) for p in (root / "data").glob("momenti_*.csv.gz"))
     cronaca = root / "data" / "cronaca"
     if cronaca.is_dir():
         out += sorted(p.relative_to(root) for p in cronaca.rglob("*") if p.is_file())

@@ -13,6 +13,10 @@ from dashboard import agenti_ia, lingua_ui, pagine
 from dashboard.stato import (App, archivio, archivio_url, brand_club, contesto, indice, secrets,
                              stagioni_disponibili, tema_club)
 from dashboard.ui import esc, inject_css, tip, topbar
+# i componenti (guida, lavagna, video) si registrano sul server quando si importa il loro modulo: subito,
+# non alla prima apertura della loro pagina. Durante una pubblicazione una pagina già aperta può chiederli
+# al server nuovo, che prima di questa registrazione risponde «non trovato»
+from dashboard import guida, lavagna_ui, telestrator_ui, video_ui  # noqa: F401, I001
 
 st.set_page_config(page_title=config.BRAND, page_icon=str(config.LOGO_DIR / "assist-mark-128.png"),
                    layout="wide",

@@ -161,15 +161,23 @@ def _momento(ev: pd.DataFrame) -> pd.Series:
     return p.map({1: "1° quarto", 2: "2° quarto", 3: "3° quarto", 4: "4° quarto"}).fillna("Supplementari")
 
 
-def momenti_lega(ev: pd.DataFrame, bs: pd.DataFrame, n: int | None) -> pd.DataFrame:
-    """Statistiche chiave per squadra e momento (quarti, supplementari, clutch) sul campione di ogni
-    squadra, con media del campionato e posizione."""
-    if ev is None or ev.empty:
-        return pd.DataFrame()
+def conteggi_momenti(ev: pd.DataFrame) -> pd.DataFrame:
+    """I conteggi di ogni squadra per partita e momento (quarti, supplementari, clutch), in attacco e in
+    difesa: la base di momenti_lega."""
     e = ev.assign(momento=_momento(ev))
     per = _lati(e, ["momento"])
     cl = _lati(e[e["clutch"].fillna(False).astype(bool)].assign(momento="Clutch"), ["momento"])
-    per = pd.concat([per, cl], ignore_index=True)
+    return pd.concat([per, cl], ignore_index=True)
+
+
+def momenti_lega(ev: pd.DataFrame, bs: pd.DataFrame, n: int | None, per: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Statistiche chiave per squadra e momento (quarti, supplementari, clutch) sul campione di ogni
+    squadra, con media del campionato e posizione. Con ``per`` (momenti_lega.di_contesto: i conteggi di
+    tutta una lega a conference) anche la posizione su tutta la lega (``<voce>_naz`` e ``<voce>_naz_n``)."""
+    if per is None and (ev is None or ev.empty):
+        return pd.DataFrame()
+    tutta = per is not None
+    per = per if tutta else conteggi_momenti(ev)
     per = per.merge(partite_campione(bs, n), on=["squadra_id", "partita_id"])
     camp = bs.drop_duplicates("squadra_id").set_index("squadra_id")["campionato_id"]
     g = per.groupby(["squadra_id", "momento"])
@@ -187,6 +195,10 @@ def momenti_lega(ev: pd.DataFrame, bs: pd.DataFrame, n: int | None) -> pd.DataFr
         out[f"{k}_media"] = grp.transform("mean")
         out[f"{k}_pos"] = grp.rank(ascending=ordine is False, method="min")
         out[f"{k}_n"] = grp.transform("count")
+        if tutta:
+            grp = out.groupby("momento")[k]
+            out[f"{k}_naz"] = grp.rank(ascending=ordine is False, method="min")
+            out[f"{k}_naz_n"] = grp.transform("count")
     return out
 
 
@@ -297,9 +309,11 @@ def _posizione(serie: pd.Series, sid: int, ordine) -> tuple[int | None, int]:
 
 def dove_spiccano(bs: pd.DataFrame, bg: pd.DataFrame, ev: pd.DataFrame, stints: pd.DataFrame, sid: int,
                   n: int | None = None, quante: int = 4, nomi: dict | None = None,
-                  lega_momenti: pd.DataFrame | None = None) -> list[dict]:
+                  lega_momenti: pd.DataFrame | None = None, naz: dict | None = None) -> list[dict]:
     """Le voci in cui la squadra è tra le prime o le ultime tre del campionato (sul campione), con lo
-    spaccato: per momento della partita, per quintetto, per giocatore."""
+    spaccato: per momento della partita, per quintetto, per giocatore. naz (nazionale.sul_campione): anche
+    la posizione su tutta la lega a conference."""
+    from .nazionale import testo as testo_naz
     tot = riepilogo(bs, n)
     camp = tot.loc[tot["squadra_id"] == sid, "campionato_id"]
     if camp.empty:
@@ -325,6 +339,7 @@ def dove_spiccano(bs: pd.DataFrame, bg: pd.DataFrame, ev: pd.DataFrame, stints: 
         voce = {"chiave": k, "etichetta": etichetta, "valore": float(t.loc[sid, col]),
                 "media": float(t[col].mean()), "posizione": pos, "squadre": tot_n,
                 "testo": testo(k, t.loc[sid, col]), "testo_media": testo(k, t[col].mean()),
+                "naz": testo_naz(naz, col),
                 "momenti": [], "quintetti": [], "giocatori": contributi(bgc, sid, k)}
         if not mom.empty and k in mom:
             for x in mom.itertuples():
@@ -388,8 +403,9 @@ def riga_spaccato(v: dict) -> dict:
 
 
 def titolo_voce(v: dict) -> str:
-    """«eFG% 55,4% · 1ª su 18 · media 48,9%»."""
-    return f"{v['etichetta']} {v['testo']} · {v['posizione']}ª su {v['squadre']} · media {v['testo_media']}"
+    """«eFG% 55,4% · 1ª su 18 · media 48,9%» (leghe a conference: anche «· 12° su 365 in NCAA MBB»)."""
+    return (f"{v['etichetta']} {v['testo']} · {v['posizione']}ª su {v['squadre']}"
+            + (f" · {v['naz']}" if v.get("naz") else "") + f" · media {v['testo_media']}")
 
 
 def righe_voce(v: dict) -> list[tuple[str, str]]:

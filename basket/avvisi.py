@@ -21,8 +21,11 @@ def _last_games(bs: pd.DataFrame, squadra_id: int, n: int) -> list[str]:
     return t["partita_id"].tolist()[-n:]
 
 
-def alerts(bs: pd.DataFrame, bg: pd.DataFrame) -> pd.DataFrame:
+def alerts(bs: pd.DataFrame, bg: pd.DataFrame, squadre=None) -> pd.DataFrame:
+    """Gli avvisi di tutte le squadre o solo di ``squadre`` (sulle 365 della NCAA servono decine di secondi)."""
     rows = []
+    if squadre is not None:
+        bs, bg = bs[bs["squadra_id"].isin(squadre)], bg[bg["squadra_id"].isin(squadre)]
     bg = bg.copy()
     bg["game_score"] = A.game_score(bg)
     for sid, team in bs.groupby("squadra_id"):

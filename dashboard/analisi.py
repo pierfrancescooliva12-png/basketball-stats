@@ -2,6 +2,8 @@
 della partita, origine dei punti fatti e concessi, riposo e trasferte, ultima partita,
 report PDF post-partita e individuale."""
 
+import dataclasses
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -12,7 +14,7 @@ from basket import pbp as P
 from basket import report_extra as R
 from basket.report_pdf import slug  # noqa: F401  (riesportato per le pagine)
 
-from .stato import App, cache_ctx
+from .stato import App, cache_ctx, ctx_con_cronaca, partita_nel
 from .ui import (ARANCIO, BLU, GRIGIO, NEUTRO, SUPERFICIE, TESTO, badge_pos, esc, it, kpis,
                  figura_rotazione, note_html, num, plot, section, short, short_coppia, show)
 
@@ -48,7 +50,14 @@ def _situazioni_partita(a: App, sid: int, pid: str) -> str:
         return "{}"
 
 
+def _con_cronaca(a: App, sid: int, pid: str) -> tuple[App, str]:
+    """La piattaforma e la partita con la cronaca, anche dalla vista di tutta la lega NCAA (stato.ctx_con_cronaca)."""
+    ctx = ctx_con_cronaca(a.ctx, a.mtime, a.stagione, sid)
+    return (a, pid) if ctx is a.ctx else (dataclasses.replace(a, ctx=ctx), partita_nel(ctx, pid))
+
+
 def pdf_post_sintesi(a: App, sid: int, pid: str) -> bytes:
+    a, pid = _con_cronaca(a, sid, pid)
     return _pdf_post_sintesi(a.ctx, a.mtime, a.stagione, sid, pid, _situazioni_partita(a, sid, pid), lg=lingua.attiva())
 
 
@@ -59,6 +68,7 @@ def pdf_post_partita(a: App, sid: int, pid: str, personalizza_json: str | None =
 def pdf_post_partita_sez(a: App, sid: int, pid: str, personalizza_json: str | None = None) -> tuple[bytes, list]:
     """Senza personalizza_json si usano le scelte salvate dallo staff per questa partita."""
     from . import personalizza_ui as PU
+    a, pid = _con_cronaca(a, sid, pid)
     if personalizza_json is None:
         personalizza_json = PU.json_salvate(a, "post", f"{sid}:{pid}")
     return _pdf_post(a.ctx, a.mtime, a.stagione, sid, pid, tuple(sorted(a.archivio.goals(a.club).items())),
@@ -72,7 +82,7 @@ def _pdf_giocatore(_ctx, _hist, mtime: float, stagione: str, gid: str, sid: int,
 
 
 def pdf_giocatore(a: App, gid: str, sid: int, hist) -> bytes:
-    return _pdf_giocatore(a.ctx, hist, a.mtime, a.stagione, gid, sid, lg=lingua.attiva())
+    return _pdf_giocatore(ctx_con_cronaca(a.ctx, a.mtime, a.stagione, sid), hist, a.mtime, a.stagione, gid, sid, lg=lingua.attiva())
 
 
 # ------------------------------------------------------------------ riposo e trasferte

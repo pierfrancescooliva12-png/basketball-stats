@@ -7,6 +7,7 @@ catalogo di traduzione nel momento in cui arrivano a Streamlit. Si agganciano qu
 - i titoli delle pagine nella navigazione.
 Tabelle e grafici si traducono in dashboard/ui.py (show, plot)."""
 
+import contextvars
 import functools
 import html
 import re
@@ -14,7 +15,7 @@ import re
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
-from basket import genere
+from basket import genere, regolamento
 from basket import lingua as L
 
 _FATTO = False
@@ -98,6 +99,42 @@ def _avvolgi_testo(f):
     return g
 
 
+# ciò che la pagina decide per i testi: lingua, nomi propri, femminile, regole del campionato
+_STATO = (L._LINGUA, L._NOMI, genere._ATTIVO, regolamento._ATTIVE)
+
+
+def al_clic(crea):
+    """Il file di un pulsante di download creato solo al clic, con la lingua della pagina.
+
+    Streamlit chiama la funzione più tardi e fuori dalla pagina, dove lingua, femminile e regole
+    tornano ai valori di partenza: senza questo il PDF chiesto da una pagina in inglese usciva in
+    italiano. I valori si leggono ora e si rimettono solo durante la creazione del file."""
+    stato = [(v, v.get()) for v in _STATO]
+
+    def nella_pagina():
+        for v, x in stato:
+            v.set(x)
+        return crea()
+
+    @functools.wraps(crea)
+    def avvolto():
+        return contextvars.copy_context().run(nella_pagina)
+    return avvolto
+
+
+def _avvolgi_download(f):
+    @functools.wraps(f)
+    def g(*a, **k):
+        a = list(a)
+        i = (1 if a and isinstance(a[0], DeltaGenerator) else 0) + 1      # etichetta, poi il file
+        if len(a) > i and callable(a[i]):
+            a[i] = al_clic(a[i])
+        elif callable(k.get("data")):
+            k["data"] = al_clic(k["data"])
+        return f(*a, **k)
+    return g
+
+
 def _avvolgi_controllo(f, opzioni: bool):
     @functools.wraps(f)
     def g(*a, **k):
@@ -144,6 +181,8 @@ def installa() -> None:
             nuovo = _avvolgi_testo(metodo)
         else:
             nuovo = _avvolgi_controllo(metodo, nome in _OPZIONI)
+            if nome == "download_button":
+                nuovo = _avvolgi_download(nuovo)
         setattr(DeltaGenerator, nome, nuovo)
         # st.markdown & co. sono metodi già legati al contenitore principale: si rilegano
         legato = getattr(st, nome, None)
