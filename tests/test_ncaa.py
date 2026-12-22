@@ -405,3 +405,123 @@ def test_posizioni_nazionali(tmp_path, monkeypatch):
     assert testo.startswith("Posizioni in tutta la NCAA MBB (4 squadre) · ")
     with lingua.in_lingua("en"):
         assert lingua.traduci(testo).startswith("Ranks across all of NCAA MBB (4 teams) · ")
+
+
+def _aeast(monkeypatch):
+    monkeypatch.setitem(config.CAMPIONATI_GENIUS, "ncaam_aeast",
+                        dict(config.CAMPIONATI_GENIUS["ncaam_acc"], nome="America East"))
+
+
+def test_tabellini_di_confronto_conference_e_lega(tmp_path, monkeypatch):
+    """Una tabella sola per le due posizioni: ogni squadra con la sua conference, anche l'avversaria di
+    un'altra conference aggiunta al gruppo di chi la studia."""
+    from basket import nazionale as NZ
+    from basket import scouting
+    from basket import spaccato as SP
+    percorso = _due_conference(tmp_path)
+    _aeast(monkeypatch)
+    ctx = Contesto(db.connect(percorso, readonly=True), "x2627", config.famiglia_con("ncaam_acc", 3))
+    assert ctx.aggiunta == (3, "ncaam_aeast")
+    bs = ctx.bs_confronto
+    assert dict(zip(bs["squadra_id"], bs["campionato_id"])) == {
+        1: "ncaam_acc", 2: "ncaam_acc", 3: "ncaam_aeast", 4: "ncaam_aeast"}
+    assert bs.groupby("squadra_id").size().to_dict() == {1: 2, 2: 1, 3: 3, 4: 1}     # nessuna partita doppia
+    naz = NZ.sul_campione(SP.riepilogo(bs, None), 3)
+    assert (naz["conference"], naz["squadre_conf"], naz["squadre"]) == ("America East", 2, 4)
+    assert all(1 <= p <= 4 for p in naz["colonne"].values()) and "net_rtg" in naz["colonne"]
+    # le stesse posizioni della vista di tutta la lega, e lo stesso confronto visto dalla sua conference
+    assert naz["metriche"] == NZ.ranghi(ctx.conn, "ncaam_aeast", 3, "x2627")["metriche"]
+    sua = Contesto(db.connect(percorso, readonly=True), "x2627", "ncaam_aeast").bs_confronto
+    assert NZ.sul_campione(SP.riepilogo(sua, None), 3) == naz
+    # il report dello scouting la mette nella sua conference, non tra le squadre di chi la studia
+    conn = db.connect(percorso)
+    numeriche = [c[1] for c in conn.execute("PRAGMA table_info(box_giocatore)") if c[2].upper() in ("INTEGER", "REAL")
+                 and c[1] not in ("squadra_id", "giocatore_id")]
+    for pid, sq in conn.execute("SELECT partita_id, squadra_id FROM box_squadra").fetchall():
+        conn.execute("INSERT OR IGNORE INTO giocatori (giocatore_id, nome) VALUES (?, ?)", (f"g{sq}", f"Uno {sq}"))
+        conn.execute(f"INSERT INTO box_giocatore (partita_id, squadra_id, giocatore_id, {', '.join(numeriche)}) "
+                     f"VALUES (?, ?, ?, {', '.join('5' for _ in numeriche)})", (pid, sq, f"g{sq}"))
+    conn.commit()
+    ctx = Contesto(db.connect(percorso, readonly=True), "x2627", config.famiglia_con("ncaam_acc", 3))
+    r = scouting.build_report(ctx.conn, 3, "x2627")
+    assert {str(x).split("/")[1] for x in r.profilo["Posizione"] if "/" in str(x)} == {"2"}
+    frase = NZ.con_posizione("Net rating: +1.0 (1° su 2, media 0.0)", naz)
+    assert frase.endswith(f"{naz['colonne']['net_rtg']}° su 4 in NCAA MBB")
+    # fuori dalle leghe a conference e nella vista di tutta la lega non cambia niente
+    tutta = Contesto(db.connect(percorso, readonly=True), "x2627", "ncaam")
+    assert tutta.bs_confronto is tutta.bs and NZ.sul_campione(SP.riepilogo(tutta.bs, None), 1) is None
+
+
+def test_momenti_di_tutta_la_lega(tmp_path, monkeypatch):
+    """I conteggi per momento di tutte le conference in un file: posizione nella conference e in tutta la lega;
+    se il file copre poche squadre resta solo la conference."""
+    from basket import momenti_lega as ML
+    percorso = _due_conference(tmp_path)
+    _aeast(monkeypatch)
+    monkeypatch.setattr(config, "DB_PATH", percorso)
+    monkeypatch.setattr(config, "CRONACA_DIR", tmp_path / "cronaca")
+    monkeypatch.setattr(config, "conferenze", lambda lega: ("ncaam_acc", "ncaam_aeast") if lega == "ncaam" else ())
+
+    def eventi(pid, camp, casa, osp):
+        righe = [(casa, osp, "tiro2_fatto", 2)] * casa + [(osp, casa, "tiro2_sbagliato", 0)] * 2
+        return pd.DataFrame([{"partita_id": pid, "campionato_id": camp, "squadra_id": s, "avversario_id": a, "tipo": t,
+                              "punti": p, "periodo": 1, "secondi": 10.0 * i, "clutch": False}
+                             for i, (s, a, t, p) in enumerate(righe)])
+    acc = pd.concat([eventi("x2627_ncaam_acc_10", "ncaam_acc", 1, 2), eventi("x2627_ncaam_acc_20", "ncaam_acc", 1, 3)])
+    est = pd.concat([eventi("x2627_ncaam_aeast_20", "ncaam_aeast", 1, 3), eventi("x2627_ncaam_aeast_30", "ncaam_aeast", 3, 4)])
+    monkeypatch.setattr(Contesto, "ev", property(lambda self: acc if "acc" in self.famiglia else est))
+    ctx = Contesto(db.connect(percorso, readonly=True), "x2627", "ncaam_acc")
+    solo = ML.tabella(ctx)
+    assert not solo.empty and "net_naz" not in solo and set(solo["squadra_id"]) <= {1, 2, 3}      # il file non c'è ancora
+    f = ML.prepara("ncaam", "x2627")
+    assert f == tmp_path / "momenti_ncaam_x2627.csv.gz" and ML.prepara("ncaam", "x2627") is None    # niente di nuovo
+    t = ML.leggi("ncaam", "x2627")
+    assert sorted(t["squadra_id"].unique()) == [1, 2, 3, 4]
+    assert not t.duplicated(["squadra_id", "partita", "momento"]).any()          # la 20 è in due conference
+    m = ML.tabella(ctx).set_index("squadra_id")
+    assert sorted(m.index) == [1, 2, 3, 4] and set(m["efg_naz_n"]) == {4}
+    assert m.loc[3, "partite"] == 2 and m.loc[1, "efg_n"] == 2                 # tutta la stagione, conference a parte
+    # senza cambiamenti lo stesso file byte per byte (non si ricarica nello spazio)
+    prima = f.read_bytes()
+    f.unlink()
+    assert ML.prepara("ncaam", "x2627").read_bytes() == prima
+    monkeypatch.setattr(ML, "leggi", lambda *a: t[t["squadra_id"] <= 2])
+    assert "net_naz" not in ML.tabella(ctx)
+
+
+def test_report_dalla_vista_di_tutta_la_lega(tmp_path, monkeypatch):
+    """Con «Tutte» le conference ci sono solo i tabellini: i report si preparano nella conference, dove c'è la
+    cronaca, e i quintetti di una partita non mandano in errore il post-partita."""
+    from types import SimpleNamespace
+
+    from basket import partita_avanzata as PA
+    from dashboard import stato
+    percorso = _due_conference(tmp_path)
+    _aeast(monkeypatch)
+    aperti = []
+
+    def contesto(mtime, stagione, famiglia):
+        aperti.append(famiglia)
+        return Contesto(db.connect(percorso, readonly=True), stagione, famiglia)
+    monkeypatch.setattr(stato, "contesto", contesto)
+    tutta = Contesto(db.connect(percorso, readonly=True), "x2627", "ncaam")
+    ctx = stato.ctx_con_cronaca(tutta, 0.0, "x2627", 3)
+    assert ctx.famiglia == "ncaam_aeast" and not ctx.senza_cronaca
+    assert stato.partita_nel(ctx, "x2627_ncaam_acc_20") == "x2627_ncaam_aeast_20"          # la stessa partita
+    assert stato.partita_nel(ctx, "x2627_ncaam_aeast_30") == "x2627_ncaam_aeast_30"
+    assert stato.ctx_con_cronaca(tutta, 0.0, "x2627", 3, 1).aggiunta == (3, "ncaam_aeast")  # l'avversaria di un'altra
+    assert stato.ctx_con_cronaca(tutta, 0.0, "x2627", 2, 1).famiglia == "ncaam_acc"
+    assert stato.ctx_con_cronaca(ctx, 0.0, "x2627", 3) is ctx and len(aperti) == 3
+    assert stato.ctx_con_cronaca(tutta, 0.0, "x2627", 5) is tutta                          # non iscritta
+    stint = pd.DataFrame([{"partita_id": "p", "squadra_id": 1, "inizio": 0, "fine": 90, "quintetto": "1,2,3,4,5",
+                           "punti_fatti": 2, "punti_subiti": 0, "poss_fatti": 2, "poss_subiti": 2}])
+    senza = SimpleNamespace(ev=pd.DataFrame(), azioni=pd.DataFrame(), nomi_giocatori={}, stints_partita=lambda pid: stint)
+    assert PA.quintetti(senza, 1, "p").empty
+
+
+def test_avvisi_solo_delle_squadre_chieste(tmp_path):
+    percorso = _due_conference(tmp_path)
+    ctx = Contesto(db.connect(percorso, readonly=True), "x2627", "ncaam")
+    tutti, due = ctx.alerts, ctx.alerts_di(1, None)
+    assert due.reset_index(drop=True).equals(tutti[tutti["squadra_id"] == 1].reset_index(drop=True))
+    assert ctx.alerts_di(None).empty

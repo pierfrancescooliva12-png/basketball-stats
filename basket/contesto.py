@@ -68,6 +68,14 @@ class Contesto:
         return A.load_box_squadra(self.conn, self.stagione)
 
     @cached_property
+    def bs_confronto(self) -> pd.DataFrame:
+        """I tabellini con cui si calcolano medie e posizioni di una squadra: ``bs``; nelle leghe a conference
+        (NCAA) quelli di tutta la lega, ogni squadra con la sua conference (nazionale.tabellini)."""
+        from . import nazionale
+        t = nazionale.tabellini(self.conn, self.bs, self.stagione, self.aggiunta)
+        return self.bs if t is None else t
+
+    @cached_property
     def bg(self) -> pd.DataFrame:
         return A.load_box_giocatore(self.conn, self.stagione)
 
@@ -313,6 +321,11 @@ class Contesto:
     @cached_property
     def alerts(self) -> pd.DataFrame:
         return avvisi.alerts(self.bs, self.bg) if not self.bs.empty else pd.DataFrame()
+
+    def alerts_di(self, *squadre) -> pd.DataFrame:
+        """Gli avvisi delle sole squadre indicate (None si salta)."""
+        ids = [s for s in squadre if s is not None]
+        return avvisi.alerts(self.bs, self.bg, ids) if ids and not self.bs.empty else pd.DataFrame()
 
     def forze(self, campionato_id: str) -> pd.DataFrame:
         """Forza delle squadre del campionato. Serve a previsioni, prossima avversaria e chiavi:

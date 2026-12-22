@@ -60,7 +60,16 @@ def build_report(conn, squadra_id: int, stagione: str = config.STAGIONE) -> Scou
     camp = team_rows["campionato_id"].iloc[0]
     bs_c = bs[bs["campionato_id"] == camp]
 
-    tot = A.team_summary(bs_c)
+    aggiunta = db.squadra_aggiunta(conn)
+    confronto = bs_c
+    if aggiunta and aggiunta[0] == squadra_id:        # di un'altra conference (NCAA): medie e posizioni nella sua
+        from . import nazionale
+        sua = conn.execute("SELECT campionato_id FROM main.iscritte WHERE squadra_id = ? AND stagione = ?",
+                           (squadra_id, stagione)).fetchone()
+        tutte = nazionale.tabellini(conn, bs, stagione, (squadra_id, sua[0])) if sua else None
+        if tutte is not None:
+            confronto = tutte[tutte["campionato_id"] == sua[0]]
+    tot = A.team_summary(confronto)
     me = tot[tot["squadra_id"] == squadra_id].iloc[0]
     profilo, forza, deboli = profilo_squadra(tot, squadra_id)
     giocatori = tabella_giocatori(bg, bs, squadra_id)
@@ -90,7 +99,6 @@ def build_report(conn, squadra_id: int, stagione: str = config.STAGIONE) -> Scou
     periodi = _periods(conn, squadra_id, stagione)
     # un'avversaria fuori conference aggiunta al campionato (db.aggiungi_squadra) non ha un posto in
     # classifica e non sposta quello delle altre
-    aggiunta = db.squadra_aggiunta(conn)
     fuori = aggiunta[0] if aggiunta and aggiunta[1] == camp else None
     pos = A.standings(bs_c[bs_c["squadra_id"] != fuori] if fuori is not None else bs_c)
     posizione = None if squadra_id == fuori else int(pos.loc[pos["squadra_id"] == squadra_id, "pos"].iloc[0])

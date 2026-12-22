@@ -11,6 +11,7 @@ import streamlit as st
 from basket import approfondimenti as X
 from basket import config, lingua, scouting
 from basket import pbp as P
+from basket import nazionale as NZ
 from basket import spaccato as S
 from basket.glossario import G
 from basket.nomi import nome_breve
@@ -26,7 +27,7 @@ from .ui import (
     COURT_SVG,
     GRIGIO,
     TESTO,
-    badge_pos,
+    badge_conf,
     documento,
     esc,
     figura_rotazione,
@@ -125,10 +126,10 @@ def _testata(a: App, cx: Cx):
                       aiuto="Il report completo per la riunione tecnica")
             RQ.personalizza(a, PAGINA, CATALOGO, cx)
     if a.ctx.aggiunta and a.ctx.aggiunta[0] == sq:
-        # avversaria fuori conference (NCAA): tutta la sua stagione, confrontata con la conference del club
-        note_html(f"Avversaria di un'altra conference ({config.conferenza(a.ctx.aggiunta[1])}): medie e "
-                  f"posizioni sono calcolate tra le squadre della {config.conferenza(a.camp)} più "
-                  f"{nome_breve(r.squadra)}.")
+        # avversaria fuori conference (NCAA): tutta la sua stagione
+        note_html("Avversaria di un'altra conference: le posizioni sono nella sua conference ("
+                  f"{config.conferenza(a.ctx.aggiunta[1])}) e in tutta la lega; grafici e analisi dalla cronaca la "
+                  f"confrontano con le squadre della {config.conferenza(a.camp)}.")
     with st.expander("Sintesi in 2 pagine e report su misura"):
         documento(f"scout_sint_{sq}_{mia}", "Prepara la sintesi in 2 pagine (PDF)", "⬇ Scarica la sintesi in 2 pagine",
                   lambda: _pdf_sintesi(a.ctx, a.mtime, a.stagione, sq, mia, PU.json_salvate(a, "sintesi", sq)),
@@ -148,7 +149,7 @@ def _numeri(cx: Cx):
 
     def pos(col, alto=True):
         p, tot_n = S._posizione(t[col], cx.sq, alto)
-        return badge_pos((p, tot_n)) if p else ""
+        return badge_conf((p, tot_n), cx.base["naz"], col) if p else ""
     with st.container(key="rq_numeri"):
         kpis([("Record", f"{int(me['vinte'])}-{int(me['perse_partite'])}", S.etichetta(cx.n)),
               ("Net rating", num(me["net_rtg"], signed=True), pos("net_rtg")),
@@ -207,9 +208,10 @@ def riquadro_sintesi(cx: Cx):
     if cx.sq in t.index and "t3_rate" in t:
         p3, n3 = S._posizione(t["t3_rate"], cx.sq, True)
         if p3:
+            naz3 = NZ.testo(b["naz"], "t3_rate")
             righe.append(_riga30("Tiro da 3", f"{num(t.loc[cx.sq, 't3_rate'], 0)}% dei tiri sono da 3 "
-                                              f"({p3}° su {n3} per volume) · {num(t.loc[cx.sq, 't3_pct'])}% "
-                                              "di realizzazione"))
+                                              f"({p3}° su {n3} per volume) · " + (f"{naz3} · " if naz3 else "")
+                                              + f"{num(t.loc[cx.sq, 't3_pct'])}% di realizzazione"))
     if not righe:
         note_html("Servono qualche partita in più.")
         return
@@ -234,23 +236,35 @@ def riquadro_four_factors(cx: Cx):
     prof = cx.base["profilo"] if not cx.base["profilo"].empty else cx.r.profilo
     RQ.titolo("Four Factors", S.etichetta(cx.n), "four_factors")
     testi = scouting.profilo_leggibile(prof).set_index("Metrica")
+    naz = cx.base["naz"] if not cx.base["profilo"].empty else None
     out = []
+    if naz:                                          # leghe a conference: due posizioni per voce
+        out.append('<div class="rq-ff h"><span></span><span></span><span></span>'
+                   f'<span class="p">{esc(naz["conference"])}</span><span class="p">{esc(naz["nome"].split()[0])}</span></div>')
+
+    def classe(p, su):
+        return "pos" if p <= math.ceil(su / 3) else ("neg" if p > su - math.ceil(su / 3) else "")
     for titolo_blocco, voci in FF:
         out.append(f'<div class="rq-ff-h">{esc(titolo_blocco)}</div>')
         for v in voci:
             if v not in testi.index:
                 continue
             pos, tot = (int(x) for x in str(testi.loc[v, "Posizione"]).split("/"))
-            cls = "pos" if pos <= math.ceil(tot / 3) else ("neg" if pos > tot - math.ceil(tot / 3) else "")
+            cls = classe(pos, tot)
+            z = naz["metriche"].get(v) if naz else None
             pieno = 100 * (tot - pos + 1) / tot
             out.append(
                 f'<div class="rq-ff" title="{esc(it("media del campionato " + str(testi.loc[v, "Media campionato"])))}">'
                 f'<span class="n">{esc(v)}</span><span class="b"><i class="{cls}" style="width:{pieno:.0f}%"></i></span>'
                 f'<span class="v">{esc(it(testi.loc[v, "Squadra"]))}</span>'
-                f'<span class="p {cls}">{pos}°</span></div>')
-    st.markdown(f'<div class="rq-ffs">{"".join(out)}</div>', unsafe_allow_html=True)
-    st.markdown('<div class="rq-nota">Barra piena = 1° posto nel campionato. Tra parentesi il numero a partita.'
-                '</div>', unsafe_allow_html=True)
+                f'<span class="p {cls}">{pos}°</span>'
+                + (f'<span class="p {classe(z, naz["squadre"]) if z else ""}">{f"{z}°" if z else "–"}</span>' if naz else "")
+                + '</div>')
+    st.markdown(f'<div class="rq-ffs{" due" if naz else ""}">{"".join(out)}</div>', unsafe_allow_html=True)
+    st.markdown('<div class="rq-nota">' + (
+        f"Posizione nella conference ({esc(naz['conference'])}, {naz['squadre_conf']} squadre) e in tutta la "
+        f"{esc(naz['nome'])} ({naz['squadre']}). " if naz else "")
+        + 'Barra piena = 1° posto nel campionato. Tra parentesi il numero a partita.</div>', unsafe_allow_html=True)
 
 
 def riquadro_giocatori(cx: Cx):

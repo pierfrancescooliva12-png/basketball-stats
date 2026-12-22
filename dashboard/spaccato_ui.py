@@ -6,10 +6,12 @@ import streamlit as st
 
 from basket import numeri as N
 from basket import scouting
+from basket import momenti_lega as ML
+from basket import nazionale as NZ
 from basket import spaccato as S
 
 from .stato import App, cache_ctx
-from .ui import badge_pos, esc, kpis, note_html, section, show
+from .ui import badge_conf, esc, kpis, note_html, section, show
 
 SPIEGA = ("I filtri valgono per tutta la pagina. Nei numeri chiave e nei riquadri della vista essenziale medie e "
           "posizioni sono calcolate su tutte le squadre del campionato, ciascuna sulle sue partite dello stesso "
@@ -23,14 +25,16 @@ def base(_ctx, mtime: float, stagione: str, sq: int, n) -> dict:
     """La parte dello spaccato che viene dai tabellini (veloce): riepilogo di tutte le squadre, profilo,
     punti di forza e deboli, quarti e giocatori sul campione ``n`` (basket.spaccato.Campione)."""
     ctx = _ctx
-    bs, bg = ctx.bs, ctx.bg
+    bs, bg = ctx.bs_confronto, ctx.bg          # leghe a conference (NCAA): i tabellini di tutta la lega
     tot = S.riepilogo(bs, n)
+    naz = NZ.sul_campione(tot, sq)
     camp = tot.loc[tot["squadra_id"] == sq, "campionato_id"]
     tot = tot[tot["campionato_id"] == camp.iloc[0]] if not camp.empty else tot.iloc[0:0]
     profilo, forza, deboli = S.profilo(bs, sq, n) if not camp.empty else (pd.DataFrame(), [], [])
     giocatori = (scouting.tabella_giocatori(S.bg_campione(bg, bs, n), S.bs_campione(bs, n), sq)
                  if not camp.empty else pd.DataFrame())
-    return {"riepilogo": tot, "profilo": profilo, "forza": forza, "deboli": deboli,
+    forza, deboli = [NZ.con_posizione(x, naz) for x in forza], [NZ.con_posizione(x, naz) for x in deboli]
+    return {"riepilogo": tot, "profilo": profilo, "forza": forza, "deboli": deboli, "naz": naz,
             "periodi": S.periodi(ctx.quarters, bs, sq, n), "giocatori": giocatori}
 
 
@@ -39,15 +43,15 @@ def dati(_ctx, mtime: float, stagione: str, sq: int, n) -> dict:
     """Lo spaccato completo: la parte dai tabellini più quella dalla cronaca (dove spicca, momenti della
     partita, quintetti)."""
     ctx = _ctx
-    bs, bg = ctx.bs, ctx.bg
+    bs, bg = ctx.bs_confronto, ctx.bg
     ev, stints = ctx.ev, ctx.stints
     nomi = ctx.nomi_giocatori
     d = dict(base(ctx, mtime, stagione, sq, n))
     if d["riepilogo"].empty or sq not in set(d["riepilogo"]["squadra_id"]):
         return {**d, "dove": [], "momenti": pd.DataFrame(), "quintetti": pd.DataFrame()}
-    lega = S.momenti_lega(ev, bs, n) if ev is not None and not ev.empty else pd.DataFrame()
+    lega = ML.tabella(ctx, n)
     return {**d,
-            "dove": S.dove_spiccano(bs, bg, ev, stints, sq, n, nomi=nomi, lega_momenti=lega),
+            "dove": S.dove_spiccano(bs, bg, ev, stints, sq, n, nomi=nomi, lega_momenti=lega, naz=d["naz"]),
             "momenti": S.momenti(ev, bs, sq, n, lega) if not lega.empty else pd.DataFrame(),
             "quintetti": S.quintetti(ev, stints, bs, sq, n, nomi)}
 
@@ -70,7 +74,7 @@ def kpi_squadra(d: dict, sq: int, n: int | None, pf=None):
 
     def pos(col, alto=True):
         p, tot_n = S._posizione(t[col], sq, alto)
-        return badge_pos((p, tot_n)) if p else ""
+        return badge_conf((p, tot_n), d.get("naz"), col) if p else ""
     voci = [("Net rating", f"{me['net_rtg']:+.1f}", pos("net_rtg")),
             ("Offensive rating", f"{me['ortg']:.1f}", pos("ortg")),
             ("Defensive rating", f"{me['drtg']:.1f}", pos("drtg", False)),
@@ -101,7 +105,8 @@ def _carta(v: dict) -> str:
                          f"{esc(r[chiave])}</div>")
     return (f"<div class='card' style='margin-bottom:10px'><div class='h'>{esc(v['etichetta'])} · {verso}</div>"
             f"<div class='t'>{esc(v['testo'])} <span style='font-size:.95rem;font-weight:500'>"
-            f"{v['posizione']}ª su {v['squadre']} · media {esc(v['testo_media'])}</span></div>"
+            f"{v['posizione']}ª su {v['squadre']}" + (f" · {esc(v['naz'])}" if v.get("naz") else "")
+            + f" · media {esc(v['testo_media'])}</span></div>"
             f"<div class='m'>{''.join(righe)}</div></div>")
 
 
@@ -128,16 +133,21 @@ def tabella_momenti(d: dict, n: int | None):
     if m.empty:
         note_html("Cronaca non disponibile per queste partite.")
         return
-    righe = []
+    righe, con_naz = [], "ortg_naz" in m
     for x in m.itertuples():
         riga = {"Momento": x.momento, "Partite": int(x.partite),
                 "Punti fatti": N.it(x.punti_pg), "Punti subiti": N.it(x.subiti_pg)}
         for k in S.COLONNE:
             v = getattr(x, k)
-            p = getattr(x, f"{k}_pos", None)
-            riga[S.V[k][1]] = S.testo(k, v) + (f" ({int(p)}ª)" if p is not None and pd.notna(p) else "")
+            p, z = getattr(x, f"{k}_pos", None), getattr(x, f"{k}_naz", None)
+            riga[S.V[k][1]] = S.testo(k, v) + (
+                f" ({int(p)}ª" + (f" · {int(z)}ª" if con_naz else "") + ")" if p is not None and pd.notna(p) else "")
         righe.append(riga)
     show(pd.DataFrame(righe), voci=[])
+    if con_naz:
+        naz = d["naz"]
+        note_html(f"Due posizioni tra parentesi: nella conference ({naz['conference']}, {naz['squadre_conf']} squadre) e in "
+                  f"tutta la {naz['nome']} ({naz['squadre']} squadre).")
     note_html("Tra parentesi la posizione nel campionato in quel momento della partita (1ª = valore migliore; per "
               "3PA rate 1ª = la squadra che tira di più da 3). Clutch: ultimi 5 minuti con scarto entro 5.")
 

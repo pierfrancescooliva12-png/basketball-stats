@@ -125,6 +125,13 @@ jobs:
       # I dati stanno solo nello spazio privato (Cloudflare R2), non più nel repository pubblico.
       # Se il salvataggio non riesce l'aggiornamento risulta fallito: i dati nuovi si recuperano
       # con l'esecuzione successiva, che riparte da quelli nello spazio.
+      # posizioni su tutta la NCAA per tempo e nel clutch: i conteggi di tutte le conference in un file
+      # (meno di un minuto per lega; se non ci sono partite nuove si salta)
+      - name: Momenti della partita su tutta la NCAA
+        continue-on-error: true
+        run: |
+          if [ -f data/lnp.sqlite ]; then python -m basket.momenti_lega; fi
+
       - name: Salva i dati nello spazio
         id: salva_dati
         env:

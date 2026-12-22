@@ -276,8 +276,9 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     if ctx.aggiunta and ctx.aggiunta[0] == squadra_id:
         # avversaria fuori conference (NCAA): ha tutta la sua stagione, confrontata con la conference di chi la studia
         el[-1:] = [Spacer(1, 3), Paragraph(
-            f"Avversaria di un'altra conference ({config.conferenza(ctx.aggiunta[1])}): medie e posizioni sono "
-            f"calcolate tra le squadre della {config.conferenza(camp)} più {nome_breve(r.squadra)}.", S["small"]),
+            f"Avversaria di un'altra conference: le posizioni sono nella sua conference ("
+            f"{config.conferenza(ctx.aggiunta[1])}) e in tutta la lega; grafici e analisi dalla cronaca la confrontano con "
+            f"le squadre della {config.conferenza(camp)}.", S["small"]),
             Spacer(1, 5)]
 
     # ---- 1. la squadra: la visione di squadra sta sempre in una pagina (si riduce se i testi sono lunghi)
@@ -328,19 +329,12 @@ def build_pdf(ctx: Contesto, squadra_id: int, mia: int | None = None,
     from . import grafici_pdf as GR
     el += GR.pdf_squadra(ctx, squadra_id, camp, S, W, nome_breve(ctx.nomi_squadre.get(squadra_id, "")), r.periodi)
 
-    etichette = {lb: col for col, (lb, _) in scouting.FACTORS.items()}
-
-    def con_naz(x):
-        """Leghe a conference: accanto a «15° su 15» la posizione su tutta la lega."""
-        from .nazionale import testo
-        col = etichette.get(x.split(":")[0])
-        t = testo(naz, col) if naz and col else ""
-        return f"{x} · {t}" if t else x
+    from .nazionale import con_posizione
 
     def lista(items, colore):
         if not items:
             return [Paragraph("Nessuno marcato (servono più partite).", S["small"])]
-        return [Paragraph(f'<font color="{colore}"><b>•</b></font>&nbsp;&nbsp;{con_naz(x)}', S["body"])
+        return [Paragraph(f'<font color="{colore}"><b>•</b></font>&nbsp;&nbsp;{con_posizione(x, naz)}', S["body"])
                 for x in items]
     fd = Table([[Paragraph("Statistiche a cui prestare attenzione", S["h2"]), ""],
                 [lista(r.punti_forza, "#141413"), lista(r.punti_deboli, "#141413")]],
@@ -719,7 +713,9 @@ def momenti_pdf(ctx: Contesto, squadra_id: int, S, W, n: int | None = None) -> l
     if ev is None or ev.empty:
         return []
     el = []
-    m = SP.momenti(ev, ctx.bs, squadra_id, n)
+    from . import momenti_lega as ML
+    m = SP.momenti(ev, ctx.bs, squadra_id, n, ML.tabella(ctx, n))
+    con_naz = "ortg_naz" in m
     cols = ["ortg", "drtg", "net", "efg", "t3_rate", "t3_pct", "tov", "orb", "opp_efg", "opp_tov"]
     corte = {"t3_rate": "3PA rate", "opp_efg": "Opp.<br/>eFG%", "opp_tov": "Opp.<br/>TOV%", "ortg": "ORtg", "drtg": "DRtg",
              "net": "Net"}
@@ -734,16 +730,18 @@ def momenti_pdf(ctx: Contesto, squadra_id: int, S, W, n: int | None = None) -> l
         for x in m.itertuples():
             r = [x.momento, str(int(x.partite)), _fmt(x.punti_pg), _fmt(x.subiti_pg)]
             for k in cols:
-                p_ = getattr(x, f"{k}_pos", None)
+                p_, z_ = getattr(x, f"{k}_pos", None), getattr(x, f"{k}_naz", None)
                 r.append(Paragraph(SP.testo(k, getattr(x, k)) + (
-                    f"<br/><font size=5.8 color='#6f6d66'>{int(p_)}ª</font>" if p_ is not None and pd.notna(p_)
-                    else ""), pos))
+                    f"<br/><font size=5.8 color='#6f6d66'>" + (f"{int(p_)} · {int(z_)}" if con_naz else f"{int(p_)}ª") + "</font>"
+                    if p_ is not None and pd.notna(p_) else ""), pos))
             rows.append(r)
         resto = (W - 22 * mm - 3 * 11 * mm) / len(cols)
         el += [Paragraph("Momenti della partita · statistiche chiave per quarto e nel clutch", S["h2"]),
                _table(rows, [22 * mm] + [11 * mm] * 3 + [resto] * len(cols)),
-               Paragraph("Sotto il valore la posizione nel campionato in quel momento (1ª = valore migliore; per 3PA "
-                         "rate 1ª = chi tira di più da 3). Clutch: ultimi 5' con scarto entro 5.", S["small"])]
+               Paragraph(("Sotto il valore la posizione nella conference e quella in tutta la lega in quel momento "
+                          "(1ª = valore migliore; per 3PA rate 1ª = chi tira di più da 3)." if con_naz else
+                          "Sotto il valore la posizione nel campionato in quel momento (1ª = valore migliore; per 3PA "
+                          "rate 1ª = chi tira di più da 3).") + " Clutch: ultimi 5' con scarto entro 5.", S["small"])]
     q = SP.quintetti(ev, ctx.stints, ctx.bs, squadra_id, n, ctx.nomi_giocatori)
     if not q.empty:
         rows = [["Quintetto", "Min", "+/-"] + [testa(k) for k in cols]]
@@ -761,9 +759,12 @@ def momenti_pdf(ctx: Contesto, squadra_id: int, S, W, n: int | None = None) -> l
 def confronto_pdf(ctx: Contesto, squadra_id: int, S, W, n: int = 5, dove: list | None = None) -> list:
     """Pagina di confronto tra tutte le partite e le ultime n: statistiche chiave con la posizione nel
     campionato (ogni squadra sulle sue ultime n), dove spiccano nei due campioni, quarto per quarto."""
+    from . import momenti_lega as ML
+    from . import nazionale as NZ
     from . import spaccato as SP
-    bs = ctx.bs
+    bs = ctx.bs_confronto
     tutte, ultime = SP.riepilogo(bs, None), SP.riepilogo(bs, n)
+    naz_t, naz_u = NZ.sul_campione(tutte, squadra_id), NZ.sul_campione(ultime, squadra_id)
     camp = tutte.loc[tutte["squadra_id"] == squadra_id, "campionato_id"]
     if camp.empty:
         return []
@@ -774,9 +775,11 @@ def confronto_pdf(ctx: Contesto, squadra_id: int, S, W, n: int = 5, dove: list |
     a, b = tutte.loc[squadra_id], ultime.loc[squadra_id]
     sez = ParagraphStyle("csz", parent=S["h2"], fontSize=12, leading=14, textColor=NAVY, spaceBefore=6, spaceAfter=3)
 
-    def cella(t, col, ordine, chiave):
+    def cella(t, col, ordine, chiave, naz):
         p_, tot_n = SP._posizione(t[col], squadra_id, ordine)
-        return SP.testo(chiave, t.loc[squadra_id, col]) + (f"  ·  {p_}ª su {tot_n}" if p_ else "")
+        z = (naz or {}).get("colonne", {}).get(col)
+        return (SP.testo(chiave, t.loc[squadra_id, col]) + (f"  ·  {p_}ª su {tot_n}" if p_ else "")
+                + (f"  ·  {z}ª su {naz['squadre']}" if z else ""))
     rows = [["Voce", "Tutte le partite", f"Ultime {n}", "Differenza"],
             ["Record", f"{int(a['vinte'])}-{int(a['perse_partite'])}", f"{int(b['vinte'])}-{int(b['perse_partite'])}", ""],
             ["Punti fatti a partita", _fmt(a["punti_pg"]), _fmt(b["punti_pg"]), _fmt(b["punti_pg"] - a["punti_pg"], signed=True)],
@@ -786,18 +789,22 @@ def confronto_pdf(ctx: Contesto, squadra_id: int, S, W, n: int = 5, dove: list |
         if col not in tutte or pd.isna(a[col]) or pd.isna(b[col]):
             continue
         diff = (f"{b[col] - a[col]:+.{d}f}".replace(".", ",") + (" pt" if suf == "%" else ""))
-        rows.append([etichetta, cella(tutte, col, ordine, k), cella(ultime, col, ordine, k), diff])
+        rows.append([etichetta, cella(tutte, col, ordine, k, naz_t), cella(ultime, col, ordine, k, naz_u), diff])
     el = [Paragraph(f"Tutte le partite e ultime {n} a confronto · le statistiche chiave con la posizione nel "
                     f"campionato", sez),
           _table(rows, [52 * mm, 46 * mm, 46 * mm, W - 144 * mm], align_left=(0,)),
+          *([Paragraph(f"Due posizioni: nella conference ({naz_t['conference']}) e in tutta la {naz_t['nome']}.", S["small"])]
+            if naz_t else []),
           Paragraph(f"Posizione: tra tutte le squadre del campionato, ciascuna sulle stesse partite (tutte o le sue "
                     f"ultime {n}); 1ª = valore migliore, per Pace e 3PA rate = valore più alto. Differenza: ultime {n} "
                     "meno tutte le partite (pt = punti percentuali).", S["small"])]
 
     # dove spiccano nei due campioni, affiancati
     dove_t = dove if dove is not None else SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, squadra_id,
-                                                             nomi=ctx.nomi_giocatori)
-    dove_u = SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, squadra_id, n, nomi=ctx.nomi_giocatori)
+                                                             nomi=ctx.nomi_giocatori, lega_momenti=ML.tabella(ctx),
+                                                             naz=naz_t)
+    dove_u = SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, squadra_id, n, nomi=ctx.nomi_giocatori,
+                              lega_momenti=ML.tabella(ctx, n), naz=naz_u)
     testa = ParagraphStyle("cdt", parent=S["h3"], fontSize=9.5, leading=11.5, textColor=NAVY, spaceBefore=0,
                            spaceAfter=1)
     riga = ParagraphStyle("cdr", parent=S["body"], fontSize=7.5, leading=9.4, spaceAfter=4)

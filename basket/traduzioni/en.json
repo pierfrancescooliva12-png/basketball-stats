@@ -512,7 +512,6 @@
 "Atteso": "Expected",
 "Avversari": "Opponents",
 "Avversaria": "Opponent",
-"Avversaria di un'altra conference ({s}): medie e posizioni sono calcolate tra le squadre della {s} più {s}.": "Non-conference opponent ({s}): averages and ranks are computed among the {s} teams plus {s}.",
 "Avversarie": "Opponents",
 "Avversario": "Opponent",
 "Avvisi": "Alerts",
@@ -1823,5 +1822,15 @@
 "passaggio: tratteggio": "pass: dashed line",
 "{n} giochi": "{n} plays",
 "Playbook": "Playbook",
-"Chi usa ASSIST può caricare questo PDF nella pagina Lavagna (Playbook e condivisione → Ricevuti) e riaprire i giochi per modificarli.": "ASSIST users can upload this PDF on the Play board page (Playbook and sharing → Received) and reopen the plays to edit them."
+"Chi usa ASSIST può caricare questo PDF nella pagina Lavagna (Playbook e condivisione → Ricevuti) e riaprire i giochi per modificarli.": "ASSIST users can upload this PDF on the Play board page (Playbook and sharing → Received) and reopen the plays to edit them.",
+"Avversaria di un'altra conference: le posizioni sono nella sua conference ({s}) e in tutta la lega; grafici e analisi dalla cronaca la confrontano con le squadre della {s}.": "Non-conference opponent: ranks are within its own conference ({s}) and across the whole league; charts and play-by-play analysis compare it with the {s} teams.",
+"Sotto il valore la posizione nella conference e quella in tutta la lega in quel momento ({n} = valore migliore; per 3PA rate {n} = chi tira di più da {n}). Clutch: ultimi {n}' con scarto entro {n}.": "Below the value, the rank in the conference and across the whole league at that moment ({n} = best value; for 3PA rate {n} = most shots from {n}). Clutch: last {n}' with margin within {n}.",
+"conference: quella della squadra · NCAA MBB: tutte le {n} squadre insieme": "conference: the team's own · NCAA MBB: all {n} teams together",
+"Due posizioni tra parentesi: nella conference ({s}, {n} squadre) e in tutta la NCAA MBB ({n} squadre).": "Two ranks in brackets: in the conference ({s}, {n} teams) and across all of NCAA MBB ({n} teams).",
+"Posizione nella conference ({s}, {n} squadre) e in tutta la NCAA MBB ({n}). Barra piena = {n} posto nel campionato. Tra parentesi il numero a partita.": "Rank in the conference ({s}, {n} teams) and across all of NCAA MBB ({n}). Full bar = {n} place in the conference. In brackets, the per-game number.",
+"Due posizioni: nella conference ({s}) e in tutta la NCAA MBB.": "Two ranks: in the conference ({s}) and across all of NCAA MBB.",
+"conference: quella della squadra · NCAA WBB: tutte le {n} squadre insieme": "conference: the team's own · NCAA WBB: all {n} teams together",
+"Due posizioni tra parentesi: nella conference ({s}, {n} squadre) e in tutta la NCAA WBB ({n} squadre).": "Two ranks in brackets: in the conference ({s}, {n} teams) and across all of NCAA WBB ({n} teams).",
+"Posizione nella conference ({s}, {n} squadre) e in tutta la NCAA WBB ({n}). Barra piena = {n} posto nel campionato. Tra parentesi il numero a partita.": "Rank in the conference ({s}, {n} teams) and across all of NCAA WBB ({n}). Full bar = {n} place in the conference. In brackets, the per-game number.",
+"Due posizioni: nella conference ({s}) e in tutta la NCAA WBB.": "Two ranks: in the conference ({s}) and across all of NCAA WBB."
 }

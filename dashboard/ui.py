@@ -176,6 +176,8 @@ def inject_css():
       white-space: nowrap;}
     .badge.top {color: #ffffff; background: var(--pos); border-color: var(--pos);}
     .badge.low {color: #ffffff; background: var(--neg); border-color: var(--neg);}
+    .dove-pos {display: flex; align-items: center; gap: 6px; margin-top: 4px;}
+    .dove-pos .badge {margin-left: 0;} .dove-pos span:last-child {font-size: .78rem;}
     .badge.warn {color: #8a5a00; background: #fff3d6; border-color: #f3d18a;}
 
     /* ------------------------------------------------------------ schede della Home */
@@ -567,6 +569,9 @@ def inject_css():
     .rq-ff .v {font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .84rem;}
     .rq-ff .p {text-align: right; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums;}
     .rq-ff .p.pos {color: var(--pos);} .rq-ff .p.neg {color: var(--neg);}
+    .rq-ffs.due .rq-ff {grid-template-columns: 90px 1fr auto 38px 48px;}
+    .rq-ffs.due .rq-ff .p {white-space: nowrap;}
+    .rq-ffs.due .rq-ff.h {padding: 0; font-size: .72rem;} .rq-ffs.due .rq-ff.h .p {font-weight: 500;}
     /* ultime partite */
     .rq-part .riga {display: grid; grid-template-columns: 44px 22px 1fr auto; gap: 8px; align-items: center;
       padding: 8px 0; border-bottom: 1px solid var(--line); font: 500 .9rem var(--sans);}
@@ -729,21 +734,21 @@ def posizioni_nazionali(ctx, squadra_id: int):
     p = NZ.di_contesto(ctx, squadra_id)
     if p is None:
         return
-    conf = {}
-    try:                                    # la posizione nella conference (il gruppo aperto) accanto a quella nazionale
-        from basket import scouting
-        from basket import sintesi as SI
-        prof, _, _ = scouting.profilo_squadra(ctx.profile, squadra_id)
-        conf = {v["etichetta"]: v for v in SI.semaforo(prof)}
-    except Exception:  # noqa: BLE001
-        conf = {}
+    from basket import spaccato as SP
+    tot = SP.riepilogo(ctx.bs_confronto, None)          # ogni squadra con la sua conference
+    naz = NZ.sul_campione(tot, squadra_id)
+    conf = tot[tot["campionato_id"] == tot.set_index("squadra_id")["campionato_id"].get(squadra_id)].set_index("squadra_id")
+    ordini = {col: ordine for *_, col, ordine in SP.VOCI}
+    colonne = {nome: col for _, nome, _, _, col, _ in SP.VOCI}
     section(f"Posizioni nella conference e in tutta la {p['nome']}",
-            f"conference: le squadre del gruppo aperto · {p['nome']}: tutte le {p['squadre']} squadre insieme")
+            f"conference: quella della squadra · {p['nome']}: tutte le {p['squadre']} squadre insieme")
 
     def sotto(v):
-        c = conf.get(v["etichetta"])
-        naz = f"{v['posizione']}° su {v['squadre']} in {p['nome']}"
-        return (f"{c['posizione']}° su {c['squadre']} nella conference · " if c else "") + naz
+        col = colonne.get(v["etichetta"])
+        if naz is None or col not in conf:
+            return badge_pos((v["posizione"], v["squadre"]))
+        pos, su = SP._posizione(conf[col], squadra_id, ordini[col])
+        return badge_conf((pos, su) if pos else None, naz, col)
     kpis([(v["etichetta"], f"{v['valore']:.1f}".replace(".", ",") + ("%" if v["etichetta"].endswith("%") else ""),
            sotto(v)) for v in p["voci"]])
 
@@ -1052,6 +1057,18 @@ def badge_pos(pos: tuple[int, int] | None) -> str:
     r, n = pos
     cls = "top" if r <= max(1, round(n / 4)) else ("low" if r > n - max(1, round(n / 4)) else "")
     return f'<span class="badge {cls}">{r}° su {n}</span>'
+
+
+def badge_conf(pos: tuple[int, int] | None, naz: dict | None, col: str) -> str:
+    """Il badge della posizione; nelle leghe a conference (NCAA) due, uno per riga: nella conference e su
+    tutta la lega (naz: nazionale.sul_campione)."""
+    if not naz:
+        return badge_pos(pos)
+    righe = [(pos, naz["conference"])] if pos else []
+    if col in naz["colonne"]:
+        righe.append(((naz["colonne"][col], naz["squadre"]), naz["nome"]))
+    return "".join(f'<div class="dove-pos">{badge_pos(p)}<span>{esc(dove)}</span></div>'
+                   for p, dove in righe)
 
 
 def badge(testo: str, cls: str = "") -> str:

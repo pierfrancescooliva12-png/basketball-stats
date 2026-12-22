@@ -46,7 +46,10 @@ def squadra(ctx, sid: int, mia: int | None = None, report=None) -> dict:
     partite = int(prof.loc[sid, "partite"])
     from . import spaccato as SP
     try:
-        dove = SP.dove_spiccano(ctx.bs, ctx.bg, ctx.ev, ctx.stints, sid, nomi=ctx.nomi_giocatori)
+        from . import momenti_lega as ML
+        bs = ctx.bs_confronto
+        dove = SP.dove_spiccano(bs, ctx.bg, ctx.ev, ctx.stints, sid, nomi=ctx.nomi_giocatori,
+                                lega_momenti=ML.tabella(ctx), naz=NZ.sul_campione(SP.riepilogo(bs, None), sid))
     except Exception:
         dove = []
     return {"riga": prof.loc[sid].to_dict(), "naz": naz, "sintesi": chi + ".", "dove": dove, "in_difesa": voci["attacco"][:5],
