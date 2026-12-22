@@ -1927,7 +1927,6 @@
 "panchina {n}% dei punti": "bench {n}% of points",
 "Quintetto più usato ({n} minuti, saldo {n})": "Most used lineup ({n} minutes, {n} net)",
 "Tendenze: le voci più lontane dalla media del campionato. Tipo di giocatore: dai suoi tiri e dagli assist.": "Tendencies: the stats farthest from the league average. Player type: from his shots and assists.",
-"Tendenze: le voci più lontane dalla media del campionato. Tipo di giocatore: dai suoi tiri e dagli assist. Mappe: blu dove tira meglio della media, arancio peggio.": "Tendencies: the stats farthest from the league average. Player type: from his shots and assists. Charts: blue where he shoots better than average, orange where worse.",
 "Perse: {n}": "Turnovers: {n}",
 "{n} partite su {n}": "{n} of {n} games",
 "Tirano male da {n}: {n}% su {n} tentativi a partita": "Poor shooting from {n0}: {n1}% on {n2} attempts per game",
@@ -1940,5 +1939,9 @@
 "Tiratrice dal palleggio": "Off-the-dribble shooter",
 "Tiratrice": "Shooter",
 "Creatrice di gioco": "Playmaker",
-"Finalizzatrice al ferro": "Rim finisher"
+"Finalizzatrice al ferro": "Rim finisher",
+"Tendenze: le voci più lontane dalla media del campionato. Tipo di giocatore: dai suoi tiri e dagli assist. Mappe: zone senza colore con meno di 5 tiri.": "Tendencies: the stats farthest from the league average. Player type: from his shots and assists. Charts: zones with fewer than 5 shots have no color.",
+"Mappe · % nella zona rispetto alla media del campionato, in punti": "Charts · % in the zone compared with the league average, in points",
+"Numero: tiri tentati nella zona": "Number: shots attempted in the zone",
+"{n} tiri a partita": "{n} shots per game"
 }

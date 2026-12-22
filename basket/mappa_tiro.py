@@ -248,12 +248,13 @@ def _f(v, suf="%"):
 
 def campo(larghezza: float, fasce: pd.DataFrame | None = None, punti: pd.DataFrame | None = None,
           titolo: str = "", meglio_alto: bool = True, colore_punti=None, min_tiri: int = MIN_TIRI,
-          compatto: bool = False, etichette: bool = True) -> Drawing:
+          compatto: bool = False, etichette: bool | str = True) -> Drawing:
     """Metà campo con il canestro in basso. Le fasce (da per_fascia) sono colorate secondo la % rispetto
     alla media del campionato nella stessa fascia e portano le loro statistiche (segnati/tentati, %, quota
     dei tiri della squadra e quota media del campionato); sopra, i tiri uno per uno (punti: segnati pieni,
     sbagliati vuoti). compatto: nei riquadri solo segnati/tentati e % (mappe piccole); etichette False: solo
-    i colori delle fasce (mappe molto piccole, accanto a un testo che porta i numeri)."""
+    i colori delle fasce; etichette "tiri": in più i tiri tentati nelle fasce da cui arriva almeno l'8% dei tiri
+    (mappe molto piccole, accanto a un testo che porta le percentuali)."""
     scala = larghezza / LARGO
     alt_campo = VISTA_X * scala
     testa = 5 * mm if titolo else 0
@@ -324,12 +325,13 @@ def campo(larghezza: float, fasce: pd.DataFrame | None = None, punti: pd.DataFra
 
     # statistiche di ogni fascia in un riquadro scuro: segnati/tentati e %, quota dei tiri, quota media
     if etichette and fasce is not None and not fasce.empty:
-        corpo = max(4.0, min(5.4, larghezza / 46))
+        solo_tiri = etichette == "tiri"
+        corpo = 4.6 if solo_tiri else max(4.0, min(5.4, larghezza / 46))
         for r in fasce.itertuples():
-            if r.fascia not in POS_FASCE or not r.tiri:
+            if r.fascia not in POS_FASCE or not r.tiri or (solo_tiri and r.quota < 8):
                 continue
             x, y = P(*POS_FASCE[r.fascia])
-            righe = [(f"{r.segnati}/{r.tiri} · {_f(r.pct)}", "Sans-Semi")]
+            righe = [(str(int(r.tiri)) if solo_tiri else f"{r.segnati}/{r.tiri} · {_f(r.pct)}", "Sans-Semi")]
             if not compatto:
                 righe.append((f"quota {_f(r.quota)}", "Sans"))
             if not compatto and not math.isnan(getattr(r, "quota_lega", np.nan)):

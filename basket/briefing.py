@@ -409,7 +409,7 @@ def giocatori(ctx, sid: int, dati: "_Dati | None" = None) -> list[dict]:
                     "numeri": (f"{int(g.partite)} partite su {partite} · " if g.partite < 0.7 * partite else "") +
                               f"{_it(g.minuti_pg)} min · {_it(g.punti_pg)} pt · {_it(g.rimb_tot_pg)} rim · "
                               f"{_it(g.assist_pg)} as",
-                    "tipo": tipo, "righe": righe, "fasce": D.fasce_g.get(g.giocatore_id)})
+                    "tipo": tipo, "righe": righe, "volume": f"{_it(g.fga / max(g.partite, 1))} tiri a partita", "fasce": D.fasce_g.get(g.giocatore_id)})
     return out
 
 
@@ -467,6 +467,9 @@ def _stili():
     S["gm"] = ParagraphStyle("gm", parent=S["body"], fontSize=7.2, leading=9, textColor=ST.GRIGIO)
     S["gt"] = ParagraphStyle("gt", parent=S["body"], fontName="Sans-Semi", fontSize=7.8, leading=9.8, textColor=ST.BLU)
     S["gr"] = ParagraphStyle("gr", parent=S["body"], fontSize=7.3, leading=9.1, textColor=ST.INK)
+    S["gv"] = ParagraphStyle("gv", parent=S["body"], fontSize=6.4, leading=8.4, textColor=ST.GRIGIO, alignment=1)
+    S["gl"] = ParagraphStyle("gl", parent=S["body"], fontSize=6.4, leading=8, textColor=ST.GRIGIO)
+    S["gld"] = ParagraphStyle("gld", parent=S["gl"], alignment=2)
     return S
 
 
@@ -492,6 +495,32 @@ def _colonna(titolo: str, sotto: str, voci: list[dict], S, w):
     return _carta(el, w, pad=8)
 
 
+def _legenda(S, W):
+    """La riga sopra le schede: il titolo e, dove ci sono le mappe, come si leggono colori e numeri."""
+    from reportlab.graphics.shapes import Drawing, Rect, String
+
+    from . import mappa_tiro as MT
+    from . import lingua
+    passo, alto = 9 * mm, 3.4 * mm
+    dw = Drawing(5 * passo, alto)
+    v = "." if lingua.inglese() else ","
+    etichette = [f"< −7{v}5", "−5", "0", "+5", f"> +7{v}5"]         # le soglie di mappa_tiro.CLASSI, in breve
+    for k, ((c, _), etichetta) in enumerate(zip(MT.CLASSI, etichette, strict=True)):
+        dw.add(Rect(k * passo, 0, passo - 1 * mm, alto, rx=1.3, ry=1.3, fillColor=c, strokeColor=None))
+        dw.add(String(k * passo + (passo - 1 * mm) / 2, 1.05 * mm, etichetta, fontName="Sans", fontSize=5.4,
+                      fillColor=colors.white if k in (0, 4) else ST.INK, textAnchor="middle"))
+    w0, w2 = 22 * mm, 40 * mm
+    t = Table([[Paragraph("I GIOCATORI", S["bo"]),
+                Paragraph("Mappe · % nella zona rispetto alla media del campionato, in punti", S["gld"]), dw,
+                Paragraph("Numero: tiri tentati nella zona", S["gl"])]],
+              colWidths=[w0, W - w0 - 5 * passo - w2 - 6, 5 * passo + 6, w2])
+    t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                           ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (2, 0), (2, 0), 5),
+                           ("LEFTPADDING", (0, 0), (0, 0), 6)]))
+    return t
+
+
 def _scheda(g: dict, S, w):
     from . import mappa_tiro as MT
     from .report_pdf import _carta, _esc
@@ -501,8 +530,9 @@ def _scheda(g: dict, S, w):
     testo += [Paragraph(_esc(r), S["gr"]) for r in g["righe"]]
     wm = 25 * mm
     if g.get("fasce") is not None:
-        mappa = MT.campo(wm, g["fasce"], punti=None, min_tiri=MT.MIN_TIRI_GIOCATORE, compatto=True, etichette=False)
-        interno = _nudo(Table([[testo, mappa]], colWidths=[w - wm - 22, wm + 6]))
+        mappa = MT.campo(wm, g["fasce"], punti=None, min_tiri=MT.MIN_TIRI_GIOCATORE, compatto=True, etichette="tiri")
+        destra = _nudo(Table([[mappa], [Paragraph(_esc(g["volume"]), S["gv"])]], colWidths=[wm]))
+        interno = _nudo(Table([[testo, destra]], colWidths=[w - wm - 22, wm + 6]))
         interno.setStyle(TableStyle([("ALIGN", (1, 0), (1, 0), "RIGHT")]))
     else:
         interno = _nudo(Table([[testo]], colWidths=[w - 16]))
@@ -532,7 +562,7 @@ def build_briefing(ctx, squadra_id: int, mia: int | None = None) -> bytes:
     sd = f"Defensive rating {_it(v('drtg'))} · {D.pos('drtg', False)}"
     el.append(_nudo(Table([[_colonna("IL LORO ATTACCO", sa, t["attacco"], S, wc), "",
                             _colonna("LA LORO DIFESA", sd, t["difesa"], S, wc)]], colWidths=[wc, 8, wc])))
-    el += [Spacer(1, 4), Paragraph("I GIOCATORI", S["bo"]), Spacer(1, 2)]
+    el += [Spacer(1, 4), _legenda(S, W) if D.mappa else Paragraph("I GIOCATORI", S["bo"]), Spacer(1, 2)]
 
     gg = giocatori(ctx, squadra_id, D)
     righe = [[_scheda(gg[i], S, wc), "", _scheda(gg[i + 1], S, wc) if i + 1 < len(gg) else ""]
@@ -553,7 +583,7 @@ def build_briefing(ctx, squadra_id: int, mia: int | None = None) -> bytes:
     el += [Spacer(1, 2), _nudo(Table([celle[:-1]], colWidths=[wf, 8, wf, 8, wf]))]
     nota = "Tendenze: le voci più lontane dalla media del campionato. Tipo di giocatore: dai suoi tiri e dagli assist."
     if D.mappa:
-        nota += " Mappe: blu dove tira meglio della media, arancio peggio."
+        nota += " Mappe: zone senza colore con meno di 5 tiri."
     el += [Spacer(1, 3), Paragraph(nota, S["gm"])]
     # sempre una pagina: se una squadra ha più righe del solito, il contenuto si rimpicciolisce quanto basta
     el = [KeepInFrame(W, A4[1] - 26 * mm - 14, el, mode="shrink")]
