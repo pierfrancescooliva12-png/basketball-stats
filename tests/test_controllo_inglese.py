@@ -70,3 +70,14 @@ def test_frasi_composte_restano_intere():
                         "i quintetti ricostruiti si discostano fino a 1' dai minuti del tabellino per almeno un "
                         "giocatore: i valori sono indicativi.")
     assert not C.parole_italiane(nota), nota
+
+
+def test_nome_con_particella_andato_a_capo():
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE giocatori (nome TEXT)")
+    conn.execute("INSERT INTO giocatori VALUES ('Ana Beatriz Passos Alves da Silva')")
+    nomi = sorted(C._nomi_da_togliere(conn), key=len, reverse=True)
+    assert not C.parole_italiane("23 Ana Beatriz Passos Alves da\nSilva 12.4 3.1", nomi)
+    assert not C.parole_italiane("23 Ana Beatriz Passos Alves\nda Silva 12.4 3.1", nomi)
+    assert C.parole_italiane("Resa da tre punti", nomi)
