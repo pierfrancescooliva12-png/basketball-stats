@@ -263,6 +263,13 @@ def _gestisci(a: App, da_secrets: dict, da_db: dict):
             _password_mostrata(chi, pw, accesso.blocco_toml(chi, pw, d.get("club"), d.get("ruolo", "staff")))
         return
     d = da_db[chi]
+    from basket import ritmo
+    resto = ritmo.REGISTRO.pausa(chi)
+    if resto:
+        note_html(f"In pausa per il limite di ritmo: riprende tra {ritmo.durata(max(60, resto))}.")
+        if st.button("Togli la pausa", key=f"ritmo_{chi}"):
+            ritmo.REGISTRO.riprendi(chi)
+            st.rerun()
     c1, c2 = st.columns(2)
     if c1.button("Nuova password provvisoria", key=f"pw_{chi}"):
         pw = accesso.genera_password()
@@ -290,6 +297,25 @@ def _gestisci(a: App, da_secrets: dict, da_db: dict):
                             "strumenti. Vale dal suo prossimo clic."):
             a.archivio.set_sola_lettura(chi, True)
             st.rerun()
+
+
+def _ritmo(a: App):
+    """Avvisi di ritmo: le utenze messe in pausa perché hanno aperto troppe pagine in poco tempo."""
+    from basket import ritmo
+    section("Avvisi di ritmo", "utenze messe in pausa per troppe pagine in poco tempo · ultimi 30 giorni")
+    soglie = "; ".join(f"più di {n} pagine in {ritmo.durata(s)} (pausa di {ritmo.durata(p)})"
+                       for s, n, p in ritmo.FINESTRE)
+    note_html(f"Una pagina conta quando cambia la pagina, la squadra, il campionato o il giocatore. Soglie: {soglie}. "
+              "Non vale per l'amministratore. La pausa si toglie da «Gestisci un utente».")
+    try:
+        avvisi = a.archivio.avvisi_ritmo() if a.archivio.permanente else []
+    except Exception:
+        avvisi = []
+    if not avvisi:
+        note_html("Nessun avviso.")
+        return
+    show(pd.DataFrame([{"Utente": r["utente"], "Quando": ora_italiana(r["quando"]), "Cosa": r["dettaglio"]}
+                       for r in avvisi]), voci=[])
 
 
 # ------------------------------------------------------------------ brand
@@ -412,6 +438,7 @@ def render(a: App):
         st.error("Database non raggiungibile in questo momento: riprova tra poco.")
     _utenti_attivi(a, da_secrets, da_db)
     _attivita(a, da_db)
+    _ritmo(a)
     _nuovo_accesso(a, {**da_secrets, **da_db})
     _nuovo_interregionale(a, {**da_secrets, **da_db})
     _email_report(a, da_db)

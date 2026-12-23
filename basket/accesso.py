@@ -95,6 +95,16 @@ def authenticate(utenti: dict, username: str, password: str) -> dict | None:
 # della password: se la password cambia (o l'utente viene disattivato) il codice non vale più.
 COOKIE = "assist_sessione"
 GIORNI_RICORDATO = 30
+# dispositivi che possono restare dentro insieme con la stessa utenza (1 = sessione unica: chi entra fa
+# uscire gli altri). Non vale per l'amministratore
+SESSIONI_PER_UTENZA = 1
+
+
+def limitato(utente: dict | None) -> bool:
+    """Utenze a cui valgono la sessione unica e il limite di ritmo: tutte tranne l'amministratore
+    (e la piattaforma senza accesso, in modalità demo)."""
+    u = utente or {}
+    return bool(u.get("username")) and u.get("ruolo") != "admin" and not u.get("demo")
 
 
 def nuovo_codice() -> str:

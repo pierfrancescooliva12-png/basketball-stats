@@ -47,9 +47,15 @@ def riepilogo(utenti: list[dict], attivita: list[dict], adesso: datetime) -> dic
         per[u["username"]] = {"utente": u["username"], "club": u["club"], "attivo": bool(u.get("attivo", 1)),
                               "creato": str(u.get("creato_il") or "")[:10], "ultimo": None,
                               "oggi": 0, "sett": 0, "totale": 0, "pagine7": 0}
+    avvisi = []
     for a in attivita:
         r = per.get(a.get("utente"))
         q = _quando(a.get("quando"))
+        if a.get("tipo") == "ritmo":      # utenza messa in pausa per troppe pagine in poco tempo (ultime 24 ore)
+            if q is not None and q >= adesso - timedelta(days=1):
+                avvisi.append({"utente": a.get("utente"), "dettaglio": a.get("pagina") or "",
+                               "quando": q.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+            continue
         if r is None or q is None:
             continue
         if a.get("tipo") == "accesso":
@@ -66,7 +72,8 @@ def riepilogo(utenti: list[dict], attivita: list[dict], adesso: datetime) -> dic
             "utenze": len(righe),
             "attive_oggi": sum(r["oggi"] > 0 for r in righe),
             "attive_sett": sum(r["sett"] > 0 for r in righe),
-            "club": righe}
+            "club": righe,
+            "avvisi": sorted(avvisi, key=lambda x: x["quando"], reverse=True)}
 
 
 def testo(dati: dict) -> str:
@@ -75,6 +82,10 @@ def testo(dati: dict) -> str:
         return q.astimezone(ROMA).strftime("%d/%m %H:%M") if q else "mai"
     righe = [(f"Utenze dei club: {dati['utenze']} · attive oggi: {dati['attive_oggi']} · "
               f"negli ultimi 7 giorni: {dati['attive_sett']}"), ""]
+    if dati.get("avvisi"):
+        righe.append("ATTENZIONE · utenze messe in pausa nelle ultime 24 ore per troppe pagine in poco tempo:")
+        righe += [f"- {x['utente']}: {x['dettaglio']} ({ora(x['quando'])})" for x in dati["avvisi"]]
+        righe.append("")
     for r in dati["club"]:
         righe.append(f"- {r['club']} ({r['utente']}): ultimo accesso {ora(r['ultimo'])}, "
                      f"oggi {r['oggi']}, 7 giorni {r['sett']}, totale {r['totale']}, pagine 7 giorni {r['pagine7']}")
@@ -91,7 +102,8 @@ def _leggi():
         utenti = [dict(r) for r in c.execute(text(
             "SELECT username, club, ruolo, attivo, creato_il FROM utenti")).mappings()]
         attivita = [dict(r) for r in c.execute(text(
-            "SELECT utente, tipo, quando FROM attivita WHERE tipo IN ('accesso', 'pagina')")).mappings()]
+            "SELECT utente, tipo, quando, pagina FROM attivita WHERE tipo IN ('accesso', 'pagina', 'ritmo')"
+        )).mappings()]
     return utenti, attivita
 
 

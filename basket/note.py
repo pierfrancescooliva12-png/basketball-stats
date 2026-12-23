@@ -466,10 +466,18 @@ class Archivio:
             c.execute(text("INSERT INTO attivita (utente, tipo, pagina, quando) VALUES (:u, 'accesso', NULL, :d)"),
                       {"u": username, "d": d})
 
-    def crea_sessione(self, codice: str, utente: str, password: str, giorni: int):
+    def crea_sessione(self, codice: str, utente: str, password: str, giorni: int, massimo: int | None = None):
+        """``massimo``: quanti dispositivi possono restare dentro insieme con questa utenza; gli accessi
+        ricordati più vecchi si chiudono (1 = sessione unica: chi entra fa uscire gli altri)."""
         adesso = datetime.now(timezone.utc)
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM sessioni WHERE scade_il < :d"), {"d": adesso.isoformat(timespec="seconds")})
+            if massimo:
+                vecchie = [r[0] for r in c.execute(text(
+                    "SELECT codice FROM sessioni WHERE utente = :u ORDER BY creata_il DESC, codice"), {"u": utente})]
+                for k in vecchie[max(massimo - 1, 0):]:
+                    c.execute(text("DELETE FROM sessioni WHERE codice = :k"), {"k": k})
+                self._sessioni_mem = {}
             c.execute(text("INSERT INTO sessioni VALUES (:k, :u, :p, :d, :s)"),
                       {"k": codice, "u": utente, "p": password, "d": adesso.isoformat(timespec="seconds"),
                        "s": (adesso + timedelta(days=giorni)).isoformat(timespec="seconds")})
@@ -480,9 +488,40 @@ class Archivio:
                           {"k": codice, "d": _now()}).first()
         return {"utente": r[0], "password": r[1]} if r else None
 
+    SESSIONE_TTL = 30        # secondi: quanto resta in memoria la risposta di sessione_viva
+
+    def sessione_viva(self, codice: str) -> bool:
+        """L'accesso ricordato esiste ancora (non è stato chiuso da un accesso da un altro dispositivo).
+        Serve a ogni clic: la risposta resta in memoria per qualche secondo; chi entra con la sessione
+        unica svuota la memoria, così gli altri dispositivi escono al clic successivo."""
+        mem = self.__dict__.setdefault("_sessioni_mem", {})
+        visto = mem.get(codice)
+        if visto and time.monotonic() - visto[0] < self.SESSIONE_TTL:
+            return visto[1]
+        viva = self.sessione(codice) is not None
+        if len(mem) > 2000:
+            mem.clear()
+        mem[codice] = (time.monotonic(), viva)
+        return viva
+
     def chiudi_sessione(self, codice: str):
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM sessioni WHERE codice = :k"), {"k": codice})
+        self.__dict__.get("_sessioni_mem", {}).pop(codice, None)
+
+    def registra_ritmo(self, username: str, dettaglio: str):
+        """Avviso di ritmo: l'utenza ha aperto troppe pagine in poco tempo ed è stata messa in pausa."""
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO attivita (utente, tipo, pagina, quando) VALUES (:u, 'ritmo', :p, :d)"),
+                      {"u": username, "p": str(dettaglio)[:120], "d": _now()})
+
+    def avvisi_ritmo(self, giorni: int = 30) -> list[dict]:
+        """Gli avvisi di ritmo degli ultimi giorni, dal più recente: utente, quando, dettaglio."""
+        da = (datetime.now(timezone.utc) - timedelta(days=giorni)).isoformat(timespec="seconds")
+        with self.engine.connect() as c:
+            righe = c.execute(text("SELECT utente, quando, pagina FROM attivita WHERE tipo = 'ritmo' AND quando >= :d "
+                                   "ORDER BY quando DESC"), {"d": da}).fetchall()
+        return [{"utente": r[0], "quando": r[1], "dettaglio": r[2]} for r in righe]
 
     def registra_pagina(self, username: str, pagina: str):
         with self.engine.begin() as c:
@@ -694,7 +733,8 @@ LETTURE = frozenset({
     "video_dati_tutti", "guida_viste", "segna_guida", "azzera_guida", "users", "set_password", "email_report",
     "iscritti_email", "invii_fatti", "touch_login", "crea_sessione", "sessione", "chiudi_sessione",
     "registra_pagina", "statistiche_accessi", "pagine_aperte", "brand", "playbooks", "sent_today", "received",
-    "condivisioni", "condivisione", "tocca_condivisione", "pubblicati"})
+    "condivisioni", "condivisione", "tocca_condivisione", "pubblicati", "sessione_viva", "registra_ritmo",
+    "avvisi_ritmo"})
 
 
 class SolaLettura:
