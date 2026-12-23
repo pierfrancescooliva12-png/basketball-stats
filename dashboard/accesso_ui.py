@@ -5,7 +5,7 @@ import time
 
 import streamlit as st
 
-from basket import accesso, config
+from basket import accesso, config, genere
 
 from .ui import esc
 
@@ -166,14 +166,16 @@ def _tema_link(voluto: str | None = None):
 
 # ------------------------------------------------------------------ accesso ricordato
 
-def ricorda(arch, username: str, password_hash: str) -> None:
-    """Crea l'accesso ricordato: il codice va nel cookie (scritto da scrivi_cookie al giro dopo)."""
+def ricorda(arch, username: str, password_hash: str, unica: bool = False) -> None:
+    """Crea l'accesso ricordato: il codice va nel cookie (scritto da scrivi_cookie al giro dopo).
+    ``unica``: l'utenza vale su pochi dispositivi alla volta (accesso.SESSIONI_PER_UTENZA), gli accessi
+    ricordati più vecchi si chiudono."""
     if arch is None:
         return
     codice = accesso.nuovo_codice()
     try:
         arch.crea_sessione(accesso.impronta(codice), username, accesso.impronta(password_hash)[:24],
-                           accesso.GIORNI_RICORDATO)
+                           accesso.GIORNI_RICORDATO, massimo=accesso.SESSIONI_PER_UTENZA if unica else None)
     except Exception:
         return
     st.session_state["_cookie"] = codice
@@ -208,6 +210,73 @@ def utente_ricordato(utenti: dict, arch) -> dict | None:
     if u:
         st.session_state["_codice"] = codice
     return u
+
+
+ALTROVE = ("Questa utenza è stata aperta su altri dispositivi: qui l'accesso è stato chiuso. Le credenziali "
+           f"sono personali e valgono su {accesso.SESSIONI_PER_UTENZA} dispositivi alla volta.")
+
+
+def controlla_sessione(utente: dict, arch) -> None:
+    """Dispositivi contati: se l'utenza è entrata da altri dispositivi e questo è il più vecchio, esce
+    (alla pagina di accesso)."""
+    codice = st.session_state.get("_codice")
+    if not accesso.limitato(utente) or not codice or arch is None:
+        return
+    try:
+        viva = arch.sessione_viva(accesso.impronta(codice))
+    except Exception:                      # archivio non raggiungibile: non si butta fuori nessuno
+        return
+    if viva:
+        return
+    lingua_scelta = st.session_state.get("lingua")
+    st.session_state.clear()
+    if lingua_scelta:
+        st.session_state["lingua"] = lingua_scelta
+    st.session_state["_cookie"] = ""       # la pagina di accesso cancella il cookie che non vale più
+    st.session_state["_uscita"] = "altrove"
+    st.query_params.clear()
+    st.rerun()
+
+
+def _pagina_pausa(secondi: int) -> None:
+    from basket import ritmo
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(
+        '<div class="accesso-bloccato" style="max-width:560px;margin:15vh auto;font-size:18px;line-height:1.5">'
+        f'<div style="font-weight:700;font-size:22px;margin-bottom:8px">{esc(genere.t("Utenza in pausa"))}</div>'
+        f'{esc(genere.t("Sono state aperte troppe pagine in poco tempo."))} '
+        f'{esc(genere.t("La piattaforma torna disponibile tra"))} {esc(genere.t(ritmo.durata(max(60, secondi))))}.'
+        f'<div style="margin-top:10px;font-size:15px;color:#6f6d66">{esc(genere.t("Se ti serve prima, scrivi a"))} '
+        f'<a href="mailto:{config.CONTATTO}">{config.CONTATTO}</a>.</div></div>', unsafe_allow_html=True)
+    st.stop()
+
+
+def pausa_ritmo(utente: dict) -> None:
+    """Se l'utenza è in pausa per il limite di ritmo, mostra l'avviso e ferma la pagina."""
+    if not accesso.limitato(utente):
+        return
+    from basket import ritmo
+    resto = ritmo.REGISTRO.pausa(utente["username"])
+    if resto:
+        _pagina_pausa(resto)
+
+
+def conta_vista(utente: dict, arch, chiave: tuple) -> None:
+    """Limite di ritmo: conta la pagina aperta (una volta per pagina, squadra, campionato e giocatore).
+    Sopra la soglia l'utenza va in pausa, l'avviso resta nell'archivio per l'amministratore."""
+    if not accesso.limitato(utente) or st.session_state.get("_vista") == chiave:
+        return
+    st.session_state["_vista"] = chiave
+    from basket import ritmo
+    scatto = ritmo.REGISTRO.vista(utente["username"])
+    if not scatto:
+        return
+    if arch is not None:
+        try:
+            arch.registra_ritmo(utente["username"], ritmo.testo(scatto))
+        except Exception:                  # l'avviso non deve mai fermare la pausa
+            pass
+    st.rerun()                             # al giro dopo pausa_ritmo mostra solo l'avviso
 
 
 def esci(arch) -> None:
@@ -253,6 +322,8 @@ def login(utenti: dict, arch=None) -> None:
         st.markdown('<div class="accesso-titolo">Accedi</div><div class="accesso-sotto">'
                     'Con le credenziali ricevute dal tuo club.</div>', unsafe_allow_html=True)
         attesa = accesso.attesa(stato, time.time())
+        if st.session_state.get("_uscita") == "altrove":
+            st.warning(ALTROVE)
         with st.form("login"):
             u = st.text_input("Utente", autocomplete="username")
             p = st.text_input("Password", type="password", autocomplete="current-password")
@@ -268,7 +339,8 @@ def login(utenti: dict, arch=None) -> None:
                         del st.session_state[k]     # filtri e scelte di prima non valgono più (la lingua sì)
                     st.query_params.clear()
                     st.session_state["utente"] = ok
-                    ricorda(arch, ok["username"], utenti[ok["username"]].get("password_hash", ""))
+                    ricorda(arch, ok["username"], utenti[ok["username"]].get("password_hash", ""),
+                            unica=accesso.limitato(ok))
                     if ok.get("fonte") == "database" and arch is not None:
                         try:
                             arch.touch_login(ok["username"])

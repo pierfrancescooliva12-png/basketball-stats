@@ -2570,5 +2570,18 @@
 "solo visualizzazione": "view only",
 "Accesso": "Access",
 "completo": "full",
-"Il report su misura: le sezioni scelte e ordinate dallo staff, con note e pagine proprie.": "The custom report: sections chosen and ordered by the staff, with their own notes and pages."
+"Il report su misura: le sezioni scelte e ordinate dallo staff, con note e pagine proprie.": "The custom report: sections chosen and ordered by the staff, with their own notes and pages.",
+"Questa utenza è stata aperta su altri dispositivi: qui l'accesso è stato chiuso. Le credenziali sono personali e valgono su {n} dispositivi alla volta.": "This account was opened on other devices: the session here has been closed. Credentials are personal and work on {n} devices at a time.",
+"Utenza in pausa": "Account paused",
+"Sono state aperte troppe pagine in poco tempo.": "Too many pages were opened in a short time.",
+"La piattaforma torna disponibile tra": "The platform will be available again in",
+"Se ti serve prima, scrivi a": "If you need it sooner, write to",
+"1 minuto": "1 minute",
+"1 ora": "1 hour",
+"{n} minuti": "{n} minutes",
+"{n} ore": "{n} hours",
+"Avvisi di ritmo": "Pace alerts",
+"utenze messe in pausa per troppe pagine in poco tempo · ultimi 30 giorni": "accounts paused for too many pages in a short time · last 30 days",
+"Nessun avviso.": "No alerts.",
+"Togli la pausa": "Remove the pause"
 }
