@@ -84,7 +84,7 @@ const it=(v,d)=>Number(v).toLocaleString("it-IT",{minimumFractionDigits:d,maximu
 const cols=T.cols, rows=T.rows;
 let sort={i:null,dir:-1}, q="";
 const root=document.getElementById("t");
-root.innerHTML=`<div class="tab">${T.barra?`<div class="bar">${T.cerca?'<input placeholder="Cerca…" aria-label="Cerca nella tabella">':''}<span class="n"></span><button>⬇ CSV</button></div>`:''}
+root.innerHTML=`<div class="tab">${T.barra?`<div class="bar">${T.cerca?'<input placeholder="Cerca…" aria-label="Cerca nella tabella">':''}<span class="n"></span>${T.csv===false?'':'<button>⬇ CSV</button>'}</div>`:''}
 <div class="wrap"><table><thead><tr></tr></thead><tbody></tbody></table></div>${T.legenda?`<div class="leg">${T.legenda}</div>`:''}</div>`;
 const th=root.querySelector("thead tr"), tb=root.querySelector("tbody"), n=root.querySelector(".n");
 th.innerHTML=cols.map((c,i)=>`<th data-i="${i}" class="${c.t?'t':''} ${c.fix?'fix':''}" title="${esc(c.tip||'Ordina per '+c.l)}">${esc(c.l)}<span class="ar">▼</span></th>`).join("");
@@ -301,6 +301,11 @@ def render(df: pd.DataFrame, height: int | None = None, progress: dict | None = 
         legenda = lingua.traduci(legenda)
     payload = {"cols": cols, "rows": righe, "loghi": loghi, "sigle": sigle, "barra": barra,
                "cerca": n > 8, "legenda": legenda, "file": file}
+    from .ui import sola_lettura
+    if sola_lettura():                   # accesso dimostrativo: la tabella non si esporta e non spiega le voci
+        payload["csv"] = False
+        for c in cols:
+            c.pop("tip", None)
     stile = ""
     if tema.get("accent"):
         stile = (f":root{{--accent:{tema['accent']};--navy2:{tema.get('navy', '#2b2b29')};"

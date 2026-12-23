@@ -11,7 +11,7 @@ import streamlit as st
 from basket import personalizza as PZ
 
 from .stato import App
-from .ui import note_html
+from .ui import note_html, riservata, sola_lettura
 
 INIZIO, FINE = "↑ In prima pagina", "↓ In fondo al report"
 
@@ -90,6 +90,9 @@ def editor(a: App, tipo: str, riferimento, crea, file_name: str, nome: str = "il
 
     Si apre con un interruttore: finché è spento non si costruisce niente (pagina veloce)."""
     k = f"pz_{tipo}_{riferimento}"
+    if sola_lettura():                   # accesso dimostrativo: il report su misura non si costruisce
+        riservata("Il report su misura: le sezioni scelte e ordinate dallo staff, con note e pagine proprie.")
+        return
     if not st.toggle(f"✏️ Personalizza {nome} prima di scaricarlo", key=f"{k}_on",
                      help="Togli o sposta le sezioni, aggiungi note e sezioni tue, guarda l'anteprima e scarica."):
         return

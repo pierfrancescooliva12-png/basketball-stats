@@ -440,7 +440,8 @@ def pagina(a: App):
 def riquadro_home(a: App):
     """Nella Home: una domanda ad ASSIST, che si apre nella pagina della chat."""
     from . import pagine as PG
-    if a.utente.get("demo") or not _chiave_pronta():
+    from .ui import sola_lettura
+    if a.utente.get("demo") or sola_lettura() or not _chiave_pronta():
         return
     with st.container(border=True, key="assistente_home"):
         st.markdown("**Chiedi ad ASSIST** · un dato, una pagina, un report o una seduta di allenamento")

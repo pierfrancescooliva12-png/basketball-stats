@@ -27,6 +27,10 @@ on:
         description: "Email per report e riepilogo settimanale (facoltativa)"
         required: false
         default: ""
+      sola_lettura:
+        description: "true per l'accesso dimostrativo (solo visualizzazione); vale per il ruolo staff"
+        required: false
+        default: "false"
 
 permissions:
   contents: read

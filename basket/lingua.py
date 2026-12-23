@@ -319,7 +319,7 @@ def _cerca(testo: str) -> str | None:
         nomi = rx.findall(testo)
         if nomi:
             if not re.search(r"[A-Za-zÀ-ÿ]{2}", rx.sub("", testo)):
-                return testo                         # solo nomi: restano com'è
+                return _numeri_inglesi(testo)        # solo nomi: restano com'è (i numeri all'inglese)
             senza = rx.sub("{s}", testo)
             chiave = _NUM.sub("{n}", senza)
             if chiave in fissi:

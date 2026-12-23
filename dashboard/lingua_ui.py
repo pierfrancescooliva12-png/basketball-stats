@@ -135,6 +135,25 @@ def _avvolgi_download(f):
     return g
 
 
+def _blocca_download(f):
+    """Accesso dimostrativo: ogni pulsante di scaricamento della piattaforma resta spento e senza file."""
+    @functools.wraps(f)
+    def g(*a, **k):
+        from . import ui
+        if not ui.sola_lettura():
+            return f(*a, **k)
+        a = list(a)
+        i = (1 if a and isinstance(a[0], DeltaGenerator) else 0) + 1      # etichetta, poi il file
+        if len(a) > i:
+            a[i] = b""
+        else:
+            k["data"] = b""
+        k.pop("on_click", None)
+        k.update(disabled=True, help=ui.DEMO_AIUTO)
+        return f(*a, **k)
+    return g
+
+
 def _avvolgi_controllo(f, opzioni: bool):
     @functools.wraps(f)
     def g(*a, **k):
@@ -182,7 +201,7 @@ def installa() -> None:
         else:
             nuovo = _avvolgi_controllo(metodo, nome in _OPZIONI)
             if nome == "download_button":
-                nuovo = _avvolgi_download(nuovo)
+                nuovo = _blocca_download(_avvolgi_download(nuovo))
         setattr(DeltaGenerator, nome, nuovo)
         # st.markdown & co. sono metodi già legati al contenitore principale: si rilegano
         legato = getattr(st, nome, None)

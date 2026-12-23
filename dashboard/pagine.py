@@ -12,8 +12,10 @@ from . import lavagna_ui, nuove, previsioni_ui
 from .stato import App
 from .ui import (
     note_html,
+    riservata,
     section,
     short,
+    sola_lettura,
     titolo_pagina,
 )
 
@@ -33,6 +35,25 @@ NAZIONALI = {"", "home", "chiedi", "guida", "giocatori", "mercato", "confronto",
              "amministrazione"}
 # pagine su un campionato intero con le previsioni: con «Tutte» passano a una conference
 SOLO_CONFERENCE = {"anteprima", "proiezione"}
+
+
+# accesso dimostrativo (solo visualizzazione): gli strumenti di lavoro non si aprono. Al loro posto c'è
+# che cosa fanno, in una frase: chi prova la piattaforma sa che esistono, senza vederne il funzionamento
+RISERVATE = {
+    "assistente": ("Chiedi ad ASSIST", "Le domande sui dati del campionato in parole vostre, con la risposta in "
+                                       "numeri, grafici e report."),
+    "guida": ("Guida", "La guida completa della piattaforma, pagina per pagina."),
+    "lavagna": ("Lavagna dei giochi", "I vostri giochi disegnati, salvati nel playbook del club e inseriti nei "
+                                      "report."),
+    "lavagna_avv": ("Lavagna dell'avversaria", "I giochi dell'avversaria disegnati dallo staff, dentro lo "
+                                               "scouting."),
+    "allenamento": ("Programmi di allenamento", "Le sedute di allenamento costruite sui numeri della squadra e "
+                                                "dei singoli giocatori."),
+    "area": ("Area squadra", "I link personali per i giocatori e i materiali che lo staff condivide con la "
+                             "squadra."),
+    "video": ("Video tagging", "Il video della partita con le segnalazioni dello staff e le statistiche delle "
+                               "situazioni di gioco."),
+}
 
 
 def admin_vero(utente: dict | None) -> bool:
@@ -284,6 +305,14 @@ def p_assistente():
 def _con_guida(fn, chiave):
     """La pagina e, in coda, la sua demo guidata (che illumina le parti quando sono disegnate)."""
     def pagina():
+        if sola_lettura():
+            if chiave in RISERVATE:
+                titolo, descrizione = RISERVATE[chiave]
+                titolo_pagina(titolo)
+                riservata(descrizione)
+                return
+            fn()                           # la pagina si vede, senza la demo guidata che la spiega
+            return
         fn()
         from . import guida
         guida.tour(APP, chiave)

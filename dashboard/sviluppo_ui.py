@@ -20,7 +20,7 @@ from . import scouting_ui as SC
 from . import spaccato_ui as SU
 from .riquadri import Riquadro
 from .stato import App, cache_ctx, report, storico
-from .ui import COURT_SVG, documento, esc, kpis, note_html, show
+from .ui import COURT_SVG, documento, esc, kpis, note_html, show, sola_lettura
 
 PAGINA = "sviluppo"
 SV_G = "Sviluppo"
@@ -133,7 +133,7 @@ def _scheda(cx, g: dict, dove: str):
                                key=f"svdl_{dove}_{g['giocatore_id']}",
                                help="Report individuale da inoltrare al giocatore (tutta la stagione)")
             a = cx.stagione
-            if not a.utente.get("demo") and st.button(
+            if not a.utente.get("demo") and not sola_lettura() and st.button(
                     "🔗 Link", key=f"svlk_{dove}_{g['giocatore_id']}",
                     help="La pagina personale del giocatore: il suo report e i materiali dello staff, "
                          "senza il resto della piattaforma"):

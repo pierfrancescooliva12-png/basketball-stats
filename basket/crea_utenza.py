@@ -89,13 +89,16 @@ def _dati() -> dict:
         if inputs:
             return {"utente": inputs.get("utente", ""), "club": inputs.get("club", ""),
                     "ruolo": inputs.get("ruolo") or "staff", "hash": inputs.get("hash", ""),
-                    "email": inputs.get("email", "")}
+                    "email": inputs.get("email", ""),
+                    "sola_lettura": str(inputs.get("sola_lettura", "")).strip().lower() in ("true", "si", "sì", "1")}
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--utente", required=True)
     p.add_argument("--club", default="")
     p.add_argument("--ruolo", default="staff", choices=RUOLI)
     p.add_argument("--hash", required=True)
     p.add_argument("--email", default="", help="indirizzo per report e riepilogo settimanale (facoltativo)")
+    p.add_argument("--sola-lettura", dest="sola_lettura", action="store_true",
+                   help="accesso dimostrativo: guarda ma non scarica, non salva e non apre gli strumenti")
     return vars(p.parse_args())
 
 
@@ -117,7 +120,8 @@ def main() -> int:
     except ValueError as e:
         print(f"Utenza non creata: {e}")
         return 1
-    archivio.add_user(utente, d["hash"].strip(), club, ruolo, AUTORE)
+    solo_vista = bool(d.get("sola_lettura")) and ruolo == "staff"
+    archivio.add_user(utente, d["hash"].strip(), club, ruolo, AUTORE, sola_lettura=solo_vista)
     if email:
         archivio.set_email_report(utente, club, email, inserita_da=AUTORE)
     creato = archivio.users(anche_disattivi=True).get(utente)
@@ -125,7 +129,8 @@ def main() -> int:
         print(f"Utenza «{_per_log(utente)}» non trovata dopo la creazione: controllare la pagina Admin.")
         return 1
     print(f"Utenza «{_per_log(utente)}» creata · club: {club or 'tutte le squadre'} · ruolo: {ruolo} · "
-          "cambio password al primo accesso" + (f" · email {nascondi(email)}" if email else ""))
+          "cambio password al primo accesso" + (" · solo visualizzazione" if solo_vista else "")
+          + (f" · email {nascondi(email)}" if email else ""))
     return 0
 
 
