@@ -56,7 +56,7 @@ if utenti:
     if utente.get("fonte") == "database" and utente["username"] not in utenti:
         st.session_state.clear()
         st.rerun()
-    accesso_ui.controlla_sessione(utente, arch)        # sessione unica: entrato da un altro dispositivo, esce
+    accesso_ui.controlla_sessione(utente, arch)        # troppi dispositivi: il più vecchio esce
     accesso_ui.pausa_ritmo(utente)                     # limite di ritmo: utenza in pausa
     # accesso dimostrativo: vale quello che c'è scritto ora per l'utente, non quello del momento del login
     # (l'amministratore lo accende e lo spegne dalla pagina Amministrazione)

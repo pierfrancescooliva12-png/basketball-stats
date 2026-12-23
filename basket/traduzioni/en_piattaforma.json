@@ -2571,7 +2571,7 @@
 "Accesso": "Access",
 "completo": "full",
 "Il report su misura: le sezioni scelte e ordinate dallo staff, con note e pagine proprie.": "The custom report: sections chosen and ordered by the staff, with their own notes and pages.",
-"Questa utenza è stata aperta su un altro dispositivo: qui l'accesso è stato chiuso. Le credenziali sono personali e valgono su un dispositivo alla volta.": "This account was opened on another device: the session here has been closed. Credentials are personal and work on one device at a time.",
+"Questa utenza è stata aperta su altri dispositivi: qui l'accesso è stato chiuso. Le credenziali sono personali e valgono su {n} dispositivi alla volta.": "This account was opened on other devices: the session here has been closed. Credentials are personal and work on {n} devices at a time.",
 "Utenza in pausa": "Account paused",
 "Sono state aperte troppe pagine in poco tempo.": "Too many pages were opened in a short time.",
 "La piattaforma torna disponibile tra": "The platform will be available again in",

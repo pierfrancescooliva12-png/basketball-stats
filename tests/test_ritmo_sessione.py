@@ -1,4 +1,4 @@
-"""Limite di ritmo per utenza (troppe pagine in poco tempo) e sessione unica (un dispositivo alla volta)."""
+"""Limite di ritmo per utenza (troppe pagine in poco tempo) e dispositivi contati per utenza."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -141,7 +141,7 @@ def test_piattaforma_esce_se_l_utenza_entra_da_un_altro_dispositivo(tmp_path, mo
     at = _app(tmp_path, "ospite", codice="telefono")
     at.run()
     assert "utente" not in at.session_state and not at.exception
-    assert any("altro dispositivo" in str(w.value) for w in at.warning)
+    assert any("altri dispositivi" in str(w.value) and "2 dispositivi alla volta" in str(w.value) for w in at.warning)
     at = _app(tmp_path, "capo", ruolo="admin", codice="mai-esistito")   # l'amministratore non ha il limite
     at.run()
     assert "utente" in at.session_state and not at.exception

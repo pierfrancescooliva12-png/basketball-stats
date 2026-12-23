@@ -168,7 +168,8 @@ def _tema_link(voluto: str | None = None):
 
 def ricorda(arch, username: str, password_hash: str, unica: bool = False) -> None:
     """Crea l'accesso ricordato: il codice va nel cookie (scritto da scrivi_cookie al giro dopo).
-    ``unica``: l'utenza vale su un dispositivo alla volta, gli altri accessi ricordati si chiudono."""
+    ``unica``: l'utenza vale su pochi dispositivi alla volta (accesso.SESSIONI_PER_UTENZA), gli accessi
+    ricordati più vecchi si chiudono."""
     if arch is None:
         return
     codice = accesso.nuovo_codice()
@@ -211,12 +212,13 @@ def utente_ricordato(utenti: dict, arch) -> dict | None:
     return u
 
 
-ALTROVE = ("Questa utenza è stata aperta su un altro dispositivo: qui l'accesso è stato chiuso. Le credenziali "
-           "sono personali e valgono su un dispositivo alla volta.")
+ALTROVE = ("Questa utenza è stata aperta su altri dispositivi: qui l'accesso è stato chiuso. Le credenziali "
+           f"sono personali e valgono su {accesso.SESSIONI_PER_UTENZA} dispositivi alla volta.")
 
 
 def controlla_sessione(utente: dict, arch) -> None:
-    """Sessione unica: se l'utenza è entrata da un altro dispositivo, questo esce (alla pagina di accesso)."""
+    """Dispositivi contati: se l'utenza è entrata da altri dispositivi e questo è il più vecchio, esce
+    (alla pagina di accesso)."""
     codice = st.session_state.get("_codice")
     if not accesso.limitato(utente) or not codice or arch is None:
         return
