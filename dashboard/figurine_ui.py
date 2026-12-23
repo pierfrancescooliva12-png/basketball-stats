@@ -9,7 +9,7 @@ import streamlit as st
 from basket import figurine as FG
 
 from .stato import App, cache_ctx, storico
-from .ui import esc, note_html, section, short
+from .ui import esc, note_html, riservata, section, short, sola_lettura
 
 # la carta è disegnata su 380 px di larghezza: tutte le misure in cqw (1cqw = 3,8 px)
 CSS = """
@@ -139,6 +139,11 @@ def render(a: App, sid: int, titolo: str, descrizione: str, tema=None, pdf=None,
     """Griglia di figurine dei giocatori di rotazione della squadra sid. Con pdf (funzione
     giocatore_id → (funzione che crea il PDF, nome del file)) ogni figurina è cliccabile e
     scarica il report individuale del giocatore."""
+    if sola_lettura():                   # accesso dimostrativo: le figurine non si mostrano
+        section(titolo, "")
+        riservata("Una figurina per ogni giocatore di rotazione: i numeri in cui spicca a colpo d'occhio, con il "
+                  "suo report individuale.")
+        return
     from basket import scheda_giocatori as SG
     carte = SG.completa_foto(_carte(a.ctx, a.mtime, a.stagione, int(sid)))
     if not carte:

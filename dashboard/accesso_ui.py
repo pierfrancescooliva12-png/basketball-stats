@@ -392,7 +392,8 @@ PRIVACY_EMAIL = ("L'indirizzo serve solo a mandarti questi report e lo vede solo
 def riceve_report(utente: dict) -> bool:
     """I report per email valgono per lo staff dei club di A2 e B Nazionale (non demo, non B
     Interregionale, non l'amministratore senza club)."""
-    return bool(utente.get("club")) and not utente.get("demo") and utente.get("ruolo") != "interregionale"
+    return (bool(utente.get("club")) and not utente.get("demo") and utente.get("ruolo") != "interregionale"
+            and not accesso.sola_lettura(utente))
 
 
 def _modulo_email(utente: dict, arch, chiave: str, attuale: dict | None, salta: bool) -> bool:

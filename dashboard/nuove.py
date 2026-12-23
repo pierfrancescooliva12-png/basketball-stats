@@ -133,6 +133,10 @@ def _notes_box(a: App, tipo: str, riferimento, titolo: str):
     if a.utente.get("demo"):
         note_html("Modalità demo: le note sono condivise e su Streamlit Cloud si perdono al "
                   "riavvio. Con gli accessi per club e un database restano private e permanenti.")
+    from .ui import riservata, sola_lettura
+    if sola_lettura():
+        riservata("Le note dello staff su squadre, partite e giocatori: private del club e sempre a portata di mano.")
+        return
     with st.form(f"nota_{tipo}_{riferimento}", clear_on_submit=True):
         testo = st.text_area("Nuova nota", height=80, label_visibility="collapsed",
                              placeholder="Es. difende forte sul pick and roll centrale…")

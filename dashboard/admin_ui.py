@@ -103,12 +103,14 @@ def _statistiche(a: App) -> dict:
 def _utenti_attivi(a: App, da_secrets: dict, da_db: dict):
     section("Utenti", "chi può entrare nella piattaforma · orari in ora italiana")
     stat = _statistiche(a) if a.archivio.permanente else {}
+    def tipo(d):
+        return "solo visualizzazione" if accesso.sola_lettura(d) else "completo"
     righe = [{"Utente": u, "Club": d.get("club") or "– (tutte le squadre)", "Ruolo": d.get("ruolo", "staff"),
-              "Dove": "Secrets (riserva)", "Creato da": "–", "Stato": "attivo", "Accessi": 0, "Primo accesso": "–",
+              "Accesso": tipo(d), "Dove": "Secrets (riserva)", "Creato da": "–", "Stato": "attivo", "Accessi": 0, "Primo accesso": "–",
               "Ultimo accesso": "–"}
              for u, d in sorted(da_secrets.items())]
     righe += [{"Utente": u, "Club": d.get("club") or "– (tutte le squadre)", "Ruolo": d.get("ruolo"),
-               "Dove": "database", "Creato da": d.get("creato_da") or "–", "Stato": ("da attivare (password provvisoria)" if d["cambio_password"]
+               "Accesso": tipo(d), "Dove": "database", "Creato da": d.get("creato_da") or "–", "Stato": ("da attivare (password provvisoria)" if d["cambio_password"]
                                              else "attivo") if d["attivo"] else "disattivato",
                "Accessi": stat.get(u, {}).get("accessi", 0),
                "Primo accesso": ora_italiana(stat.get(u, {}).get("primo")),
@@ -179,6 +181,10 @@ def _nuovo_accesso(a: App, esistenti: dict):
         email = st.text_input("Email (facoltativa)", placeholder="nome@club.it",
                               help="Se la scrivi, l'utente riceve da subito i report e il riepilogo settimanale; "
                                    "potrà cambiarla o toglierla dal pulsante «Email».")
+        solo_vista = st.checkbox("Accesso dimostrativo (solo visualizzazione)",
+                                 help="Guarda le pagine dei dati, ma non scarica i report, non salva niente e non "
+                                      "apre gli strumenti (lavagne, video tagging, figurine, Chiedi ad ASSIST, "
+                                      "guida). Si cambia in ogni momento da «Gestisci un utente».")
         crea = st.form_submit_button("Crea l'accesso" if a.archivio.permanente else "Prepara l'accesso",
                                      type="primary")
     if not crea:
@@ -197,10 +203,12 @@ def _nuovo_accesso(a: App, esistenti: dict):
     pw = accesso.genera_password()
     u = nome.strip().lower()
     if a.archivio.permanente:
-        a.archivio.add_user(u, accesso.hash_password(pw), club, ruolo, a.autore)
+        a.archivio.add_user(u, accesso.hash_password(pw), club, ruolo, a.autore,
+                            sola_lettura=solo_vista and ruolo != "admin")
         if indirizzo:
             a.archivio.set_email_report(u, club, indirizzo, inserita_da=a.autore)
-        st.success(f"Accesso creato per «{u}» ({club or 'tutte le squadre'}): può entrare subito"
+        st.success(f"Accesso creato per «{u}» ({club or 'tutte le squadre'}"
+                   f"{', solo visualizzazione' if solo_vista and ruolo != 'admin' else ''}): può entrare subito"
                    + (f"; report e riepilogo settimanale a {indirizzo}." if indirizzo else "."))
         _password_mostrata(u, pw)
     else:
@@ -238,7 +246,7 @@ def _nuovo_interregionale(a: App, esistenti: dict):
 
 
 def _gestisci(a: App, da_secrets: dict, da_db: dict):
-    section("Gestisci un utente", "nuova password, disattivazione")
+    section("Gestisci un utente", "nuova password, disattivazione, accesso completo o dimostrativo")
     tutti = sorted(set(da_secrets) | set(da_db))
     if not tutti:
         note_html("Nessun utente da gestire.")
@@ -269,6 +277,19 @@ def _gestisci(a: App, da_secrets: dict, da_db: dict):
     elif c2.button("Riattiva l'accesso", key=f"on_{chi}"):
         a.archivio.set_active(chi, True)
         st.rerun()
+    # accesso dimostrativo: vale per chi usa la piattaforma dei dati (non per l'amministratore, che deve
+    # poter arrivare a questa pagina, né per la B Interregionale, che è fatta solo di strumenti)
+    if d.get("ruolo") not in ("admin", "interregionale"):
+        if d.get("sola_lettura"):
+            note_html("Accesso dimostrativo: guarda le pagine dei dati, non scarica, non salva e non apre gli strumenti.")
+            if st.button("Dai l'accesso completo", key=f"pieno_{chi}"):
+                a.archivio.set_sola_lettura(chi, False)
+                st.rerun()
+        elif st.button("Passa all'accesso dimostrativo (solo visualizzazione)", key=f"demo_{chi}",
+                       help="Guarda le pagine dei dati, ma non scarica i report, non salva niente e non apre gli "
+                            "strumenti. Vale dal suo prossimo clic."):
+            a.archivio.set_sola_lettura(chi, True)
+            st.rerun()
 
 
 # ------------------------------------------------------------------ brand

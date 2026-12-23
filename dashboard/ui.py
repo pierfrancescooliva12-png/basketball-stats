@@ -667,10 +667,47 @@ def _entry(v) -> str:
             f'<div class="bk">Come leggerlo</div><p>{esc(v.lettura)}</p></div>')
 
 
+# ------------------------------------------------------------------ accesso dimostrativo
+DEMO_AIUTO = "Disponibile con l'accesso completo"
+DEMO_SALVA = "Accesso dimostrativo: le modifiche non vengono salvate."
+DEMO_COMPLETO = "Questa funzione fa parte dell'accesso completo."
+DEMO_BARRA = ("Accesso dimostrativo, solo visualizzazione: report da scaricare, salvataggi e strumenti di lavoro "
+              "fanno parte dell'accesso completo.")
+
+
+def sola_lettura() -> bool:
+    """Chi sta usando la piattaforma ha l'accesso dimostrativo: guarda, ma non salva, non scarica e
+    non apre gli strumenti di lavoro (lavagne, video tagging, figurine, Chiedi ad ASSIST)."""
+    from basket import accesso
+    try:
+        return accesso.sola_lettura(st.session_state.get("utente"))
+    except Exception:                      # fuori da una sessione (prove, comandi): accesso pieno
+        return False
+
+
+def avviso_demo():
+    st.toast(genere.t(DEMO_SALVA))
+
+
+def riservata(descrizione: str, titolo: str | None = None):
+    """Al posto di uno strumento, per l'accesso dimostrativo: che cosa fa, senza mostrarlo."""
+    from basket import config
+    testa = (f'<div style="font-weight:700;font-size:1.02rem;margin-bottom:4px">{esc(genere.t(titolo))}</div>'
+             if titolo else "")
+    st.markdown(
+        '<div class="riservata" style="border:1.5px dashed #c9c5b6;border-radius:12px;padding:18px 20px;'
+        f'margin:8px 0 14px;background:#faf9f5">{testa}'
+        f'<div style="color:#3d3c38;line-height:1.45">{esc(genere.t(descrizione))}</div>'
+        '<div style="margin-top:10px;font-size:.9rem;color:#6f6d66">'
+        f'{esc(genere.t(DEMO_COMPLETO))} '
+        f'{esc(genere.t("Per attivarlo:"))} <a href="mailto:{config.CONTATTO}">{config.CONTATTO}</a></div></div>',
+        unsafe_allow_html=True)
+
+
 def tip(key: str | None) -> str:
     """Pulsante "?" che apre la spiegazione della statistica."""
     v = G.get(key) if key else None
-    if v is None:
+    if v is None or sola_lettura():        # nell'accesso dimostrativo il metodo di calcolo non si mostra
         return ""
     return (f'<details class="tip"><summary aria-label="Spiegazione: {esc(v.titolo)}">?</summary>'
             f'<div class="bubble">{_entry(v)}<div class="bx">Tocca fuori per chiudere</div>'
@@ -679,7 +716,7 @@ def tip(key: str | None) -> str:
 
 def legend(voci) -> str:
     """Pulsante unico con la spiegazione di più statistiche (per le tabelle)."""
-    if not voci:
+    if not voci or sola_lettura():
         return ""
     body = "".join(_entry(v) for v in voci)
     return ('<details class="tip legend"><summary><b>?</b> Cosa significano le colonne</summary>'
@@ -987,6 +1024,9 @@ def documento(chiave: str, prepara: str, scarica: str, crea, file_name: str, mim
     crea(): la funzione (in cache) che restituisce i byte; chiave: unica per documento e squadra."""
     tipo = "primary" if primario else "secondary"
     larghezza = "stretch" if largo else "content"
+    if sola_lettura():                   # accesso dimostrativo: il documento non si crea nemmeno
+        st.button(prepara, type=tipo, key=f"_doc_prep_{chiave}", help=DEMO_AIUTO, width=larghezza, disabled=True)
+        return
     if st.session_state.get(f"_doc_{chiave}"):
         st.download_button(scarica, crea(), file_name=file_name, mime=mime, type=tipo, on_click="ignore",
                            key=f"_doc_dl_{chiave}", help=aiuto, width=larghezza)

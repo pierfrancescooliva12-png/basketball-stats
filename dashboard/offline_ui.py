@@ -13,7 +13,7 @@ from basket import attivazione as AT
 from basket import config
 
 from .stato import App
-from .ui import note_html
+from .ui import note_html, sola_lettura
 
 URL = f"https://{config.SITO}/tagging/"
 CSS = "<style>.st-key-rinnova_offline {display: none;}</style>"
@@ -21,7 +21,7 @@ CSS = "<style>.st-key-rinnova_offline {display: none;}</style>"
 
 def _codice(a: App) -> str | None:
     u = a.utente
-    if u.get("demo") or not a.archivio.permanente:
+    if u.get("demo") or sola_lettura() or not a.archivio.permanente:
         return None
     if "_codice_offline" not in st.session_state:
         try:

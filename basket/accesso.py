@@ -64,7 +64,15 @@ def dati_utente(utenti: dict, username: str) -> dict | None:
     if not u:
         return None
     return {"username": nome, "club": u.get("club"), "ruolo": u.get("ruolo", "staff"),
-            "fonte": u.get("fonte", "secrets"), "cambio": bool(u.get("cambio_password"))}
+            "fonte": u.get("fonte", "secrets"), "cambio": bool(u.get("cambio_password")),
+            "sola_lettura": sola_lettura(u)}
+
+
+def sola_lettura(utente: dict | None) -> bool:
+    """Accesso dimostrativo: guarda la piattaforma ma non salva, non scarica e non apre gli strumenti.
+    L'amministratore non lo è mai (deve poter togliere il limite dalla pagina Amministrazione)."""
+    u = utente or {}
+    return bool(u.get("sola_lettura")) and u.get("ruolo") != "admin"
 
 
 def authenticate(utenti: dict, username: str, password: str) -> dict | None:

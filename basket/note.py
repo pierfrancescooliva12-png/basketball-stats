@@ -162,7 +162,9 @@ class Archivio:
                 prova(f"REVOKE ALL ON TABLE {t} FROM {', '.join(sorted(ruoli))}")
 
     # colonne arrivate dopo la prima versione delle tabelle (le tabelle esistenti non si ricreano)
-    COLONNE_NUOVE = {"email_report": {"settimanale": "INTEGER NOT NULL DEFAULT 1", "inserita_da": "TEXT"}}
+    COLONNE_NUOVE = {"email_report": {"settimanale": "INTEGER NOT NULL DEFAULT 1", "inserita_da": "TEXT"},
+                     # accesso dimostrativo: l'utente guarda ma non salva, non scarica e non apre gli strumenti
+                     "utenti": {"sola_lettura": "INTEGER NOT NULL DEFAULT 0"}}
 
     def _aggiungi_colonne(self):
         from sqlalchemy import inspect
@@ -171,8 +173,14 @@ class Archivio:
             presenti = {c["name"] for c in ispeziona.get_columns(tabella)}
             for nome, tipo in colonne.items():
                 if nome not in presenti:
-                    with self.engine.begin() as c:
-                        c.execute(text(f"ALTER TABLE {tabella} ADD COLUMN {nome} {tipo}"))
+                    try:
+                        with self.engine.begin() as c:
+                            c.execute(text(f"ALTER TABLE {tabella} ADD COLUMN {nome} {tipo}"))
+                    except Exception:
+                        # due processi partiti insieme (piattaforma e un comando): la colonna l'ha già
+                        # aggiunta l'altro. Se invece manca davvero, l'errore deve uscire
+                        if nome not in {c["name"] for c in inspect(self.engine).get_columns(tabella)}:
+                            raise
 
     # ------------------------------------------------------------ note
     def add_note(self, club: str, tipo: str, riferimento: str, testo: str, autore: str):
@@ -370,16 +378,24 @@ class Archivio:
         with self.engine.connect() as c:
             rows = c.execute(text(q)).mappings().all()
         return {r["username"]: {**dict(r), "attivo": bool(r["attivo"]),
-                                "cambio_password": bool(r["cambio_password"])} for r in rows}
+                                "cambio_password": bool(r["cambio_password"]),
+                                "sola_lettura": bool(r.get("sola_lettura"))} for r in rows}
 
     def add_user(self, username: str, password_hash: str, club: str | None, ruolo: str,
-                 autore: str | None = None):
+                 autore: str | None = None, sola_lettura: bool = False):
         with self.engine.begin() as c:
             c.execute(text("INSERT INTO utenti (username, password_hash, club, ruolo, attivo, "
-                           "cambio_password, creato_il, creato_da) "
-                           "VALUES (:u, :h, :c, :r, 1, 1, :d, :a)"),
+                           "cambio_password, creato_il, creato_da, sola_lettura) "
+                           "VALUES (:u, :h, :c, :r, 1, 1, :d, :a, :s)"),
                       {"u": username.strip().lower(), "h": password_hash, "c": club, "r": ruolo,
-                       "d": _now(), "a": autore})
+                       "d": _now(), "a": autore, "s": int(bool(sola_lettura))})
+        self._dimentica_utenti()
+
+    def set_sola_lettura(self, username: str, sola_lettura: bool):
+        """Accesso dimostrativo (solo visualizzazione) acceso o spento per un utente."""
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE utenti SET sola_lettura = :s WHERE username = :u"),
+                      {"u": username, "s": int(bool(sola_lettura))})
         self._dimentica_utenti()
 
     def set_password(self, username: str, password_hash: str, cambio: bool):
@@ -661,3 +677,42 @@ class Archivio:
     def togli_pubblicato(self, club: str, ident: str):
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM condivisi WHERE club = :c AND id = :i"), {"c": club, "i": ident})
+
+
+# ------------------------------------------------------------------ accesso dimostrativo
+# Quello che un utente in sola visualizzazione non può fare sull'archivio: ogni metodo che scrive i dati
+# del club. Restano l'accesso (sessione, password, pagine aperte) e la guida già vista. Un metodo nuovo
+# di Archivio va messo qui o in LETTURE: lo controlla tests/test_sola_lettura.py.
+SCRITTURE = frozenset({
+    "add_note", "delete_note", "watch", "unwatch", "set_goals", "save_play", "delete_play", "save_program",
+    "delete_program", "save_exercise", "delete_exercise", "set_video_sync", "set_video_dati", "add_user",
+    "set_active", "set_sola_lettura", "set_email_report", "segna_invii", "set_brand", "save_playbook",
+    "delete_playbook", "send_plays", "mark_opened", "delete_received", "crea_condivisione",
+    "revoca_condivisione", "pubblica", "togli_pubblicato"})
+LETTURE = frozenset({
+    "notes", "watchlist", "goals", "plays", "all_plays", "programs", "exercises", "video_sync", "video_dati",
+    "video_dati_tutti", "guida_viste", "segna_guida", "azzera_guida", "users", "set_password", "email_report",
+    "iscritti_email", "invii_fatti", "touch_login", "crea_sessione", "sessione", "chiudi_sessione",
+    "registra_pagina", "statistiche_accessi", "pagine_aperte", "brand", "playbooks", "sent_today", "received",
+    "condivisioni", "condivisione", "tocca_condivisione", "pubblicati"})
+
+
+class SolaLettura:
+    """L'archivio come lo vede un accesso dimostrativo: si legge tutto, non si scrive niente.
+
+    Ogni scrittura (SCRITTURE) non fa nulla e chiama ``avviso`` (la piattaforma mostra che l'azione
+    non è disponibile); il resto passa all'archivio vero."""
+
+    def __init__(self, archivio, avviso=None):
+        self._archivio = archivio
+        self._avviso = avviso
+
+    def _bloccata(self, *args, **kwargs):
+        if self._avviso:
+            self._avviso()
+        return None
+
+    def __getattr__(self, nome):
+        if nome in SCRITTURE:
+            return self._bloccata
+        return getattr(self._archivio, nome)

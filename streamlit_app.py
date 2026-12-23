@@ -56,6 +56,10 @@ if utenti:
     if utente.get("fonte") == "database" and utente["username"] not in utenti:
         st.session_state.clear()
         st.rerun()
+    # accesso dimostrativo: vale quello che c'è scritto ora per l'utente, non quello del momento del login
+    # (l'amministratore lo accende e lo spegne dalla pagina Amministrazione)
+    utente["sola_lettura"] = accesso.sola_lettura({**utenti.get(utente["username"], {}), "ruolo": utente.get("ruolo")})
+    st.session_state["utente"]["sola_lettura"] = utente["sola_lettura"]
     if utente.get("cambio"):
         accesso_ui.cambio_obbligatorio(utente, arch)   # primo accesso: nuova password
     accesso_ui.scrivi_cookie()                         # dopo il login: il browser ricorda l'accesso
@@ -343,14 +347,24 @@ st.session_state["_tema_tabelle"] = _tt
 from dashboard import icona_app
 icona_app.imposta(tema)
 
+# accesso dimostrativo: le pagine leggono l'archivio ma non ci scrivono (basket.note.SolaLettura)
+solo_vista = accesso.sola_lettura(utente)
+if solo_vista:
+    from basket.note import SolaLettura
+    from dashboard.ui import avviso_demo
+    arch_pagine = SolaLettura(arch, avviso_demo)
+else:
+    arch_pagine = arch
 a = App(ctx=ctx, mtime=mtime, stagione=stagione, camp=camp, sq=sq, gsel=gsel, utente=utente,
-        archivio=arch, players=players, profile=profile,
+        archivio=arch_pagine, players=players, profile=profile,
         bs_c=bs[bs["campionato_id"] == camp], bg_c=ctx.bg[ctx.bg["campionato_id"] == camp],
         esperto=esperto, tema=tema)
 
 agg = ctx.conn.execute("SELECT MAX(scaricata_il) FROM partite").fetchone()[0]
 chi = (" · modalità demo" if utente.get("demo") else
        f" · {esc(utente['username'])} ({esc(utente['club'] or ('amministratore' if utente.get('ruolo') == 'admin' else 'tutte le squadre'))})")
+if solo_vista:
+    chi += " · accesso dimostrativo"
 n_incomplete = a.bs_c.loc[~a.bs_c["affidabile"], "partita_id"].nunique()
 with barra:
     c1, c2 = st.columns([5, 2.2], vertical_alignment="center")
@@ -362,6 +376,13 @@ with barra:
         if n_incomplete:
             meta += (f' · {n_incomplete} box score incompleti{tip("incompleto")}')
         topbar(meta)
+        if solo_vista:
+            from dashboard.ui import DEMO_BARRA, note_html
+            note_html(DEMO_BARRA)
+            # i pulsanti spenti (report, scaricamenti) si devono vedere spenti
+            st.markdown("<style>.stButton button:disabled, .stDownloadButton button:disabled "
+                        "{opacity: .4; cursor: not-allowed;} "
+                        '[data-testid="stElementToolbar"] {display: none;}</style>', unsafe_allow_html=True)
         # solo per l'amministratore: partite giocate da più di 12 ore che non sono ancora nei dati
         # (l'aggiornamento automatico gira due volte al giorno: se compaiono, qualcosa si è fermato)
         if utente.get("ruolo") == "admin" and not utente.get("demo"):
