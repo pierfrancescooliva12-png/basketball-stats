@@ -251,6 +251,7 @@ def _carica_leghe() -> None:
         proa,
         romania,
         spagna,
+        svizzera,
         ungheria,
     )
 
