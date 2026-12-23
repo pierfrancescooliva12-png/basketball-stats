@@ -114,6 +114,9 @@ CAMPIONATI_GENIUS: dict[str, dict] = {
     "lnbm": {"nome": "Liga Națională (Romania)", "famiglia": "rom", "calendario": "rom"},
     "lnbf": {"nome": "Liga Națională feminină (Romania)", "famiglia": "romf", "calendario": "rom",
              "femminile": True},
+    # calendario dal gestionale della federazione (basketplan.ch), partite dal file FIBA LiveStats
+    "suisbl": {"nome": "SB League (Svizzera)", "famiglia": "sui", "calendario": "sui"},
+    "suisblf": {"nome": "SB League Women (Svizzera)", "famiglia": "suif", "calendario": "sui", "femminile": True},
 }
 # NCAA Division I maschile e femminile (basket.ncaa): una conference per campionato, con tutte le partite delle
 # sue squadre (anche fuori conference). codice -> (gruppo di ESPN, nome)
