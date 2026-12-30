@@ -188,15 +188,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # Di nuovo alla fine, nel caso l'invio dei report abbia cambiato qualcosa (di solito nulla)
+      # Di nuovo alla fine, nel caso l'invio dei report abbia cambiato qualcosa (di solito nulla).
+      # Se intanto il controllo dei risultati (report.yml) ha salvato partite nuove, questo
+      # salvataggio si ferma da solo per non sovrascriverle: non è un errore dell'aggiornamento.
       - name: Salva i dati nello spazio (dopo i report)
         id: salva_fine
+        continue-on-error: true
         env:
           DATI_S3_ENDPOINT: ${{ secrets.DATI_S3_ENDPOINT }}
           DATI_S3_BUCKET: ${{ secrets.DATI_S3_BUCKET }}
           DATI_S3_KEY_ID: ${{ secrets.DATI_S3_KEY_ID }}
           DATI_S3_SECRET: ${{ secrets.DATI_S3_SECRET }}
         run: |
+          set -o pipefail
           python -m basket.dati_remoti carica | tee salvataggio_fine.log
           if grep -q "Dati salvati: 0 file" salvataggio_fine.log; then
             echo "cambiati=no" >> "$GITHUB_OUTPUT"
@@ -207,7 +211,7 @@ jobs:
       # Render pubblica di nuovo la piattaforma a ogni modifica di main: con dati nuovi si salva
       # solo un piccolo file con la data, così la piattaforma riparte e li scarica dallo spazio
       - name: Avvisa la piattaforma dei dati nuovi (dopo i report)
-        if: steps.salva_fine.outputs.cambiati == 'si'
+        if: steps.salva_fine.outcome == 'success' && steps.salva_fine.outputs.cambiati == 'si'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

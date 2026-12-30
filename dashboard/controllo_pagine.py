@@ -86,6 +86,11 @@ def _app(nome: str):
     """La piattaforma come la apre il club ``nome`` (accesso già fatto)."""
     from streamlit.testing.v1 import AppTest
 
+    from basket import ritmo
+
+    # la prova apre decine di pagine in pochi minuti con la stessa utenza: senza azzerare il conteggio
+    # scatterebbe il limite di ritmo e le ultime pagine mostrerebbero solo «Utenza in pausa»
+    ritmo.REGISTRO = ritmo.Ritmo()
     at = AppTest.from_file(str(APP), default_timeout=ATTESA)
     at.secrets["utenti"] = {"prova": {"password_hash": "x", "club": nome}}
     at.session_state["utente"] = {"username": "prova", "club": nome, "ruolo": "club",

@@ -53,7 +53,8 @@ def test_blocco_toml_admin_senza_club():
     assert "club" not in u and u["ruolo"] == "admin"
     assert "una-password-lunga" not in str(t)
     ok = accesso.authenticate(t["utenti"], "pier", "una-password-lunga")
-    assert ok == {"username": "pier", "club": None, "ruolo": "admin", "fonte": "secrets", "cambio": False}
+    assert ok == {"username": "pier", "club": None, "ruolo": "admin", "fonte": "secrets", "cambio": False,
+                  "sola_lettura": False}
 
 
 def test_password_generata_e_nomi_utente():

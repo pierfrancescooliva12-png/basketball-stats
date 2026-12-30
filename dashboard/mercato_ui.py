@@ -234,7 +234,7 @@ def _azioni(m: Mx, d: pd.DataFrame, stagione: str | None = None, pre: str = "mk"
         st.session_state["cf_lista"] = list(scelti)
         from . import pagine as PG
         st.switch_page(PG.PAGINE["confronto"])
-    lista = c2.text_input("Lista", lista, key=f"{pre}_lista", label_visibility="collapsed")
+    lista = c2.text_input("Lista", lingua.t(lista), key=f"{pre}_lista", label_visibility="collapsed")
     if c3.button("☆ Aggiungi agli osservati", width="stretch", disabled=not scelti, key=f"{pre}_osserva"):
         for k in scelti:
             gid = k.split("|")[0]

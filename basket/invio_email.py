@@ -286,9 +286,40 @@ def serve_aggiornare(ctx, subs: list[dict], adesso: datetime | None = None) -> b
             squadre.add((pr["ospite_id"] if pr["casa_id"] == mia else pr["casa_id"], mio))
     for sid, suo in squadre:
         g = stato_squadra(suo, sid, adesso)["in_attesa"]
-        if g and adesso - g["inizio"] >= timedelta(minutes=105):
+        if g and adesso - g["inizio"] >= ATTESA_FINE:
             return True
     return False
+
+
+ATTESA_FINE = timedelta(minutes=105)       # da quanto deve essere cominciata una partita per cercarne i dati
+FINESTRA_RISULTATI = timedelta(hours=6)    # oltre, la partita la recuperano gli aggiornamenti a orario fisso
+
+
+def risultati_da_pubblicare(ctx, adesso: datetime | None = None, campionati=None) -> list[str]:
+    """Le partite di A2 e Serie B (tutte le squadre, non solo quelle che ricevono i report) cominciate
+    da almeno un'ora e tre quarti e da meno di sei ore di cui mancano ancora i dati: appena finite,
+    vanno scaricate e pubblicate sulla piattaforma senza aspettare l'aggiornamento a orario fisso."""
+    adesso = adesso or datetime.now(ROMA).replace(tzinfo=None)
+    campionati = tuple(campionati or config.CAMPIONATI_LNP)
+    segni = ",".join("?" * len(campionati))
+    rows = ctx.conn.execute(
+        "SELECT partita_id, giornata, data, ora, squadra_casa_id, squadra_ospite_id FROM calendario "
+        f"WHERE stagione = ? AND campionato_id IN ({segni}) AND data BETWEEN ? AND ? "
+        "ORDER BY data, ora, partita_id",
+        (ctx.stagione, *campionati, (adesso - timedelta(days=1)).date().isoformat(),
+         adesso.date().isoformat())).fetchall()
+    giocate = set(ctx.bs["partita_id"])
+    out = []
+    for pid, _giornata, data, ora, _casa, _osp in _senza_doppioni(rows, giocate):
+        if pid in giocate or not ora:
+            continue
+        try:
+            inizio = datetime.fromisoformat(f"{data} {ora}")
+        except ValueError:
+            continue
+        if ATTESA_FINE <= adesso - inizio <= FINESTRA_RISULTATI:
+            out.append(pid)
+    return out
 
 
 def lingua_di(ctx, sub: dict, squadra_id: int) -> str:
@@ -430,8 +461,11 @@ def main(argv=None) -> int:
     archivio = _archivio()
     subs = destinatari(archivio)
     if args.controlla:
-        serve = bool(subs) and serve_aggiornare(open_readonly(), subs)
-        log.info("Destinatari: %d · dati da scaricare: %s", len(subs), "sì" if serve else "no")
+        ctx = open_readonly()
+        finite = risultati_da_pubblicare(ctx)
+        serve = bool(finite) or (bool(subs) and serve_aggiornare(ctx, subs))
+        log.info("Destinatari: %d · partite di A2 e B finite senza dati: %d · dati da scaricare: %s",
+                 len(subs), len(finite), "sì" if serve else "no")
         if os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a") as f:
                 f.write(f"aggiorna={'si' if serve else 'no'}\n")
