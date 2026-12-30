@@ -40,7 +40,7 @@ l'email quando qualcosa non funziona. Senza, va a info@assistscouting.com.
 | Cosa | Quando |
 |---|---|
 | Aggiornamento dei dati | 21, 22, 23, 1, 7, 11, 16 (rapido); 4 (completo) |
-| Report appena pronti | ogni ora alle :37, dalle 8 alle 23 |
+| Risultati di A2 e B e report appena pronti | ogni ora alle :37, dalle 8 alle 23; anche alle :07 delle 15, 17, 18, 19 e 20 |
 | Verifiche giornaliere | 5 |
 | Controllo di funzionamento | ogni 3 ore |
 | Riepilogo settimanale | lunedì 8:37 |

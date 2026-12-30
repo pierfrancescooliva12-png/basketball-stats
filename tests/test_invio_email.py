@@ -190,3 +190,34 @@ def test_partite_doppie_in_calendario():
     assert [r[0] for r in I._senza_doppioni(righe, {"x_ita3_b_501"})] == ["x_ita3_b_501", "x_ita3_b_512"]
     assert [r[0] for r in I._senza_doppioni(righe, {"x_ita3_b_809"})] == ["x_ita3_b_809", "x_ita3_b_512"]
     assert [r[0] for r in I._senza_doppioni(righe[2:], {"x_ita3_b_816"})] == ["x_ita3_b_816"]
+
+
+def test_risultati_da_pubblicare_a2_e_b():
+    """Il controllo dei risultati guarda tutte le partite di A2 e B appena finite, non solo quelle
+    delle squadre che ricevono i report: cominciate da 1h45 a 6 ore fa e ancora senza dati."""
+    import sqlite3
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from basket import invio_email as I
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE calendario (partita_id TEXT, campionato_id TEXT, stagione TEXT, giornata INTEGER, "
+                 "data TEXT, ora TEXT, squadra_casa_id INTEGER, squadra_ospite_id INTEGER)")
+    righe = [("a_finita", "ita2", "x2627", 18, "2026-12-30", "20:30", 1, 2),       # finita, senza dati
+             ("a_in_corso", "ita2", "x2627", 18, "2026-12-30", "21:30", 3, 4),     # cominciata da un'ora
+             ("b_con_dati", "ita3_a", "x2627", 16, "2026-12-30", "20:30", 5, 6),   # già in archivio
+             ("b_ieri_tardi", "ita3_b", "x2627", 16, "2026-12-29", "20:45", 7, 8),  # oltre le sei ore
+             ("b_senza_ora", "ita3_b", "x2627", 16, "2026-12-30", None, 9, 10),    # orario non ancora fissato
+             ("a1_donne", "lbf_a1", "x2627", 12, "2026-12-30", "20:30", 11, 12),   # altra lega
+             ("a_vecchia_stagione", "ita2", "x2526", 18, "2026-12-30", "20:30", 1, 2)]
+    conn.executemany("INSERT INTO calendario VALUES (?,?,?,?,?,?,?,?)", righe)
+    ctx = SimpleNamespace(conn=conn, stagione="x2627", bs=pd.DataFrame({"partita_id": ["b_con_dati"]}))
+    adesso = datetime(2026, 12, 30, 22, 30)
+    assert I.risultati_da_pubblicare(ctx, adesso) == ["a_finita"]
+    # mezz'ora prima nessuna è finita da abbastanza; a mezzanotte e mezza anche quella delle 21:30
+    assert I.risultati_da_pubblicare(ctx, datetime(2026, 12, 30, 22, 0)) == []
+    assert I.risultati_da_pubblicare(ctx, datetime(2026, 12, 31, 0, 30)) == ["a_finita", "a_in_corso"]
+    # il giorno dopo le recuperano gli aggiornamenti a orario fisso
+    assert I.risultati_da_pubblicare(ctx, datetime(2026, 12, 31, 9, 0)) == []

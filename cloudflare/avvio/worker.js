@@ -23,6 +23,10 @@ const AGGIORNAMENTI = {
   11: "rapido",   // Giappone, Australia, Nuova Zelanda
   16: "rapido",   // partite europee del pomeriggio (weekend)
 };
+// Controllo dei risultati (report.yml) anche al minuto 7 nelle ore del pomeriggio senza un
+// aggiornamento: con quello del minuto 37 le partite di A2 e B finite si cercano ogni mezz'ora
+// (domenica si gioca dalle 16 alle 20 ora italiana) e arrivano sulla piattaforma appena ci sono.
+const RISULTATI = [15, 17, 18, 19, 20];
 const VERIFICHE = 5;          // test e inglese dei report, dopo l'aggiornamento completo
 const CONTROLLO_OGNI = 3;     // controllo di funzionamento (con email se qualcosa non va)
 
@@ -77,6 +81,7 @@ function lavori(quando) {
   const out = [];
   if (primaMezzora) {
     if (ora in AGGIORNAMENTI) out.push(["update.yml", { modo: AGGIORNAMENTI[ora], invia_report: "sì" }]);
+    if (RISULTATI.includes(ora)) out.push(["report.yml", { invia_comunque: "no" }]);
     if (ora === VERIFICHE) out.push(["verifiche.yml", {}]);
     if (ora % CONTROLLO_OGNI === 0) out.push(["controllo.yml", {}]);
   } else {
